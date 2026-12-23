@@ -32,12 +32,13 @@ class ControllerHub {
       switchLayout: player.switchLayout, rumble: player.motor?.device }))
   }
 
-  connect({ token, key, switchLayout, rumble }) {
+  connect({ token, key, switchLayout, rumble, profile }) {
     const index = this.seats.add(token, key)
     const motor = rumble && this.callbacks.output
       ? new Motor((...values) => this.callbacks.output(token, ...values)) : null
-    this.devices.set(token, { token, gate: new InputGate(), switchLayout, motor, lastPulse: -Infinity,
-      id: switchLayout ? 'Switch Layout Controller' : 'Game Controller' })
+    this.devices.set(token, { token, gate: new InputGate(), switchLayout: profile?.switchLayout ?? switchLayout,
+      map: profile?.map, motor, lastPulse: -Infinity,
+      id: profile?.gamepadID ?? (switchLayout ? 'Switch Layout Controller' : 'Game Controller') })
     this.callbacks.changed?.('add', index)
     this.publish()
   }
@@ -72,8 +73,8 @@ class ControllerHub {
       player.power = { status: event.status, percent: event.percent }
       if (index >= 0) this.callbacks.changed?.('power', index)
     } else if (kind === 'state') {
-      player.latest = event.frame
-      if (index >= 0) this.accept(index, player, event.frame)
+      player.latest = player.map ? player.map(event.frame) : event.frame
+      if (index >= 0) this.accept(index, player, player.latest)
     }
   }
 

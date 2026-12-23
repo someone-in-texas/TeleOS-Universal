@@ -3,6 +3,7 @@ const { createHash } = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
 const { relative, grant } = require('./assets.cjs')
+const { Profiles } = require('../input/profiles.cjs')
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 
@@ -132,7 +133,7 @@ function openHome(appDir, target) {
     return { id, name, publisher, description, version, art, shelves, items }
   })
   return {
-    media, profiles, shops,
+    media, profiles, inputProfiles: new Profiles(profiles), shops,
     game: Object.freeze({ id, title, developer, description, controls, updated, genre, version, minPlayers,
       maxPlayers, cover, hasLog: !!game.log, entryHash: game.assets[game.entry] })
   }
