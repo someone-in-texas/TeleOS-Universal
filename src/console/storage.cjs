@@ -139,7 +139,11 @@ function openStorage(base) {
       verifyTree(profile)
       return profile
     }
-    return Object.freeze({ values, write, gameFolder, sessionRoot, close })
+    function photoFolder() {
+      active()
+      return claim(root, 'MyPhotos')
+    }
+    return Object.freeze({ values, write, gameFolder, sessionRoot, photoFolder, close })
   } catch (error) {
     close()
     throw error
