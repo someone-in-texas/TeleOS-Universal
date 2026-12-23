@@ -19,7 +19,7 @@ test('build all six payloads offline, check every selected byte and preserve alt
     fs.cpSync(path.join(root, file), path.join(cwd, file), { recursive: true })
   }
   fs.writeFileSync(path.join(cwd, 'src/unreviewed.txt'), 'do not include')
-  const build = target => spawnSync(process.execPath, ['tools/build.cjs', target],
+  const build = (...args) => spawnSync(process.execPath, ['tools/build.cjs', ...args],
     { cwd, encoding: 'utf8', timeout: 60000 })
   const result = build('all')
   assert.equal(result.status, 0, result.stderr)
@@ -34,6 +34,20 @@ test('build all six payloads offline, check every selected byte and preserve alt
     assert.equal(fs.existsSync(path.join(dir, 'app/src/unreviewed.txt')), false)
     assert.equal(fs.existsSync(path.join(dir, 'resources/manifest.json')), true)
     assert.equal(fs.existsSync(path.join(dir, 'app/node_modules')), false)
+    const catalog = JSON.parse(fs.readFileSync(path.join(dir, 'app/catalog.json')))
+    assert.equal(catalog.bundle, manifest.files['resources/manifest.json'])
+    assert.equal(catalog.games.length, 1)
+    const [game] = catalog.games
+    assert.equal(game.id, 'example.bench')
+    assert.equal(game.root, 'Cartridges/Signal Bench/site')
+    assert.equal(game.managed, true)
+    assert.equal(game.maxPlayers, 4)
+    assert.equal(game.log, 'log.html')
+    assert.equal(game.entry, 'index.html')
+    assert.equal(game.manifest, manifest.files['resources/Cartridges/Signal Bench/cartridge.xml'])
+    for (const [name, value] of Object.entries(game.assets)) {
+      assert.equal(value, manifest.files['resources/' + game.root + '/' + name])
+    }
     for (const [file, hash] of Object.entries(manifest.files)) {
       const bytes = fs.readFileSync(path.join(dir, file))
       assert.equal(createHash('sha256').update(bytes).digest('hex'), hash)
@@ -41,7 +55,26 @@ test('build all six payloads offline, check every selected byte and preserve alt
   }
   const target = validate()[0]
   assert.equal(build(target.id).status, 0)
-  const changed = path.join(cwd, 'out', folders.find(s => s.startsWith(target.id)), 'app/src/main.cjs')
+  const dir = path.join(cwd, 'out', folders.find(s => s.startsWith(target.id)))
+  const sample = path.join(cwd, 'out/sample')
+  fs.cpSync(path.join(dir, 'resources'), sample, { recursive: true })
+  assert.equal(build(target.id, '--bundle', 'sample').status, 0)
+  for (const label of ['../sample', 'other', 'sample/..', 'sample/Cartridges']) {
+    assert.notEqual(build(target.id, '--bundle', label).status, 0)
+  }
+  fs.writeFileSync(path.join(sample, 'unreviewed.txt'), 'extra')
+  assert.notEqual(build(target.id, '--bundle', 'sample').status, 0)
+  fs.unlinkSync(path.join(sample, 'unreviewed.txt'))
+  const script = 'Cartridges/Signal Bench/site/bench.js'
+  fs.writeFileSync(path.join(sample, script), 'throw Error("unsupported")')
+  assert.notEqual(build(target.id, '--bundle', 'sample').status, 0)
+  const file = path.join(sample, 'manifest.json')
+  const updated = JSON.parse(fs.readFileSync(file))
+  updated.files[script] = createHash('sha256').update(fs.readFileSync(path.join(sample, script))).digest('hex')
+  fs.writeFileSync(file, JSON.stringify(updated, null, 2) + '\n')
+  assert.notEqual(build(target.id, '--bundle', 'sample').status, 0)
+  assert.equal(build(target.id).status, 0)
+  const changed = path.join(dir, 'app/src/main.cjs')
   fs.writeFileSync(changed, 'preserve me')
   assert.notEqual(build(target.id).status, 0)
   assert.equal(fs.readFileSync(changed, 'utf8'), 'preserve me')

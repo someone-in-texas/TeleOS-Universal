@@ -16,3 +16,24 @@ The standalone default is a tiny fork fixture. The official **production selecti
 For your own selection copy [fork.json](../vendor/contract/profiles/fork.json) outside vendor to an ignored name such as `demo.local.json`. Pass `--profile demo.local.json --root studio=PATH` for a complete replacement using a named clean export. Declare every input, ID, version, checksum and notice. Remove unwanted entries including unused notices. A game folder under Cartridges and a profile under Controllers are independent choices. The primary reference for release restrictions is the Platform bundle guide at the locked revision. Keep the MIT license and media and catalog notices with covered content. Review the terms for each platform and fork.
 
 For an intentional refresh, review the new Platform contract commit and diff first. Export only its tracked contract/ tree into vendor/, regenerate SHA-256 entries and the exact revision, and review the lock and sources together. Verify with `python3 -I tools/resources.py validate --verify-source PATH_TO_PLATFORM`. Run the clean offline stage, tampering tests and official comparison before committing. Never copy uncommitted files or local configuration.
+
+## Build with a reviewed cartridge
+
+The application builder accepts a previously staged bundle under `out/` by label. The initial runtime exercise admits only the locked offline fork and the exact official selection. Custom resource staging remains independent. See [the catalog compiler](../tools/cartridges.py) for the explicit execution allowlist.
+
+```sh
+python3 -I tools/resources.py stage --profile fork --out bench
+npm run build -- all --bundle bench
+```
+
+For a separate official comparison, use a clean export of commit `fc3e814f16f52e65c06a2c87944fab8f150630aa` from the public [TeleOS for Mac](https://github.com/someone-in-texas/TeleOS-for-Mac/tree/fc3e814f16f52e65c06a2c87944fab8f150630aa) repository. Export only LICENSE, NOTICE, Cartridges, Controllers and Shops/Game Gallery. The full archive includes personal directory placeholders and is rejected. Use a dedicated clean directory, for example `.local/inputs/mac`, after verifying the public pin and applicable notices. Never point this at a running console.
+
+```sh
+# Set PUBLIC_MAC to an independently verified public reference. Use a fresh directory.
+mkdir -p .local/inputs
+mkdir .local/inputs/mac && git -C "$PUBLIC_MAC" archive fc3e814f16f52e65c06a2c87944fab8f150630aa -- LICENSE NOTICE Cartridges Controllers "Shops/Game Gallery" | tar -x -C .local/inputs/mac
+python3 -I tools/resources.py stage --profile official --root mac=.local/inputs/mac --out official
+npm run build -- all --bundle official
+```
+
+The second build contains the original Comet Run 4.0.1 files, stock profiles, shop snapshot and notices. The builder checks an approved manifest digest, every resource byte and each cartridge declaration. The generated host catalog names only the game's runtime files. A modified manifest, relabeled package, extra file or link fails before assembly. A build does not execute resource scripts.

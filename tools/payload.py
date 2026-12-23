@@ -36,10 +36,11 @@ def contents(folder):
     return files
 
 
-def build(target_id):
+def build(target_id, label=None):
     revision = verify()
     sys.path.insert(0, str(VENDOR))
     from contract import bundle
+    from cartridges import metadata, selection
     matrix = json.loads((PROJECT / "targets.json").read_text(encoding="utf-8"))
     target = next((t for t in matrix["targets"] if t["id"] == target_id), None)
     if not target or target_id not in {os + "-" + cpu for os in ("windows", "linux", "macos")
@@ -57,7 +58,9 @@ def build(target_id):
                 raise ValueError("invalid application file")
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(source.read_bytes())
-        plan = bundle.plan(bundle.profile("fork"), bundle.roots([], PROJECT))
+        plan = selection(PROJECT, label)
+        catalog = metadata(plan)
+        (folder / "app/catalog.json").write_bytes((json.dumps(catalog, sort_keys=True, indent=2) + "\n").encode())
         bundle.stage(plan, folder / "resources")
         manifest = {"format": 1, "target": target, "electron": matrix["electron"],
                     "contract": revision, "files": contents(folder)}
@@ -79,6 +82,8 @@ def build(target_id):
 
 if __name__ == "__main__":
     try:
-        build(sys.argv[1])
+        if len(sys.argv) not in (2, 3):
+            raise ValueError("provide target and optional approved bundle label")
+        build(*sys.argv[1:])
     except (ValueError, OSError, IndexError) as error:
         sys.exit(str(error))

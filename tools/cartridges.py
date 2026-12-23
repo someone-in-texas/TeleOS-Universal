@@ -1,0 +1,77 @@
+"""Compile metadata for a reviewed offline payload. Never load this code inside a game."""
+import json
+import re
+
+from contract import bundle, manifests
+from contract.safety import (check, checked_files, real_directory, regular_file,
+                             safe, sha)
+
+# Acceptance is deliberately limited to two reviewed development inputs. A
+# manifest written alongside an arbitrary game does not grant it execution.
+APPROVED = {
+    "fork": "9de3bf3409c853057d0c20a5f6d975f3cf18f9744d4f6731d9c1c3806e8d9d2e",
+    "official": "ddf5f36c773d292c2e1c0680989bf83773fc6cf9b517fe3bb57ef964e706355c",
+}
+
+
+def selection(project, label):
+    if label is None:
+        plan = bundle.plan(bundle.profile("fork"), bundle.roots([], project))
+        check(sha(plan.content) == APPROVED["fork"], "review changed diagnostic before execution")
+        return plan
+    check(re.fullmatch("[A-Za-z0-9][A-Za-z0-9_-]{0,95}", label), "invalid bundle label")
+    root = project / "out" / safe(label)
+    real_directory(root)
+    raw = regular_file(root / "manifest.json", limit=2 * 1024**2)
+    version = sha(raw)
+    check(version in APPROVED.values(), "only reviewed offline bundles can run")
+    manifest = json.loads(raw)
+    check(APPROVED[manifest["profile"]] == version, "bundle identity mismatch")
+    allowed = {**manifest["files"], "manifest.json": version}
+    files = checked_files(root, allowed)
+    files.pop("manifest.json")
+    plan = bundle.Plan(manifest, files, (root,))
+    check(plan.content == raw, "noncanonical manifest")
+    return plan
+
+
+def metadata(plan):
+    games = []
+    for item in plan.manifest["resources"]:
+        if item["kind"] != "cartridge":
+            continue
+        prefix = item["destination"] + "/"
+        files = {name[len(prefix):]: data for name, data in plan.files.items() if name.startswith(prefix)}
+        identity, version = manifests.validate("cartridge", files)
+        check(identity == item["id"] and version == item["version"], "reviewed cartridge identity differs")
+        xml = manifests.parse(files["cartridge.xml"], "cartridge")
+        runtime = xml.find("runtime")
+        check(runtime.get("network", "offline") == "offline", "online cartridges require separate review")
+        web_root = runtime.get("root", ".")
+        folder = prefix if web_root == "." else prefix + safe(web_root) + "/"
+        assets = {name[len(folder):]: value for name, value in plan.manifest["files"].items()
+                  if name.startswith(folder)}
+        buttons = xml.find("input")
+        controls = {} if buttons is None else buttons.attrib
+        count = xml.find("players")
+        players = {} if count is None else count.attrib
+        games.append({
+            "id": identity,
+            "title": xml.findtext("title").strip(),
+            "version": version,
+            "directory": item["destination"],
+            "manifest": sha(files["cartridge.xml"]),
+            "root": folder.rstrip("/"),
+            "entry": runtime.get("entry", "index.html"),
+            "log": xml.find("developerLog").get("src") if xml.find("developerLog") is not None else None,
+            "assets": assets,
+            "maxPlayers": int(players.get("max", 1)),
+            "minPlayers": int(players.get("min", 1)),
+            "viewportWidth": int(runtime.get("viewportWidth", 0)) or None,
+            "managed": runtime.get("suspension", "managed") == "managed",
+            "panel": controls.get("controllerPanel"),
+            "windowedOnly": controls.get("windowedOnly"),
+            "rawHoripad": controls.get("gamepads") == "horipad-native",
+        })
+    check(len(games) == 1, "development payload expects one reviewed cartridge")
+    return {"format": 1, "bundle": sha(plan.content), "games": games}
