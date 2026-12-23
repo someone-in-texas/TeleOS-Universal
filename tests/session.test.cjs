@@ -4,6 +4,7 @@ const assert = require('node:assert/strict')
 const { EventEmitter } = require('node:events')
 const { GameSession, storeID, options, deadline } = require('../src/runtime/session.cjs')
 const { grant } = require('../src/runtime/assets.cjs')
+const { Motor, menuEffect } = require('../src/input/motor.cjs')
 
 function fixture(max = 3) {
   const metadata = { id: 'example.bench', maxPlayers: max, managed: true, entry: 'index.html' }
@@ -11,7 +12,7 @@ function fixture(max = 3) {
   const calls = []
   const frame = { url: access.entry }
   const contents = Object.assign(new EventEmitter(), {
-    ipc: new EventEmitter(),
+    ipc: Object.assign(new EventEmitter(), { handle(name, callback) { this[name] = callback } }),
     mainFrame: frame,
     isDestroyed: () => false,
     getURL: () => access.entry,
@@ -128,4 +129,42 @@ test('an unresponsive renderer cannot hold the window open indefinitely', async 
   await game.close()
   await game.close()
   assert.deepEqual(calls, ['unresponsive', 'stop', 'destroy'])
+})
+
+test('PAD-18 output requires the current delivered handle in a ready owned main frame', async () => {
+  const { game, event, send, contents } = fixture()
+  const motor = new Motor(async () => true)
+  const device = { id: 'Controller', buttons: Array(16).fill(0), axes: [0, 0, 0, 0], rumble: motor.device }
+  const request = { index: 1, id: motor.device.id, effect: menuEffect('tick') }
+  const body = JSON.stringify(request)
+  const play = contents.ipc['game:rumble']
+  const attempts = []
+  const stops = []
+  game.callbacks.rumble = async value => { attempts.push(value); return true }
+  game.callbacks.stopRumble = from => stops.push(from)
+  await game.input([null, device, null, null])
+  assert.equal(await play(event, body), 'preempted')
+  contents.emit('did-finish-load')
+  assert.equal(await play({ ...event, senderFrame: {} }, body), 'preempted')
+  assert.equal(await play(event, body, body), 'preempted')
+  assert.equal(await play(event, request), 'preempted')
+  assert.equal(await play(event, body.replace(motor.device.id, new Motor().device.id)), 'preempted')
+  assert.equal(await play(event, body + 'x'), 'preempted')
+  assert.equal(await play(event, body), 'complete')
+  send('players:1')
+  assert.equal(await play(event, body), 'preempted')
+  send('players:2')
+  await game.suspend()
+  assert.equal(await play(event, body), 'preempted')
+  await game.resume()
+  assert.equal(await play(event, body), 'complete')
+  contents.emit('did-start-navigation', { isMainFrame: false, isSameDocument: false })
+  contents.emit('did-start-navigation', { isMainFrame: true, isSameDocument: true })
+  assert.equal(await play(event, body), 'complete')
+  contents.emit('did-start-navigation', { isMainFrame: true, isSameDocument: false })
+  assert.equal(await play(event, body), 'preempted')
+  await game.close()
+  assert.equal(await play(event, body), 'preempted')
+  assert.deepEqual(stops, [1, 2, undefined, undefined, undefined])
+  assert.deepEqual(attempts, [request, request, request])
 })

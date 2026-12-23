@@ -16,7 +16,7 @@ def compile_preload(project):
     changes = {
         "window.webkit.messageHandlers.consoleHost.postMessage(message)": "post(message)",
         "window.webkit.messageHandlers.gamepadRumble.postMessage(JSON.stringify({ index, id, effect }))":
-            "'preempted'",
+            "playRumble(JSON.stringify({ index, id, effect }))",
         "__TELEOS_OPTIONS__": "config",
     }
     for old, new in changes.items():

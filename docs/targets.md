@@ -42,6 +42,8 @@ The same command mounts a separate generated page for document-start checks. Its
 
 The `syntheticPads` result exercises four sparse slots inside the same fixture. It probes single-device changes, timestamp stability, one-shot short taps and expiry, the simulated verified HORIPAD layout, excluded players, connection edges and return to neutral. No physical controller is opened. Hardware identification, input latency, connection reliability and output remain separate tests.
 
+The `syntheticRumble` check exercises the game API across the actual renderer boundary using a simulated motor. It verifies limits, pulse results, cancellation, exclusion, suspended access, unaffected snapshots and stale handles. Test the [optional native helper](controllers.md) separately on the matching OS and CPU.
+
 ### Comet Run 4.0.1
 
 The official smoke check resizes the hidden window and samples the game's Canvas. One keyboard player and three synthetic pads start Quick Race. The test waits for the clock to move, exercises Player 4's boost and sends Escape to the game. It then creates a disposable pilot through the Campaign UI and lets the game write its own flight checkpoint. The test generates a second pilot's replay through the cartridge's own simulation, retires the first session, rehashes the cartridge and reopens the checkpoint. These checks have no access to personal saves.

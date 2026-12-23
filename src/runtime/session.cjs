@@ -1,6 +1,7 @@
 'use strict'
 const { createHash } = require('node:crypto')
 const { GameInputs } = require('../input/frames.cjs')
+const { rumbleRequest } = require('../input/motor.cjs')
 
 // The Mac store key uses the first half of SHA-256 with custom UUID version
 // and RFC variant bits. This is only an ID, never a Mac storage location.
@@ -47,6 +48,13 @@ class GameSession {
     this.immersive = false
     this.failure = null
     contents.ipc.on('game:request', (event, ...args) => this.receive(event, args))
+    contents.ipc.handle('game:rumble', (event, ...args) => this.rumble(event, args))
+    contents.on('did-start-navigation', details => {
+      if (details.isMainFrame && !details.isSameDocument) {
+        this.ready = false
+        this.callbacks.stopRumble?.()
+      }
+    })
     contents.on('did-navigate', () => {
       if (this.closing || this.failure) return
       this.ready = false
@@ -69,7 +77,18 @@ class GameSession {
     if (this.closing || this.failure) return
     this.failure = error
     this.ready = false
+    this.callbacks.stopRumble?.()
     this.callbacks.failure?.(error)
+  }
+
+  async rumble(event, args) {
+    if (this.closing || this.failure || this.suspended || !this.ready || !this.callbacks.rumble ||
+        args.length !== 1 || !owned(this.contents, this.access, event)) return 'preempted'
+    const request = rumbleRequest(args[0])
+    if (!request || request.index >= this.playerCount ||
+        this.inputs.sent[request.index]?.rumble?.id !== request.id) return 'preempted'
+    try { return await this.callbacks.rumble(request) === true ? 'complete' : 'preempted' }
+    catch { return 'preempted' }
   }
 
   receive(event, args) {
@@ -85,6 +104,7 @@ class GameSession {
     if (count > this.metadata.maxPlayers || count === this.playerCount) return
     this.playerCount = count
     this.inputs.limit(count)
+    this.callbacks.stopRumble?.(count)
     this.callbacks.players?.(count)
     this.#refresh().catch(error => this.failed(error))
   }
@@ -122,6 +142,11 @@ class GameSession {
   async #refresh() {
     if (this.closing || this.suspended || !this.ready) return
     const command = this.inputs.changes()
+    if (command?.[0] === 'partial') {
+      // Preserve untouched timestamps and short taps when several others change.
+      await Promise.all(command[1].map(args => this.#send('inputAt', ...args)))
+      return
+    }
     if (command) await this.#send(...command)
   }
 
@@ -134,6 +159,7 @@ class GameSession {
   async suspend() {
     if (this.closing || this.suspended) return
     this.suspended = true
+    this.callbacks.stopRumble?.()
     this.contents.setAudioMuted(true)
     if (this.ready) await this.#send('suspend')
   }
@@ -148,6 +174,7 @@ class GameSession {
   close() {
     if (this.closing) return this.finished
     this.closing = true
+    this.callbacks.stopRumble?.()
     this.finished = deadline(this.#send('close'), 1500, 'Close reply timed out')
       .catch(() => { this.callbacks.closeTimeout?.() })
       .finally(() => {

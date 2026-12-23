@@ -1,4 +1,5 @@
 'use strict'
+const { handle } = require('./motor.cjs')
 
 // Translate a trusted adapter's snapshot into the small game-facing record.
 // Never forward a hardware key, raw report, reserved button or device path.
@@ -17,9 +18,14 @@ function frame(index, device) {
   if (!Number.isInteger(index) || index < 0 || index > 3 || !device ||
     typeof device.id !== 'string' || !device.id.trim() || device.id.length > 160 ||
     /[\\/\x00-\x1f\x7f]/.test(device.id)) throw new TypeError('Invalid controller or seat')
-  return Object.freeze({ index, id: device.id, buttons: vector(device.buttons, 16, 0),
+  const result = { index, id: device.id, buttons: vector(device.buttons, 16, 0),
     axes: vector(device.axes, 4, -1), switchLayout: device.switchLayout === true,
-    verifiedHoripad: device.verifiedHoripad === true })
+    verifiedHoripad: device.verifiedHoripad === true }
+  const output = device.rumble
+  if (output?.profile === 'system' && typeof output.id === 'string' && handle.test(output.id)) {
+    result.rumble = Object.freeze({ id: output.id, profile: 'system' })
+  }
+  return Object.freeze(result)
 }
 
 function centered(value) {
@@ -29,7 +35,8 @@ function centered(value) {
 
 function equal(left, right) {
   return left === right || (left && right && left.id === right.id &&
-    left.switchLayout === right.switchLayout && left.verifiedHoripad === right.verifiedHoripad &&
+    left.rumble?.id === right.rumble?.id && left.switchLayout === right.switchLayout &&
+    left.verifiedHoripad === right.verifiedHoripad &&
     left.axes.every((n, i) => n === right.axes[i]) && left.buttons.every((n, i) => n === right.buttons[i]))
 }
 
@@ -59,7 +66,8 @@ class GameInputs {
     if (!Array.isArray(values) || values.length !== 4) throw new RangeError('Expected four player slots')
     const next = Array.from(values, (device, i) => frame(i, device))
     for (let i = 0; i < 4; i++) {
-      if (!next[i] || next[i].id !== this.latest[i]?.id) this.blocked[i] = true
+      if (!next[i] || next[i].id !== this.latest[i]?.id ||
+          next[i].rumble?.id !== this.latest[i]?.rumble?.id) this.blocked[i] = true
     }
     this.latest = next
   }
@@ -79,8 +87,10 @@ class GameInputs {
     const next = this.visible()
     const changed = [0, 1, 2, 3].filter(i => !equal(next[i], this.sent[i]))
     if (!changed.length) return null
+    const retained = this.sent.some((item, i) => item && !changed.includes(i))
     this.sent = next
     const [i] = changed
+    if (changed.length > 1 && retained) return ['partial', changed.map(i => [i, next[i]])]
     return changed.length === 1 ? ['inputAt', i, next[i]] : ['input', next]
   }
 

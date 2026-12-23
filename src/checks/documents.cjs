@@ -105,7 +105,8 @@ async function documents({ window }) {
   const broken = open(window, fixture('example.broken', '1', true))
   await assert.rejects(broken.game.load(), /startup script failed/)
   await broken.close()
-  return { syntheticPads: true, documentStart: true, cooperative: true, idIsolation: true, closeOrder: true }
+  return { syntheticPads: true, syntheticRumble: true, documentStart: true, cooperative: true, idIsolation: true,
+    closeOrder: true }
 }
 
 module.exports = { documents, fixture, open }

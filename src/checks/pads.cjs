@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict')
 const { setTimeout: wait } = require('node:timers/promises')
 const { read, until } = require('./renderer.cjs')
+const { Motor } = require('../input/motor.cjs')
 const neutralHat = 8 * 2 / 7 - 1
 
 function pad(id, flags = {}) {
@@ -87,6 +88,57 @@ async function verifyPads({ game, contents }) {
   assert.deepEqual(await read(contents, function done() { return [TeleOS.pollGamepads(), edges] }),
     [[null, null, null, null], [['in', 0], ['in', 2], ['in', 3], ['out', 2], ['out', 3],
       ['in', 2], ['in', 3], ['out', 0], ['out', 2], ['out', 3]]])
+  await verifyRumble(game, contents)
+}
+
+async function verifyRumble(game, contents) {
+  const outputs = []
+  const motor = new Motor(async (...numbers) => { outputs.push(numbers); return true })
+  const second = pad('Game Controller', { rumble: motor.device })
+  game.callbacks.rumble = request => request.id === motor.device.id && motor.play(request.effect)
+  game.callbacks.stopRumble = first => { if (!first || first <= 1) motor.stop() }
+  await game.input([pad('One'), second, pad('Three'), null])
+  assert.deepEqual(await read(contents, async function tryMotor() {
+    const device = navigator.getGamepads()[1]
+    window.previous = device
+    const motor = device.vibrationActuator
+    const capabilities = TeleOS.getRumbleCapabilities(1)
+    const errors = []
+    for (const [type, params] of [['unsupported', {}], ['dual-rumble', { weakMagnitude: 2 }]]) {
+      try { await motor.playEffect(type, params) } catch (error) { errors.push(error.name) }
+    }
+    const delayed = motor.playEffect('dual-rumble', { duration: 10, startDelay: 9000, strongMagnitude: .5 })
+    const reset = motor.reset()
+    return [capabilities.magnitudeLevels, capabilities.maxDuration, capabilities.maxStartDelay,
+      motor.type, motor.effects, Object.isFrozen(motor), device.hapticActuators[0] === motor,
+      errors, await delayed, await reset, await motor.pulse(.5, 8)]
+  }), [null, 5000, 5000, 'dual-rumble', ['dual-rumble'], true, true, ['NotSupportedError', 'TypeError'],
+    'preempted', 'complete', true])
+  assert.deepEqual(outputs, [[32768, 32768, 8], [0, 0, 0]])
+  await game.input([null, second, null, null])
+  assert.equal(await read(contents, function unchanged() { return navigator.getGamepads()[1] === previous }), true)
+  await read(contents, function pending() {
+    window.delayed = previous.vibrationActuator.pulse(.8, 5000)
+    TeleOS.setPlayerCount(1)
+  })
+  assert.deepEqual(await read(contents, async function excluded() {
+    return [await delayed, TeleOS.getRumbleCapabilities(1), await previous.vibrationActuator.reset()]
+  }), [false, null, 'preempted'])
+  assert.deepEqual(outputs.slice(2), [[52428, 52428, 5000], [0, 0, 0]])
+  await read(contents, function expand() { TeleOS.setPlayerCount(4) })
+  await until(contents, function restored() { return !!navigator.getGamepads()[1] })
+  await game.suspend()
+  assert.deepEqual(await read(contents, async function muted() {
+    return [TeleOS.getRumbleCapabilities(1), await navigator.getGamepads()[1].vibrationActuator.pulse(.1, 50)]
+  }), [null, false])
+  await game.resume()
+  const replacement = new Motor(async () => true)
+  await game.input([null, { ...second, rumble: replacement.device }, null, null])
+  assert.equal(await read(contents, async function stale() {
+    return await previous.vibrationActuator.pulse(.4, 500)
+  }), false)
+  await game.input([null, null, null, null])
+  motor.stop()
 }
 
 module.exports = { verifyPads, pad }
