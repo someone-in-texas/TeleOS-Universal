@@ -85,7 +85,8 @@ function accepted(line, phase) {
     result.syntheticPower && result.toolbar && result.profiles && result.virtualControllers === !!controllerBuild &&
     result.orbit === orbit && (!result.catalog || result.shopPreviews) &&
     (!orbit || (result.localInstall && result.xmlOnly && result.gameSwitch && result.relayTurns === 6)) &&
-    (!theme || result.music) && (result.id === 'example.bench' || (result.id === 'teleos.comet-run' && result.liveFlight))
+    (!theme || result.music) && (result.id === 'example.bench' ||
+      (result.id === 'teleos.comet-run' && result.liveFlight && result.galleryTrust))
   if (result.persistent !== false) return false
   if (!play) return result.replies === 2
   return result.version === 1 && result.isolated && result.lifecycle && result.log && result.mediaClock &&
@@ -134,13 +135,14 @@ function preview() {
   const dest = fs.mkdtempSync(path.join(local, 'preview-'))
   const files = consoleMode ? ['home.png', 'details.png', 'stats.png', 'shop.png', 'paused.png', 'settings.png',
     'album.png', 'filter.png', 'battery.png', 'keys.png', 'edge.png', 'reader.png', 'types.png', 'import.png',
-    'selector.png', 'shopPreview.png', 'shopAbout.png',
+    'selector.png', 'shopPreview.png', 'shopAbout.png', 'trust.png',
     ...(orbit ? ['orbit.png', 'install.png', 'shelf.png', 'library.png', 'switchGame.png', 'relay.png'] : []),
     ...(controllerBuild ? ['controllers.png', 'order.png', 'tester.png'] : [])]
     : play ? ['game.png', 'log.png', 'race.png'] : ['probe.png']
   for (const file of files) {
     const source = path.join(profile, file)
-    if (['race.png', 'selector.png', 'shopPreview.png', 'shopAbout.png'].includes(file) && !fs.existsSync(source)) continue
+    if (['race.png', 'selector.png', 'shopPreview.png', 'shopAbout.png', 'trust.png'].includes(file) &&
+        !fs.existsSync(source)) continue
     const stat = fs.lstatSync(source)
     if (fs.realpathSync(source) !== source || !stat.isFile() || stat.nlink !== 1) {
       throw new Error('Invalid diagnostic preview file')

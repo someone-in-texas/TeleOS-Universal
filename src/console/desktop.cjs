@@ -539,6 +539,8 @@ class Desktop {
       case 'full': return this.toggleFull()
       case 'log': return this.openLog()
       case 'reviewShop':
+      case 'gameTrust':
+      case 'confirmTrust':
       case 'installShop':
         this.shopManager.action(effect)
         break

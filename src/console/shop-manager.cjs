@@ -4,13 +4,14 @@ const { isDeepStrictEqual } = require('node:util')
 const { directory, info } = require('../packages/files.cjs')
 const { installGame } = require('../packages/install.cjs')
 const { check } = require('../packages/xml.cjs')
-const { orbitRoot, orbitSource, presentShop, localOffer } = require('../runtime/shops.cjs')
+const { orbitRoot, orbitSource, presentShop, localOffer, gallerySeed } = require('../runtime/shops.cjs')
 const { unused, gameLock, relayID, relayPrefix } = require('../runtime/library.cjs')
 
 // A selection identifies a candidate. Only an in-memory review in the
 // same foreground window can authorize that exact candidate once.
 class ShopManager {
   #pending
+  #trust
   #sequence = 0
 
   constructor(host) { this.host = host }
@@ -30,11 +31,48 @@ class ShopManager {
 
   sync() {
     const { menu } = this.host
+    if (menu.layer?.key !== 'trustReview') this.#trust = null
+    else if (!this.canTrust()) {
+      this.#trust = null
+      menu.back()
+    }
     if (menu.layer?.key !== 'shopReview') this.#pending = null
     else if (!this.current(this.#pending)) {
       this.#pending = null
       menu.back()
     }
+  }
+
+  canTrust() {
+    const { menu } = this.host
+    const { gallery, trust } = menu.shops
+    return !!this.#trust && gallery === this.#trust.gallery && this.available(this.#trust.layer) &&
+      menu.layer.action === this.#trust.action && !trust.readOnly && !trust.trusted(gallery)
+  }
+
+  changeTrust() {
+    const { menu, profiles } = this.host
+    const { gallery, trust } = menu.shops
+    const layer = menu.layer
+    if (!gallery || trust.readOnly || layer?.key !== 'shops' || !profiles.available(layer)) return
+    if (trust.trusted(gallery)) {
+      trust.save(gallery, false)
+      this.host.toast('Review each Gallery game')
+    } else if (this.available(layer)) {
+      const action = 'confirmTrust-' + (++this.#sequence)
+      menu.show('trustReview', { name: gallery.name, origin: gallerySeed(gallery).source, action })
+      this.#trust = { layer: menu.layer, gallery, action }
+    }
+  }
+
+  confirmTrust() {
+    if (!this.canTrust()) return
+    const { menu } = this.host
+    const { gallery } = this.#trust
+    this.#trust = null
+    menu.shops.trust.save(gallery, true)
+    menu.back()
+    this.host.toast('Gallery trusted for games')
   }
 
   verify(request) {
@@ -108,8 +146,15 @@ class ShopManager {
     try {
       if (effect === 'reviewShop') this.review()
       if (effect === 'installShop') this.install()
+      if (effect === 'gameTrust') this.changeTrust()
+      if (effect === 'confirmTrust') this.confirmTrust()
     } catch {
       this.#pending = null
+      this.#trust = null
+      if (effect === 'gameTrust' || effect === 'confirmTrust') {
+        if (menu.layer?.key === 'trustReview') menu.back()
+        return menu.problem('Manage Shops', 'Couldn’t save this change. Check this library’s shop preferences.')
+      }
       profiles.catalog.cancel()
       if (menu.layer?.key === 'shopReview') menu.back()
       menu.problem('Check the local package', 'Check the source, available space and existing library folders. ' +

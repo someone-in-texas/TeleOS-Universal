@@ -1,5 +1,7 @@
-# Game API reference
+# Mac reference pins
 
 [Resources/Bridge.js](https://github.com/someone-in-texas/TeleOS-for-Mac/blob/fc3e814f16f52e65c06a2c87944fab8f150630aa/Resources/Bridge.js) is the exact public TeleOS for Mac 2.1.0 source at `fc3e814f16f52e65c06a2c87944fab8f150630aa`. Copyright 2026 someone-in-texas. The [MIT license](../../LICENSE) is identical to the one in that commit. No media or game assets are included here.
 
 [The builder](../../tools/bridge.py) checks SHA-256 before adapting the document-start script for Electron. Keep this copy byte-identical. Refresh only after reviewing the Platform baseline, diffing the game API and repeating the isolated native and simulation tests. The bridge source is host code. It is never served through the game's asset map. Unavailable rumble has no actuator, device handle or output channel.
+
+[Gallery identity and hashes](gallery.json) come from the same commit's [GameGallery.swift](https://github.com/someone-in-texas/TeleOS-for-Mac/blob/fc3e814f16f52e65c06a2c87944fab8f150630aa/Sources/CartridgeKit/GameGallery.swift). The manifest digest, ordered listing art digest and each theme digest bind the included catalog to the reviewed public [Gallery revision](https://github.com/someone-in-texas/TeleOS-Game-Gallery/tree/b787ae33de420c4ab0c47ee071278cb2bbbc7076). A shop name, an ID, a local copy or a logo alone confers no identity. The [theme](home.json) and [local example](orbit.json) are optional, separately checked inputs. See the [resource guide](../../docs/resources.md) for required notices.

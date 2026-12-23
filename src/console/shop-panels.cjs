@@ -19,7 +19,7 @@ function selector(menu) {
   return { title: store.name, detail: store.publisher, text: store.description, selector: {
     index, count, unread: data.unread(store), art: store.art, reminders: data.arrivals(store).length,
     readOnly: data.readOnly, stores: stores.map(s => ({ name: s.name, version: s.version,
-      channel: s.channel, unread: data.unread(s), logo: s.art.logo, background: s.art.background }))
+      channel: s.channel, verified: s === pages.gallery, unread: data.unread(s), logo: s.art.logo, background: s.art.background }))
   }, rows: [...stores.map((shop, i) => row('store-' + i, shop.name)), row('enterShop', 'Enter shop'),
     row('notifications', 'Get notified about updates', onOff(!data.state(store).quiet), data.readOnly),
     row('markShop', data.unread(store) ? 'Mark as read' : 'Mark as unread', '', data.readOnly),
@@ -153,10 +153,23 @@ function shopPanel(menu, layer) {
     }
     case 'shopAbout': return { title: pages.selected.label, page: {
       index: layer.page, total: layer.count, lines: layer.pages[layer.page] }, rows: [done] }
-    case 'shops': return { title: 'Manage Shops', detail: 'Offline catalogs',
+    case 'trustReview': return { title: 'Trust this shop for games?', detail: layer.name,
+      text: 'Anyone with a controller could install games and updates from this shop, including future listings, ' +
+        'without a separate source review. Games run code and may use the internet.',
+      controls: layer.origin + '\nThis build stays offline. You can turn trust off in Manage Shops.',
+      rows: [row('back', 'Cancel'), row(layer.action, 'Trust Shop', '', menu.pad || menu.full)] }
+    case 'shops': {
+      const { gallery, trust } = pages
+      const trusted = trust.trusted(gallery)
+      const reason = trust.readOnly ? 'Check preferences' : menu.pad || menu.full ? 'Windowed desktop only' :
+        !trusted && menu.suspended ? 'Close the game first' : ''
+      return { title: 'Manage Shops', detail: 'Offline catalogs',
       text: 'These shops are part of this build. Check their local files or choose a shop to browse.',
       rows: [...pages.stores.map((shop, i) => row('openStore-' + i, shop.name, 'v' + shop.version)),
+        ...(gallery ? [row('gameTrust', trusted ? 'Turn Off Gallery Trust' : 'Trust Gallery for Games…',
+          reason || (trusted ? 'Trusted' : 'Review each game'), !!reason)] : []),
         row('refresh', 'Check Offline Catalog', '', !pages.stores.length), done] }
+    }
     default: throw new Error('Unknown shop page')
   }
 }

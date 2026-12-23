@@ -1,7 +1,54 @@
 'use strict'
 const assert = require('node:assert/strict')
 const { read, until } = require('./renderer.cjs')
-const { orbitID } = require('../runtime/shops.cjs')
+const { orbitID, gallerySeed } = require('../runtime/shops.cjs')
+const { ShopTrust } = require('../console/shop-trust.cjs')
+
+async function verifyTrust(desktop, paint) {
+  const { menu, storage, contents } = desktop
+  const { gallery, trust } = menu.shops
+  const press = key => desktop.dispatch(key)
+  const official = menu.home.game.id === 'teleos.comet-run'
+  assert.equal(!!gallery, official)
+  if (!gallery) {
+    assert.ok(!menu.items.some(row => row.key === 'gameTrust'))
+    return false
+  }
+  assert.equal(gallerySeed(gallery).id, gallery.id)
+  assert.equal(trust.trusted(gallery), true)
+  assert.equal(trust.trusted(structuredClone(gallery)), false)
+  assert.ok(Object.isFrozen(gallery.items))
+  const damaged = { values: { shopTrust: {} } }
+  assert.equal(new ShopTrust(damaged).trusted(gallery), false)
+  const broken = new ShopTrust({ values: {}, write() { throw new Error('Full') } })
+  assert.throws(() => broken.save(gallery, false), /could not be saved/)
+  assert.equal(broken.trusted(gallery), true)
+  await press('click-gameTrust')
+  assert.equal(new ShopTrust(storage).trusted(gallery), false)
+  await press('click-gameTrust')
+  assert.equal(menu.layer.key, 'trustReview')
+  const old = menu.layer.action
+  await until(contents, function trustWarning() {
+    return document.activeElement?.dataset.id === 'back' && !!document.querySelector('[data-id^="confirmTrust-"]')
+  })
+  await paint(contents, 'trust')
+  await press('select')
+  assert.equal(menu.layer.key, 'shops')
+  assert.equal(trust.trusted(gallery), false)
+  await press('click-gameTrust')
+  await press('click-' + old)
+  assert.equal(menu.layer.focus, 'back')
+  await desktop.dispatch('select', true)
+  assert.equal(menu.layer.key, 'shops')
+  assert.equal(trust.trusted(gallery), false)
+  await press('click-gameTrust')
+  await press('down')
+  await press('select')
+  assert.equal(new ShopTrust(storage).trusted(gallery), true)
+  assert.doesNotMatch(JSON.stringify(storage.values.shopTrust), /github\.com|game-gallery|TeleOS/i)
+  desktop.toast('')
+  return true
+}
 
 async function verifyShops(desktop, { keys, paint, changed }) {
   const { menu, contents, storage } = desktop
@@ -25,6 +72,7 @@ async function verifyShops(desktop, { keys, paint, changed }) {
   assert.equal(menu.view().shopNotice, 'Shop marked as unread')
   await dispatch('click-shops')
   assert.equal(menu.view().shopMusic, null)
+  const galleryTrust = await verifyTrust(desktop, paint)
   await dispatch('back')
   const tracks = new Set()
   for (let i = 0; i < stores.length; i++) {
@@ -110,7 +158,7 @@ async function verifyShops(desktop, { keys, paint, changed }) {
   }
   assert.doesNotMatch(JSON.stringify(storage.values.discover), /github\.com|packages\/|games\.sustain|local\.orbit-arcade/)
   await dispatch('home')
-  return { catalog, orbit, shopPreviews: true }
+  return { catalog, orbit, galleryTrust, shopPreviews: true }
 }
 
 module.exports = { verifyShops }

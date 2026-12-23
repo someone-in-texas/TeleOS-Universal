@@ -4,11 +4,38 @@ const { createHash } = require('node:crypto')
 const { check } = require('../packages/xml.cjs')
 const { readShop } = require('../packages/shop.cjs')
 const { readLocked } = require('../packages/files.cjs')
+const gallery = Object.freeze(require('../../reference/mac/gallery.json'))
 const orbit = require('../../reference/mac/orbit.json')
 
 const hash = data => createHash('sha256').update(data).digest('hex')
 const orbitRoot = 'Shops/Orbit Arcade/'
 const orbitID = 'local.orbit-arcade'
+const verified = new WeakSet()
+
+// The exact free catalog, theme and all ordered listing images bind the
+// included snapshot to the publicly reviewed revision. Neither a clone of
+// the projected object nor a manual registration carries this association.
+function verifyGallery(shop) {
+  const { entries, art } = shop
+  check(shop.manifest === gallery.manifest && shop.version === gallery.version &&
+    shop.policy === 'version' && shop.publisher === 'TeleOS' &&
+    entries.every(e => e.repository && e.commit && e.identity && e.expectedID && !e.access && e.kind !== 'system'),
+    'Unexpected Game Gallery catalog')
+  const images = entries.flatMap(item => [item.artwork, ...item.pictures.map(p => p.image)]).filter(Boolean)
+  check(hash(images.map(image => hash(image.bytes)).join('')) === gallery.artwork &&
+    ['background', 'logo', 'music'].every(key => art[key] && hash(art[key].bytes) === gallery[key]),
+    'Unexpected Game Gallery artwork')
+}
+
+function freeze(value) {
+  if (!value || typeof value !== 'object') return value
+  for (const part of Object.values(value)) freeze(part)
+  return Object.freeze(value)
+}
+
+function gallerySeed(shop) {
+  if (verified.has(shop)) return gallery
+}
 
 function localOffer(shop, item) {
   if (!item || shop?.channel !== 'example' || shop.id !== orbitID || item.repository || item.access ||
@@ -37,7 +64,10 @@ function orbitShop(appDir, build, media) {
 // Never give Home access to the package tree. Project the validated text
 // and use content-based keys in the closed Home media map.
 function presentShop(files, media, channel = 'included') {
-  const { id, name, publisher, description, version, shelves, entries, art, manifest, collectionRevision } = readShop(files)
+  const catalog = readShop(files)
+  const { id, name, publisher, description, version, policy, shelves, entries, art, manifest, collectionRevision } = catalog
+  const official = channel === 'included' && id === gallery.id
+  if (official) verifyGallery(catalog)
   const key = hash(channel + '\n' + id)
   function asset(item) {
     if (!item) return null
@@ -62,10 +92,12 @@ function presentShop(files, media, channel = 'included') {
         driver: pkg.driver, network: pkg.network, minimum: pkg.minimum, manifest: pkg.manifest }
     }]
   }))
-  return { id, key, channel, name, publisher, description, version, manifest, collectionRevision, items,
+  const result = { id, key, channel, name, publisher, description, version, policy, manifest, collectionRevision, items,
     shelves: shelves.map(s => ({ name: s.name, ids: s.members.map(entry => keys.get(entry)) })),
     art: { background: asset(art.background), logo: asset(art.logo), music: asset(art.music),
       accent: art.accentColor, text: art.textColor } }
+  if (official) verified.add(freeze(result))
+  return result
 }
 
-module.exports = { presentShop, orbitShop, orbitSource, orbitID, orbitRoot, localOffer }
+module.exports = { presentShop, orbitShop, orbitSource, orbitID, orbitRoot, localOffer, gallerySeed }

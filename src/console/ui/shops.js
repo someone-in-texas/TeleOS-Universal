@@ -74,7 +74,7 @@ function shopSelector(panel) {
     if (item.logo) tile.append(picture(item.logo, 'tileLogo'))
     const body = element('div')
     body.append(element('b', '', item.name), element('p', '', (item.channel === 'example'
-      ? 'Local example' : 'Included catalog') + '  ·  v' + item.version))
+      ? 'Local example' : item.verified ? 'Verified Gallery' : 'Included catalog') + '  ·  v' + item.version))
     tile.append(body)
     if (item.unread) {
       const badge = element('span', 'byline', '✦')

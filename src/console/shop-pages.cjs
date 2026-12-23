@@ -1,5 +1,7 @@
 'use strict'
 const { Discovery } = require('./discovery.cjs')
+const { ShopTrust } = require('./shop-trust.cjs')
+const { gallerySeed } = require('../runtime/shops.cjs')
 
 const clamp = (i, length) => Math.max(0, Math.min(i, length - 1))
 const browsing = new Set(['shop', 'browseShop', 'shopWishes', 'shops'])
@@ -9,12 +11,14 @@ class ShopPages {
   constructor(menu) {
     this.menu = menu
     this.data = new Discovery(menu.home, menu.storage)
+    this.trust = new ShopTrust(menu.storage)
     this.positions = new Map()
     this.index = this.stores.indexOf(this.data.selected)
     this.wishCursor = 0
   }
 
   get stores() { return this.menu.home.shops }
+  get gallery() { return this.stores.find(gallerySeed) }
   get active() { return this.menu.layers.some(layer => browsing.has(layer.key)) }
   get current() { return this.stores[this.index] || this.stores[0] }
   get detail() { return this.menu.layers.find(layer => layer.key === 'listing') }
@@ -23,7 +27,7 @@ class ShopPages {
   get matches() { return this.data.wishlist.matches(this.stores) }
 
   get track() {
-    if (!this.active || ['shops', 'shopWishes', 'missingWish', 'shopReview'].includes(this.menu.layer?.key)) return
+    if (!this.active || ['shops', 'shopWishes', 'missingWish', 'shopReview', 'trustReview'].includes(this.menu.layer?.key)) return
     return this.current?.art.music
   }
 

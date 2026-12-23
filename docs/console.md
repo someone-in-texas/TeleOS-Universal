@@ -38,6 +38,8 @@ After [preparing the optional Orbit Arcade export](resources.md#optional-offline
 - Open About to read listing details and package source. Use the arrows or brackets to page through long descriptions and cycle local Previews. Return closes the page. Escape returns to the previous selection.
 - Press M or use the speaker control to mute one catalog. Each remembers its choice. Wishlist and Manage Shops are quiet. Home volume applies to all music. Sound effects have their own switch. Automatic alerts and manual unread reminders are independent.
 
+The verified included Gallery has game trust on by default. In **Manage Shops** you can turn that preference off while offline. Restoring trust needs a separate desktop confirmation in a normal window. This applies only to games and never approves drivers or system actions. The current build cannot install from a remote listing regardless of this setting. Orbit Arcade always requires a local desktop review.
+
 ### Installing the offline examples
 
 In a normal window with no game open, choose Orbit Arcade and open Orbit Relay or the Orbit Pad listing on the Controllers shelf. Choose **Review Installation…** with the keyboard or mouse. Check the title, publisher, version and ID. Cancel has focus first. Losing focus, changing display mode or using a pad ends that review.
