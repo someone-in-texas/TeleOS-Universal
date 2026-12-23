@@ -142,15 +142,27 @@ class History {
     return days
   }
 
+  shelf(games) {
+    return [...games].sort((a, b) => {
+      const left = this.entry(a).lastPlayed
+      const right = this.entry(b).lastPlayed
+      if (left == null || right == null) return Number(left != null) - Number(right != null)
+      return right - left
+    })
+  }
+
   ordered(games, index) {
+    if (!index) return [...games]
     const records = new Map(games.map(game => [game, summary(this.entry(game))]))
+    const latest = game => this.entry(game).lastPlayed ??
+      (records.get(game).last ? noon(records.get(game).last).getTime() : -Infinity)
     return [...games].sort((a, b) => {
       const first = records.get(a)
       const second = records.get(b)
       switch (orders[index]) {
         case 'Alphabetical': return a.title.localeCompare(b.title, undefined, { numeric: true })
         case 'First played': return (first.first || 'z').localeCompare(second.first || 'z')
-        case 'Last played': return (this.entry(b).lastPlayed ?? 0) - (this.entry(a).lastPlayed ?? 0)
+        case 'Last played': return latest(b) - latest(a)
         case 'Play time': return second.total - first.total
         case 'Days played': return second.activeDays - first.activeDays
         case 'Last updated': return (b.updated || '').localeCompare(a.updated || '')

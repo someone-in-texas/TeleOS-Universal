@@ -61,8 +61,36 @@ function showArt(node, file) {
   if (file && node.getAttribute('src') !== file) node.src = file
 }
 
+function playerCount({ minPlayers, maxPlayers }) {
+  const n = minPlayers === maxPlayers ? maxPlayers : minPlayers + '–' + maxPlayers
+  return n + (n === 1 ? ' player' : ' players')
+}
+
+function renderCovers(cards) {
+  const nodes = Array.from(home.querySelectorAll('.game'))
+  const add = $('.cover.add')
+  for (const old of nodes.slice(cards.length)) old.remove()
+  for (const [i, card] of cards.entries()) {
+    const node = nodes[i] || nodes[0].cloneNode(true)
+    if (!nodes[i]) {
+      node.querySelector('img').removeAttribute('id')
+      add.before(node)
+    }
+    node.dataset.id = card.key
+    node.setAttribute('aria-label', [card.title, playerCount(card), card.suspended && 'Suspended',
+      card.unplayed && 'New', card.unread && 'Updated'].filter(Boolean).join(', '))
+    node.classList.toggle('new', card.unplayed)
+    node.querySelector('.placeholder').textContent = card.title
+    node.querySelector('.placeholder').hidden = !!card.cover
+    node.querySelector('.unread').hidden = !card.unread
+    node.querySelector('.suspended').hidden = !card.suspended
+    showArt(node.querySelector('img'), card.cover)
+  }
+  $('.all b').textContent = cards.length
+}
+
 function renderShelf(view) {
-  const { game, suspended, status, card, focus, settings, full, pad } = view
+  const { game, suspended, cards, card, focus, settings, full, pad } = view
   indicators(view.players)
   const battery = $('.charge')
   battery.hidden = !view.power
@@ -77,22 +105,13 @@ function renderShelf(view) {
     battery.setAttribute('aria-label', status + ', ' + percent + '%')
   }
   const adding = card === 'add'
-  const players = game.minPlayers === game.maxPlayers ? game.maxPlayers : game.minPlayers + '–' + game.maxPlayers
-  const count = players + (players === 1 ? ' player' : ' players')
   const title = adding ? 'Add Game' : game.title
   if ($('#title').textContent !== title) $('#title').textContent = title
   $('.meta').hidden = adding
   $('#genre').textContent = game.genre
-  $('#count').textContent = count
-  $('.game').setAttribute('aria-label', [game.title, count, suspended && 'Suspended', status.unplayed && 'New',
-    status.unread && 'Updated'].filter(Boolean).join(', '))
-  $('.game').classList.toggle('new', status.unplayed)
-  $('.placeholder').textContent = game.title
-  $('.placeholder').hidden = !!game.cover
-  $('.unread').hidden = !status.unread
-  $('.suspended').hidden = !suspended
+  $('#count').textContent = playerCount(game)
+  renderCovers(cards)
   showArt($('#mark'), view.theme && 'Mark.png')
-  showArt($('#cover'), game.cover)
   $('#volumeButton use').setAttribute('href', settings.music ? '#volume' : '#muted')
   $('#volumeButton').setAttribute('aria-label', (settings.music ? 'Mute' : 'Unmute') + ' Home music')
   $('.power').hidden = full
@@ -114,7 +133,8 @@ function renderShelf(view) {
   $('[data-action=close]').hidden = !suspended
   $('[data-action=close] kbd').textContent = pad ? 'Y' : '⌫'
   $('[data-action=select] kbd').textContent = pad ? 'A' : '↵'
-  $('#primary').textContent = focus === 'game' ? suspended ? 'Resume' : 'Play' : focus === 'add' ? 'Add' : 'Select'
+  const selected = cards.find(item => item.key === focus)
+  $('#primary').textContent = selected ? selected.suspended ? 'Resume' : 'Play' : focus === 'add' ? 'Add' : 'Select'
   return markSelection(home, focus)
 }
 
@@ -132,7 +152,7 @@ function render(view, cue) {
   $('#message').hidden = !view.toast
   $('#message').textContent = view.toast
   const shelf = renderShelf(view)
-  const modal = showPanel(view.phase === 'home' && view.panel, view.game)
+  const modal = showPanel(view.phase === 'home' && view.panel)
   const selected = busy ? $('#loading button') : modal || shelf
   if (view.foreground && selected && document.activeElement !== selected) {
     selected.focus({ preventScroll: true })
@@ -173,7 +193,8 @@ document.addEventListener('click', event => {
 })
 document.addEventListener('contextmenu', event => {
   event.preventDefault()
-  if (event.target.closest('.game') && !home.inert) press('gameDetails')
+  const target = event.target.closest('.game')
+  if (target && !home.inert) press(target.dataset.id.replace('game', 'gameDetails'))
 })
 let wheelTime = 0
 let wheelSum = 0

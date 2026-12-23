@@ -78,7 +78,7 @@ class Toolbar {
     }
     if (!next) return
     const state = reader ? {
-      mode: 'reader', title: menu.home.game.title, resume: menu.suspended,
+      mode: 'reader', title: log.cartridge.metadata.title, resume: menu.suspendedID === log.cartridge.metadata.id,
       loading: reader.contents.isLoadingMainFrame(), history: reader.contents.navigationHistory.canGoBack()
     } : { mode: 'game', hint: this.hint }
     const content = JSON.stringify(state)

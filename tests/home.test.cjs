@@ -48,10 +48,10 @@ test('only the live main Home frame can issue pointer commands', () => {
   const frame = { url: entry }
   const contents = { isDestroyed: () => false, mainFrame: frame, getURL: () => entry }
   const event = { sender: contents, senderFrame: frame }
-  for (const key of ['ready', 'hover-game', 'click-game', 'click-item-11', 'day-42', 'shelf-3', 'close']) {
+  for (const key of ['ready', 'hover-game', 'click-game', 'gameDetails-1', 'click-item-11', 'day-42', 'shelf-3', 'close']) {
     assert.equal(action(contents, event, [key]), key)
   }
-  for (const args of [[], ['ready', true], [''], ['quit'], ['click-'], ['getMac'],
+  for (const args of [[], ['ready', true], [''], ['quit'], ['click-'], ['getMac'], ['gameDetails-0'], ['gameDetails-1000'],
     ['hide'], ['click-' + 'a'.repeat(45)], ['day-222'], [{ key: 'ready' }], ['click-../']]) {
     assert.equal(action(contents, event, args), null)
   }
@@ -77,6 +77,18 @@ test('preview URLs require a live Home preview and never expose a path', async (
   assert.equal(assets.allow({ url: origin + 'preview-1.png', method: 'GET', resourceType: 'mainFrame' }), false)
   previews.clear()
   assert.equal(request('preview-1.png').status, 403)
+})
+
+test('refresh adds only reviewed image names from the Home media map', async () => {
+  const media = new Map()
+  const assets = resources(media)
+  const request = name => assets.serve(new Request(origin + name))
+  const file = 'shop/' + 'a'.repeat(64) + '.webp'
+  assert.equal(request(file).status, 403)
+  for (const name of [file, file + '.png', 'other.png', file + '.js']) media.set(name, Buffer.from('cover'))
+  assert.equal(await request(file).text(), 'cover')
+  for (const name of [file + '.png', 'other.png', file + '.js']) assert.equal(request(name).status, 403)
+  assert.equal(assets.allow({ url: origin + file, method: 'GET', resourceType: 'mainFrame' }), false)
 })
 
 test('game input passes through outside a host chord and repeated actions stay local', () => {

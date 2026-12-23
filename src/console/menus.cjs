@@ -51,8 +51,12 @@ class Menus {
         menu.shelf()
         return host.present()
       }
-      if (menu.phase === 'playing') return
-      return host.play()
+      const id = key === 'resume' ? menu.suspendedID : key.slice('play-'.length)
+      if (menu.phase === 'playing') {
+        if (host.live?.revision.id === id) return
+        await host.home()
+      }
+      if (controlsAvailable(host)) return host.play(undefined, id)
     }
     if (!enabled(host, key)) return
     return host.dispatch(key === 'closeWindow' ? 'quit' : key, false, true)

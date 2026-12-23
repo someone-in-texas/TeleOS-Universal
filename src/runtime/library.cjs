@@ -62,7 +62,7 @@ class GameLibrary {
     this.refresh()
   }
 
-  refresh() {
+  refresh(running) {
     const games = [], issues = []
     try {
       const root = this.storage.cartridgeFolder()
@@ -82,6 +82,10 @@ class GameLibrary {
       issues.push('MyCartridges is unavailable. Check the folder and its size.')
     }
     games.push(this.bundled)
+    // A suspended document survives removal of its files. It must remain
+    // reachable for Resume until the player explicitly closes it.
+    this.retained = running && !games.some(game => game.id === running.id)
+    if (this.retained) games.push(running)
     this.home.games = games
     this.home.gameIssues = issues
     this.home.game = games.find(g => g.id === this.home.game.id) || this.bundled

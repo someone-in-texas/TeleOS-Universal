@@ -3,7 +3,8 @@ const path = require('node:path')
 const { once } = require('node:events')
 const { app, BaseWindow, WebContentsView, session, shell, dialog, powerMonitor } = require('electron')
 const { preferences } = require('../host/isolation.cjs')
-const { openHome, openCartridge } = require('../runtime/cartridge.cjs')
+const { openHome } = require('../runtime/cartridge.cjs')
+const { GameLibrary } = require('../runtime/library.cjs')
 const { GameSession, deadline } = require('../runtime/session.cjs')
 const { createView, fitView } = require('../runtime/view.cjs')
 const { LogOverlay } = require('../runtime/log-overlay.cjs')
@@ -42,7 +43,9 @@ class Desktop {
     this.smoke = smoke
     this.fail = fail
     this.root = app.getAppPath()
-    this.menu = new ConsoleMenu(openHome(this.root, target.id), storage, target.id)
+    const home = openHome(this.root, target.id)
+    this.library = new GameLibrary(this.root, target.id, storage, home)
+    this.menu = new ConsoleMenu(home, storage, target.id)
     const work = smoke ? { width: 1152, height: 648 } : initialSize(require('electron').screen.getPrimaryDisplay().workAreaSize)
     this.window = new BaseWindow({ title: 'TeleOS Universal', backgroundColor: '#060a25',
       show: false, ...work, useContentSize: true, minWidth: 850, minHeight: 510,
@@ -289,23 +292,41 @@ class Desktop {
     await this.live?.game.displayMode(full)
   }
 
-  cartridge() {
-    const game = openCartridge(this.root, this.menu.target)
-    if (game.metadata.id !== this.menu.home.game.id) throw new Error('Cartridge identity changed')
-    return game
+  async switchGame() {
+    const { menu, live } = this
+    const request = menu.layer
+    if (!live || request?.key !== 'confirmSwitch' || live.revision.id !== request.from ||
+        menu.suspendedID !== request.from || request.from === request.gameID) return
+    // Fail before retiring the old document if the target has disappeared.
+    // Capture a verified, immutable package. No renderer is created yet.
+    let cartridge
+    try { cartridge = this.library.open(request.gameID) } catch {
+      menu.back()
+      menu.problem('Game unavailable', 'Check the game files and refresh All Games. Your current game is still suspended.')
+      return this.present('back')
+    }
+    await this.stop()
+    if (!this.live && !menu.layer) return this.play(request.fragment, request.gameID, cartridge)
   }
 
-  async play(fragment) {
+  async play(fragment, id = this.menu.contextGame?.id, prepared) {
     const { menu } = this
-    if (!this.active || this.ending || menu.phase !== 'home' || this.log) return
-    menu.shelf()
+    if (!this.active || this.ending || this.transitioning || menu.phase !== 'home' || this.log ||
+        !menu.games.some(game => game.id === id)) return
+    if (this.live && this.live.revision.id !== id) {
+      if (!menu.suspended || this.live.game.closing) return
+      menu.show('confirmSwitch', { from: this.live.revision.id, gameID: id, fragment })
+      return this.present('select')
+    }
+    menu.shelf(id)
     this.toast('')
     if (this.live) return this.begin(this.live)
     menu.phase = 'loading'
     this.present('launch')
     let live
     try {
-      const cartridge = this.cartridge()
+      const cartridge = prepared || this.library.open(id)
+      if (cartridge.metadata.id !== id) throw new Error('Game changed during launch')
       const view = createView(cartridge, false, this.storage)
       const game = new GameSession(view.webContents, cartridge, {
         home: controllers => this.run(() => this.live === live && this.home(controllers ? 'controllers' : null)),
@@ -339,7 +360,7 @@ class Desktop {
     // locked. Keep the document for Resume without consuming first play.
     await live.game.suspend()
     if (this.live !== live || menu.phase !== 'loading') return
-    menu.shelf()
+    menu.shelf(live.revision.id)
     menu.suspended = true
     this.present()
   }
@@ -348,9 +369,10 @@ class Desktop {
     const { menu } = this
     if (live.game.closing || live.game.failure) return
     const resuming = live.game.suspended
-    menu.phase = 'playing'
     menu.suspended = false
     menu.history.start(live.revision)
+    menu.shelf(live.revision.id)
+    menu.phase = 'playing'
     this.present()
     live.game.contents.setAudioMuted(false)
     if (resuming) await live.game.resume()
@@ -362,7 +384,7 @@ class Desktop {
     if (menu.phase === 'loading') return this.stop()
     if (menu.phase !== 'playing') return
     menu.history.pause()
-    menu.shelf()
+    menu.shelf(live.revision.id)
     menu.suspended = true
     if (panel) menu.show(panel)
     const paused = live.game.suspend()
@@ -385,7 +407,7 @@ class Desktop {
     this.log = null
     const { live, menu } = this
     menu.history.pause()
-    menu.shelf()
+    menu.shelf(live?.revision.id)
     menu.phase = 'stopping'
     menu.suspended = false
     this.present()
@@ -397,6 +419,10 @@ class Desktop {
         await live.game.close()
         await deadline(destroyed, 3000, 'Game renderer did not retire')
         if (this.live === live) this.live = null
+        if (this.library.retained) {
+          this.library.refresh()
+          menu.shelf()
+        }
       }
     })().finally(() => {
       this.closing = null
@@ -408,7 +434,8 @@ class Desktop {
 
   async openLog() {
     const { menu } = this
-    if (this.log || !menu.home.game.hasLog || menu.phase !== 'home') return
+    const game = menu.contextGame
+    if (this.log || !game?.hasLog || menu.phase !== 'home') return
     const restored = () => {
       this.log = null
       this.present()
@@ -419,7 +446,8 @@ class Desktop {
       restored()
     }
     try {
-      this.log = new LogOverlay(this.window, this.live?.cartridge || this.cartridge(), {
+      const cartridge = this.live?.revision.id === game.id ? this.live.cartridge : this.library.open(game.id)
+      this.log = new LogOverlay(this.window, cartridge, {
         top: () => this.bounds().reader.height,
         bindKeys: reader => {
           this.bindKeys(reader.contents, 'reader', () => this.log?.reader === reader && !reader.closed && !reader.editing)
@@ -428,7 +456,7 @@ class Desktop {
         },
         play: fragment => {
           restored()
-          return this.play(fragment)
+          return this.play(fragment, game.id)
         },
         dismiss: restored,
         failure: failed
@@ -471,7 +499,8 @@ class Desktop {
       this.log.close()
       this.log = null
     }
-    if (command && ['controllers', 'gallery', 'stats', 'shop', 'settings', 'add', 'help', 'about', 'close', 'log'].includes(key)
+    if (command && key === 'log' && menu.phase === 'home') return this.openLog()
+    if (command && ['controllers', 'gallery', 'stats', 'shop', 'settings', 'add', 'help', 'about', 'close'].includes(key)
         && menu.layer) menu.shelf()
     if (this.gallery.active && menu.layer?.key === 'gallery' && key !== 'home') {
       menu.pad = pad
@@ -498,6 +527,8 @@ class Desktop {
     if (pad && previous?.key === 'order' && menu.layer !== previous) this.controllers.hub.release()
     switch (effect) {
       case 'play': return this.play()
+      case 'resume': return this.play(undefined, menu.suspendedID)
+      case 'switch': return this.switchGame()
       case 'cancel':
       case 'close': return this.stop()
       case 'quit': return this.quit()
@@ -519,12 +550,15 @@ class Desktop {
             openHome(this.root, menu.target)
             this.toast('Offline catalog checked')
           } else {
-            this.cartridge()
-            if (command) {
-              menu.shelf()
-              menu.show('library')
-            }
-            this.toast('Library checked')
+            this.library.open(this.library.bundled.id)
+            const showLibrary = command || menu.layer?.key === 'library'
+            const keep = menu.home.game.id
+            this.library.refresh(this.live?.revision)
+            menu.shelf(keep)
+            if (showLibrary) menu.show('library')
+            const issues = menu.home.gameIssues
+            if (issues.length) menu.problem('Library', issues.slice(0, 4).join('\n'))
+            else this.toast('Library checked')
           }
         } catch {
           menu.problem(menu.browsing ? 'Discover' : 'Library', 'The reviewed files have changed. Rebuild before playing.')

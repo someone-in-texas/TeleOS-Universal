@@ -42,6 +42,20 @@ test('CART-01 isolate the library from shop folders, invalid copies and unapprov
   assert.equal(home.media.size, 0)
 })
 
+test('HOME-10 retain the suspended revision for Resume after losing its source without granting a relaunch', t => {
+  const { library, home } = setup(t)
+  const running = { id: relayID, title: 'Synthetic title' }
+  const original = home.game
+  library.refresh(running)
+  assert.deepEqual(home.games, [original, running])
+  assert.equal(library.retained, true)
+  home.game = running
+  assert.throws(() => library.open(relayID))
+  library.refresh()
+  assert.deepEqual(home.games, [original])
+  assert.equal(home.game, original)
+})
+
 test('SHOP-15 keep both notices and the complete game independent of the original shop', () => {
   assert.equal(Object.keys(gameLock).length, 10)
   for (const name of ['LICENSE', 'NOTICE']) assert.equal(gameLock[name], orbit.files[name])

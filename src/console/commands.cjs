@@ -6,7 +6,7 @@ function controlsAvailable(host) {
   const { menu } = host
   return host.ready && !host.ending && !host.transitioning && !menu.recording &&
     ['home', 'playing'].includes(menu.phase) &&
-    !['welcome', 'quit', 'power', 'confirmClose', 'problem', 'importReview'].includes(menu.layer?.key)
+    !['welcome', 'quit', 'power', 'confirmClose', 'confirmSwitch', 'problem', 'importReview'].includes(menu.layer?.key)
 }
 
 // Checked both when drawing a menu and when a command arrives. Editing
@@ -23,7 +23,7 @@ function enabled(host, key) {
     case 'minimize': return !menu.full
     case 'capture': return !!host.capture.permitted()
     case 'close': return !!live && !live.game.closing
-    case 'log': return menu.home.game.hasLog && (menu.card === 'game' || !!log || !!live)
+    case 'log': return !!log || !!menu.contextGame?.hasLog
     case 'refresh': return menu.phase === 'home'
     case 'edit': return !!log || menu.phase === 'playing'
     default: return ['controllers', 'settings', 'shop', 'home', 'hide', 'help', 'gallery', 'stats', 'full'].includes(key)

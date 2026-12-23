@@ -32,6 +32,7 @@ function resources(media, previews = new Map()) {
     if (!url.startsWith(origin)) return
     const key = url.slice(origin.length)
     if (/^preview-\d+\.png$/.test(key)) return previews.get(key)
+    if (/^shop\/[a-f0-9]{64}\.(?:png|jpe?g|webp)$/.test(key)) return media.get(key)
   }
   function allow({ method, url, resourceType }) {
     return (method === 'GET' || method === 'HEAD') && !!get(url) && resourceType !== 'subFrame' &&
@@ -65,7 +66,7 @@ function action(contents, event, args) {
       event.senderFrame.url !== entry || contents.getURL() !== entry) return null
   const [key] = args
   if (typeof key !== 'string' || key.length > 48 || (!direct.has(key) &&
-      !/^(?:(?:click|hover)-[a-zA-Z][a-zA-Z0-9-]*|day-[0-9]{1,2}|shelf-[0-9]{1,3})$/.test(key))) return null
+      !/^(?:(?:click|hover)-[a-zA-Z][a-zA-Z0-9-]*|day-[0-9]{1,2}|shelf-[0-9]{1,3}|gameDetails-[1-9]\d{0,2})$/.test(key))) return null
   return key
 }
 

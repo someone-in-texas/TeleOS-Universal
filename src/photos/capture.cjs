@@ -6,7 +6,7 @@ const labels = new Map(Object.entries({
   gameStats: 'Game Stats', details: 'Game Details', controllers: 'Controllers', types: 'Controller Types',
   profile: 'Controller Profile', settings: 'Settings', keys: 'Keyboard & Mouse', updates: 'Updates',
   help: 'Controls & Display', about: 'TeleOS Developer Log', stats: 'Play Stats', gallery: 'Gallery',
-  power: 'Power Off', confirmClose: 'Close Game', quit: 'Quit', problem: 'Message', welcome: 'Welcome'
+  power: 'Power Off', confirmClose: 'Close Game', confirmSwitch: 'Close Game', quit: 'Quit', problem: 'Message', welcome: 'Welcome'
 }))
 
 function origin(menu, version, log, game) {

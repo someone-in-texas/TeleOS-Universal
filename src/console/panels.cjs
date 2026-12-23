@@ -21,7 +21,8 @@ function stats(menu, layer) {
   const prefix = [cursor, cursor.slice(0, 7), ''][period]
   const totals = summary({ days }, prefix)
   return {
-    title: 'Play Stats', detail: filter ? menu.history.records[filter]?.title || menu.home.game.title : 'All games',
+    title: 'Play Stats', detail: filter ? menu.games.find(game => game.id === filter)?.title ||
+      menu.history.records[filter]?.title || filter : 'All games',
     calendar: { data, cursor, period: periodNames[period], total: duration(totals.total),
       activeDays: totals.activeDays, selected: fullDate(cursor),
       weekdays: dates.slice(0, 7).map(key => noon(key).toLocaleDateString(undefined, { weekday: 'short' })),
@@ -30,14 +31,33 @@ function stats(menu, layer) {
   }
 }
 
+function libraryValue(menu, game) {
+  const record = menu.history.entry(game)
+  const stats = summary(record)
+  switch (orders[menu.order]) {
+    case 'First played': return stats.first ? fullDate(stats.first) : 'No record'
+    case 'Last played': return record.lastPlayed != null ? fullDate(dateKey(new Date(record.lastPlayed))) :
+      stats.last ? fullDate(stats.last) : 'Never played'
+    case 'Play time': return duration(stats.total)
+    case 'Days played': return stats.activeDays + (stats.activeDays === 1 ? ' day' : ' days')
+    case 'Last updated': return game.updated || 'Undated'
+    default: {
+      const n = game.minPlayers === game.maxPlayers ? game.maxPlayers : game.minPlayers + '–' + game.maxPlayers
+      return n ? n + (n === 1 ? ' player' : ' players') : ''
+    }
+  }
+}
+
 function describe(menu, layer) {
   const { home, settings, suspended, history, mac } = menu
-  const { game, profiles } = home
-  const play = row('play', suspended ? 'Resume' : 'Play')
+  const { profiles } = home
+  const game = menu.contextGame || home.game
+  const paused = game.id === menu.suspendedID
+  const play = row('play', paused ? 'Resume' : 'Play')
   const log = row('log', game.hasLog ? 'Developer Log' : 'No log', '', !game.hasLog)
   const cancel = row('back', 'Cancel')
   const done = row('back', 'Done')
-  const confirm = suspended ? [row('close', 'Close Game…')] : []
+  const confirm = paused ? [row('close', 'Close Game…')] : []
   const modifier = mac ? '⌘' : 'Ctrl+'
   const info = [game.developer, game.genre, game.version && 'v' + game.version].filter(Boolean).join('  ·  ')
   switch (layer.key) {
@@ -49,16 +69,22 @@ function describe(menu, layer) {
       return { title: game.title, detail: info, text: game.description, controls: game.controls, cover: game.cover,
         rows: [play, ...confirm, ...(game.hasLog ? [log] : []), row('gameStats', 'Play Stats'),
           ...(!history.status(game).unread ? [row('mark', 'Mark as Unread')] : [])] }
-    case 'library':
-      return { title: 'All Games', detail: '1 game', rows: [
-        row('sort', 'Sort by', orders[menu.order]), row('libraryGame', game.title, suspended ? 'Suspended' : info),
+    case 'library': {
+      const titles = menu.libraryRows
+      return { title: 'All Games', detail: titles.length + (titles.length === 1 ? ' game' : ' games'), rows: [
+        row('sort', 'Sort by', orders[menu.order]),
+        ...titles.map(({ game, key }) => ({ ...row(key, game.title, libraryValue(menu, game)), cover: game.cover })),
         row('add', 'Add Game'), row('refresh', 'Refresh')
       ] }
+    }
     case 'libraryGame':
       return { title: game.title, detail: info, rows: [play, row('go', 'Go To'), log, row('gameStats', 'Play Stats')] }
     case 'confirmClose':
-      return { title: 'Close ' + game.title + '?', text: 'Any unsaved progress will be lost.',
+      return { title: 'Close ' + (menu.pausedGame?.title || 'the game') + '?', text: 'Any unsaved progress will be lost.',
         rows: [cancel, row('confirmClose', 'Close Game')] }
+    case 'confirmSwitch':
+      return { title: 'Close ' + (menu.pausedGame?.title || 'the game') + ' to play ' + game.title + '?',
+        text: 'Any unsaved progress will be lost.', rows: [cancel, row('confirmSwitch', 'Close & Play')] }
     case 'quit':
       return { title: 'Quit TeleOS?', text: 'Closing the game may lose unsaved progress.',
         rows: [cancel, row('confirmQuit', 'Close Game & Quit')] }

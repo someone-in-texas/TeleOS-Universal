@@ -43,7 +43,7 @@ function titleBar(title, withClose = true) {
   return row
 }
 
-function panelRows(panel, game) {
+function panelRows(panel) {
   const list = element('div', 'choices')
   const icons = new Map(Object.entries({
     power: 'power', confirmQuit: 'power', library: 'grid', controllers: 'pad', keys: 'gear', test: 'pad',
@@ -56,7 +56,7 @@ function panelRows(panel, game) {
     if (Number.isInteger(row.seat)) {
       choice.dataset.seat = row.seat
       choice.append(icon('pad'))
-    } else if (row.key === 'libraryGame' && game.cover) choice.append(picture(game.cover))
+    } else if (row.cover) choice.append(picture(row.cover))
     else if (icons.has(row.key)) choice.append(icon(icons.get(row.key)))
     else choice.append(element('i', 'bullet'))
     if (row.key.startsWith('confirm')) choice.classList.add('danger')
@@ -111,7 +111,7 @@ function shortcutPanel(panel) {
   return view
 }
 
-function basicPanel(panel, game) {
+function basicPanel(panel) {
   if (panel.key === 'keys') return shortcutPanel(panel)
   const view = element('div', 'sheet')
   view.append(titleBar(panel.title))
@@ -125,7 +125,7 @@ function basicPanel(panel, game) {
     head.append(body)
     view.append(head)
   }
-  view.append(panelRows(panel, game))
+  view.append(panelRows(panel))
   return view
 }
 
@@ -176,7 +176,7 @@ function statPanel(panel) {
 // during a click can discard its mouseup or reset the scroll position.
 function panelRenderer(layer) {
   let previous
-  return (panel, game) => {
+  return panel => {
     layer.hidden = !panel
     if (!panel) {
       layer.replaceChildren()
@@ -189,7 +189,7 @@ function panelRenderer(layer) {
       const top = layer.dataset.panel === panel.key && layer.querySelector('.choices')?.scrollTop
       const view = panel.tester ? testerPanel(panel) : panel.gallery ? photoPanel(panel) : panel.calendar ? statPanel(panel)
         : panel.selector ? shopSelector(panel) : panel.shop ? shopPanel(panel)
-          : panel.frame || panel.page ? shopMedia(panel) : basicPanel(panel, game)
+          : panel.frame || panel.page ? shopMedia(panel) : basicPanel(panel)
       layer.dataset.panel = panel.key
       layer.replaceChildren(view)
       if (top) layer.querySelector('.choices').scrollTop = top

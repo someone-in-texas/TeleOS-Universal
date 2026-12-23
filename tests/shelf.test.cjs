@@ -1,0 +1,125 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { ConsoleMenu } = require('../src/console/menu.cjs')
+const { controlsAvailable, enabled, recent } = require('../src/console/commands.cjs')
+
+const alpha = { title: 'Alpha', id: 'example.alpha', entryHash: 'private', minPlayers: 1, maxPlayers: 2,
+  cover: 'alpha.png', hasLog: true, updated: '2026-02-08' }
+const beta = { title: 'Beta', id: 'example.beta', cover: 'beta.png', minPlayers: 1, maxPlayers: 1 }
+const gamma = { title: 'Gamma', id: 'example.gamma', minPlayers: 1, maxPlayers: 4 }
+function build() {
+  const data = { game: beta, games: [gamma, alpha, beta], profiles: [], shops: [], media: new Map() }
+  const records = { [beta.id]: { title: 'Beta', lastPlayed: 30, days: { '2026-02-01': 32000 },
+    revision: null, unread: false } }
+  return new ConsoleMenu(data, { values: { records }, write() {} }, 'windows-arm64')
+}
+function press(menu, ...keys) {
+  return keys.map(key => menu.action(key)).at(-1)
+}
+
+test('HOME-01, HOME-02, HOME-05 stable unplayed group, per-title badges, indexed details and Add at the end', () => {
+  const menu = build()
+  assert.deepEqual(menu.games, [gamma, alpha, beta])
+  assert.equal(menu.home.game, gamma)
+  menu.history.markUnread(alpha)
+  menu.suspended = true
+  press(menu, 'right', 'right', 'right', 'right')
+  assert.equal(menu.focus, 'add')
+  assert.equal(menu.contextGame, undefined)
+  assert.equal(menu.action('back'), 'resume')
+  press(menu, 'gameDetails-9')
+  assert.equal(menu.layer, undefined)
+  press(menu, 'gameDetails-1')
+  assert.equal(menu.view().panel.title, 'Alpha')
+  assert.equal(menu.view().panel.rows[0].label, 'Play')
+  assert.ok(!menu.items.some(row => row.key === 'close'))
+  assert.equal(menu.action('log'), 'log')
+  const { cards } = menu.view()
+  assert.deepEqual(cards.map(item => item.suspended), [true, false, false])
+  assert.deepEqual(cards.map(item => item.unplayed), [true, true, false])
+  assert.deepEqual(cards.map(item => item.unread), [false, true, false])
+  assert.equal(JSON.stringify(menu.view()).includes('private'), false)
+  assert.equal(press(menu, 'back', 'home'), 'resume')
+  press(menu, 'gameDetails')
+  assert.equal(menu.view().panel.rows[0].label, 'Resume')
+  assert.equal(menu.view().panel.rows[1].key, 'close')
+  press(menu, 'back', 'hover-game-1', 'close')
+  assert.equal(menu.view().panel.title, 'Close Gamma?')
+})
+
+test('HOME-09, HOME-10 All Games sorts within the panel and keeps the right parent row for logs and records', () => {
+  const menu = build()
+  const host = { menu, ready: true, active: true }
+  press(menu, 'library', 'down')
+  assert.equal(menu.contextGame, alpha)
+  assert.equal(enabled(host, 'log'), true)
+  assert.equal(menu.view().panel.rows[2].value, '1–2 players')
+  assert.equal(menu.view().panel.rows[2].cover, alpha.cover)
+  press(menu, 'select', 'click-gameStats', 'click-gameCalendar')
+  assert.equal(menu.view().panel.detail, 'Alpha')
+  assert.equal(menu.home.game, gamma)
+  press(menu, 'back', 'back', 'back')
+  assert.equal(menu.layer.focus, 'libraryGame-1')
+  press(menu, 'next')
+  assert.equal(menu.order, 1)
+  assert.equal(menu.layer.focus, 'libraryGame')
+  assert.equal(menu.contextGame, alpha)
+  assert.deepEqual(menu.libraryGames, [alpha, beta, gamma])
+  press(menu, 'right')
+  assert.equal(menu.contextGame, beta)
+  assert.equal(enabled(host, 'log'), false)
+  assert.equal(menu.action('log'), undefined)
+  press(menu, 'select')
+  assert.ok(menu.view().panel.rows.find(row => row.key === 'log').disabled)
+  press(menu, 'back', 'right', 'right')
+  assert.equal(menu.view().panel.rows[1].value, '32s')
+  press(menu, 'right', 'right')
+  assert.equal(menu.view().panel.rows[1].value, alpha.updated)
+  assert.equal(menu.view().panel.rows[2].value, 'Undated')
+  press(menu, 'right')
+  assert.deepEqual(menu.libraryGames, [gamma, alpha, beta])
+  assert.deepEqual(menu.games, [gamma, alpha, beta])
+  press(menu, 'click-libraryGame-2', 'click-go')
+  assert.equal(menu.layer, undefined)
+  assert.equal(menu.home.game, beta)
+  assert.equal(menu.card, 'game-2')
+})
+
+test('HOME-12 cancel leaves the former title paused and the target highlighted', () => {
+  const menu = build()
+  const host = { menu, ready: true, active: true }
+  menu.suspended = true
+  press(menu, 'library', 'down', 'select')
+  menu.show('confirmSwitch', { gameID: alpha.id })
+  assert.equal(controlsAvailable(host), false)
+  assert.equal(menu.view().panel.title, 'Close Gamma to play Alpha?')
+  assert.equal(menu.view().panel.focus, 'back')
+  assert.equal(menu.action('select', true), undefined)
+  assert.equal(menu.layer.key, 'libraryGame')
+  assert.equal(menu.contextGame, alpha)
+  assert.equal(menu.pausedGame, gamma)
+  assert.equal(menu.action('click-confirmSwitch'), undefined)
+  menu.show('confirmSwitch', { gameID: alpha.id })
+  assert.equal(press(menu, 'down', 'select'), 'switch')
+})
+
+test('HOME-09 preserve discovery order for ties and restore the selected title after play', () => {
+  const menu = build()
+  menu.history.clock = { now: () => 0, wall: () => 42 }
+  menu.history.start(gamma)
+  menu.shelf(gamma.id)
+  assert.deepEqual(menu.games, [alpha, gamma, beta])
+  assert.equal(menu.focus, 'game-1')
+  assert.deepEqual(recent(menu), [gamma, beta, alpha])
+  menu.history.start(alpha)
+  menu.shelf(alpha.id)
+  assert.equal(menu.focus, 'game-1')
+  assert.equal(menu.home.game, alpha)
+  assert.deepEqual(menu.games, [gamma, alpha, beta])
+  menu.history.records[alpha.id].lastPlayed = null
+  menu.history.records[alpha.id].days = { '2026-01-03': 12 }
+  menu.history.records[gamma.id].lastPlayed = null
+  assert.deepEqual(recent(menu), [alpha, beta, gamma])
+  assert.deepEqual(menu.home.games, [gamma, alpha, beta])
+})

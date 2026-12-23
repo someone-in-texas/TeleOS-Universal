@@ -1,6 +1,6 @@
 # Development console
 
-From a checkout with the [native dependencies](../README.md), run `npm run console`. The first launch needs the locked Electron archive. The included Signal Bench runs offline. After [preparing the pinned resources](resources.md), use `npm run console -- --bundle official --theme` for Comet Run 4.0.1 and the optional Mac presentation. Each build loads one reviewed offline cartridge. You can use either presentation with either selection.
+From a checkout with the [native dependencies](../README.md), run `npm run console`. The first launch needs the locked Electron archive. The included Signal Bench runs offline. After [preparing the pinned resources](resources.md), use `npm run console -- --bundle official --theme` for Comet Run 4.0.1 and the optional Mac presentation. Each build includes one reviewed offline cartridge. You can use either presentation with either selection.
 
 ## Playing
 
@@ -20,7 +20,13 @@ From a checkout with the [native dependencies](../README.md), run `npm run conso
 | Check the reviewed bundle | Ctrl+R on Home |
 | Power menu | P on bare, windowed Home |
 
-On Mac use ⌘ in place of Ctrl for the ordinary shortcuts. Escape stays with the game. On Home, Right reaches Add Game and Down enters the shortcuts. Down again reaches All Games. Power closes TeleOS alone.
+On Mac use ⌘ in place of Ctrl for the ordinary shortcuts. Escape stays with the game. On Home, Add Game follows the last cover. Down enters the shortcuts. Down again reaches All Games. Power closes TeleOS alone.
+
+### Library
+
+Home shows unplayed titles first, followed by recent games. All Games has a separate order. Press Left or Right or use brackets to cycle through the eight orders. Select a title for Play, Go To, its developer log or its own play history. Go To moves the selection on Home. Refresh checks the included game and the console's own `MyCartridges` directory. Only a complete, pinned copy of Orbit Relay can join the included game in this build. Unrecognized or altered games stay on disk and are reported on refresh.
+
+Only one document can be suspended. Its badge stays on its cover when you select another game. Press Home or Escape on the shelf to resume. Starting a different title requires Close & Play. Cancel keeps the running document and returns to the original panel. The host checks the requested package before closing the first game, then waits for its renderer to retire before launching the second. Unsaved progress can be lost on close. If the suspended game's files disappear, you can still resume the existing session.
 
 ### Discover
 
@@ -40,7 +46,7 @@ Use arrows for days and weeks, brackets for months, T for today, Enter to cycle 
 
 Use the [application menu](https://www.electronjs.org/docs/latest/api/menu#menusetapplicationmenumenu) on Mac or the console window menu on Windows and Linux. Game offers Home, Controllers, Discover, screenshots, Gallery, the current log, stats and close. Refresh checks the library or offline catalog, reindexes Gallery or reloads the log, depending on the current screen. About and Add Game are windowed desktop actions. The Add Game panel still describes offline choices. It cannot install anything.
 
-On Mac the [Dock menu](https://www.electronjs.org/docs/latest/api/dock#docksetmenumenu) offers Home, Resume when suspended, and up to six games in recent play order. The Launch menu provides those choices on Windows and Linux. Only staged games appear. Native editing roles stay separate from the console's shortcut dispatcher. Installed menu behavior, focus recovery and OS shortcuts still need manual native checks. Hidden tests construct the menus and exercise callbacks without setting a desktop or Dock menu.
+On Mac the [Dock menu](https://www.electronjs.org/docs/latest/api/dock#docksetmenumenu) offers Home, Resume when suspended, and up to six games in recent play order. The Launch menu provides those choices on Windows and Linux. Only library games appear. Native editing roles stay separate from the console's shortcut dispatcher. Installed menu behavior, focus recovery and OS shortcuts still need manual native checks. Hidden tests construct the menus and exercise callbacks without setting a desktop or Dock menu.
 
 ### Window and log controls
 

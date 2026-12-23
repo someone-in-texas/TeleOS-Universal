@@ -78,7 +78,7 @@ function listing(menu, layer) {
   return { title: item.label, detail: detail([summary(item), state]), text: item.description, cover: item.cover,
     controls: item.note && item.description !== item.note ? item.note : undefined,
     rows: [
-      ...(game ? [row('play', menu.suspended ? 'Resume' : 'Play')] : []),
+      ...(game ? [row('play', local.id === menu.suspendedID ? 'Resume' : 'Play')] : []),
       ...(!local && item.access ? [row('site', 'Developer site', 'Offline', true)] : []),
       row('shopAbout', 'About'), ...(count ? [row('shopPreview', 'Previews', (layer.photo + 1) + ' / ' + count)] : []),
       ...(game && local.hasLog ? [row('log', 'Developer Log')] : []),

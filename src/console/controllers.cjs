@@ -165,7 +165,7 @@ class Controllers {
     if (!feedback || desktop.log || menu.phase !== 'home' || desktop.transitioning) return
     const moved = position(desktop) !== before
     if (['left', 'right', 'up', 'down', 'next', 'previous'].includes(key)) {
-      const cover = !menu.layer && ['game', 'add'].includes(menu.focus) ||
+      const cover = !menu.layer && menu.cards.includes(menu.focus) ||
         ['shop', 'gallery'].includes(menu.layer?.key)
       if (moved) hub.pulse(index, token, cover ? 'cover' : 'tick')
     } else if (key === 'back' && moved) hub.pulse(index, token, 'back')
