@@ -26,7 +26,7 @@ APP_FILES = (
     "src/console/ui/toolbar.html", "src/console/ui/toolbar.css",
     "src/console/commands.cjs", "src/console/menus.cjs",
     "src/input/protocol.cjs", "src/input/service.cjs", "src/input/reports.cjs", "tools/pads.cjs", "reference/sdl.json",
-    "src/input/profiles.cjs", "src/packages/identity.cjs",
+    "src/input/profiles.cjs", "src/packages/identity.cjs", "reference/mac/orbit.json",
     "src/input/manifest.cjs", "src/packages/xml.cjs", "src/packages/listing.cjs",
     "src/input/catalog.cjs", "src/packages/files.cjs", "src/console/profile-manager.cjs", "src/checks/profiles.cjs",
     "src/console/desktop.cjs", "src/checks/console.cjs", "src/checks/controllers.cjs",
@@ -63,20 +63,21 @@ def contents(folder):
     return files
 
 
-def stage_theme(destination):
+def stage_extra(name, destination):
     from contract.safety import check, checked_files, read_json
-    pin = read_json(PROJECT / "reference/mac/home.json")
-    check(pin["revision"] == "fc3e814f16f52e65c06a2c87944fab8f150630aa", "unreviewed Home revision")
-    files = checked_files(PROJECT / ".local/inputs/home", pin["files"])
-    check({"LICENSE", "NOTICE"}.issubset(files), "missing Home notices")
-    for name, data in files.items():
-        dest = destination / name
+    check(name in ("home", "orbit"), "unknown optional selection")
+    pin = read_json(PROJECT / "reference/mac" / (name + ".json"))
+    check(pin["revision"] == "fc3e814f16f52e65c06a2c87944fab8f150630aa", "unreviewed resource revision")
+    files = checked_files(PROJECT / ".local/inputs" / name, pin["files"])
+    check({"LICENSE", "NOTICE"}.issubset(files), "missing resource notices")
+    for relative, data in files.items():
+        dest = destination / relative
         dest.parent.mkdir(parents=True, exist_ok=True)
         with dest.open("xb") as stream:
             stream.write(data)
 
 
-def build(target_id, label=None, theme=False):
+def build(target_id, label=None, theme=False, orbit=False):
     revision = verify()
     sys.path.insert(0, str(VENDOR))
     from contract import bundle
@@ -105,7 +106,9 @@ def build(target_id, label=None, theme=False):
         (folder / "app/catalog.json").write_bytes((json.dumps(catalog, sort_keys=True, indent=2) + "\n").encode())
         bundle.stage(plan, folder / "resources")
         if theme:
-            stage_theme(folder / "presentation")
+            stage_extra("home", folder / "presentation")
+        if orbit:
+            stage_extra("orbit", folder / "orbit")
         manifest = {"format": 1, "target": target, "electron": matrix["electron"],
                     "contract": revision, "files": contents(folder)}
         data = (json.dumps(manifest, sort_keys=True, indent=2) + "\n").encode()
@@ -127,11 +130,10 @@ def build(target_id, label=None, theme=False):
 if __name__ == "__main__":
     try:
         args = sys.argv[1:]
-        theme = args[-1:] == ["--theme"]
-        if theme:
-            args.pop()
-        if len(args) not in (1, 2):
-            raise ValueError("provide target and optional approved bundle label and --theme")
-        build(*args, theme=theme)
+        flags = [flag for flag in args if flag.startswith("--")]
+        args = [arg for arg in args if not arg.startswith("--")]
+        if len(args) not in (1, 2) or len(set(flags)) != len(flags) or set(flags) - {"--theme", "--orbit"}:
+            raise ValueError("provide a target, optional approved bundle label, --theme and/or --orbit")
+        build(*args, theme="--theme" in flags, orbit="--orbit" in flags)
     except (ValueError, OSError, IndexError) as error:
         sys.exit(str(error))

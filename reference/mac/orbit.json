@@ -1,0 +1,22 @@
+{
+  "source": "https://github.com/someone-in-texas/TeleOS-for-Mac",
+  "revision": "fc3e814f16f52e65c06a2c87944fab8f150630aa",
+  "files": {
+    "LICENSE": "2e82fd9b9a342413288763ee56fd9cec2357feabb8247d565e7adb9b86bc94ba",
+    "NOTICE": "8a7777c6767bc64562d3c2959d8df17fbc436cb0bf22aed6f77ff7bff612242c",
+    "Shops/Orbit Arcade/TeleOS-Shop.xml": "551174f58b0ff29cdc86a32ce504ab9db19adc4b62b00b11c7540abf9f642e65",
+    "Shops/Orbit Arcade/assets/moonglow.mp3": "b6d580c890cfbc0b50e52b2da49b5e9b823a9df0043d174de4958ebacffca06f",
+    "Shops/Orbit Arcade/assets/orbit.png": "8efc4b96620deca88dc7a8562948ff6437b57466dd55760795ecdf2e149351fa",
+    "Shops/Orbit Arcade/assets/sky.webp": "11025c21bfa2bc292092aff082c2e4c8b7faa122c5805f3c62bea6f652231c52",
+    "Shops/Orbit Arcade/packages/Orbit Pad/Controller.xml": "a2724cdc7316b98f389a5f4e88e6d6218c80718e83ef64f5e47e847fb1d7a057",
+    "Shops/Orbit Arcade/packages/Orbit Pad/pad.webp": "c6b18c096d813a199eb5dd81952559e5726f78220477c3ad97ecace56b686344",
+    "Shops/Orbit Arcade/packages/Orbit Relay/cartridge.xml": "d806946f5ef02219d1b09045406e93f5e4dc1dfce901e5625c69a373fba07aeb",
+    "Shops/Orbit Arcade/packages/Orbit Relay/cover.webp": "8cd777570af81d7e233b44c49d446b0207a5e19bf4144598ba2b895626367e0d",
+    "Shops/Orbit Arcade/packages/Orbit Relay/orbit.jpg": "d6893ccb1bd77b9708459dcceb81ec4a102a8d7add07b922a01298a7e2c4a9dc",
+    "Shops/Orbit Arcade/packages/Orbit Relay/relay.jpg": "b84ee79d7b5f0ed75ec5c4f09729e90203b297080a9e69b81e97bd1e4966209e",
+    "Shops/Orbit Arcade/packages/Orbit Relay/site/index.html": "c6e16630e2a8188e059bc11a52bd1277956df2760a18374bf48b97cdb6bdff17",
+    "Shops/Orbit Arcade/packages/Orbit Relay/site/orbit.css": "acaf713b4e14258601ce42042de2ccf4a502e53f43ba351c261fe9f94c4a8830",
+    "Shops/Orbit Arcade/packages/Orbit Relay/site/orbit.js": "a6bc59b43569dc42fe3782a41aaa98f6b2d46a0dd8722ddba78307e47ad38370",
+    "Shops/Orbit Arcade/packages/Orbit Relay/site/sky.webp": "2b7836791697be15df5a51900bcd544c84df4696a76a4cebf8b8b1b39427e040"
+  }
+}

@@ -49,3 +49,15 @@ npm run build -- all --bundle official --theme
 ```
 
 The optional `--theme` checks the complete [Home pin](../reference/mac/home.json), then stages the media and original notices in a separate presentation directory. The cartridge manifest remains identical. This material is covered by the [specific media notice](https://github.com/someone-in-texas/TeleOS-for-Mac/blob/fc3e814f16f52e65c06a2c87944fab8f150630aa/NOTICE). Keep the attribution and review rights before distribution. Never treat the media as standalone assets or as evidence of endorsement.
+
+## Optional offline shop example
+
+For local shop and library testing, the same public revision has an independent [Orbit Arcade example](https://github.com/someone-in-texas/TeleOS-for-Mac/tree/fc3e814f16f52e65c06a2c87944fab8f150630aa/Shops/Orbit%20Arcade). Review the same media terms before use. As above, use a separate clean export from the verified public reference.
+
+```sh
+mkdir -p .local/inputs
+mkdir .local/inputs/orbit && git -C "$PUBLIC_MAC" archive fc3e814f16f52e65c06a2c87944fab8f150630aa -- LICENSE NOTICE "Shops/Orbit Arcade" | tar -x -C .local/inputs/orbit
+npm run build -- all --orbit
+```
+
+`--orbit` checks the [sixteen locked files](../reference/mac/orbit.json), including LICENSE and NOTICE. It stages the original shop, Orbit Relay and Orbit Pad in a separate `orbit/` directory. This option is independent of `--bundle` and `--theme`. It does not change the production selection, install a package or run any of the example code during a build.
