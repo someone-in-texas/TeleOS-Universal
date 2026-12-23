@@ -28,3 +28,7 @@ npm start
 The first launch downloads the pinned native Electron ZIP. Subsequent launches can run offline with that cache and installed dependencies. Close the diagnostic window to exit. The launcher gives each run a fresh profile under ignored `.local/tmp/`. It does not start a web server, read a game library, change system permissions or reuse the Mac app's identity. Always use the launcher for this development build.
 
 The smoke command starts a hidden sandboxed page, exercises the status button twice including its initial request, checks the renderer boundary, popup and location denials, and reports a WebGL 2 pixel separately. An unavailable GPU is unverified. An incorrect pixel fails. Add `-- --snapshot` to save just this window in a fresh ignored preview folder. Tests require a graphical desktop for the Electron smoke check only. Use `npm run smoke -- windows-arm64` on that native target, substituting any ID from `npm run targets`.
+
+## Build the probe
+
+Use `npm run build -- all` for the six deterministic application payloads and `npm run smoke -- --built` to exercise the current native payload. See the [target and packaging matrix](docs/targets.md) and [architecture decision](docs/architecture.md). A payload is a development input to the launcher. No installer or release is published.

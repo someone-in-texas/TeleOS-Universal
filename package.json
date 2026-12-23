@@ -12,7 +12,8 @@
     "targets": "node tools/targets.cjs",
     "test": "node --test",
     "start": "node tools/run.cjs",
-    "smoke": "node tools/run.cjs --smoke"
+    "smoke": "node tools/run.cjs --smoke",
+    "build": "node tools/build.cjs"
   },
   "devDependencies": {
     "electron": "45.8.2"

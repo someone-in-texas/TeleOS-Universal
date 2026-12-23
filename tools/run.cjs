@@ -11,9 +11,10 @@ const temp = path.join(local, 'tmp')
 const args = process.argv.slice(2)
 const smoke = args.includes('--smoke')
 const snapshot = args.includes('--snapshot')
+const built = args.includes('--built')
 const requested = args.find(s => !s.startsWith('--'))
-if (args.some(a => a !== requested && !['--smoke', '--snapshot'].includes(a)) || (snapshot && !smoke)) {
-  throw new Error('Usage: node tools/run.cjs [--smoke] [--snapshot] [target]')
+if (args.some(a => a !== requested && !['--smoke', '--snapshot', '--built'].includes(a)) || (snapshot && !smoke)) {
+  throw new Error('Usage: node tools/run.cjs [--smoke] [--snapshot] [--built] [target]')
 }
 verifyDependencies()
 const target = requested ? select(requested) : host()
@@ -29,6 +30,7 @@ for (const directory of [local, temp]) {
 }
 process.env.electron_config_cache = path.join(local, 'cache', 'electron')
 process.env.TMPDIR = process.env.TEMP = process.env.TMP = temp
+const appFolder = built ? require('./build.cjs').build(target) : root
 const electron = require('electron')
 const profile = fs.mkdtempSync(path.join(temp, 'universal-'))
 const env = { TELEOS_PROBE_HOME: profile }
@@ -38,7 +40,7 @@ for (const key of ['PATH', 'SystemRoot', 'WINDIR', 'COMSPEC', 'LANG', 'LC_ALL', 
 }
 for (const key of ['HOME', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'TMPDIR', 'TEMP', 'TMP',
   'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_DATA_HOME']) env[key] = profile
-const options = ['--user-data-dir=' + path.join(profile, 'chromium'), root]
+const options = ['--user-data-dir=' + path.join(profile, 'chromium'), appFolder]
 if (smoke) options.push('--smoke')
 if (snapshot) options.push('--snapshot')
 const child = spawn(electron, options, { cwd: root, env, stdio: ['ignore', 'pipe', 'inherit'] })

@@ -1,0 +1,84 @@
+"""Assemble just the reviewed application directory and fixture data."""
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import sys
+import tempfile
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from resources import PROJECT, VENDOR, verify
+
+# Changes to the application surface must be explicit. Never copy the checkout.
+APP_FILES = (
+    "LICENSE", "NOTICE", "package.json", "package-lock.json", "targets.json",
+    "src/main.cjs", "src/preload.cjs", "src/host/isolation.cjs", "src/host/services.cjs",
+    "src/host/smoke.cjs", "src/probe/index.html", "src/probe/probe.css", "src/probe/probe.js",
+    "tools/targets.cjs",
+)
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def contents(folder):
+    files = {}
+    for file in folder.rglob("*"):
+        if file.is_symlink() or file.resolve() != file:
+            raise ValueError("unexpected link in build output")
+        if file.is_dir():
+            continue
+        if not file.is_file() or file.stat().st_nlink != 1:
+            raise ValueError("unexpected file in build output")
+        files[file.relative_to(folder).as_posix()] = digest(file.read_bytes())
+    return files
+
+
+def build(target_id):
+    revision = verify()
+    sys.path.insert(0, str(VENDOR))
+    from contract import bundle
+    matrix = json.loads((PROJECT / "targets.json").read_text(encoding="utf-8"))
+    target = next((t for t in matrix["targets"] if t["id"] == target_id), None)
+    if not target or target_id not in {os + "-" + cpu for os in ("windows", "linux", "macos")
+                                       for cpu in ("x64", "arm64")}:
+        raise ValueError("unknown target")
+    base = PROJECT / "out"
+    if base.resolve() != base:
+        raise ValueError("output must stay in project")
+    base.mkdir(exist_ok=True)
+    folder = Path(tempfile.mkdtemp(dir=base, prefix=".assembling-"))
+    try:
+        for name in APP_FILES:
+            source, dest = PROJECT / name, folder / "app" / name
+            if source.resolve() != source or not source.is_file():
+                raise ValueError("invalid application file")
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(source.read_bytes())
+        plan = bundle.plan(bundle.profile("fork"), bundle.roots([], PROJECT))
+        bundle.stage(plan, folder / "resources")
+        manifest = {"format": 1, "target": target, "electron": matrix["electron"],
+                    "contract": revision, "files": contents(folder)}
+        data = (json.dumps(manifest, sort_keys=True, indent=2) + "\n").encode()
+        (folder / "build.json").write_bytes(data)
+        dest = base / (target_id + "-" + digest(data)[:16])
+        if dest.resolve() != dest:
+            raise ValueError("linked destination")
+        if dest.exists():
+            if not dest.is_dir() or contents(dest) != contents(folder):
+                raise ValueError("existing output differs, preserved for review")
+        else:
+            folder.rename(dest)
+        print(dest.relative_to(PROJECT).as_posix())
+    finally:
+        if folder.exists():
+            shutil.rmtree(folder)
+
+
+if __name__ == "__main__":
+    try:
+        build(sys.argv[1])
+    except (ValueError, OSError, IndexError) as error:
+        sys.exit(str(error))

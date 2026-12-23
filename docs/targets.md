@@ -1,0 +1,33 @@
+# Native verification and packaging
+
+Target IDs in [targets.json](../targets.json) are inputs to the build and smoke commands. Inspect with `npm run targets`. Use a native Node 24 toolchain (minimum 22.12), Python 3.9+ and an interactive desktop. Use `py -3` instead of `python3` on Windows. No VM, container daemon, paid runner or signing credential is required for development.
+
+| Target | Role | Provisional test floor | Build on any development host | Test only on the named native desktop |
+| --- | --- | --- | --- | --- |
+| windows-x64 | Primary | Supported Windows 11 x64 | `npm run build -- windows-x64` | `npm run smoke -- --built windows-x64` |
+| windows-arm64 | Primary | Supported Windows 11 ARM64 | `npm run build -- windows-arm64` | `npm run smoke -- --built windows-arm64` |
+| linux-x64 | Primary | Ubuntu 24.04 or Debian 13 amd64 | `npm run build -- linux-x64` | `npm run smoke -- --built linux-x64` |
+| linux-arm64 | Primary | Ubuntu 24.04 or Debian 13 arm64 | `npm run build -- linux-arm64` | `npm run smoke -- --built linux-arm64` |
+| macos-x64 | Unofficial development | macOS 14 Intel | `npm run build -- macos-x64` | `npm run smoke -- --built macos-x64` |
+| macos-arm64 | Unofficial development | macOS 14 Apple Silicon | `npm run build -- macos-arm64` | `npm run smoke -- --built macos-arm64` |
+
+These floors are hypotheses. [Electron's release README](https://github.com/electron/electron/blob/v45.8.2/README.md) includes Windows 10+, macOS Ventura+ and supported mainstream Linux releases. Review security support again at release time. On Linux test distribution desktop dependencies, glibc, GTK, NSS, graphics and window manager, X11 and Wayland, PipeWire/PulseAudio, user namespaces and [AppArmor restrictions](https://chromium.googlesource.com/chromium/src/+/HEAD/docs/security/apparmor-userns-restrictions.md). Record an unavailable sandbox as blocked. Never disable the sandbox to pass a check.
+
+## Bounded local matrix
+
+1. Start with a clean checkout. Record the Git revision, OS, CPU and actual graphics/audio backend. Run `node -p "process.platform + ' ' + process.arch + ' ' + require('node:os').machine()"`. Compare with Windows System Information or `uname -m` on Linux and Mac. On Windows ARM use ARM64 Node and verify the actual process architecture in Task Manager. On Linux ARM use an aarch64 native system and verify the ELF header. Disable no system protections. A reported CPU string alone cannot rule out VM or emulation.
+2. Run `npm ci --ignore-scripts`, `npm test` and `npm run targets`. The [lock](../package-lock.json) pins the JS download helper @electron/get 5.1.1 and native extractor @electron-internal/extract-zip 1.0.11. Verify the MSVC, glibc and universal Darwin modules exist using the matrix check. Native module loading must succeed on each real host. [Node archives](https://nodejs.org/dist/v24.24.0/) cover all six developer environments. The app ships no Node add-on in this probe.
+3. Run the matching build and smoke commands above. Allow the first [runtime download](https://www.electronjs.org/docs/latest/tutorial/installation), then repeat offline. The smoke process has a 30-second limit. Report the structured result and any blocked permission or sandbox. Visually check `npm start`, the second status request, keyboard navigation, resize and exit. Check that scratch directories are removed. Record native, emulated, cross-build and manual results separately. No CI workflow starts billed jobs.
+4. For dual-boot ARM hardware run the full procedure after booting each OS natively, including independent dependency installation. Never reuse node_modules across OS or CPU. Check real GPU, audio, sleep, storage, controllers and packaging explicitly as those features land. No emulated result counts toward either native target.
+
+## Reproducible build boundary
+
+`npm run build -- all` assembles the six content-addressed application directories and staged fixture sets without compiling or executing a foreign binary. It uses a reviewed file list, the locked Platform contract and a per-target build.json with runtime checksum and payload hashes. Reuse requires byte equality. A changed directory is preserved and rejected. These outputs require the development launcher and a matching Electron runtime. They are **not distributable installers**.
+
+To verify an exact runtime ZIP offline use `python3 -I tools/archives.py linux-arm64 --directory PATH` with the unrenamed ZIP. Substitute any target ID. For an explicit network audit run `python3 -I tools/archives.py all --download`. This fetches six large ZIPs into memory, one at a time. It verifies each complete digest, required notices and PE, ELF or Mach-O machine header without extraction or execution. The initial December 23 audit passed these checks on all six and matched the npm checksums and GitHub release asset digests. Only the Apple Silicon macOS diagnostic ran natively during foundation work. No support or parity claim follows.
+
+## Distribution path
+
+Use the [manual Electron layout](https://www.electronjs.org/docs/latest/tutorial/application-distribution) as the baseline. Combine the verified native runtime with the reviewed app directory under resources/app and selected data alongside. Preserve runtime LICENSE, LICENSES.chromium.html, all source and media notices and Linux executable permissions. Replace development-only scratch startup with an independently reviewed writable data policy, never a dependency on the developer checkout. Keep a reproducible manifest, signed per-target artifacts and a rollback copy. Verify on clean machines offline before recommending a package.
+
+Start with a signed Windows directory archive and a Linux tarball per CPU. Evaluate native installers and sandbox-aware packages separately. Keep the Mac path development-only. [@electron/packager 20.3.1](https://registry.npmjs.org/@electron/packager/20.3.1) is BSD-2-Clause and advertises those target outputs, but its [host list](https://github.com/electron/packager#supported-platforms) omits Linux ARM64. It is not a required dependency. Keep the manual layout available until any installer or cross-packaging tool is independently verified on both CPUs, including native installation and uninstall behavior. No runtime, native tool or controller library availability alone proves an installer works.
