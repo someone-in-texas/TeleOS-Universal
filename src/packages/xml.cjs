@@ -28,6 +28,7 @@ function parse(bytes, limit) {
   const source = new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/\r\n?/g, '\n')
   check(!forbidden.test(source) && !/<!\s*(?:DOCTYPE|ENTITY)/i.test(source))
   let pos = header.exec(source.slice(0, 256))?.[0].length ?? 0
+  check(!source.includes('<?', pos) && !source.includes('<![CDATA['))
   let count = 0
   const token = /[a-zA-Z][a-zA-Z0-9_-]{0,63}/y
   function take(literal) {
@@ -124,14 +125,11 @@ function plain(value, limit = 120) {
   return value
 }
 
-function optional(node, tag, limit) {
+function optional(node, tag, limit, trim = true) {
   const child = single(node, tag)
   if (!child) return
   check(!child.children.length && !child.comments && !Object.keys(child.attrs).length)
-  let start = 0, end = child.text.length
-  while (start < end && ' \r\n\t'.includes(child.text[start])) start++
-  while (start < end && ' \r\n\t'.includes(child.text[end - 1])) end--
-  return plain(child.text.slice(start, end), limit)
+  return plain(trim ? child.text.trim() : child.text, limit)
 }
 
 module.exports = { parse, check, plain, single, structure, optional }

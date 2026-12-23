@@ -33,9 +33,14 @@ function verifyDevice(device) {
     ['gamepad', 'joystick'].includes(device.usage), 'Incomplete controller identity')
 }
 
+function controllerID(value, bundled = false) {
+  return text(value, 96) && /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/.test(value) &&
+    (bundled || !value.startsWith('teleos.'))
+}
+
 function compile(profile, bundled) {
   const { name, id, layout, driver, matches, device, version, report, axes, buttons } = profile
-  check(text(id, 96) && /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/.test(id), 'Invalid controller ID')
+  check(controllerID(id, bundled), 'Invalid controller ID')
   check(text(name, 64) && !/^[.]|[/\\:]/.test(name) && Buffer.byteLength(name) <= 240 && text(version, 24))
   check(['standard', 'switch'].includes(layout) && Array.isArray(matches))
   const rules = matches.map(match => {
@@ -133,4 +138,4 @@ class Profiles {
   }
 }
 
-module.exports = { Profiles }
+module.exports = { Profiles, controllerID }
