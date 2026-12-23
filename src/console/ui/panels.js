@@ -187,12 +187,14 @@ function panelRenderer(layer) {
     const signature = JSON.stringify(body)
     if (previous !== signature) {
       const top = layer.dataset.panel === panel.key && layer.querySelector('.choices')?.scrollTop
-      const view = panel.calendar ? statPanel(panel) : panel.shop ? shopPanel(panel) : basicPanel(panel, game)
+      const view = panel.gallery ? photoPanel(panel) : panel.calendar ? statPanel(panel)
+        : panel.shop ? shopPanel(panel) : basicPanel(panel, game)
       layer.dataset.panel = panel.key
       layer.replaceChildren(view)
       if (top) layer.querySelector('.choices').scrollTop = top
       previous = signature
     }
+    if (panel.gallery) return layer.querySelector('.album .current') || layer.querySelector('.album button:enabled')
     if (panel.calendar) return layer.querySelector('.date.current')
     if (panel.shop) {
       const item = panel.shop.cards.find((_, i) => focus === 'item-' + i)

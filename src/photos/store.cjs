@@ -17,6 +17,7 @@ class PhotoStore {
     this.dir = directory
     this.identity = identity(fs.lstatSync(directory))
     this.known = new Map()
+    this.strip = null
     this.verifyDirectory()
   }
 
@@ -66,6 +67,7 @@ class PhotoStore {
       } catch { skipped++ }
     }
     this.known = known
+    this.strip = null
     return { photos: Array.from(known.values(), value => value.meta), skipped }
   }
 
@@ -116,7 +118,13 @@ class PhotoStore {
 
   preview(id, effect, limit) {
     check(Number.isInteger(limit) && limit > 0 && limit <= 4096)
-    const image = fit(decode(this.source(id)), limit)
+    // Each filter request revalidates the file. Reuse one bounded, unfiltered
+    // thumbnail across the effect strip instead of inflating eight full images.
+    const frame = this.source(id)
+    const digest = this.known.get(key(frame.metadata)).digest
+    const hit = this.strip?.digest === digest && this.strip.limit === limit
+    const image = hit ? this.strip.image : fit(decode(frame), limit)
+    if (limit <= 224) this.strip = { digest, limit, image }
     return encode(render(image, effect))
   }
 

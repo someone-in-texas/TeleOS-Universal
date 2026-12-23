@@ -1,0 +1,7 @@
+body { margin: 0; color: white; font: 600 17px ui-rounded, system-ui, sans-serif }
+p {
+  margin: 2px; height: 52px; border: 1px solid #ffffff53; border-radius: 24px;
+  background: #0c1238f5; display: flex; align-items: center; justify-content: center; gap: 12px;
+}
+p::before { content: "✓"; font-size: 22px; color: #73faff }
+p.error::before { content: "!"; color: #ffc761 }

@@ -10,12 +10,17 @@ const { LogOverlay } = require('../runtime/log-overlay.cjs')
 const protocol = require('./protocol.cjs')
 const { routeKeys } = require('./keys.cjs')
 const { ConsoleMenu } = require('./menu.cjs')
+const { Photos } = require('../photos/worker.cjs')
+const { Gallery } = require('../photos/gallery.cjs')
+const { Capture, origin } = require('../photos/capture.cjs')
+const { Notice } = require('./notice.cjs')
+const { version } = require('../../package.json')
 
 const macEdition = 'https://github.com/someone-in-texas/TeleOS-for-Mac'
 
-function homeView(home, smoke) {
+function homeView(home, smoke, previews) {
   const partition = session.fromPartition('teleos-universal-home', { cache: false })
-  protocol.install(partition, home.media)
+  protocol.install(partition, home.media, previews)
   const prefs = preferences(partition, path.join(__dirname, 'preload.cjs'))
   const view = new WebContentsView({ webPreferences: { ...prefs, offscreen: smoke, backgroundThrottling: !smoke,
     autoplayPolicy: 'no-user-gesture-required' } })
@@ -33,9 +38,15 @@ class Desktop {
     this.menu = new ConsoleMenu(openHome(this.root, target.id), storage, target.id)
     this.window = new BaseWindow({ title: 'TeleOS Universal', backgroundColor: '#060a25',
       show: false, width: 1152, height: 648, useContentSize: true, minWidth: 850, minHeight: 510 })
-    this.screen = homeView(this.menu.home, smoke)
+    this.serial = 0
+    const notify = (...args) => this.photoNotice(...args)
+    this.photos = new Photos(storage)
+    this.gallery = new Gallery(this.photos, () => this.present(), notify)
+    this.capture = new Capture(this.photos, version, () => this.captureTarget(), notify)
+    this.screen = homeView(this.menu.home, smoke, this.gallery.media)
     this.window.contentView.addChildView(this.screen)
     this.contents = this.screen.webContents
+    this.notice = new Notice(this.window, this.contents.session, smoke)
     this.live = null
     this.log = null
     this.active = smoke
@@ -115,6 +126,7 @@ class Desktop {
 
   resize() {
     if (this.ending || this.window.isDestroyed()) return
+    this.serial++
     const [width, height] = this.window.getContentSize()
     const bounds = { x: 0, y: 0, width, height }
     this.screen.setBounds(bounds)
@@ -132,16 +144,46 @@ class Desktop {
   present(cue) {
     const { menu, screen, contents, live, active } = this
     if (!this.ready || this.ending) return
+    this.serial++
+    this.capture.browsing(menu.layers.some(item => item.key === 'shop'))
+    const gallery = menu.phase === 'home' && menu.layer?.key === 'gallery' && !this.log
+    if (gallery && !this.gallery.active) this.gallery.open().catch(this.fail)
+    if (!gallery && this.gallery.active) this.gallery.close()
     const playing = menu.phase === 'playing'
     const foreground = active && !this.log
     contents.setAudioMuted(!foreground || playing)
-    contents.send('console:view', { ...menu.view(), foreground }, cue)
+    const view = menu.view()
+    if (gallery) Object.assign(view.panel, { gallery: this.gallery.view(), mac: menu.mac, pad: menu.pad })
+    contents.send('console:view', { ...view, foreground }, cue)
     if (live && !live.game.closing) live.view.setVisible(playing)
     screen.setVisible(!playing)
     if (foreground) {
       const target = playing ? live.game.contents : contents
       if (!target.isFocused()) target.focus()
     }
+  }
+
+  captureTarget() {
+    if (!this.active || this.transitioning || this.window.isDestroyed() || this.window.isMinimized()) return
+    const { menu, log, live } = this
+    const source = origin(menu, version, log, live?.revision)
+    const contents = menu.phase === 'playing' ? live?.game.contents : log ? log.reader?.contents : this.contents
+    if (!source || !contents || contents.isDestroyed() || contents.isLoadingMainFrame()) return
+    return { origin: source, contents, serial: this.serial }
+  }
+
+  photoNotice(text, success, record) {
+    if (this.ending) return
+    if (record) this.gallery.include(record)
+    if (!this.active) return
+    const sound = !!record && this.menu.settings.chimes && this.menu.home.media.has('Audio/capture.m4a')
+    this.notice.show(text, success, sound).catch(() => {
+      if (this.smoke) this.fail(new Error('Photo receipt unavailable'))
+      else if (!this.ending) {
+        this.toast(text)
+        this.present()
+      }
+    })
   }
 
   toast(text) {
@@ -155,6 +197,7 @@ class Desktop {
 
   async background() {
     if (this.ending) return
+    this.notice.hide()
     this.active = false
     if (this.menu.phase === 'playing') await this.home()
     else this.present()
@@ -199,7 +242,7 @@ class Desktop {
       const view = createView(cartridge, false, this.storage)
       const game = new GameSession(view.webContents, cartridge, {
         home: controllers => this.run(() => this.live === live && this.home(controllers ? 'controllers' : null)),
-        failure: () => this.run(() => this.live === live && this.gameProblem()),
+        failure: error => this.run(() => this.live === live && this.gameProblem(error)),
         closeTimeout: () => this.toast('The game did not respond to Close.')
       })
       this.live = live = { view, game, cartridge, revision: menu.home.game }
@@ -213,8 +256,8 @@ class Desktop {
       await game.displayMode(menu.full)
       if (this.live !== live || game.closing) return
       await game.load(fragment)
-    } catch {
-      if (this.live === live || (!this.live && !live)) await this.gameProblem()
+    } catch (error) {
+      if (this.live === live || (!this.live && !live)) await this.gameProblem(error)
       return
     }
     if (this.live !== live || menu.phase !== 'loading' || this.ending || live.game.failure) return
@@ -254,8 +297,9 @@ class Desktop {
     await paused
   }
 
-  async gameProblem() {
+  async gameProblem(error) {
     if (this.ending || this.menu.phase === 'stopping') return
+    if (this.smoke) return this.fail(error)
     await this.stop()
     this.menu.problem('Couldn’t open ' + this.menu.home.game.title,
       'Check that the reviewed cartridge and its local assets are available, then try again.')
@@ -311,7 +355,12 @@ class Desktop {
         failure: failed
       })
       this.present()
-      await this.log.open()
+      const log = this.log
+      const opening = log.open()
+      if (log.view) routeKeys(log.view.webContents, menu.mac, () => 'reader', key => {
+        if (this.log === log && ['capture', 'quit'].includes(key)) this.run(() => this.dispatch(key))
+      })
+      await opening
     } catch { failed() }
   }
 
@@ -319,12 +368,19 @@ class Desktop {
     const { menu } = this
     if (!this.active || this.ending || this.transitioning) return
     if (key === 'quit') return this.requestQuit()
+    if (key === 'capture') return this.capture.take()
     if (key === 'hide' && !pad && !this.smoke) return this.window.minimize()
     if (this.log) {
       if (key === 'log') key = 'home'
       return this.log.reader?.handle(key)
     }
     if (key === 'full' && !pad && ['home', 'playing'].includes(menu.phase)) return this.toggleFull()
+    if (this.gallery.active && key !== 'home') {
+      menu.pad = pad
+      if (await this.gallery.command(key) === 'exit') menu.back()
+      this.present(key === 'back' ? 'back' : key === 'select' ? 'select' : undefined)
+      return
+    }
     if (menu.phase === 'playing') {
       if (!['home', 'log', 'close', 'controllers', 'gallery', 'stats', 'shop', 'settings', 'add'].includes(key)) return
       await this.home()
@@ -379,6 +435,10 @@ class Desktop {
   async quit() {
     if (this.ending) return
     this.ending = true
+    this.notice.close()
+    this.gallery.close()
+    await this.capture.drain()
+    await this.photos.close()
     await this.stop()
     this.window.destroy()
   }

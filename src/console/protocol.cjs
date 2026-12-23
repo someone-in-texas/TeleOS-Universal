@@ -6,16 +6,17 @@ const { respond } = require('../runtime/assets.cjs')
 
 const origin = scheme + '://home/'
 const entry = origin + 'index.html'
-const sources = ['index.html', 'home.css', 'panels.css', 'home.js', 'panels.js', 'sound.js']
+const sources = ['index.html', 'home.css', 'panels.css', 'home.js', 'panels.js', 'sound.js', 'gallery.js', 'gallery.css',
+  'notice.html', 'notice.css', 'notice.js']
 const direct = new Set(['ready', 'left', 'right', 'up', 'down', 'back', 'previous', 'next', 'select',
-  'gameDetails', 'details', 'controllers', 'mute', 'power', 'close'])
+  'gameDetails', 'details', 'controllers', 'mute', 'power', 'close', 'sortBack', 'hideControls', 'refresh'])
 const policy = [
   "default-src 'none'", "script-src 'self'", "style-src 'self'", "img-src 'self'", "media-src 'self'",
   "connect-src 'none'", "object-src 'none'", "frame-src 'none'", "worker-src 'none'",
   "form-action 'none'", "frame-ancestors 'none'", "base-uri 'none'"
 ].join('; ')
 
-function resources(media) {
+function resources(media, previews = new Map()) {
   const bytes = new Map()
   for (const name of sources) bytes.set(origin + name, fs.readFileSync(path.join(__dirname, 'ui', name)))
   for (const [name, data] of media) {
@@ -24,14 +25,20 @@ function resources(media) {
     }
     bytes.set(origin + name, data)
   }
+  function get(url) {
+    if (bytes.has(url)) return bytes.get(url)
+    if (!url.startsWith(origin)) return
+    const key = url.slice(origin.length)
+    if (/^preview-\d+\.png$/.test(key)) return previews.get(key)
+  }
   function allow({ method, url, resourceType }) {
-    return (method === 'GET' || method === 'HEAD') && bytes.has(url) && resourceType !== 'subFrame' &&
-      (resourceType !== 'mainFrame' || url === entry)
+    return (method === 'GET' || method === 'HEAD') && !!get(url) && resourceType !== 'subFrame' &&
+      (resourceType !== 'mainFrame' || url === entry || url === origin + 'notice.html')
   }
   function serve(request) {
     if (!allow(request)) return new Response(null, { status: 403 })
     const { method, url, headers } = request
-    const response = respond(method, url, bytes.get(url), headers.get('range'))
+    const response = respond(method, url, get(url), headers.get('range'))
     response.headers.set('Content-Security-Policy', policy)
     response.headers.delete('Access-Control-Allow-Origin')
     return response
@@ -39,8 +46,8 @@ function resources(media) {
   return { allow, serve }
 }
 
-function install(partition, media) {
-  const assets = resources(media)
+function install(partition, media, previews) {
+  const assets = resources(media, previews)
   denyCapabilities(partition)
   partition.webRequest.onBeforeRequest((details, done) => done({ cancel: !assets.allow(details) }))
   partition.protocol.handle(scheme, assets.serve)

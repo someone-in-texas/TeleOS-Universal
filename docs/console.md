@@ -11,6 +11,7 @@ From a checkout with the [native dependencies](../README.md), run `npm run conso
 | Library, Controllers, Gallery, Play Stats | G, C, V, S on Home |
 | Suspend and return Home | Ctrl+Enter or Ctrl+H |
 | Log, Controllers, Discover, Settings, Play Stats | Ctrl+L, Ctrl+K, Ctrl+B, Ctrl+Comma, Ctrl+Y |
+| Screenshot, Gallery | Ctrl+Shift+S, Ctrl+Shift+G |
 | Full screen | F11 on Windows and Linux or ⌃⌘F on Mac |
 | Close a suspended game | Backspace on Home, then confirm |
 | Check the reviewed bundle | Ctrl+R on Home |
@@ -19,6 +20,14 @@ From a checkout with the [native dependencies](../README.md), run `npm run conso
 On Mac use ⌘ in place of Ctrl for the ordinary shortcuts. Escape stays with the game. On Home, Right reaches Add Game and Down enters the shortcuts. Down again reaches All Games. Move left and right through shop cards, up and down through shelves and press I to toggle the local wishlist. The catalog is an offline snapshot. Only the staged game can play. Catalog entries never trigger downloads. Power closes TeleOS alone.
 
 In Play Stats use arrows for days and weeks, brackets for months, T for today, Enter to cycle periods and I to change the filter. The calendar uses local days. Time includes a foreground game’s menus and excludes loading, Home, logs, inactive windows and suspension. Time checkpoints run about every 20 seconds and on transitions.
+
+## Gallery
+
+Press **Ctrl+Shift+S** or **⇧⌘S** to capture the current TeleOS content. V opens Gallery from Home. Use arrows and brackets to browse, I to sort, Enter to view and H to hide controls. Press Enter in the viewer for filters. Use Left and Right to switch filters, I to compare with the original and Enter to save a new copy when the preview is ready. Escape backs out one level. Copies keep their own IDs and reference their original and immediate parent.
+
+Photos stay in `.local/console-v1/MyPhotos/`. Back up personal photos privately. The host reads only direct, marked TeleOS PNGs in that folder. It uses [WebContents capture](https://www.electronjs.org/docs/latest/api/web-contents#contentscapturepagerect-opts) on a single owned view. It never records the desktop or enumerates other windows. Games cannot request captures or browse the photos. Discover, display transitions and inactive windows block capture. The on-screen receipt is a separate click-through window.
+
+The [PNG reader](../src/photos/png.cjs) accepts non-interlaced 8-bit RGB and RGBA stills with the TeleOS Photo 1 comment, including the bounded Apple ImageIO XMP form. It checks [PNG chunks](https://www.w3.org/TR/png-3/), CRCs, identity and dimensions, then bounds raster inflation. The worker verifies a fresh temporary file before publishing it without replacement. This requires a local filesystem with hard-link support. Unsupported formats and duplicate IDs are skipped. The eight portable effects approximate the Mac Core Image filters. Confirm appearance and color handling on the actual displays. Reader captures currently include the log document alone.
 
 ## Data and limits
 
@@ -39,6 +48,6 @@ npm run console:smoke -- --bundle official --theme --snapshot TARGET
 npm run storage:smoke -- --bundle official TARGET
 ```
 
-The hidden console test checks the live renderer, Home frame boundary, keyboard and pointer navigation, modal focus, four window shapes, menu state, first launch on Mac, cancellation, background loading, controller requests, statistics, a separate developer log, suspend, resume and confirmation before close or quit. With the official selection the game enters a real flight, writes a checkpoint on suspension and returns to the existing document after Home. The theme check decodes the Home track with Electron output muted. The storage test reopens a synthetic record after a process restart.
+The hidden console test checks the live renderer, Home frame boundary, keyboard and pointer navigation, modal focus, four window shapes, menu state, first launch on Mac, cancellation, background loading, controller requests, statistics, a separate developer log, suspend, resume and confirmation before close or quit. It captures six test frames, checks origin labels, verifies preview isolation, compares an effect and saves a copy. With the official selection the game enters a real flight, writes a checkpoint on suspension and returns to the existing document after Home. The theme check decodes the Home track with Electron output muted. The storage test reopens a synthetic record after a process restart.
 
 Inspect optional previews in a new ignored `.local/preview-*/` directory. Keep them private. The smoke checks never open an external link. They simulate background and display changes in a hidden window. Also verify visible window behavior, high DPI, audio, keyboard layouts, accessibility, sleep, display transitions and controller hardware before making a target claim. No native results transfer across targets.

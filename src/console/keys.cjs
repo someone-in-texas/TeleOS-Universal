@@ -5,7 +5,7 @@ const keys = new Map(Object.entries({
   Enter: 'select', NumpadEnter: 'select', Space: 'select', Escape: 'back',
   Backspace: 'close', Delete: 'close', Home: 'home', KeyI: 'details', KeyP: 'power',
   KeyG: 'library', KeyV: 'gallery', KeyS: 'stats', KeyL: 'log', KeyC: 'controllers',
-  KeyT: 'today', BracketLeft: 'previous', BracketRight: 'next'
+  KeyT: 'today', KeyH: 'hideControls', BracketLeft: 'previous', BracketRight: 'next'
 }))
 const chords = new Map(Object.entries({
   KeyH: 'home', Enter: 'home', NumpadEnter: 'home', KeyK: 'controllers', KeyB: 'shop',

@@ -62,6 +62,21 @@ test('only the live main Home frame can issue pointer commands', () => {
   assert.equal(action(contents, event, ['ready']), null)
 })
 
+test('preview URLs require a live Home preview and never expose a path', async () => {
+  const previews = new Map()
+  const assets = resources(new Map(), previews)
+  const request = path => assets.serve(new Request(origin + path))
+  assert.equal(request('preview-1.png').status, 403)
+  previews.set('preview-1.png', Buffer.from('photo'))
+  previews.set('private.png', Buffer.from('not a preview'))
+  assert.equal(await request('preview-1.png').text(), 'photo')
+  assert.equal(request('private.png').status, 403)
+  assert.equal(request('preview-1.png?other').status, 403)
+  assert.equal(assets.allow({ url: origin + 'preview-1.png', method: 'GET', resourceType: 'mainFrame' }), false)
+  previews.clear()
+  assert.equal(request('preview-1.png').status, 403)
+})
+
 test('game input passes through outside a host chord and repeated actions stay local', () => {
   for (const code of ['ArrowLeft', 'Space', 'Escape', 'KeyI', 'Tab', 'KeyP']) {
     assert.equal(shortcut({ code }, 'game', false), undefined)

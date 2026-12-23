@@ -70,7 +70,7 @@ function accepted(line, phase) {
   if (result?.target !== target.id) return false
   if (storage) return result.phase === phase && result.temporaryRoot && result.indexedDB && result.domStorage
   if (consoleMode) return result.temporaryRoot && result.isolated && result.home && result.navigation &&
-    result.resume && result.confirm && result.reader && result.stats && result.theme === theme && result.layout &&
+    result.resume && result.confirm && result.reader && result.stats && result.theme === theme && result.layout && result.photos &&
     (!theme || result.music) && (result.id === 'example.bench' || (result.id === 'teleos.comet-run' && result.liveFlight))
   if (result.persistent !== false) return false
   if (!play) return result.replies === 2
@@ -111,7 +111,8 @@ function launch(phase) {
 
 function preview() {
   const dest = fs.mkdtempSync(path.join(local, 'preview-'))
-  const files = consoleMode ? ['home.png', 'details.png', 'stats.png', 'shop.png', 'paused.png', 'settings.png']
+  const files = consoleMode ? ['home.png', 'details.png', 'stats.png', 'shop.png', 'paused.png', 'settings.png',
+    'album.png', 'filter.png']
     : play ? ['game.png', 'log.png', 'race.png'] : ['probe.png']
   for (const file of files) {
     const source = path.join(profile, file)

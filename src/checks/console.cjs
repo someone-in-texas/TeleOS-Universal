@@ -60,6 +60,53 @@ async function homeAtSizes(desktop) {
   }
 }
 
+async function verifyGallery(desktop, gameShot) {
+  const { gallery, contents, menu } = desktop
+  await desktop.dispatch('gallery')
+  await until(contents, function album() {
+    return document.querySelectorAll('.photoTile img').length === 6 && !!document.querySelector('.photoTile.current')
+  }, 10000)
+  assert.equal(gallery.items.length, 6)
+  const index = gallery.items.findIndex(item => item.id === gameShot.id)
+  assert.ok(index >= 0)
+  await desktop.dispatch('hover-photo-' + index)
+  await paint(contents, 'album')
+  const blocked = await read(desktop.live.game.contents, async function privatePhotos() {
+    try { return !(await fetch('teleos-lab://home/preview-1.png')).ok } catch { return true }
+  })
+  assert.ok(blocked)
+  await desktop.dispatch('select')
+  await until(contents, function viewer() { return !!document.querySelector('.mainPhoto img') })
+  keys(contents, 'H')
+  await until(contents, function hidden() { return !!document.querySelector('.albumPage.clean') })
+  keys(contents, 'Escape')
+  await changed(function labels() { return !gallery.clean && gallery.mode === 'viewer' })
+  await desktop.dispatch('select')
+  await desktop.dispatch('click-filter-5')
+  await until(contents, function twilight() {
+    return document.querySelectorAll('.filter img').length === 8 &&
+      document.querySelector('.effectName')?.textContent === 'Twilight' &&
+      !!document.querySelector('.albumActions [data-action="select"]:enabled')
+  }, 10000)
+  await paint(contents, 'filter')
+  await desktop.dispatch('details')
+  await until(contents, function compare() {
+    return document.querySelector('.effectName')?.textContent === 'Original' &&
+      !!document.querySelector('.albumActions [data-action="select"]:disabled')
+  })
+  await desktop.dispatch('details')
+  await changed(function save() { return gallery.canSave })
+  await desktop.dispatch('select')
+  assert.equal(gallery.items.length, 7)
+  assert.equal(gallery.selected.originalID, gameShot.id)
+  assert.equal(gallery.selected.effect, 'Twilight')
+  await desktop.dispatch('back')
+  await desktop.dispatch('back')
+  assert.equal(menu.layer, undefined)
+  assert.equal(gallery.media.size, 0)
+  assert.equal(desktop.notice.visible, true)
+}
+
 async function verifyConsole(desktop) {
   const { menu, contents, storage } = desktop
   const home = process.env.TELEOS_PROBE_HOME
@@ -89,6 +136,14 @@ async function verifyConsole(desktop) {
   })
   await homeAtSizes(desktop)
   await paint(contents, 'home')
+  keys(contents, 'S', [...command, 'shift'])
+  await changed(function receipt() { return desktop.notice.visible })
+  const { photos: [homeShot] } = await desktop.photos.request('index')
+  assert.equal(homeShot?.origin.screen, 'Home', 'No Home capture')
+  assert.equal(desktop.notice.window.isVisible(), false)
+  assert.equal(await read(desktop.notice.window.webContents, function receiptText() {
+    return document.querySelector('p').textContent
+  }), 'Screenshot saved')
   let music = null
   if (themed) {
     music = await read(contents, async function testMusic() {
@@ -111,6 +166,7 @@ async function verifyConsole(desktop) {
     return document.activeElement.dataset.id === 'play' && document.querySelector('#home').inert
   })
   await paint(contents, 'details')
+  assert.equal((await desktop.dispatch('capture'))?.origin.screen, 'Game Details')
   keys(contents, 'Escape')
   await until(contents, function dismissed() { return document.querySelector('#layer').hidden })
   await desktop.dispatch('settings')
@@ -125,6 +181,7 @@ async function verifyConsole(desktop) {
   })
   await desktop.dispatch('back')
   await desktop.dispatch('shop')
+  assert.equal(await desktop.dispatch('capture'), undefined)
   const catalog = !!menu.home.shops.length
   if (catalog) {
     await until(contents, function shelfLoaded() { return document.querySelectorAll('.shopCard').length === 5 })
@@ -140,6 +197,7 @@ async function verifyConsole(desktop) {
     await paint(contents, 'shop')
   }
   await desktop.dispatch('home')
+  assert.equal(await desktop.dispatch('capture'), undefined)
   await until(contents, function returned() { return document.activeElement.dataset.id === 'game' })
 
   // No first play for an interrupted launch, even if loading completes.
@@ -153,7 +211,8 @@ async function verifyConsole(desktop) {
   await desktop.background()
   await loading
   assert.equal(menu.phase, 'home')
-  assert.ok(menu.suspended && menu.view().status.unplayed)
+  assert.equal(menu.suspended, true, 'Launch did not suspend on lost focus')
+  assert.equal(menu.view().status.unplayed, true, 'Background load counted as play')
   assert.equal(menu.history.playing, null)
   desktop.active = true
   desktop.present()
@@ -177,7 +236,10 @@ async function verifyConsole(desktop) {
   await until(game.contents, function awake() { return !TeleOS.suspended && !TeleOS.fullscreen })
   const comet = game.metadata.id === 'teleos.comet-run'
   if (comet) await require('./comet.cjs').startFlight(game)
-  else await wait(40)
+  else await wait(320)
+  const gameShot = await desktop.dispatch('capture')
+  assert.equal(gameShot?.origin.gameID, menu.home.game.id, 'Missing live capture')
+  assert.equal(gameShot.origin.version ?? null, menu.home.game.version ?? null)
   assert.equal(await read(game.contents, function controllers() {
     window.consoleCheck = performance.timeOrigin
     TeleOS.showControllers()
@@ -199,17 +261,27 @@ async function verifyConsole(desktop) {
     return !document.querySelector('.suspended').hidden && !document.querySelector('.game').classList.contains('new')
   })
   await paint(contents, 'paused')
+  const pausedShot = await desktop.dispatch('capture')
+  assert.equal(pausedShot.origin.source, 'TeleOS')
+  assert.equal(pausedShot.origin.gameID, undefined)
   await desktop.dispatch('stats')
   await until(contents, function month() {
     return document.querySelectorAll('.date').length === 42 && document.activeElement.matches('.date.current')
   })
   assert.equal(menu.view().panel.calendar.activeDays, 1)
   await paint(contents, 'stats')
+  assert.equal((await desktop.dispatch('capture'))?.origin.screen, 'Play Stats')
   await desktop.dispatch('back')
   await desktop.dispatch('library')
   await desktop.dispatch('select')
   await desktop.dispatch('click-log')
   assert.ok(desktop.log.reader)
+  await until(desktop.log.reader.contents, async function documentReady() {
+    await new Promise(requestAnimationFrame)
+    return document.readyState === 'complete'
+  })
+  await changed(function readerAvailable() { return !!desktop.captureTarget() })
+  assert.equal((await desktop.dispatch('capture'))?.origin.screen, 'Developer Log')
   assert.equal(desktop.log.reader.contents.session.isPersistent(), false)
   assert.equal(await read(desktop.log.reader.contents, function noMenu() {
     return !('consoleMenu' in window) && !('TeleOS' in window)
@@ -219,6 +291,8 @@ async function verifyConsole(desktop) {
   assert.equal(menu.layer.focus, 'log')
   assert.equal(time(), elapsed)
   await desktop.dispatch('home')
+  await verifyGallery(desktop, gameShot)
+  assert.equal(time(), elapsed)
   await desktop.dispatch('home')
   assert.equal(desktop.live.game, game)
   assert.equal(await read(game.contents, function sameDocument() {
@@ -248,6 +322,6 @@ async function verifyConsole(desktop) {
   assert.equal(desktop.live, null)
   return { temporaryRoot: true, isolated: true, home: true, layout: true, navigation: true, resume: true,
     confirm: true, reader: true, stats: true, theme: themed, catalog, edition: storage.values.edition || 'native',
-    id: menu.home.game.id, music, liveFlight: comet }
+    id: menu.home.game.id, music, liveFlight: comet, photos: true }
 }
 module.exports = { verifyConsole }
