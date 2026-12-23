@@ -1,0 +1,86 @@
+'use strict'
+const { app, BrowserWindow, ipcMain, Menu, protocol, session } = require('electron')
+const fs = require('node:fs')
+const path = require('node:path')
+const assert = require('node:assert/strict')
+const isolation = require('./host/isolation.cjs')
+const { createServices } = require('./host/services.cjs')
+const { host } = require('../tools/targets.cjs')
+const { electron } = require('../targets.json')
+
+const smoke = process.argv.includes('--smoke')
+const target = host()
+app.setName('TeleOS Universal Diagnostic')
+app.setAppUserModelId('org.teleos.universal.diagnostic')
+app.enableSandbox()
+
+// The development launcher supplies a fresh home and removes it after every exit.
+// macOS can ignore TMPDIR in app.getPath('temp'). Set every path explicitly.
+const home = process.env.TELEOS_PROBE_HOME
+if (!home || fs.realpathSync(home) !== home || !/^universal-[a-zA-Z0-9]{6}$/.test(path.basename(home))) {
+  throw new Error('Start this diagnostic with the supplied development launcher')
+}
+app.setPath('temp', home)
+assert.equal(app.getPath('temp'), home)
+const folder = fs.mkdtempSync(path.join(home, 'profile-'))
+function scratch(label) {
+  const dir = path.join(folder, label)
+  fs.mkdirSync(dir)
+  return dir
+}
+for (const key of ['appData', 'userData', 'sessionData', 'crashDumps']) app.setPath(key, scratch(key))
+app.setAppLogsPath(scratch('logs'))
+app.commandLine.appendSwitch('disable-background-networking')
+if (process.platform === 'darwin') app.commandLine.appendSwitch('use-mock-keychain')
+protocol.registerSchemesAsPrivileged([{
+  scheme: isolation.scheme, privileges: { standard: true, secure: true, supportFetchAPI: true }
+}])
+
+let win
+let replies = 0
+const services = createServices(target, process.versions)
+ipcMain.handle('probe:status', (event, ...args) => {
+  isolation.authorize(win?.webContents, event, args)
+  replies++
+  return services.describeProbe()
+})
+
+function fail(error) {
+  console.error('Probe failed:', error.message)
+  app.exit(1)
+}
+
+app.whenReady().then(async () => {
+  assert.equal(process.versions.electron, electron)
+  if (smoke && app.runningUnderARM64Translation) throw new Error('Translated binary, native test unavailable')
+  if (smoke && process.platform === 'darwin') app.dock.hide()
+  Menu.setApplicationMenu(null)
+  const temporary = session.fromPartition('teleos-universal-probe', { cache: false })
+  isolation.installProtocol(temporary)
+  win = new BrowserWindow({
+    width: 920, height: 590, minWidth: 480, minHeight: 450,
+    show: false, backgroundColor: '#101924',
+    webPreferences: isolation.preferences(temporary, path.join(__dirname, 'preload.cjs'))
+  })
+  const contents = win.webContents
+  isolation.limitNavigation(contents)
+  contents.on('render-process-gone', (_event, details) => fail(new Error(details.reason)))
+  await win.loadURL(isolation.entry)
+  if (!smoke) {
+    win.show()
+    return
+  }
+  const { verify } = require('./host/smoke.cjs')
+  const result = await verify(contents, services.describeProbe(), () => replies)
+  if (process.argv.includes('--snapshot')) {
+    const image = await contents.capturePage()
+    fs.writeFileSync(path.join(home, 'probe.png'), image.toPNG(), { flag: 'wx' })
+  }
+  console.log('TELEOS_SMOKE ' + JSON.stringify(result))
+  win.close()
+}).catch(fail)
+
+app.on('window-all-closed', () => app.quit())
+app.on('quit', () => {
+  try { fs.rmSync(folder, { recursive: true, force: true }) } catch { /* launcher removes the whole session */ }
+})

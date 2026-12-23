@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>TeleOS Universal · Host diagnostic</title>
+  <link rel="stylesheet" href="probe.css">
+  <script defer src="probe.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <svg width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <circle cx="18" cy="18" r="14" stroke="currentColor" stroke-width="2"/>
+        <path d="M4 18h28M18 4a22 22 0 0 0 0 28M18 4a22 22 0 0 1 0 28M7 10q11 7 22 0M7 26q11-7 22 0" stroke="currentColor" stroke-width="1.6"/>
+      </svg>
+      <h1>TeleOS <span>Universal</span></h1>
+      <span class="tag">Development</span>
+    </header>
+    <section class="signal">
+      <div class="scope" aria-hidden="true">
+        <svg viewBox="0 0 220 160" fill="none">
+          <g stroke="currentColor">
+            <circle cx="110" cy="80" r="72" opacity=".2"/>
+            <circle cx="110" cy="80" r="54" opacity=".4" stroke-dasharray="1 5" stroke-width="5"/>
+            <circle cx="110" cy="80" r="37" opacity=".6"/>
+            <path d="M4 80h54l9-12 11 26 14-57 18 91 16-70 13 34 8-12h69" stroke-width="3" stroke-linejoin="round"/>
+          </g>
+        </svg>
+      </div>
+      <div>
+        <p class="label">Host diagnostic</p>
+        <h2 id="status" role="status">Checking…</h2>
+        <p id="detail">Waiting for the local host.</p>
+      </div>
+    </section>
+    <dl>
+      <div><dt>Target</dt><dd id="target">—</dd></div>
+      <div><dt>Electron</dt><dd id="runtime">—</dd></div>
+      <div><dt>Chromium</dt><dd id="engine">—</dd></div>
+      <div><dt>WebGL 2</dt><dd id="gpu">—</dd></div>
+    </dl>
+    <footer>
+      <p>Temporary session · No game data</p>
+      <button type="button" id="check">Check again <span aria-hidden="true">↻</span></button>
+    </footer>
+  </main>
+</body>
+</html>

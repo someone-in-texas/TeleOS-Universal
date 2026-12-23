@@ -1,0 +1,69 @@
+'use strict'
+const { spawn } = require('node:child_process')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const { verifyDependencies, host, select } = require('./targets.cjs')
+
+const root = path.resolve(__dirname, '..')
+const local = path.join(root, '.local')
+const temp = path.join(local, 'tmp')
+const args = process.argv.slice(2)
+const smoke = args.includes('--smoke')
+const snapshot = args.includes('--snapshot')
+const requested = args.find(s => !s.startsWith('--'))
+if (args.some(a => a !== requested && !['--smoke', '--snapshot'].includes(a)) || (snapshot && !smoke)) {
+  throw new Error('Usage: node tools/run.cjs [--smoke] [--snapshot] [target]')
+}
+verifyDependencies()
+const target = requested ? select(requested) : host()
+const machine = os.machine().toLowerCase()
+const nativeArch = { amd64: 'x64', x86_64: 'x64', aarch64: 'arm64', arm64: 'arm64' }[machine]
+if (target.id !== host().id || (smoke && nativeArch !== target.arch)) {
+  throw new Error('Use native Node and a matching OS for this target. No emulated pass.')
+}
+
+for (const directory of [local, temp]) {
+  if (!fs.existsSync(directory)) fs.mkdirSync(directory)
+  if (fs.realpathSync(directory) !== directory) throw new Error('Scratch path must be local')
+}
+process.env.electron_config_cache = path.join(local, 'cache', 'electron')
+process.env.TMPDIR = process.env.TEMP = process.env.TMP = temp
+const electron = require('electron')
+const profile = fs.mkdtempSync(path.join(temp, 'universal-'))
+const env = { TELEOS_PROBE_HOME: profile }
+for (const key of ['PATH', 'SystemRoot', 'WINDIR', 'COMSPEC', 'LANG', 'LC_ALL', 'DISPLAY', 'WAYLAND_DISPLAY',
+  'XDG_RUNTIME_DIR', 'XAUTHORITY', 'DBUS_SESSION_BUS_ADDRESS', 'XDG_SESSION_TYPE', 'XDG_CURRENT_DESKTOP']) {
+  if (process.env[key]) env[key] = process.env[key]
+}
+for (const key of ['HOME', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'TMPDIR', 'TEMP', 'TMP',
+  'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_DATA_HOME']) env[key] = profile
+const options = ['--user-data-dir=' + path.join(profile, 'chromium'), root]
+if (smoke) options.push('--smoke')
+if (snapshot) options.push('--snapshot')
+const child = spawn(electron, options, { cwd: root, env, stdio: ['ignore', 'pipe', 'inherit'] })
+let passed = false
+const limit = smoke && setTimeout(() => child.kill('SIGKILL'), 30000)
+const lines = require('node:readline').createInterface({ input: child.stdout })
+lines.on('line', line => {
+  console.log(line)
+  if (line.startsWith('TELEOS_SMOKE ')) {
+    const result = JSON.parse(line.slice('TELEOS_SMOKE '.length))
+    passed = result.target === target.id && result.persistent === false && result.replies === 2
+  }
+})
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal))
+child.on('error', error => console.error('Could not start the runtime:', error.code))
+child.on('close', code => {
+  if (limit) clearTimeout(limit)
+  try {
+    if (snapshot && passed) {
+      const dest = fs.mkdtempSync(path.join(local, 'preview-'))
+      fs.copyFileSync(path.join(profile, 'probe.png'), path.join(dest, 'probe.png'))
+      console.log('Preview:', path.relative(root, dest) + '/probe.png')
+    }
+  } finally {
+    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+  }
+  process.exitCode = code === 0 && (!smoke || passed) ? 0 : 1
+})

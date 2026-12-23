@@ -17,3 +17,14 @@ The lockfile and [matrix](targets.json) pin Electron and the release archive dig
 ## Stage a resource bundle
 
 Run `python3 -I tools/resources.py stage --profile fork --out sample` in a fresh checkout, or use `py -3` in place of `python3` on Windows. Python 3.9+ is needed for building resources and the test suite. [Offline builds](docs/resources.md) use the locked Platform contract and redistributable fixtures without npm, network access or a sibling checkout.
+
+## Run the desktop diagnostic
+
+```sh
+npm run smoke
+npm start
+```
+
+The first launch downloads the pinned native Electron ZIP. Subsequent launches can run offline with that cache and installed dependencies. Close the diagnostic window to exit. The launcher gives each run a fresh profile under ignored `.local/tmp/`. It does not start a web server, read a game library, change system permissions or reuse the Mac app's identity. Always use the launcher for this development build.
+
+The smoke command starts a hidden sandboxed page, exercises the status button twice including its initial request, checks the renderer boundary, popup and location denials, and reports a WebGL 2 pixel separately. An unavailable GPU is unverified. An incorrect pixel fails. Add `-- --snapshot` to save just this window in a fresh ignored preview folder. Tests require a graphical desktop for the Electron smoke check only. Use `npm run smoke -- windows-arm64` on that native target, substituting any ID from `npm run targets`.
