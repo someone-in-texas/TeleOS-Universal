@@ -88,6 +88,36 @@ test('power is desktop-only and affects the console only with confirmation', () 
   assert.equal(go(menu, 'down', 'select'), 'quit')
 })
 
+test('PAD-09 order selects sparse sources, all destinations and cancels an interrupted move', () => {
+  const menu = build()
+  const one = { name: 'Game Controller', switchLayout: false }
+  const four = { name: 'Switch Layout Controller', switchLayout: true, power: { status: 3, percent: 74 } }
+  go(menu, 'controllers')
+  assert.equal(menu.layer.focus, 'types')
+  menu.controllersChanged([one, null, null, four], 'virtual')
+  assert.equal(menu.view().panel.rows[4].value, '74% · Charging')
+  go(menu, 'click-order')
+  assert.deepEqual(menu.items.map(item => item.key), ['seat-0', 'seat-3', 'back'])
+  go(menu, 'down', 'select')
+  assert.equal(menu.layer.focus, 'seat-0')
+  assert.deepEqual(go(menu, 'click-seat-1'), { type: 'reorder', from: 3, to: 1 })
+  go(menu, 'back')
+  assert.equal(menu.layer.focus, 'seat-3')
+  go(menu, 'select')
+  menu.controllersChanged([one, null, null, null], 'virtual', 3)
+  assert.equal(menu.layer.source, undefined)
+  assert.equal(menu.layer.focus, 'seat-0')
+  go(menu, 'back', 'click-player-0', 'select')
+  assert.equal(menu.layer.key, 'test')
+  assert.equal(menu.view().panel.tester.name, 'Game Controller')
+  menu.controllersChanged([null, null, null, null], 'virtual', 0)
+  assert.equal(menu.layer.key, 'player')
+  assert.equal(menu.view().panel.detail, 'Disconnected')
+  go(menu, 'select')
+  assert.equal(menu.layer.key, 'controllers')
+  assert.equal(menu.layer.focus, 'types')
+})
+
 test('MENU-01 volume, restore and toggles respect defaults, bounds and persistence', () => {
   const values = {}
   const menu = build('linux-arm64', values)

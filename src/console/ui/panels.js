@@ -46,14 +46,17 @@ function titleBar(title, withClose = true) {
 function panelRows(panel, game) {
   const list = element('div', 'choices')
   const icons = new Map(Object.entries({
-    power: 'power', confirmQuit: 'power', library: 'grid', controllers: 'pad', keys: 'gear',
+    power: 'power', confirmQuit: 'power', library: 'grid', controllers: 'pad', keys: 'gear', test: 'pad',
     types: 'pad', gallery: 'photos', stats: 'bars', gameStats: 'bars', shop: 'compass',
     settings: 'gear', add: 'plus', music: 'volume', chimes: 'volume', full: 'expand', tvScale: 'expand'
   }))
   for (const row of panel.rows) {
     const choice = button(row.key, '', 'choice')
     choice.disabled = row.disabled
-    if (row.key === 'libraryGame' && game.cover) choice.append(picture(game.cover))
+    if (Number.isInteger(row.seat)) {
+      choice.dataset.seat = row.seat
+      choice.append(icon('pad'))
+    } else if (row.key === 'libraryGame' && game.cover) choice.append(picture(game.cover))
     else if (icons.has(row.key)) choice.append(icon(icons.get(row.key)))
     else choice.append(element('i', 'bullet'))
     if (row.key.startsWith('confirm')) choice.classList.add('danger')
@@ -187,7 +190,7 @@ function panelRenderer(layer) {
     const signature = JSON.stringify(body)
     if (previous !== signature) {
       const top = layer.dataset.panel === panel.key && layer.querySelector('.choices')?.scrollTop
-      const view = panel.gallery ? photoPanel(panel) : panel.calendar ? statPanel(panel)
+      const view = panel.tester ? testerPanel(panel) : panel.gallery ? photoPanel(panel) : panel.calendar ? statPanel(panel)
         : panel.shop ? shopPanel(panel) : basicPanel(panel, game)
       layer.dataset.panel = panel.key
       layer.replaceChildren(view)

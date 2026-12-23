@@ -4,10 +4,11 @@ const { contextBridge, ipcRenderer } = require('electron')
 if (process.sandboxed && process.contextIsolated && process.isMainFrame && location.href === 'teleos-lab://home/index.html') {
   let started = false
   contextBridge.exposeInMainWorld('consoleMenu', {
-    start(render) {
-      if (started || typeof render !== 'function') return
+    start(render, report) {
+      if (started || typeof render !== 'function' || typeof report !== 'function') return
       started = true
       ipcRenderer.on('console:view', (_, state, cue) => render(state, cue))
+      ipcRenderer.on('console:tester', (_, state) => report(state))
       ipcRenderer.send('console:action', 'ready')
     },
     press(key) {

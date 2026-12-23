@@ -1,5 +1,6 @@
 'use strict'
 const { duration, summary, orders, calendar, dateKey, noon } = require('./history.cjs')
+const { controllerPanel } = require('./controller-panels.cjs')
 const row = (key, label, value = '', disabled = false) => ({ key, label, value, disabled })
 const onOff = flag => flag ? 'On' : 'Off'
 const periodNames = ['Day', 'Month', 'All time']
@@ -114,10 +115,9 @@ function describe(menu, layer) {
       return { title: 'Manage Shops', detail: 'Included with this build',
         rows: [...home.shops.map(item => row('shop', item.name, 'v' + item.version)), done] }
     case 'controllers':
-      return { title: 'Controllers', detail: 'No connected controllers',
-        text: 'Use a keyboard or mouse. Native controller access is unavailable in this build.',
-        rows: [row('types', 'Controller Types', String(profiles.length)),
-          row('lights', 'Restore player lights', onOff(settings.lights)), done] }
+    case 'player':
+    case 'test':
+    case 'order': return controllerPanel(menu, layer, row)
     case 'types':
       return { title: 'Controller Types', detail: 'Included with this build',
         rows: [...profiles.map((p, i) => row('profile-' + i, p.name, 'v' + p.version)), done] }

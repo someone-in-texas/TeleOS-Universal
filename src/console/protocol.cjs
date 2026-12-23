@@ -7,9 +7,9 @@ const { respond } = require('../runtime/assets.cjs')
 const origin = scheme + '://home/'
 const entry = origin + 'index.html'
 const sources = ['index.html', 'home.css', 'panels.css', 'home.js', 'panels.js', 'sound.js', 'gallery.js', 'gallery.css',
-  'notice.html', 'notice.css', 'notice.js']
+  'notice.html', 'notice.css', 'notice.js', 'controllers.css', 'controllers.js']
 const direct = new Set(['ready', 'left', 'right', 'up', 'down', 'back', 'previous', 'next', 'select',
-  'gameDetails', 'details', 'controllers', 'mute', 'power', 'close', 'sortBack', 'hideControls', 'refresh'])
+  'gameDetails', 'details', 'controllers', 'mute', 'power', 'close', 'sortBack', 'hideControls', 'refresh', 'motion'])
 const policy = [
   "default-src 'none'", "script-src 'self'", "style-src 'self'", "img-src 'self'", "media-src 'self'",
   "connect-src 'none'", "object-src 'none'", "frame-src 'none'", "worker-src 'none'",

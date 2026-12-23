@@ -38,6 +38,8 @@ class ConsoleMenu {
     this.order = 0
     this.layers = []
     this.phase = 'home'
+    this.players = Array(4).fill(null)
+    this.controllerMode = null
     this.toast = ''
     this.pad = false
     if (this.mac && !['mac', 'universal'].includes(storage.values.edition)) this.show('welcome')
@@ -54,7 +56,7 @@ class ConsoleMenu {
     return { phase: this.phase, card: this.card, focus: this.focus, game, suspended: this.suspended, full: this.full,
       shopMusic: shopMusic || null,
       status: this.history.status(this.home.game), settings: this.settings, theme: this.home.media.has('Mark.png'),
-      mac: this.mac, toast: this.toast, panel, pad: this.pad }
+      mac: this.mac, toast: this.toast, panel, pad: this.pad, players: this.players }
   }
 
   save() {
@@ -89,9 +91,28 @@ class ConsoleMenu {
   }
 
   back() {
+    if (this.layer?.key === 'order' && Number.isInteger(this.layer.source)) {
+      return this.showOrder(this.layer.source)
+    }
     if (this.layer?.key === 'welcome') this.chooseEdition('universal')
     this.layers.pop()
     if (this.layer && !this.items.some(item => item.key === this.layer.focus)) this.layer.focus = this.items[0]?.key
+  }
+
+  showOrder(index, feedback) {
+    this.show('order', { feedback })
+    if (this.players[index]) this.point('seat-' + index)
+  }
+
+  controllersChanged(players, mode, lost) {
+    this.players = players
+    this.controllerMode = mode
+    const layer = this.layer
+    if (!layer) return
+    if (layer.key === 'test' && (lost === layer.index || !players[layer.index])) this.back()
+    if (layer.key === 'order' && Number.isInteger(layer.source) &&
+        (layer.source === lost || !players[layer.source])) this.showOrder()
+    if (!this.items.some(row => row.key === this.layer?.focus)) this.layer.focus = this.items[0]?.key
   }
 
   chooseEdition(edition) {
@@ -174,6 +195,14 @@ class ConsoleMenu {
       return 'settings'
     }
     if (key.startsWith('profile-')) return this.show('profile', { index: Number(key.slice(8)) })
+    if (key.startsWith('player-')) return this.show('player', { index: Number(key.slice(7)) })
+    if (key.startsWith('seat-')) {
+      const index = Number(key.slice(5))
+      if (Number.isInteger(layer.source)) return { type: 'reorder', from: layer.source, to: index }
+      this.show('order', { source: index })
+      this.point('seat-' + (index === 0 ? 1 : 0))
+      return
+    }
     if (key.startsWith('item-')) {
       const { shop } = describe(this, layer)
       return this.show('listing', { id: shop.cards[Number(key.slice(5))].id })
@@ -187,6 +216,7 @@ class ConsoleMenu {
         }
         return 'mac'
       case 'continue': return this.back()
+      case 'test': return this.show('test', { index: layer.index })
       case 'game':
       case 'play': return 'play'
       case 'close': return this.show('confirmClose')

@@ -63,6 +63,7 @@ function showArt(node, file) {
 
 function renderShelf(view) {
   const { game, suspended, status, card, focus, settings, full, pad } = view
+  indicators(view.players)
   const adding = card === 'add'
   const players = game.minPlayers === game.maxPlayers ? game.maxPlayers : game.minPlayers + '–' + game.maxPlayers
   const count = players + (players === 1 ? ' player' : ' players')
@@ -120,12 +121,17 @@ function render(view, cue) {
 
 let hover
 let hovering
+let lastMotion = -Infinity
 function resetHover() {
   clearTimeout(hover)
   hovering = null
 }
 document.addEventListener('pointermove', event => {
   if (event.pointerType !== 'mouse' || (!event.movementX && !event.movementY)) return
+  if (state?.players.some(Boolean) && event.timeStamp - lastMotion > 60) {
+    lastMotion = event.timeStamp
+    press('motion')
+  }
   const node = event.target.closest('button[data-id]:enabled')
   if (hovering === node) return
   resetHover()
@@ -166,4 +172,4 @@ document.addEventListener('wheel', event => {
   if (wheelSum >= 50) press(key)
 }, { passive: false })
 
-document.fonts.ready.then(() => window.consoleMenu.start(render))
+document.fonts.ready.then(() => window.consoleMenu.start(render, padReport))
