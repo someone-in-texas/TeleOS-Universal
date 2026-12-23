@@ -78,11 +78,11 @@ function readCatalog(appDir, target) {
   for (const [name, digest] of Object.entries(game.assets)) {
     check(bundle.files[game.root + '/' + name] === digest)
   }
-  return { folder, build, root, bundle, game }
+  return { folder, build, root, bundle, game, catalog }
 }
 
 function openHome(appDir, target) {
-  const { folder, build, root, bundle, game } = readCatalog(appDir, target)
+  const { folder, build, root, bundle, game, catalog } = readCatalog(appDir, target)
   const media = new Map()
   const { id, title, developer, description, controls, updated, genre, version, minPlayers, maxPlayers } = game
   let cover = null
@@ -98,8 +98,37 @@ function openHome(appDir, target) {
       media.set(name.slice('presentation/Resources/'.length), bytes)
     }
   }
+  const manifestPath = (entry, kind, name) => {
+    const item = bundle.resources.find(item => item.kind === kind && item.id === entry.id &&
+      item.version === entry.version)
+    check(item)
+    const file = item.destination + '/' + name
+    check(bundle.files[file] === entry.manifest)
+    readFile(root, file, entry.manifest, 256 * 1024)
+    return item.destination
+  }
+  const profiles = catalog.profiles.map(profile => {
+    manifestPath(profile, 'controller', 'Controller.xml')
+    return Object.freeze({ ...profile, bundled: true })
+  }).sort((a, b) => a.name.localeCompare(b.name))
+  const shops = catalog.shops.map((shop, index) => {
+    const base = manifestPath(shop, 'shop', 'TeleOS-Shop.xml')
+    const asset = value => {
+      if (!value) return null
+      check(relative(value) && /\.(?:jpe?g|webp|png|mp3|m4a)$/i.test(value))
+      const source = base + '/' + value
+      const key = 'shop-' + index + '/' + value
+      media.set(key, readFile(root, source, bundle.files[source], 32 * 1024 ** 2))
+      return key
+    }
+    const { id, name, publisher, description, shelves, version } = shop
+    const art = Object.fromEntries(Object.entries(shop.art).map(([k, v]) => [k, asset(v)]))
+    const items = Object.fromEntries(Object.entries(shop.items).map(([id, item]) =>
+      [id, { ...item, cover: asset(item.cover) }]))
+    return { id, name, publisher, description, version, art, shelves, items }
+  })
   return {
-    media,
+    media, profiles, shops,
     game: Object.freeze({ id, title, developer, description, controls, updated, genre, version, minPlayers,
       maxPlayers, cover, hasLog: !!game.log, entryHash: game.assets[game.entry] })
   }

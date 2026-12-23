@@ -3,6 +3,7 @@ import json
 import re
 
 from contract import bundle, manifests
+from catalog import profile, shop
 from contract.safety import (check, checked_files, real_directory, regular_file,
                              safe, sha)
 
@@ -37,13 +38,20 @@ def selection(project, label):
 
 def metadata(plan):
     games = []
+    profiles = []
+    shops = []
+    identities = set()
     for item in plan.manifest["resources"]:
-        if item["kind"] != "cartridge":
-            continue
         prefix = item["destination"] + "/"
         files = {name[len(prefix):]: data for name, data in plan.files.items() if name.startswith(prefix)}
-        identity, version = manifests.validate("cartridge", files)
-        check(identity == item["id"] and version == item["version"], "reviewed cartridge identity differs")
+        identity, version = manifests.validate(item["kind"], files, identities)
+        check(identity == item["id"] and version == item["version"], "reviewed resource identity differs")
+        if item["kind"] == "controller":
+            profiles.append(profile(files["Controller.xml"]))
+            continue
+        if item["kind"] == "shop":
+            shops.append(shop(files["TeleOS-Shop.xml"], files))
+            continue
         xml = manifests.parse(files["cartridge.xml"], "cartridge")
         runtime = xml.find("runtime")
         check(runtime.get("network", "offline") == "offline", "online cartridges require separate review")
@@ -80,4 +88,4 @@ def metadata(plan):
             "rawHoripad": controls.get("gamepads") == "horipad-native",
         })
     check(len(games) == 1, "development payload expects one reviewed cartridge")
-    return {"format": 1, "bundle": sha(plan.content), "games": games}
+    return {"format": 1, "bundle": sha(plan.content), "games": games, "profiles": profiles, "shops": shops}
