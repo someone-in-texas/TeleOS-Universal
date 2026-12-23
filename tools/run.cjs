@@ -6,8 +6,6 @@ const path = require('node:path')
 const { verifyDependencies, host, select } = require('./targets.cjs')
 
 const root = path.resolve(__dirname, '..')
-const local = path.join(root, '.local')
-const temp = path.join(local, 'tmp')
 const args = process.argv.slice(2)
 const smoke = args.includes('--smoke')
 const snapshot = args.includes('--snapshot')
@@ -24,11 +22,13 @@ if (target.id !== host().id || (smoke && nativeArch !== target.arch)) {
   throw new Error('Use native Node and a matching OS for this target. No emulated pass.')
 }
 
-for (const directory of [local, temp]) {
-  if (!fs.existsSync(directory)) fs.mkdirSync(directory)
-  if (fs.realpathSync(directory) !== directory) throw new Error('Scratch path must be local')
+const { local, temp, cache } = require('./scratch.cjs').scratch()
+for (const key of Object.keys(process.env)) {
+  if (/^(?:electron_override_dist_path|electron_install_(?:arch|platform)|(?:npm_config_)?electron_use_remote_checksums|npm_config_(?:arch|platform))$/i.test(key)) {
+    throw new Error('Use the locked Electron runtime on the current native target without overrides')
+  }
 }
-process.env.electron_config_cache = path.join(local, 'cache', 'electron')
+process.env.electron_config_cache = cache
 process.env.TMPDIR = process.env.TEMP = process.env.TMP = temp
 const appFolder = built ? require('./build.cjs').build(target) : root
 const electron = require('electron')

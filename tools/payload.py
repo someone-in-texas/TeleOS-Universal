@@ -46,7 +46,7 @@ def build(target_id):
                                        for cpu in ("x64", "arm64")}:
         raise ValueError("unknown target")
     base = PROJECT / "out"
-    if base.resolve() != base:
+    if base.resolve() != base or (base / ".git").exists() or (base / ".git").is_symlink():
         raise ValueError("output must stay in project")
     base.mkdir(exist_ok=True)
     folder = Path(tempfile.mkdtemp(dir=base, prefix=".assembling-"))

@@ -6,7 +6,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 
 const root = path.resolve(__dirname, '..')
-const temp = path.join(root, '.local', 'tmp')
+const { scratch } = require('../tools/scratch.cjs')
 const python = process.platform === 'win32' ? ['py', '-3'] : ['python3']
 function invoke(cwd, ...args) {
   return spawnSync(python[0], [...python.slice(1), '-I', 'tools/resources.py', ...args],
@@ -14,7 +14,7 @@ function invoke(cwd, ...args) {
 }
 
 test('standalone offline stage verifies all vendored bytes and refuses tampering', t => {
-  fs.mkdirSync(temp, { recursive: true })
+  const { temp } = scratch()
   const cwd = fs.mkdtempSync(path.join(temp, 'offline build-'))
   t.after(() => fs.rmSync(cwd, { recursive: true, force: true }))
   for (const rel of ['vendor', 'contract.lock.json', 'tools/resources.py']) {

@@ -10,7 +10,7 @@
   },
   "scripts": {
     "targets": "node tools/targets.cjs",
-    "test": "node --test",
+    "test": "node --test \"tests/*.test.cjs\"",
     "start": "node tools/run.cjs",
     "smoke": "node tools/run.cjs --smoke",
     "build": "node tools/build.cjs"

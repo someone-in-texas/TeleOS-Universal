@@ -8,10 +8,10 @@ const fs = require('node:fs')
 const { validate } = require('../tools/targets.cjs')
 
 const root = path.resolve(__dirname, '..')
-const temp = path.join(root, '.local', 'tmp')
+const { scratch } = require('../tools/scratch.cjs')
 
 test('build all six payloads offline, check every selected byte and preserve altered output', t => {
-  fs.mkdirSync(temp, { recursive: true })
+  const { temp } = scratch()
   const cwd = fs.mkdtempSync(path.join(temp, 'target build-'))
   t.after(() => fs.rmSync(cwd, { recursive: true, force: true }))
   for (const file of ['vendor', 'contract.lock.json', 'LICENSE', 'NOTICE', 'targets.json',
