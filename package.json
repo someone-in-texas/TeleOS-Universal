@@ -1,0 +1,16 @@
+{
+  "name": "teleos-universal-probe",
+  "version": "0.0.0",
+  "description": "TeleOS Universal development host",
+  "private": true,
+  "license": "MIT",
+  "main": "src/main.cjs",
+  "engines": { "node": ">=22.12.0" },
+  "scripts": {
+    "targets": "node tools/targets.cjs",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "electron": "45.8.2"
+  }
+}

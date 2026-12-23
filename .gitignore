@@ -1,0 +1,14 @@
+/.local/
+/node_modules/
+/out/
+/dist/
+/coverage/
+*.local.json
+__pycache__/
+*.py[cod]
+.env
+.env.*
+*.pem
+*.key
+*.log
+.DS_Store

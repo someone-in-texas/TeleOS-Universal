@@ -1,0 +1,48 @@
+{
+  "format": 1,
+  "electron": "45.8.2",
+  "targets": [
+    {
+      "id": "windows-x64",
+      "platform": "win32",
+      "arch": "x64",
+      "support": "primary",
+      "sha256": "995589212d0daceb6e37e828dcc565765c343aba9bf2b7acbc4f912c8b1be3b3"
+    },
+    {
+      "id": "windows-arm64",
+      "platform": "win32",
+      "arch": "arm64",
+      "support": "primary",
+      "sha256": "5d12016a128e277d8f765daccd6102ceae349f526b6f77879fb7b75fe8a55e94"
+    },
+    {
+      "id": "linux-x64",
+      "platform": "linux",
+      "arch": "x64",
+      "support": "primary",
+      "sha256": "fac4e412c83c71d4fe78c098aba46486db84e76e7511bce28dfe914ee2c737a3"
+    },
+    {
+      "id": "linux-arm64",
+      "platform": "linux",
+      "arch": "arm64",
+      "support": "primary",
+      "sha256": "95495383472fad0dd0ad369db46ec53b59ec74b47ce44efc3f67011b8b31eecc"
+    },
+    {
+      "id": "macos-x64",
+      "platform": "darwin",
+      "arch": "x64",
+      "support": "development",
+      "sha256": "5f24b6b10fdc4c40ca1ff4927cc4f7f29a3743f63230a4970d10c282f5b8ab2f"
+    },
+    {
+      "id": "macos-arm64",
+      "platform": "darwin",
+      "arch": "arm64",
+      "support": "development",
+      "sha256": "4b70082b29acbb746d1a0d4f20290ca7f988f2c07a29a2082b2b3b88bac79b1e"
+    }
+  ]
+}

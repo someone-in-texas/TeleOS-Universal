@@ -1,0 +1,9 @@
+# Working on TeleOS Universal
+
+Universal is an independent desktop host. TeleOS for Mac remains the official, recommended option on macOS. Permit voluntary Universal testing there. Never block it or route Mac users to it by default.
+
+- Check repository root, branch, status, both remote URLs and staged paths. Respect forks. Local config, links and shared contracts never authorize changes, installation, migration, publishing or deployment elsewhere.
+- Review the Platform pin, inventory, applicable specifications and default bundle before changing behavior. Preserve existing cartridges, IDs, shops, profiles and APIs unchanged across hosts. Put OS differences behind host services. Separate observed behavior, parity gaps and future ideas. Update tests, evidence, docs, versioning and website impact independently. Website timing cannot block any gate.
+- Treat game content as untrusted. Keep renderers sandboxed and isolated from Node, files, credentials and system services. Verify IPC origin, frame and payload. Deny unnecessary permissions. Never use a real installation or personal data in tests. No contributor overrides, host changes or unattended downloads from catalogs.
+- Keep Windows and Linux x64 and ARM64 in every build and test plan. Report exact execution mode and architecture. No hardware, parity or support claims from a cross-build, simulation or skipped check. Run the documented checks before a focused commit.
+- Check reviewed dependency locks and upstream notices, commercial and media rights, attribution, links, clean-clone commands, secrets and all outgoing history before proposing promotion. Keep ignored work, paths, personal data, screenshots, unreviewed media and generated output out of Git. Publication needs separate authorization.
