@@ -1,0 +1,202 @@
+'use strict'
+const { InputGate, NavigationPriority, beganInput } = require('./gate.cjs')
+const { Motor, menuEffect } = require('./motor.cjs')
+const { Seats } = require('./seats.cjs')
+
+class ControllerHub {
+  constructor(callbacks = {}, now = () => performance.now()) {
+    this.callbacks = callbacks
+    this.now = now
+    this.seats = new Seats()
+    this.devices = new Map()
+    this.priority = new NavigationPriority()
+    this.hints = new Map()
+    this.active = false
+    this.playing = false
+    this.count = 4
+    this.panel = null
+  }
+
+  get players() {
+    return this.seats.slots.map(token => this.devices.get(token) || null)
+  }
+
+  describe() {
+    return this.players.map(player => player && ({
+      name: player.id, switchLayout: player.switchLayout, rumble: !!player.motor, power: player.power
+    }))
+  }
+
+  frames() {
+    return this.players.map(player => player && ({ ...player.gate.state, id: player.id,
+      switchLayout: player.switchLayout, rumble: player.motor?.device }))
+  }
+
+  connect({ token, key, switchLayout, rumble }) {
+    const index = this.seats.add(token, key)
+    const motor = rumble && this.callbacks.output
+      ? new Motor((...values) => this.callbacks.output(token, ...values)) : null
+    this.devices.set(token, { token, gate: new InputGate(), switchLayout, motor, lastPulse: -Infinity,
+      id: switchLayout ? 'Switch Layout Controller' : 'Game Controller' })
+    this.callbacks.changed?.('add', index)
+    this.publish()
+  }
+
+  disconnect(token) {
+    const player = this.devices.get(token)
+    if (!player) return
+    player.motor?.stop()
+    this.devices.delete(token)
+    // Publish a real gap even if an identical waiting device fills it.
+    const previous = this.seats.slots.indexOf(token)
+    if (previous >= 0) {
+      this.clearHint()
+      if (previous === 0) this.priority.firstUntil = -Infinity
+      this.publish()
+    }
+    const index = this.seats.remove(token)
+    const promoted = this.players[index]
+    if (promoted?.latest) promoted.gate.accept(promoted.latest, promoted.switchLayout, this.now())
+    this.callbacks.changed?.('drop', index)
+    this.publish()
+  }
+
+  event(event) {
+    const { kind, token } = event
+    if (kind === 'add') return this.connect(event)
+    if (kind === 'drop') return this.disconnect(token)
+    const player = this.devices.get(token)
+    if (!player) return
+    const index = this.seats.slots.indexOf(token)
+    if (kind === 'power') {
+      player.power = { status: event.status, percent: event.percent }
+      if (index >= 0) this.callbacks.changed?.('power', index)
+    } else if (kind === 'state') {
+      player.latest = event.frame
+      if (index >= 0) this.accept(index, player, event.frame)
+    }
+  }
+
+  move(from, to) {
+    if (!this.active || this.playing || this.panel !== 'order' || !this.seats.move(from, to)) return false
+    this.priority.firstUntil = -Infinity
+    this.release()
+    return true
+  }
+
+  context({ active, playing, count, panel, usingPad, haptics }) {
+    const transition = this.active !== active || this.playing !== playing || this.panel !== panel
+    const first = Math.min(this.count, count)
+    const limitChanged = count !== this.count
+    if (this.haptics && !haptics && !this.playing) this.stop()
+    Object.assign(this, { active, playing, count, panel, usingPad, haptics })
+    if (transition || limitChanged) this.release(transition ? 0 : first)
+  }
+
+  stop() {
+    for (const player of this.devices.values()) player.motor?.stop()
+  }
+
+  release(first = 0) {
+    this.clearHint()
+    for (const player of this.players.slice(first)) {
+      player?.gate.suppress()
+      player?.motor?.stop()
+    }
+    this.publish()
+  }
+
+  publish() { this.callbacks.frames?.(this.frames()) }
+
+  desktop(motion) {
+    this.usingPad = false
+    if (this.playing) return
+    this.priority.desktop(this.now(), motion)
+    for (const player of this.devices.values()) player.gate.cancel()
+    this.clearHint()
+  }
+
+  hint(index) {
+    const now = this.now()
+    if (now - (this.hints.get(index) ?? -Infinity) < 7000) return
+    this.hints.set(index, now)
+    this.hintSeat = index
+    this.hintUntil = now + 4000
+    this.callbacks.hint?.(index)
+  }
+
+  clearHint() {
+    this.hints.clear()
+    if (this.hintSeat === undefined) return
+    this.hintSeat = undefined
+    this.callbacks.hint?.(null)
+  }
+
+  accept(index, player, state) {
+    const { gate } = player
+    const prior = gate.state
+    const now = this.now()
+    const action = gate.accept(state, player.switchLayout, now)
+    if (!this.active) {
+      gate.suppress()
+      return
+    }
+    if (action && (!this.playing || action === 'capture' || action === 'home')) {
+      this.route(action, index, player)
+    } else if (this.playing && index >= this.count && beganInput(gate.state, prior)) this.hint(index)
+    this.publish()
+  }
+
+  route(action, index, player) {
+    const now = this.now()
+    if (action === 'capture') return this.callbacks.action?.(action, index, player.token)
+    if (this.panel === 'power' || (this.panel === 'test' && action !== 'home')) return
+    const hasFirst = this.seats.slots[0] !== null
+    const promoting = action === 'details' && this.panel === 'order'
+    if (!this.playing && !this.priority.accept(index, now, hasFirst, promoting)) {
+      player.gate.cancel()
+      if (index && hasFirst && this.usingPad) this.hint(index)
+      return
+    }
+    this.usingPad = true
+    const jump = action === 'home' && this.hintSeat === index && now < this.hintUntil
+    if (jump || (!this.playing && this.hintSeat === index)) this.clearHint()
+    this.callbacks.action?.(jump ? 'order' : action, index, player.token)
+  }
+
+  tick() {
+    if (!this.active || this.playing || this.panel === 'test' || this.panel === 'power') return
+    this.players.forEach((player, index) => {
+      const action = player?.gate.tick(this.now())
+      if (action) this.route(action, index, player)
+    })
+  }
+
+  pulse(index, token, cue) {
+    const player = this.players[index]
+    const now = this.now()
+    if (!this.active || this.playing || !this.haptics || !player?.motor || player.token !== token ||
+      now - player.lastPulse < 75) return
+    player.lastPulse = now
+    player.motor.play(menuEffect(cue))
+  }
+
+  rumble({ index, id, effect }) {
+    const motor = this.players[index]?.motor
+    if (!this.active || !this.playing || index >= this.count || !motor || motor.device.id !== id) {
+      return Promise.resolve(false)
+    }
+    return motor.play(effect)
+  }
+
+  clear() {
+    this.active = false
+    this.stop()
+    this.clearHint()
+    this.seats = new Seats()
+    this.devices.clear()
+    this.publish()
+  }
+}
+
+module.exports = { ControllerHub }
