@@ -1,0 +1,310 @@
+'use strict'
+const { History, dateKey, summary, orders, shift } = require('./history.cjs')
+const { describe, periodNames } = require('./panels.cjs')
+
+const cards = ['game', 'add']
+const tools = ['controllers', 'gallery', 'stats', 'shop', 'settings', 'full']
+const toggles = ['chimes', 'haptics', 'lights', 'tvScale', 'fullAtLaunch', 'reduced']
+const clamp = (n, maximum) => Math.min(maximum, Math.max(0, n))
+const cycle = (n, step, length) => (n + step + length) % length
+
+function preferences(data) {
+  const values = { music: 2, previousVolume: 2, chimes: true, haptics: true, lights: true,
+    tvScale: true, fullAtLaunch: false, reduced: false }
+  for (const key of toggles) {
+    if (typeof data?.[key] === 'boolean') values[key] = data[key]
+  }
+  for (const key of ['music', 'previousVolume']) {
+    const min = key === 'music' ? 0 : 1
+    if (Number.isInteger(data?.[key]) && data[key] >= min && data[key] <= 5) values[key] = data[key]
+  }
+  return values
+}
+
+class ConsoleMenu {
+  constructor(home, storage, target) {
+    this.home = home
+    this.storage = storage
+    this.history = new History(storage)
+    this.target = target
+    this.mac = target.startsWith('macos-')
+    this.settings = preferences(storage.values.settings)
+    this.wishlist = Array.isArray(storage.values.wishlist)
+      ? storage.values.wishlist.filter(key => typeof key === 'string') : []
+    this.card = this.focus = 'game'
+    this.lastTool = tools[0]
+    this.full = false
+    this.suspended = false
+    this.order = 0
+    this.layers = []
+    this.phase = 'home'
+    this.toast = ''
+    this.pad = false
+    if (this.mac && !['mac', 'universal'].includes(storage.values.edition)) this.show('welcome')
+  }
+
+  get layer() { return this.layers.at(-1) }
+  get items() { return this.layer ? describe(this, this.layer).rows.filter(row => !row.disabled) : [] }
+
+  view() {
+    const { entryHash, ...game } = this.home.game
+    const layer = this.layer
+    const panel = layer ? { key: layer.key, ...describe(this, layer), focus: layer.focus } : null
+    return { phase: this.phase, card: this.card, focus: this.focus, game, suspended: this.suspended, full: this.full,
+      status: this.history.status(this.home.game), settings: this.settings, theme: this.home.media.has('Mark.png'),
+      mac: this.mac, toast: this.toast, panel, pad: this.pad }
+  }
+
+  save() {
+    this.storage.values.settings = this.settings
+    this.storage.values.wishlist = this.wishlist
+    this.storage.write()
+  }
+
+  show(key, fields = {}) {
+    const parent = this.layers.findIndex(layer => layer.key === key)
+    if (parent >= 0) this.layers.length = parent
+    const layer = { key, ...fields }
+    if (key === 'shop') Object.assign(layer, { shelf: 0, wishlist: false })
+    if (key === 'stats') {
+      const cursor = fields.cursor || dateKey(new Date())
+      const filter = fields.filter || null
+      Object.assign(layer, { cursor, filter, period: this.history.timeline(filter)[cursor] ? 0 : 1 })
+    }
+    this.layers.push(layer)
+    layer.focus = key === 'welcome' ? 'continue' : key === 'library' ? 'libraryGame' : this.items[0]?.key
+  }
+
+  problem(title, text) {
+    this.phase = 'home'
+    this.show('problem', { title, text })
+  }
+
+  shelf() {
+    this.layers = []
+    this.card = this.focus = 'game'
+    this.phase = 'home'
+  }
+
+  back() {
+    if (this.layer?.key === 'welcome') this.chooseEdition('universal')
+    this.layers.pop()
+    if (this.layer && !this.items.some(item => item.key === this.layer.focus)) this.layer.focus = this.items[0]?.key
+  }
+
+  chooseEdition(edition) {
+    this.storage.values.edition = edition
+    this.save()
+  }
+
+  point(key) {
+    if (this.layer) {
+      if (!this.items.some(item => item.key === key)) return false
+      this.layer.focus = key
+    } else {
+      if (cards.includes(key)) this.card = key
+      else if (tools.includes(key)) this.lastTool = key
+      else if (key !== 'library') return false
+      this.focus = key
+    }
+    return true
+  }
+
+  move(action) {
+    if (this.layer) return this.movePanel(action)
+    if (this.pad && this.focus === 'full') {
+      this.point('settings')
+      if (['left', 'right'].includes(action)) return
+    }
+    const available = this.pad ? tools.slice(0, -1) : tools
+    const onCard = cards.includes(this.focus)
+    const library = this.focus === 'library'
+    const choices = onCard ? cards : available
+    if (action === 'up') {
+      this.point(library ? available.includes(this.lastTool) ? this.lastTool : available[0] : this.card)
+    } else if (action === 'down') {
+      this.point(onCard ? available[0] : 'library')
+    } else if (!library) {
+      this.point(choices[clamp(choices.indexOf(this.focus) + (action === 'left' ? -1 : 1), choices.length - 1)])
+    }
+  }
+
+  movePanel(action) {
+    const layer = this.layer
+    const delta = ['left', 'up'].includes(action) ? -1 : 1
+    const horizontal = ['left', 'right'].includes(action)
+    if (layer.key === 'stats') {
+      layer.cursor = shift(layer.cursor, delta * (horizontal ? 1 : 7))
+      return
+    }
+    if (layer.key === 'shop' && this.home.shops.length) {
+      const shelves = this.home.shops[0].shelves
+      if (!horizontal && !layer.wishlist) {
+        layer.shelf = clamp(layer.shelf + delta, shelves.length - 1)
+        layer.focus = this.items[0].key
+        return
+      }
+    }
+    if (horizontal && layer.focus === 'music') {
+      this.volume(clamp(this.settings.music + delta, 5))
+      return
+    }
+    if (horizontal && layer.focus === 'sort') {
+      this.order = cycle(this.order, delta, orders.length)
+      return
+    }
+    const keys = this.items.map(item => item.key)
+    layer.focus = keys[clamp(keys.indexOf(layer.focus) + delta, keys.length - 1)]
+  }
+
+  volume(value) {
+    if (value) this.settings.previousVolume = value
+    this.settings.music = value
+    this.save()
+  }
+
+  activate(key) {
+    const layer = this.layer
+    if (layer && !this.items.some(item => item.key === key)) return
+    if (toggles.includes(key)) {
+      this.settings[key] = !this.settings[key]
+      this.save()
+      return 'settings'
+    }
+    if (key.startsWith('profile-')) return this.show('profile', { index: Number(key.slice(8)) })
+    if (key.startsWith('item-')) {
+      const { shop } = describe(this, layer)
+      return this.show('listing', { id: shop.cards[Number(key.slice(5))].id })
+    }
+    switch (key) {
+      case 'getMac':
+        if (!this.mac) return
+        if (layer.key === 'welcome') {
+          this.chooseEdition('mac')
+          this.layers.pop()
+        }
+        return 'mac'
+      case 'continue': return this.back()
+      case 'game':
+      case 'play': return 'play'
+      case 'close': return this.show('confirmClose')
+      case 'confirmClose': return 'close'
+      case 'confirmQuit': return 'quit'
+      case 'home':
+      case 'go': return this.shelf()
+      case 'log': return 'log'
+      case 'back': return this.back()
+      case 'refresh': return 'refresh'
+      case 'full': return this.pad ? undefined : 'full'
+      case 'mark':
+        this.history.markUnread(this.home.game)
+        this.back()
+        return 'marked'
+      case 'music': return this.volume((this.settings.music + 1) % 6)
+      case 'sort':
+        this.order = cycle(this.order, 1, orders.length)
+        return
+      case 'gameCalendar':
+      case 'peak':
+        return this.show('stats', { filter: this.home.game.id,
+          cursor: key === 'peak' ? summary(this.history.entry(this.home.game)).peak : null })
+      case 'period':
+        layer.period = cycle(layer.period, 1, periodNames.length)
+        return
+      case 'filter': {
+        const keys = [null, ...new Set([this.home.game.id, ...Object.keys(this.history.records)])]
+        layer.filter = keys[cycle(keys.indexOf(layer.filter), 1, keys.length)]
+        return
+      }
+      case 'today':
+        layer.cursor = dateKey(new Date())
+        return
+      case 'wishlist':
+        layer.wishlist = !layer.wishlist
+        layer.focus = this.items[0].key
+        return
+      case 'wish':
+        this.wishlist = this.wishlist.includes(layer.id)
+          ? this.wishlist.filter(id => id !== layer.id) : [...this.wishlist, layer.id]
+        this.save()
+        return
+      case 'add': return this.show(this.pad ? 'shop' : 'add')
+      default: return this.show(key)
+    }
+  }
+
+  action(command, pad = false) {
+    this.pad = pad
+    if (this.phase !== 'home') {
+      if (this.phase === 'loading' && ['home', 'back'].includes(command)) return 'cancel'
+      return
+    }
+    const layer = this.layer
+    if (pad && layer?.key === 'power') return
+    if (layer?.key === 'stats' && /^day-\d{1,2}$/.test(command)) {
+      const dates = describe(this, layer).calendar.data
+      const day = dates[Number(command.slice(4))]
+      if (day) layer.cursor = day.key
+      return
+    }
+    if (layer?.key === 'shop' && /^shelf-\d{1,2}$/.test(command)) {
+      const index = Number(command.slice(6))
+      if (this.home.shops[0]?.shelves[index]) {
+        layer.shelf = index
+        layer.wishlist = false
+        layer.focus = this.items[0].key
+      }
+      return
+    }
+    if (command.startsWith('hover-')) {
+      this.point(command.slice(6))
+      return
+    }
+    if (command.startsWith('click-')) {
+      const key = command.slice(6)
+      if (this.point(key)) return this.activate(key)
+      return
+    }
+    if (['up', 'down', 'left', 'right'].includes(command)) return this.move(command)
+    if (command === 'select') {
+      if (pad && !layer && this.focus === 'full') { this.point('settings'); return }
+      if (layer?.key === 'stats') return this.activate('period')
+      return this.activate(layer?.focus || this.focus)
+    }
+    if (command === 'back') {
+      if (layer) return this.back()
+      if (this.focus === 'library') return this.move('up')
+      if (!cards.includes(this.focus)) { this.point(this.card); return }
+      if (this.suspended) return 'play'
+      this.point('game')
+      return
+    }
+    if (layer?.key === 'welcome') return
+    if (command === 'home') {
+      if (!layer && this.suspended) return 'play'
+      return this.shelf()
+    }
+    if (layer?.key === 'stats') {
+      if (command === 'today') return this.activate('today')
+      if (command === 'details') return this.activate('filter')
+      if (['previous', 'next'].includes(command)) {
+        layer.cursor = shift(layer.cursor, 0, command === 'next' ? 1 : -1)
+      }
+      return
+    }
+    if (layer?.key === 'shop' && command === 'details') return this.activate('wishlist')
+    if (layer) return
+    if (command === 'close' && this.suspended) return this.show('confirmClose')
+    if (command === 'mute') return this.volume(this.settings.music ? 0 : this.settings.previousVolume)
+    if (command === 'power' && !pad && !this.full) return this.show('power')
+    if (command === 'details' && this.card === 'game') return this.show('details')
+    if (command === 'log' && this.card === 'game' && this.home.game.hasLog) return 'log'
+    if (['refresh', 'full'].includes(command) && !pad) return command
+    if (['controllers', 'stats', 'settings', 'gallery', 'shop', 'library', 'add'].includes(command)) {
+      return this.activate(command)
+    }
+    if (['next', 'previous'].includes(command)) this.move(command === 'next' ? 'right' : 'left')
+  }
+}
+
+module.exports = { ConsoleMenu, tools, preferences }

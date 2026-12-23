@@ -1,0 +1,143 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { ConsoleMenu, preferences } = require('../src/console/menu.cjs')
+
+const game = { id: 'example.test', title: 'Test', hasLog: true, version: '1', entryHash: 'hidden' }
+const profiles = [{ id: 'example.test', name: 'Test Pad', version: '1', report: { bytes: 8 } }]
+const shop = { name: 'Examples', version: '2', art: {},
+  items: { 'example.test': { id: 'example.test', label: 'Test' }, second: { id: 'second', label: 'Second' } },
+  shelves: [{ name: 'First', ids: ['example.test', 'second'] }, { name: 'More', ids: ['second'] }] }
+function build(target = 'linux-x64', values = {}) {
+  return new ConsoleMenu({ game, profiles, media: new Map(), shops: [shop] }, { values, write() {} }, target)
+}
+function go(menu, ...keys) {
+  let last
+  for (const key of keys) last = menu.action(key)
+  return last
+}
+
+test('the Mac recommendation is optional, shown once and scoped to this console', () => {
+  for (const [action, edition] of [['back', 'universal'], ['select', 'universal'], ['click-getMac', 'mac']]) {
+    const values = {}
+    const menu = build('macos-arm64', values)
+    assert.equal(menu.view().panel.key, 'welcome')
+    assert.equal(menu.view().panel.focus, 'continue')
+    assert.equal(menu.action('click-game'), undefined)
+    assert.equal(menu.action(action), edition === 'mac' ? 'mac' : undefined)
+    assert.equal(values.edition, edition)
+    assert.equal(menu.view().panel, null)
+    assert.equal(build('macos-x64', values).view().panel, null)
+    assert.equal(menu.action('select'), 'play')
+  }
+  assert.equal(build('windows-arm64').view().panel, null)
+})
+
+test('HOME-02 stop at shelf edges and restore shortcut when leaving All Games', () => {
+  const menu = build()
+  assert.equal('entryHash' in menu.view().game, false)
+  go(menu, 'right', 'right')
+  assert.equal(menu.focus, 'add')
+  go(menu, 'down', 'right', 'down', 'right')
+  assert.equal(menu.focus, 'library')
+  go(menu, 'back')
+  assert.equal(menu.focus, 'gallery')
+  go(menu, 'up')
+  assert.equal(menu.focus, 'add')
+  go(menu, 'back', 'left')
+  assert.equal(menu.focus, 'game')
+  go(menu, 'hover-full')
+  assert.equal(menu.action('select', true), undefined)
+  assert.equal(menu.focus, 'settings')
+  menu.action('right', true)
+  assert.equal(menu.focus, 'settings')
+})
+
+test('HOME-08 and HOME-12 retain parent selection and require a deliberate confirmation', () => {
+  const menu = build()
+  menu.suspended = true
+  go(menu, 'library', 'select', 'click-gameStats', 'back')
+  assert.equal(menu.layer.key, 'libraryGame')
+  assert.equal(menu.layer.focus, 'gameStats')
+  go(menu, 'back')
+  assert.equal(menu.layer.focus, 'libraryGame')
+  go(menu, 'back', 'details', 'click-close')
+  assert.equal(menu.layer.focus, 'back')
+  assert.equal(menu.action('select'), undefined)
+  assert.equal(menu.layer.key, 'details')
+  assert.equal(menu.suspended, true)
+  assert.equal(go(menu, 'click-close', 'down', 'select'), 'close')
+  menu.shelf()
+  assert.equal(go(menu, 'home'), 'play')
+  menu.phase = 'loading'
+  assert.equal(go(menu, 'home'), 'cancel')
+  assert.equal(go(menu, 'click-confirmQuit'), undefined)
+})
+
+test('power is desktop-only and affects the console only with confirmation', () => {
+  const menu = build()
+  menu.full = true
+  go(menu, 'power')
+  assert.equal(menu.layer, undefined)
+  menu.full = false
+  menu.action('power', true)
+  assert.equal(menu.layer, undefined)
+  go(menu, 'power')
+  menu.action('down', true)
+  assert.equal(menu.layer.focus, 'back')
+  assert.equal(go(menu, 'down', 'select'), 'quit')
+})
+
+test('MENU-01 volume, restore and toggles respect defaults, bounds and persistence', () => {
+  const values = {}
+  const menu = build('linux-arm64', values)
+  assert.deepEqual(preferences({ music: -1, reduced: 1 }), menu.settings)
+  go(menu, 'settings', 'left', 'left', 'left')
+  assert.equal(menu.settings.music, 0)
+  go(menu, 'right', 'right', 'right', 'back', 'mute', 'mute')
+  assert.equal(menu.settings.music, 3)
+  go(menu, 'settings', 'click-reduced', 'click-chimes', 'click-tvScale')
+  const next = build('linux-arm64', values)
+  assert.equal(next.settings.reduced, true)
+  assert.equal(next.settings.chimes, false)
+  assert.equal(next.settings.tvScale, false)
+  assert.equal(next.settings.haptics, true)
+})
+
+test('STAT-03 navigate days, periods and filters without moving the shelf', () => {
+  const menu = build()
+  menu.show('stats', { cursor: '2024-02-29' })
+  assert.equal(menu.view().panel.calendar.data.length, 42)
+  go(menu, 'next', 'left', 'up')
+  assert.equal(menu.layer.cursor, '2024-03-21')
+  go(menu, 'select', 'details')
+  assert.equal(menu.view().panel.calendar.period, 'All time')
+  assert.equal(menu.layer.filter, game.id)
+  const date = menu.view().panel.calendar.data[5].key
+  go(menu, 'day-5', 'day-99')
+  assert.equal(menu.layer.cursor, date)
+  go(menu, 'back')
+  assert.equal(menu.focus, 'game')
+})
+
+test('SHOP-05 repeated listings, local wishes, empty states and no unbundled launches', () => {
+  const values = {}
+  const menu = build('windows-x64', values)
+  go(menu, 'shop', 'right', 'select')
+  assert.equal(menu.layer.id, 'second')
+  assert.equal(menu.action('click-play'), undefined)
+  go(menu, 'click-wish', 'back', 'down')
+  assert.equal(menu.view().panel.shop.cards[0].saved, true)
+  const next = build('windows-x64', values)
+  go(next, 'shop', 'details')
+  assert.equal(next.view().panel.shop.cards.length, 1)
+  go(next, 'select', 'click-wish', 'back')
+  assert.equal(next.view().panel.shop.cards.length, 0)
+  go(next, 'details', 'select')
+  assert.equal(next.action('click-play'), 'play')
+  next.home.shops = []
+  next.shelf()
+  go(next, 'shop')
+  assert.equal(next.layer.focus, 'back')
+  assert.equal(next.action('details'), undefined)
+})
