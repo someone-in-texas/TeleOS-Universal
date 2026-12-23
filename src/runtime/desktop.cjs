@@ -69,7 +69,9 @@ async function play(target, smoke, fail) {
     return
   }
   const persistent = contents.session.isPersistent()
-  const result = await require('./verify.cjs').verify(game, players, { window, view, cartridge, log, openLog })
+  const result = await require('./verify.cjs').verify(game, players, {
+    window, view, cartridge, log, openLog, appDir: app.getAppPath(), target: target.id
+  })
   console.log('TELEOS_GAME ' + JSON.stringify({ ...result, target: target.id, persistent }))
   window.close()
 }

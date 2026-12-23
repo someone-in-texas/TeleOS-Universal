@@ -20,12 +20,21 @@ async function verify(game, players, desktop) {
     assert.deepEqual(players.slice(-2), [2, 4])
   }
   const checks = require('../checks/renderer.cjs')
+  await checks.read(game.contents, async function settled() {
+    await document.fonts.ready
+    await new Promise(requestAnimationFrame)
+    await new Promise(requestAnimationFrame)
+  })
+  await require('../checks/snapshot.cjs').snapshot(game.contents, 'game')
   await checks.boundaries(game.contents)
   await checks.display(game)
   await checks.lifecycle(game)
   const media = await require('../checks/media.cjs').media(game)
   const log = await require('../checks/reader.cjs').verifyReader(game, desktop)
   const documents = await require('../checks/documents.cjs').documents(desktop)
-  return { ...info, players, log, ...documents, ...media, offline: true, lifecycle: true, mode: true }
+  const comet = info.id === 'teleos.comet-run'
+    ? await require('../checks/comet.cjs').verifyComet(game, desktop)
+    : null
+  return { ...info, players, log, comet, ...documents, ...media, offline: true, lifecycle: true, mode: true }
 }
 module.exports = { verify }

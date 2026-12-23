@@ -22,7 +22,7 @@ const targets = args.filter(s => !s.startsWith('--'))
 const [requested] = targets
 if (targets.length > 1 || new Set(args).size !== args.length ||
     args.some(a => a !== requested && !['--smoke', '--snapshot', '--built', '--play'].includes(a)) ||
-    (snapshot && (!smoke || play))) {
+    (snapshot && !smoke)) {
   throw new Error('Usage: node tools/run.cjs [--smoke] [--snapshot] [--built] [--play [--bundle label]] [target]')
 }
 verifyDependencies()
@@ -65,7 +65,9 @@ lines.on('line', line => {
     const result = JSON.parse(line.slice('TELEOS_GAME '.length))
     passed = result.target === target.id && result.persistent === false && result.version === 1 &&
       result.isolated && result.lifecycle && result.log && result.mediaClock && result.offline && result.mode &&
-      result.syntheticPads && result.documentStart && result.cooperative && result.idIsolation && result.closeOrder
+      result.syntheticPads && result.documentStart && result.cooperative && result.idIsolation && result.closeOrder &&
+      (result.id === 'example.bench' || (result.id === 'teleos.comet-run' && result.comet?.campaign &&
+        result.comet.replay && result.comet.players === 4 && result.comet.canvas && result.mp3Decoded))
   }
   if (!play && line.startsWith('TELEOS_SMOKE ')) {
     const result = JSON.parse(line.slice('TELEOS_SMOKE '.length))
@@ -79,8 +81,16 @@ child.on('close', code => {
   try {
     if (snapshot && passed) {
       const dest = fs.mkdtempSync(path.join(local, 'preview-'))
-      fs.copyFileSync(path.join(profile, 'probe.png'), path.join(dest, 'probe.png'))
-      console.log('Preview:', path.relative(root, dest) + '/probe.png')
+      const files = play ? ['game.png', 'log.png', 'race.png'] : ['probe.png']
+      for (const file of files) {
+        const source = path.join(profile, file)
+        if (file === 'race.png' && !fs.existsSync(source)) continue
+        if (fs.realpathSync(source) !== source || !fs.lstatSync(source).isFile()) {
+          throw new Error('Invalid diagnostic preview file')
+        }
+        fs.copyFileSync(source, path.join(dest, file), fs.constants.COPYFILE_EXCL)
+        console.log('Preview:', path.relative(root, dest) + '/' + file)
+      }
     }
   } finally {
     fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })

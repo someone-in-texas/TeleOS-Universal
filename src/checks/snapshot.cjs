@@ -1,0 +1,17 @@
+'use strict'
+const fs = require('node:fs')
+const path = require('node:path')
+const { app } = require('electron')
+
+async function snapshot(contents, name) {
+  if (!process.argv.includes('--snapshot') || !process.argv.includes('--smoke')) return
+  const home = process.env.TELEOS_PROBE_HOME
+  if (app.getPath('temp') !== home || !['game', 'race', 'home', 'log'].includes(name)) {
+    throw new Error('Invalid diagnostic preview location')
+  }
+  const image = await contents.capturePage()
+  if (image.isEmpty()) throw new Error('No image to preview')
+  fs.writeFileSync(path.join(home, name + '.png'), image.toPNG(), { flag: 'wx' })
+}
+
+module.exports = { snapshot }
