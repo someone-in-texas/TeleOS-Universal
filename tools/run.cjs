@@ -106,16 +106,22 @@ function launch(phase) {
     const args = phase ? [...options, '--' + phase] : options
     child = spawn(electron, args, { cwd: root, env, stdio: ['ignore', 'pipe', 'inherit'] })
     let passed = false
-    const limit = smoke && setTimeout(() => child.kill('SIGKILL'), play || consoleMode ? 60000 : 30000)
+    const limit = smoke && setTimeout(() => {
+      console.error('Native smoke test timed out')
+      child.kill('SIGKILL')
+    }, play || consoleMode ? 60000 : 30000)
     const lines = require('node:readline').createInterface({ input: child.stdout })
     lines.on('line', line => {
       console.log(line)
       if (accepted(line, phase)) passed = true
     })
     child.on('error', error => console.error('Could not start the runtime:', error.code))
-    child.on('close', code => {
+    child.on('close', (code, signal) => {
       child = null
       if (limit) clearTimeout(limit)
+      if (signal) console.error('Runtime stopped by', signal)
+      else if (code !== 0) console.error('Runtime exited with status', code)
+      else if (smoke && !passed) console.error('Missing or incomplete smoke result')
       resolve(!interrupted && code === 0 && (!smoke || passed))
     })
   })

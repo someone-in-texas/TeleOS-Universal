@@ -3,6 +3,7 @@ const path = require('node:path')
 const { WebContentsView } = require('electron')
 const { preferences, limitNavigation } = require('../host/isolation.cjs')
 const { barURL, toolbarCommand } = require('./window.cjs')
+const { fitView } = require('../runtime/view.cjs')
 
 // This view shares Home's fixed resource map. It is never part of a game
 // or reader document. Keep keyboard focus in the underlying guest.
@@ -93,17 +94,7 @@ class Toolbar {
   resize() {
     if (!this.mode) return
     const { edge, reader } = this.host.bounds()
-    const bounds = this.mode === 'reader' ? reader : edge
-    const current = this.view.getBounds()
-    if (Object.keys(bounds).every(key => bounds[key] === current[key])) return
-    this.view.setBounds(bounds)
-    // Electron sizes offscreen backing surfaces to the parent window.
-    // Keep the test renderer at the interactive view's actual CSS size.
-    if (this.host.smoke && this.contents.isOffscreen()) {
-      const { width, height } = bounds
-      this.contents.enableDeviceEmulation({ screenPosition: 'desktop', screenSize: { width, height },
-        viewPosition: { x: 0, y: 0 }, viewSize: { width, height }, deviceScaleFactor: 0, scale: 1 })
-    }
+    fitView(this.view, this.mode === 'reader' ? reader : edge)
   }
 
   reveal(ms) {

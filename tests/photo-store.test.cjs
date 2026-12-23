@@ -30,6 +30,27 @@ function fixture(t) {
   return storage
 }
 
+test('PHOTO-02 join only an owned reader toolbar and page of matching width, in order', async t => {
+  const storage = fixture(t)
+  const photos = new Photos(storage)
+  const header = encode({ width: input.width, height: 3, rgba: Buffer.alloc(input.width * 12, 255) })
+  const args = { bytes, header, version, origin, at: 1770000000000, offset: 0 }
+  try {
+    await assert.rejects(photos.request('capture', args))
+    args.origin = { ...origin, screen: 'Developer Log' }
+    await assert.rejects(photos.request('capture', { ...args,
+      header: encode({ width: 1, height: 1, rgba: Buffer.alloc(4) }) }))
+    const meta = await photos.request('capture', args)
+    assert.equal(meta.width, input.width)
+    assert.equal(meta.height, input.height + 3)
+    const photo = fs.readdirSync(storage.photoFolder()).find(name => name.endsWith('.png'))
+    const image = decode(inspect(fs.readFileSync(path.join(storage.photoFolder(), photo))))
+    const offset = input.width * 12
+    assert.deepEqual(image.rgba.subarray(0, offset), Buffer.alloc(offset, 255))
+    assert.deepEqual(image.rgba.subarray(offset), input.rgba)
+  } finally { await photos.close() }
+})
+
 test('PHOTO-05 eight distinct filters, stable previews, no source or alpha changes', () => {
   const seed = Buffer.from(input.rgba)
   const outputs = new Set()

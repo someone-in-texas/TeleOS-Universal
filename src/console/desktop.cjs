@@ -5,7 +5,7 @@ const { app, BaseWindow, WebContentsView, session, shell, powerMonitor } = requi
 const { preferences } = require('../host/isolation.cjs')
 const { openHome, openCartridge } = require('../runtime/cartridge.cjs')
 const { GameSession, deadline } = require('../runtime/session.cjs')
-const { createView } = require('../runtime/view.cjs')
+const { createView, fitView } = require('../runtime/view.cjs')
 const { LogOverlay } = require('../runtime/log-overlay.cjs')
 const protocol = require('./protocol.cjs')
 const { routeKeys } = require('./keys.cjs')
@@ -164,7 +164,7 @@ class Desktop {
     const live = this.live
     if (live && !live.game.closing) {
       const { game, zoom } = this.bounds()
-      live.view.setBounds(game)
+      fitView(live.view, game)
       if (Math.abs(live.game.contents.getZoomFactor() - zoom) >= .001) live.game.contents.setZoomFactor(zoom)
     }
     this.log?.resize()
@@ -205,7 +205,16 @@ class Desktop {
     const source = origin(menu, version, log, live?.revision)
     const contents = menu.phase === 'playing' ? live?.game.contents : log ? log.reader?.contents : this.contents
     if (!source || !contents || contents.isDestroyed() || contents.isLoadingMainFrame()) return
-    return { origin: source, contents, serial: this.serial }
+    const rect = view => ({ ...view.getBounds(), x: 0, y: 0 })
+    const result = { origin: source, contents, serial: this.serial }
+    if (menu.phase === 'playing') result.rect = rect(live.view)
+    if (log) {
+      const bar = this.toolbar
+      if (!bar.visible || bar.guest !== log.reader || bar.mode !== 'reader') return
+      result.rect = rect(log.view)
+      result.header = { contents: bar.contents, rect: rect(bar.view), generation: bar.generation }
+    }
+    return result
   }
 
   photoNotice(text, success, record) {

@@ -1,5 +1,5 @@
 'use strict'
-const { createView } = require('./view.cjs')
+const { createView, fitView } = require('./view.cjs')
 const { LogReader, logKey } = require('./reader.cjs')
 
 class LogOverlay {
@@ -42,7 +42,9 @@ class LogOverlay {
     if (!this.reader) return
     const [width, height] = this.window.getContentSize()
     const y = this.handlers.top?.() || 0
-    this.view.setBounds({ x: 0, y, width, height: Math.max(1, height - y) })
+    const bounds = { x: 0, y, width, height: Math.max(1, height - y) }
+    if (y) fitView(this.view, bounds)
+    else this.view.setBounds(bounds)
     this.reader.resize(width)
   }
 

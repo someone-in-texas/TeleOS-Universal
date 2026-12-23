@@ -26,6 +26,23 @@ test('PHOTO-01 uses the live game, never the selected or suspended title on Home
   assert.equal(origin(menu, '0', false, game), undefined)
 })
 
+test('PHOTO-02 discard a stale reader header even if the page itself stays open', async () => {
+  let generation = 1
+  const contents = { capturePage: async () => image }
+  const writes = []
+  const photos = { request: async (kind, data) => { writes.push(data) } }
+  const gate = new Capture(photos, '0', () => ({
+    contents, serial: 1, header: { contents, generation }
+  }), () => {})
+  const shot = gate.take()
+  generation++
+  await shot
+  assert.equal(writes.length, 0)
+  await gate.take()
+  assert.equal(writes.length, 1)
+  assert.deepEqual(writes[0].header, image.toPNG())
+})
+
 test('PHOTO-02 blocks capture in Discover and its exit grace, drops stale frames and reports failures', async () => {
   let now = 20
   let shots = 0

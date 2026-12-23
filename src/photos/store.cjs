@@ -3,7 +3,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { randomUUID, createHash } = require('node:crypto')
 const { isDeepStrictEqual } = require('node:util')
-const { timestamp, check, maxFile, original, copy, isID } = require('./format.cjs')
+const { timestamp, check, dimensions, maxFile, original, copy, isID } = require('./format.cjs')
 const { inspect, annotate } = require('./png.cjs')
 const { decode, encode, fit } = require('./pixels.cjs')
 const { render } = require('./filters.cjs')
@@ -111,9 +111,15 @@ class PhotoStore {
     }
   }
 
-  capture(bytes, origin, version, at, offset) {
-    const { width, height } = inspect(bytes, false)
-    return this.write(bytes, original(origin, version, width, height, at, offset))
+  capture(bytes, origin, version, at, offset, header) {
+    const page = inspect(bytes, false)
+    if (!header) return this.write(bytes, original(origin, version, page.width, page.height, at, offset))
+    const bar = inspect(header, false)
+    check(origin.source === 'TeleOS' && origin.screen === 'Developer Log' && bar.width === page.width)
+    const width = page.width, height = bar.height + page.height
+    dimensions(width, height)
+    const rgba = Buffer.concat([decode(bar).rgba, decode(page).rgba])
+    return this.write(encode({ width, height, rgba }), original(origin, version, width, height, at, offset))
   }
 
   preview(id, effect, limit) {

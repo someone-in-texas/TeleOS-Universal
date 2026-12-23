@@ -8,8 +8,11 @@ if (!isMainThread) {
     try {
       let result
       if (kind === 'index') result = store.index()
-      else if (kind === 'capture') result = store.capture(Buffer.from(data.bytes.buffer,
-        data.bytes.byteOffset, data.bytes.byteLength), data.origin, data.version, data.at, data.offset)
+      else if (kind === 'capture') {
+        const bytes = source => Buffer.from(source.buffer, source.byteOffset, source.byteLength)
+        result = store.capture(bytes(data.bytes), data.origin, data.version, data.at, data.offset,
+          data.header && bytes(data.header))
+      }
       else if (kind === 'copy') result = store.copy(data.id, data.effect)
       else if (kind === 'preview') result = store.preview(data.id, data.effect, data.limit)
       else throw new Error('Unknown photo request')

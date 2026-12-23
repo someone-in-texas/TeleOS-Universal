@@ -440,7 +440,9 @@ async function verifyConsole(desktop) {
     return document.readyState === 'complete'
   })
   await changed(function readerAvailable() { return !!desktop.captureTarget() })
-  assert.equal((await desktop.dispatch('capture'))?.origin.screen, 'Developer Log')
+  const logShot = await desktop.dispatch('capture')
+  assert.equal(logShot?.origin.screen, 'Developer Log')
+  assert.deepEqual([logShot.width, logShot.height], [homeShot.width, homeShot.height])
   assert.equal(desktop.log.reader.contents.session.isPersistent(), false)
   assert.equal(await read(desktop.log.reader.contents, function noMenu() {
     return !('consoleMenu' in window) && !('TeleOS' in window)

@@ -51,4 +51,29 @@ function createView(cartridge, reader = false, storage) {
   return view
 }
 
-module.exports = { createView }
+const observed = new WeakSet()
+
+function fitView(view, bounds) {
+  const current = view.getBounds()
+  if (Object.keys(bounds).every(key => bounds[key] === current[key])) return
+  view.setBounds(bounds)
+  // Electron sizes offscreen backing surfaces to the parent window.
+  // Keep the test viewport at the interactive view's actual CSS size.
+  const contents = view.webContents
+  if (!contents.isOffscreen()) return
+  // The native emulation call needs a live compositor. Initial layout
+  // happens before loadURL, when no such renderer exists yet.
+  const update = () => {
+    if (contents.isDestroyed() || !contents.getURL() || contents.isLoadingMainFrame()) return
+    const { width, height } = view.getBounds()
+    contents.enableDeviceEmulation({ screenPosition: 'desktop', screenSize: { width, height },
+      viewPosition: { x: 0, y: 0 }, viewSize: { width, height }, deviceScaleFactor: 0, scale: 1 })
+  }
+  if (!observed.has(view)) {
+    observed.add(view)
+    contents.on('did-finish-load', update)
+  }
+  update()
+}
+
+module.exports = { createView, fitView }

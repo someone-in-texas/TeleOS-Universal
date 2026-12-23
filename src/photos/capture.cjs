@@ -61,15 +61,18 @@ class Capture {
     } finally { this.pending.delete(frame) }
   }
 
-  async snapshot({ contents, origin, serial }, at) {
+  async snapshot({ contents, origin, rect, header, serial }, at) {
     const offset = -new Date(at).getTimezoneOffset() * 60
-    const image = await contents.capturePage()
+    const page = contents.capturePage(rect)
+    const [image, bar] = header ? await Promise.all([page, header.contents.capturePage(header.rect)]) : [await page]
     const current = this.permitted()
-    if (current?.contents !== contents || current.serial !== serial) return
-    if (image.isEmpty()) throw new Error('Empty capture')
+    if (current?.contents !== contents || current.serial !== serial ||
+        current.header?.generation !== header?.generation || current.header?.contents !== header?.contents) return
+    if (image.isEmpty() || bar?.isEmpty()) throw new Error('Empty capture')
     const { width, height } = image.getSize()
-    dimensions(width, height)
-    return this.photos.request('capture', { bytes: image.toPNG(), at, offset, origin, version: this.version })
+    dimensions(width, height + (bar?.getSize().height || 0))
+    return this.photos.request('capture', { bytes: image.toPNG(), header: bar?.toPNG(),
+      at, offset, origin, version: this.version })
   }
 
   async drain() {
