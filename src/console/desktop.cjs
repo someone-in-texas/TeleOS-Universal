@@ -1,0 +1,396 @@
+'use strict'
+const path = require('node:path')
+const { once } = require('node:events')
+const { app, BaseWindow, WebContentsView, session, shell, powerMonitor } = require('electron')
+const { preferences } = require('../host/isolation.cjs')
+const { openHome, openCartridge } = require('../runtime/cartridge.cjs')
+const { GameSession, deadline } = require('../runtime/session.cjs')
+const { createView } = require('../runtime/view.cjs')
+const { LogOverlay } = require('../runtime/log-overlay.cjs')
+const protocol = require('./protocol.cjs')
+const { routeKeys } = require('./keys.cjs')
+const { ConsoleMenu } = require('./menu.cjs')
+
+const macEdition = 'https://github.com/someone-in-texas/TeleOS-for-Mac'
+
+function homeView(home, smoke) {
+  const partition = session.fromPartition('teleos-universal-home', { cache: false })
+  protocol.install(partition, home.media)
+  const prefs = preferences(partition, path.join(__dirname, 'preload.cjs'))
+  const view = new WebContentsView({ webPreferences: { ...prefs, offscreen: smoke, backgroundThrottling: !smoke,
+    autoplayPolicy: 'no-user-gesture-required' } })
+  if (smoke && view.webContents.isOffscreen()) view.webContents.startPainting()
+  view.setBackgroundColor('#060a25')
+  return view
+}
+
+class Desktop {
+  constructor(target, storage, smoke, fail) {
+    this.storage = storage
+    this.smoke = smoke
+    this.fail = fail
+    this.root = app.getAppPath()
+    this.menu = new ConsoleMenu(openHome(this.root, target.id), storage, target.id)
+    this.window = new BaseWindow({ title: 'TeleOS Universal', backgroundColor: '#060a25',
+      show: false, width: 1152, height: 648, useContentSize: true, minWidth: 850, minHeight: 510 })
+    this.screen = homeView(this.menu.home, smoke)
+    this.window.contentView.addChildView(this.screen)
+    this.contents = this.screen.webContents
+    this.live = null
+    this.log = null
+    this.active = smoke
+    this.ending = false
+    this.ready = false
+    this.transitioning = false
+    this.bindWindow()
+  }
+
+  run(operation) {
+    Promise.resolve().then(operation).catch(this.fail)
+  }
+
+  bindWindow() {
+    const { window, contents, menu, smoke } = this
+    routeKeys(contents, menu.mac, () => 'home', key => this.run(() => this.dispatch(key)))
+    for (const name of ['preload-error', 'render-process-gone']) contents.on(name, () => {
+      if (!this.ending) this.fail(new Error('Home renderer unavailable'))
+    })
+    window.on('resize', () => this.resize())
+    for (const event of ['enter-full-screen', 'leave-full-screen']) {
+      window.on(event, () => this.run(() => this.display(window.isFullScreen())))
+    }
+    if (!smoke) {
+      window.on('blur', () => this.run(() => this.background()))
+      window.on('minimize', () => this.run(() => this.background()))
+      window.on('focus', () => {
+        this.active = true
+        this.present()
+      })
+      for (const name of ['suspend', 'lock-screen']) powerMonitor.on(name, () => this.run(() => this.background()))
+      for (const name of ['resume', 'unlock-screen']) powerMonitor.on(name, () => {
+        if (!this.ending) {
+          this.active = window.isFocused() && !window.isMinimized()
+          this.present()
+        }
+      })
+    }
+    const request = event => {
+      if (window.isDestroyed()) return
+      event.preventDefault()
+      this.run(() => this.requestQuit())
+    }
+    window.on('close', request)
+    app.on('before-quit', request)
+    window.once('closed', () => {
+      app.off('before-quit', request)
+      clearTimeout(this.toastTimer)
+      clearTimeout(this.displayTimer)
+      clearInterval(this.checkpoint)
+      if (!contents.isDestroyed()) contents.close({ waitForBeforeUnload: false })
+    })
+  }
+
+  async open() {
+    const { contents, window, menu } = this
+    this.resize()
+    const ready = new Promise(resolve => {
+      protocol.listen(contents, key => {
+        if (key === 'ready') {
+          this.ready = true
+          this.present()
+          resolve()
+        } else if (menu.phase !== 'playing' && !this.log) this.run(() => this.dispatch(key))
+      })
+    })
+    await deadline(Promise.all([contents.loadURL(protocol.entry), ready]), 15000, 'Home did not start')
+    this.checkpoint = setInterval(() => this.run(() => menu.history.checkpoint()), 20000)
+    if (!this.smoke) {
+      window.show()
+      contents.focus()
+      this.active = window.isFocused()
+      if (menu.settings.fullAtLaunch) this.toggleFull()
+    }
+    this.present()
+  }
+
+  resize() {
+    if (this.ending || this.window.isDestroyed()) return
+    const [width, height] = this.window.getContentSize()
+    const bounds = { x: 0, y: 0, width, height }
+    this.screen.setBounds(bounds)
+    const live = this.live
+    if (live && !live.game.closing) {
+      live.view.setBounds(bounds)
+      const viewport = live.game.metadata.viewportWidth
+      const scale = viewport && this.menu.settings.tvScale
+        ? Math.max(1, Math.min(4, Math.min(width, height * 16 / 9) / viewport)) : 1
+      if (Math.abs(live.game.contents.getZoomFactor() - scale) >= .001) live.game.contents.setZoomFactor(scale)
+    }
+    this.log?.resize()
+  }
+
+  present(cue) {
+    const { menu, screen, contents, live, active } = this
+    if (!this.ready || this.ending) return
+    const playing = menu.phase === 'playing'
+    const foreground = active && !this.log
+    contents.setAudioMuted(!foreground || playing)
+    contents.send('console:view', { ...menu.view(), foreground }, cue)
+    if (live && !live.game.closing) live.view.setVisible(playing)
+    screen.setVisible(!playing)
+    if (foreground) {
+      const target = playing ? live.game.contents : contents
+      if (!target.isFocused()) target.focus()
+    }
+  }
+
+  toast(text) {
+    clearTimeout(this.toastTimer)
+    this.menu.toast = text
+    if (text) this.toastTimer = setTimeout(() => {
+      this.menu.toast = ''
+      this.present()
+    }, 2700)
+  }
+
+  async background() {
+    if (this.ending) return
+    this.active = false
+    if (this.menu.phase === 'playing') await this.home()
+    else this.present()
+  }
+
+  toggleFull() {
+    if (this.smoke || this.transitioning || this.ending) return
+    this.transitioning = true
+    this.displayTimer = setTimeout(() => this.run(() => this.display(this.window.isFullScreen())), 2500)
+    this.window.setFullScreen(!this.window.isFullScreen())
+  }
+
+  async display(full) {
+    if (this.ending) return
+    clearTimeout(this.displayTimer)
+    this.transitioning = false
+    const menu = this.menu
+    menu.full = full
+    if (menu.layer?.key === 'power') menu.back()
+    this.resize()
+    this.present()
+    await this.live?.game.displayMode(full)
+  }
+
+  cartridge() {
+    const game = openCartridge(this.root, this.menu.target)
+    if (game.metadata.id !== this.menu.home.game.id) throw new Error('Cartridge identity changed')
+    return game
+  }
+
+  async play(fragment) {
+    const { menu } = this
+    if (!this.active || this.ending || menu.phase !== 'home' || this.log) return
+    menu.shelf()
+    this.toast('')
+    if (this.live) return this.begin(this.live)
+    menu.phase = 'loading'
+    this.present('launch')
+    let live
+    try {
+      const cartridge = this.cartridge()
+      const view = createView(cartridge, false, this.storage)
+      const game = new GameSession(view.webContents, cartridge, {
+        home: controllers => this.run(() => this.live === live && this.home(controllers ? 'controllers' : null)),
+        failure: () => this.run(() => this.live === live && this.gameProblem()),
+        closeTimeout: () => this.toast('The game did not respond to Close.')
+      })
+      this.live = live = { view, game, cartridge, revision: menu.home.game }
+      game.contents.setAudioMuted(true)
+      view.setVisible(false)
+      this.window.contentView.addChildView(view)
+      routeKeys(view.webContents, menu.mac, () => 'game', key => this.run(() => {
+        if (this.live === live && menu.phase === 'playing') return this.dispatch(key)
+      }))
+      this.resize()
+      await game.displayMode(menu.full)
+      if (this.live !== live || game.closing) return
+      await game.load(fragment)
+    } catch {
+      if (this.live === live || (!this.live && !live)) await this.gameProblem()
+      return
+    }
+    if (this.live !== live || menu.phase !== 'loading' || this.ending || live.game.failure) return
+    if (this.active) return this.begin(live)
+    // A launch can finish while the window is minimized or the screen is
+    // locked. Keep the document for Resume without consuming first play.
+    await live.game.suspend()
+    if (this.live !== live || menu.phase !== 'loading') return
+    menu.shelf()
+    menu.suspended = true
+    this.present()
+  }
+
+  async begin(live) {
+    const { menu } = this
+    if (live.game.closing || live.game.failure) return
+    const resuming = live.game.suspended
+    menu.phase = 'playing'
+    menu.suspended = false
+    menu.history.start(live.revision)
+    this.present()
+    live.game.contents.setAudioMuted(false)
+    if (resuming) await live.game.resume()
+  }
+
+  async home(panel) {
+    const { menu, live } = this
+    if (this.ending || !live) return
+    if (menu.phase === 'loading') return this.stop()
+    if (menu.phase !== 'playing') return
+    menu.history.pause()
+    menu.shelf()
+    menu.suspended = true
+    if (panel) menu.show(panel)
+    const paused = live.game.suspend()
+    this.present('home')
+    await paused
+  }
+
+  async gameProblem() {
+    if (this.ending || this.menu.phase === 'stopping') return
+    await this.stop()
+    this.menu.problem('Couldn’t open ' + this.menu.home.game.title,
+      'Check that the reviewed cartridge and its local assets are available, then try again.')
+    this.present('back')
+  }
+
+  stop() {
+    if (this.closing) return this.closing
+    this.log?.close()
+    this.log = null
+    const { live, menu } = this
+    menu.history.pause()
+    menu.shelf()
+    menu.phase = 'stopping'
+    menu.suspended = false
+    this.present()
+    this.closing = (async () => {
+      if (live) {
+        const contents = live.game.contents
+        const destroyed = contents.isDestroyed() ? Promise.resolve() : once(contents, 'destroyed')
+        this.window.contentView.removeChildView(live.view)
+        await live.game.close()
+        await deadline(destroyed, 3000, 'Game renderer did not retire')
+        if (this.live === live) this.live = null
+      }
+    })().finally(() => {
+      this.closing = null
+      menu.phase = 'home'
+      this.present()
+    })
+    return this.closing
+  }
+
+  async openLog() {
+    const { menu } = this
+    if (this.log || !menu.home.game.hasLog || menu.phase !== 'home') return
+    const restored = () => {
+      this.log = null
+      this.present()
+    }
+    const failed = () => {
+      this.log?.close()
+      menu.problem('Developer Log', 'The local log could not be opened.')
+      restored()
+    }
+    try {
+      this.log = new LogOverlay(this.window, this.live?.cartridge || this.cartridge(), {
+        play: fragment => {
+          restored()
+          return this.play(fragment)
+        },
+        dismiss: restored,
+        failure: failed
+      })
+      this.present()
+      await this.log.open()
+    } catch { failed() }
+  }
+
+  async dispatch(key, pad = false) {
+    const { menu } = this
+    if (!this.active || this.ending || this.transitioning) return
+    if (key === 'quit') return this.requestQuit()
+    if (key === 'hide' && !pad && !this.smoke) return this.window.minimize()
+    if (this.log) {
+      if (key === 'log') key = 'home'
+      return this.log.reader?.handle(key)
+    }
+    if (key === 'full' && !pad && ['home', 'playing'].includes(menu.phase)) return this.toggleFull()
+    if (menu.phase === 'playing') {
+      if (!['home', 'log', 'close', 'controllers', 'gallery', 'stats', 'shop', 'settings', 'add'].includes(key)) return
+      await this.home()
+      if (key === 'home') return
+    }
+    const before = menu.layer?.focus || menu.focus
+    const previous = menu.layer
+    const effect = menu.action(key, pad)
+    switch (effect) {
+      case 'play': return this.play()
+      case 'cancel':
+      case 'close': return this.stop()
+      case 'quit': return this.quit()
+      case 'full': return this.toggleFull()
+      case 'log': return this.openLog()
+      case 'refresh':
+        try {
+          this.cartridge()
+          this.toast('Library checked')
+        } catch {
+          menu.problem('Library', 'The cartridge or its local files have changed. Rebuild before playing.')
+        }
+        break
+      case 'settings': this.resize(); break
+      case 'marked': this.toast('Marked as unread'); break
+      case 'mac':
+        if (menu.mac && !pad && !this.smoke && !menu.full) {
+          await shell.openExternal(macEdition).catch(() => this.toast('Couldn’t open the Mac edition page.'))
+        }
+        break
+    }
+    const moving = ['up', 'down', 'left', 'right', 'previous', 'next'].includes(key) || key.startsWith('hover-')
+    const changed = previous !== menu.layer || before !== (menu.layer?.focus || menu.focus)
+    const cue = moving ? changed ? 'move' : undefined : key === 'back' || key === 'click-back' ? 'back' : 'select'
+    this.present(cue)
+  }
+
+  async requestQuit() {
+    if (this.ending) return
+    if (!this.live || this.live.game.closing || this.menu.phase === 'loading') return this.quit()
+    if (!this.smoke) {
+      if (this.window.isMinimized()) this.window.restore()
+      this.window.show()
+    }
+    this.log?.close()
+    this.log = null
+    if (this.menu.phase === 'playing') this.home().catch(this.fail)
+    if (this.menu.layer?.key !== 'quit') this.menu.show('quit')
+    this.present()
+  }
+
+  async quit() {
+    if (this.ending) return
+    this.ending = true
+    await this.stop()
+    this.window.destroy()
+  }
+}
+
+async function runConsole(target, storage, smoke, fail) {
+  const desktop = new Desktop(target, storage, smoke, fail)
+  await desktop.open()
+  if (!smoke) return
+  const result = await require('../checks/console.cjs').verifyConsole(desktop)
+  console.log('TELEOS_CONSOLE ' + JSON.stringify({ ...result, target: target.id }))
+  await desktop.quit()
+}
+
+module.exports = { runConsole }

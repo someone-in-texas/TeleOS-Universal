@@ -61,7 +61,7 @@ async function race(game) {
   assert.equal(game.playerCount, 1)
 }
 
-async function campaign(game) {
+async function startFlight(game) {
   const { contents } = game
   assert.ok(await read(contents, function empty() {
     return localStorage.getItem(Circuit.slotKey(0)) === null && localStorage.getItem(Circuit.slotKey(1)) === null
@@ -77,6 +77,11 @@ async function campaign(game) {
   await until(contents, pixels)
   for (const type of ['keyDown', 'keyUp']) contents.sendInputEvent({ type, keyCode: 'Space' })
   await wait(450)
+}
+
+async function campaign(game) {
+  const { contents } = game
+  await startFlight(game)
   await game.suspend()
   const result = await read(contents, function checkpoint() {
     const pilot = Circuit.readPilot(localStorage.getItem(Circuit.slotKey(0)))
@@ -131,4 +136,4 @@ async function verifyComet(game, { window, view, appDir, target }) {
   return { canvas: true, resize: true, players: 4, campaign: true, replay: true, resourcesIntact: true }
 }
 
-module.exports = { verifyComet }
+module.exports = { verifyComet, startFlight }

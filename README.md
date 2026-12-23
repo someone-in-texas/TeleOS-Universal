@@ -2,7 +2,7 @@
 
 Development host for TeleOS cartridges. Windows x86-64, Windows ARM64, Linux x86-64 and Linux ARM64 are equal primary targets. The development probe is not a released console.
 
-[TeleOS for Mac](https://github.com/someone-in-texas/TeleOS-for-Mac) is the official, recommended Mac experience. Universal on Intel Macs and Apple Silicon is permitted for development and voluntary unofficial testing. Never block Universal on macOS or recommend it there automatically. A future dismissible first-launch notice will offer **Get TeleOS for Mac** and **Continue with Universal** once and remember the choice.
+[TeleOS for Mac](https://github.com/someone-in-texas/TeleOS-for-Mac) is the official, recommended Mac experience. Universal on Intel Macs and Apple Silicon is permitted for development and voluntary unofficial testing. On a Mac the console offers **Get TeleOS for Mac** and **Continue with Universal** on first launch. You can dismiss the notice and keep testing. The choice stays in this checkout.
 
 Use a native Node.js 24 installation (minimum 22.12) and npm. From this directory run the following checks.
 
@@ -17,6 +17,19 @@ The lockfile and [matrix](targets.json) pin Electron and the release archive dig
 ## Stage a resource bundle
 
 Run `python3 -I tools/resources.py stage --profile fork --out sample` in a fresh checkout, or use `py -3` in place of `python3` on Windows. Python 3.9+ is needed for building resources and the test suite. [Offline builds](docs/resources.md) use the locked Platform contract and redistributable fixtures without npm, network access or a sibling checkout.
+
+## Try the console
+
+```sh
+npm run console:smoke
+npm run console
+```
+
+These run a hidden check and an interactive development console with Signal Bench. Use the arrows, Enter, Escape and mouse. Press **I** for details and **G** for All Games. During a game, press **Ctrl+Enter** or **⌘Return** to suspend and go Home. Select the game to resume. Escape stays with the game. See the [console guide](docs/console.md) for controls, storage and current limits.
+
+After [staging the official selection and optional presentation assets](docs/resources.md), use `npm run console -- --bundle official --theme` to play the unchanged Comet Run, open its log and browse the offline shop. Omit `--theme` to use the built-in landscape.
+
+**Local state.** The interactive console keeps preferences, statistics and game data in ignored `.local/console-v1/`. Keep that directory safe. It has no Git backup. Every smoke check uses disposable data. These development commands never open a Mac installation or a personal library.
 
 ## Run the desktop diagnostic
 

@@ -41,8 +41,8 @@ h2 { flex: 1; font-size: 3.4rem; font-weight: 700; line-height: 1.16; letter-spa
 }
 .current:is([aria-pressed="true"],.choice:not(.danger)) .bullet { background: var(--ice) }
 .current :is(svg,.value), .choice[aria-pressed="true"] .value { color: var(--ice) }
-[data-panel="settings"] .choice { min-height: 5rem }
-[data-panel="settings"] .choices { gap: .5rem }
+[data-panel="settings"] .choice { min-height: 4.9rem }
+[data-panel="settings"] .choices { gap: .5rem; max-height: 60rem }
 [data-panel="controllers"] .choice { min-height: 4.2rem }
 [data-panel="details"] .choice { min-height: 5.3rem }
 

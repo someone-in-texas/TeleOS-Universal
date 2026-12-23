@@ -11,9 +11,11 @@ const smoke = args.includes('--smoke')
 const snapshot = args.includes('--snapshot')
 const play = args.includes('--play')
 const storage = args.includes('--storage')
-const built = args.includes('--built') || play || storage
+const consoleMode = args.includes('--console')
+const theme = args.includes('--theme')
+const built = args.includes('--built') || play || storage || consoleMode
 let bundle
-if ((play || storage) && args.includes('--bundle')) {
+if ((play || storage || consoleMode) && args.includes('--bundle')) {
   const index = args.indexOf('--bundle')
   bundle = args[index + 1]
   if (!bundle || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/.test(bundle)) throw new Error('Invalid bundle label')
@@ -22,9 +24,10 @@ if ((play || storage) && args.includes('--bundle')) {
 const targets = args.filter(s => !s.startsWith('--'))
 const [requested] = targets
 if (targets.length > 1 || new Set(args).size !== args.length ||
-    args.some(a => a !== requested && !['--smoke', '--snapshot', '--built', '--play', '--storage'].includes(a)) ||
-    (snapshot && !smoke) || (storage && (!smoke || snapshot || play))) {
-  throw new Error('Usage: node tools/run.cjs [--smoke] [--snapshot] [--built] [--play | --storage] [--bundle label] [target]')
+    args.some(a => a !== requested && !['--smoke', '--snapshot', '--built', '--play', '--storage', '--console', '--theme'].includes(a)) ||
+    (snapshot && !smoke) || (theme && !consoleMode) || (storage && (!smoke || snapshot)) ||
+    [storage, play, consoleMode].filter(Boolean).length > 1) {
+  throw new Error('Usage: node tools/run.cjs [--smoke] [--snapshot] [--built] [--play | --storage | --console [--theme]] [--bundle label] [target]')
 }
 verifyDependencies()
 const target = requested ? select(requested) : host()
@@ -42,7 +45,7 @@ for (const key of Object.keys(process.env)) {
 }
 process.env.electron_config_cache = cache
 process.env.TMPDIR = process.env.TEMP = process.env.TMP = temp
-const appFolder = built ? require('./build.cjs').build(target, bundle) : root
+const appFolder = built ? require('./build.cjs').build(target, bundle, theme) : root
 const electron = require('electron')
 const profile = fs.mkdtempSync(path.join(temp, 'universal-'))
 const env = { TELEOS_PROBE_HOME: profile }
@@ -55,16 +58,20 @@ for (const key of ['HOME', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'TMPDIR', '
 const options = ['--user-data-dir=' + path.join(profile, 'chromium'), appFolder]
 if (smoke) options.push('--smoke')
 if (play) options.push('--play')
+if (consoleMode) options.push('--console')
 if (snapshot) options.push('--snapshot')
 if (storage) options.push('--storage')
 
 function accepted(line, phase) {
-  const tag = storage ? 'TELEOS_STORAGE ' : play ? 'TELEOS_GAME ' : 'TELEOS_SMOKE '
+  const tag = storage ? 'TELEOS_STORAGE ' : consoleMode ? 'TELEOS_CONSOLE ' : play ? 'TELEOS_GAME ' : 'TELEOS_SMOKE '
   if (!line.startsWith(tag)) return false
   let result
   try { result = JSON.parse(line.slice(tag.length)) } catch { return false }
   if (result?.target !== target.id) return false
   if (storage) return result.phase === phase && result.temporaryRoot && result.indexedDB && result.domStorage
+  if (consoleMode) return result.temporaryRoot && result.isolated && result.home && result.navigation &&
+    result.resume && result.confirm && result.reader && result.stats && result.theme === theme && result.layout &&
+    (!theme || result.music) && (result.id === 'example.bench' || (result.id === 'teleos.comet-run' && result.liveFlight))
   if (result.persistent !== false) return false
   if (!play) return result.replies === 2
   return result.version === 1 && result.isolated && result.lifecycle && result.log && result.mediaClock &&
@@ -87,7 +94,7 @@ function launch(phase) {
     const args = phase ? [...options, '--' + phase] : options
     child = spawn(electron, args, { cwd: root, env, stdio: ['ignore', 'pipe', 'inherit'] })
     let passed = false
-    const limit = smoke && setTimeout(() => child.kill('SIGKILL'), play ? 60000 : 30000)
+    const limit = smoke && setTimeout(() => child.kill('SIGKILL'), play || consoleMode ? 60000 : 30000)
     const lines = require('node:readline').createInterface({ input: child.stdout })
     lines.on('line', line => {
       console.log(line)
@@ -104,7 +111,8 @@ function launch(phase) {
 
 function preview() {
   const dest = fs.mkdtempSync(path.join(local, 'preview-'))
-  const files = play ? ['game.png', 'log.png', 'race.png'] : ['probe.png']
+  const files = consoleMode ? ['home.png', 'details.png', 'stats.png', 'shop.png', 'paused.png', 'settings.png']
+    : play ? ['game.png', 'log.png', 'race.png'] : ['probe.png']
   for (const file of files) {
     const source = path.join(profile, file)
     if (file === 'race.png' && !fs.existsSync(source)) continue

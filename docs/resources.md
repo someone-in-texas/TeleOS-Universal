@@ -36,7 +36,7 @@ python3 -I tools/resources.py stage --profile official --root mac=.local/inputs/
 npm run build -- all --bundle official
 ```
 
-The second build contains the original Comet Run 4.0.1 files, stock profiles, shop snapshot and notices. The builder checks an approved manifest digest, every resource byte and each cartridge declaration. The generated host catalog names only the game's runtime files. A modified manifest, relabeled package, extra file or link fails before assembly. A build does not execute resource scripts.
+The second build contains the original Comet Run 4.0.1 files, stock profiles, shop snapshot and notices. The builder checks an approved manifest digest, every resource byte and each cartridge declaration. The generated host catalog includes profile and shop metadata and a separate list of game runtime files. A modified manifest, relabeled package, extra file or link fails before assembly. A build does not execute resource scripts.
 
 ## Optional Mac presentation assets
 

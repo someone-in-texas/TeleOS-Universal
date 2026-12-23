@@ -10,9 +10,10 @@ const { electron } = require('../targets.json')
 
 const smoke = process.argv.includes('--smoke')
 const play = process.argv.includes('--play')
+const consoleMode = process.argv.includes('--console')
 const storage = smoke && process.argv.includes('--storage')
 const target = host()
-app.setName(play ? 'TeleOS Universal Developer' : 'TeleOS Universal Diagnostic')
+app.setName(play || consoleMode ? 'TeleOS Universal Developer' : 'TeleOS Universal Diagnostic')
 app.setAppUserModelId('org.teleos.universal.diagnostic')
 app.enableSandbox()
 
@@ -32,7 +33,7 @@ function scratch(label) {
 }
 for (const key of ['appData', 'userData', 'sessionData', 'crashDumps']) app.setPath(key, scratch(key))
 let store
-if (storage) {
+if (storage || consoleMode) {
   const { storageBase, openStorage } = require('./console/storage.cjs')
   store = openStorage(storageBase(app.getAppPath(), home, smoke))
   const sessions = store.sessionRoot()
@@ -44,9 +45,9 @@ app.commandLine.appendSwitch('disable-background-networking')
 if (smoke) app.commandLine.appendSwitch('mute-audio')
 if (process.platform === 'darwin') app.commandLine.appendSwitch('use-mock-keychain')
 const schemes = [
-  { scheme: isolation.scheme, privileges: { standard: true, secure: true, supportFetchAPI: true } }
+  { scheme: isolation.scheme, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }
 ]
-if (play || storage) schemes.push({
+if (play || storage || consoleMode) schemes.push({
   scheme: 'teleos', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true }
 })
 protocol.registerSchemesAsPrivileged(schemes)
@@ -61,7 +62,7 @@ ipcMain.handle('probe:status', (event, ...args) => {
 })
 
 function fail(error) {
-  console.error(play ? 'Game failed:' : 'Probe failed:', error.message)
+  console.error(consoleMode ? 'Console failed:' : play ? 'Game failed:' : 'Probe failed:', error.message)
   app.exit(1)
 }
 
@@ -70,6 +71,7 @@ app.whenReady().then(async () => {
   if (smoke && app.runningUnderARM64Translation) throw new Error('Translated binary, native test unavailable')
   if (smoke && process.platform === 'darwin') app.dock.hide()
   Menu.setApplicationMenu(null)
+  if (consoleMode) return require('./console/desktop.cjs').runConsole(target, store, smoke, fail)
   if (storage) {
     const phase = process.argv.includes('--read') ? 'read' : 'write'
     return require('./checks/storage.cjs').checkStorage(target, store, phase)

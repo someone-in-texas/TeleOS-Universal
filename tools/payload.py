@@ -20,6 +20,7 @@ APP_FILES = (
     "src/checks/pads.cjs", "src/checks/documents.cjs", "src/checks/reader.cjs",
     "src/checks/renderer.cjs", "src/checks/media.cjs",
     "src/console/menu.cjs", "src/console/panels.cjs", "src/console/keys.cjs",
+    "src/console/desktop.cjs", "src/checks/console.cjs",
     "src/console/protocol.cjs", "src/console/preload.cjs", "src/console/ui/index.html",
     "src/console/ui/home.js", "src/console/ui/panels.js", "src/console/ui/sound.js",
     "src/console/ui/home.css", "src/console/ui/panels.css",

@@ -15,6 +15,8 @@
     "smoke": "node tools/run.cjs --smoke",
     "play": "node tools/run.cjs --play",
     "play:smoke": "node tools/run.cjs --play --smoke",
+    "console": "node tools/run.cjs --console",
+    "console:smoke": "node tools/run.cjs --console --smoke",
     "storage:smoke": "node tools/run.cjs --storage --smoke",
     "build": "node tools/build.cjs"
   },

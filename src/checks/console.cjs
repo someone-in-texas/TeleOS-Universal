@@ -1,0 +1,253 @@
+'use strict'
+const assert = require('node:assert/strict')
+const path = require('node:path')
+const { setTimeout: wait } = require('node:timers/promises')
+const { app } = require('electron')
+const { read, until } = require('./renderer.cjs')
+const { snapshot } = require('./snapshot.cjs')
+const { summary } = require('../console/history.cjs')
+
+function keys(contents, keyCode, modifiers = []) {
+  for (const type of ['keyDown', 'keyUp']) contents.sendInputEvent({ type, keyCode, modifiers })
+}
+
+async function pointer(contents, selector) {
+  const point = await read(contents, selector)
+  for (const type of ['mouseDown', 'mouseUp']) contents.sendInputEvent({ ...point, type, button: 'left', clickCount: 1 })
+}
+
+async function changed(check) {
+  const end = Date.now() + 5000
+  do {
+    if (check()) return
+    await wait(20)
+  } while (Date.now() < end)
+  assert.fail('Console did not reach ' + check.name)
+}
+
+async function paint(contents, name) {
+  await read(contents, async function frame() {
+    await Promise.all(Array.from(document.images).filter(image => image.src).map(image => image.decode()))
+    await new Promise(requestAnimationFrame)
+    await new Promise(requestAnimationFrame)
+  })
+  if (process.argv.includes('--snapshot')) {
+    await wait(200)
+    await snapshot(contents, name)
+  }
+}
+
+async function homeAtSizes(desktop) {
+  const { window, contents } = desktop
+  for (const [width, height] of [[850, 510], [910, 940], [1530, 590], [1152, 648]]) {
+    window.setContentSize(width, height)
+    desktop.resize()
+    await wait(60)
+    const layout = await read(contents, function layout() {
+      const bounds = selector => document.querySelector(selector).getBoundingClientRect()
+      const card = bounds('.game')
+      const tools = bounds('.tools')
+      const title = bounds('.heading')
+      const footer = bounds('footer')
+      const buttons = Array.from(document.querySelectorAll('main button:enabled')).map(node => node.getBoundingClientRect())
+      const scale = Math.min(innerWidth / 1440, innerHeight / 810)
+      return [innerWidth, innerHeight, Math.round(card.width / scale), card.top > title.bottom,
+        card.bottom < tools.top, tools.bottom < footer.top, footer.bottom < innerHeight,
+        buttons.every(rect => rect.left >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight)]
+    })
+    assert.ok(layout[0] >= 800 && layout[1] >= 440, JSON.stringify(layout))
+    assert.deepEqual(layout.slice(2), [275, true, true, true, true, true], JSON.stringify(layout))
+  }
+}
+
+async function verifyConsole(desktop) {
+  const { menu, contents, storage } = desktop
+  const home = process.env.TELEOS_PROBE_HOME
+  assert.equal(app.getPath('temp'), home)
+  assert.equal(app.getPath('sessionData'), path.join(home, 'console-v1', 'games'))
+  assert.equal(contents.session.isPersistent(), false)
+  assert.equal(contents.isOffscreen(), true)
+  const themed = menu.view().theme
+  const mac = menu.mac
+  const command = [mac ? 'meta' : 'control']
+  await until(contents, function rendered() { return !document.getElementById('home').hidden })
+  assert.deepEqual(await read(contents, function isolated() {
+    const globals = ['process', 'Buffer', 'module', 'hostProbe', 'TeleOS', '__teleos', 'ipcRenderer', 'require']
+    return [globals.every(key => !(key in window)), Object.keys(consoleMenu).sort().join(' '),
+      window.open('about:blank') === null, document.querySelectorAll('.tools button').length,
+      document.body.classList.contains('themed')]
+  }), [true, 'press start', true, 6, themed])
+  if (mac) {
+    await until(contents, function welcome() {
+      return document.querySelector('#home').inert && document.activeElement.dataset.id === 'continue'
+    })
+    keys(contents, 'Return')
+    await changed(function edition() { return storage.values.edition === 'universal' })
+  }
+  await until(contents, function shelf() {
+    return !document.querySelector('#home').inert && document.activeElement.dataset.id === 'game'
+  })
+  await homeAtSizes(desktop)
+  await paint(contents, 'home')
+  let music = null
+  if (themed) {
+    music = await read(contents, async function testMusic() {
+      const test = new Audio('Audio/NightWindow.m4a')
+      try {
+        await test.play()
+        return test.readyState >= 2 && test.duration > 0
+      } catch { return false } finally { test.pause() }
+    })
+  }
+  keys(contents, 'Down')
+  keys(contents, 'Right')
+  keys(contents, 'Down')
+  await until(contents, function library() { return document.activeElement.dataset.id === 'library' })
+  keys(contents, 'Escape')
+  await until(contents, function lastShortcut() { return document.activeElement.dataset.id === 'gallery' })
+  keys(contents, 'Up')
+  keys(contents, 'I')
+  await until(contents, function details() {
+    return document.activeElement.dataset.id === 'play' && document.querySelector('#home').inert
+  })
+  await paint(contents, 'details')
+  keys(contents, 'Escape')
+  await until(contents, function dismissed() { return document.querySelector('#layer').hidden })
+  await desktop.dispatch('settings')
+  await until(contents, function settings() { return document.activeElement.dataset.id === 'music' })
+  await paint(contents, 'settings')
+  keys(contents, 'Left')
+  await changed(function volume() { return storage.values.settings?.music === 1 })
+  await desktop.dispatch('click-reduced')
+  await until(contents, function still() {
+    return document.body.classList.contains('reduced') &&
+      document.getAnimations().every(animation => animation.playState !== 'running')
+  })
+  await desktop.dispatch('back')
+  await desktop.dispatch('shop')
+  const catalog = !!menu.home.shops.length
+  if (catalog) {
+    await until(contents, function shelfLoaded() { return document.querySelectorAll('.shopCard').length === 5 })
+    await paint(contents, 'shop')
+    await desktop.dispatch('select')
+    await desktop.dispatch('click-wish')
+    await desktop.dispatch('back')
+    await desktop.dispatch('details')
+    assert.equal(menu.view().panel.shop.cards.length, 1)
+    assert.equal(menu.view().panel.shop.cards[0].saved, true)
+  } else {
+    await until(contents, function emptyShop() { return document.querySelector('#panelTitle')?.textContent === 'Discover' })
+    await paint(contents, 'shop')
+  }
+  await desktop.dispatch('home')
+  await until(contents, function returned() { return document.activeElement.dataset.id === 'game' })
+
+  // No first play for an interrupted launch, even if loading completes.
+  const cancelled = desktop.dispatch('select')
+  assert.equal(menu.phase, 'loading')
+  await desktop.dispatch('back')
+  await cancelled
+  assert.equal(desktop.live, null)
+  assert.ok(menu.view().status.unplayed)
+  const loading = desktop.dispatch('select')
+  await desktop.background()
+  await loading
+  assert.equal(menu.phase, 'home')
+  assert.ok(menu.suspended && menu.view().status.unplayed)
+  assert.equal(menu.history.playing, null)
+  desktop.active = true
+  desktop.present()
+  const { game } = desktop.live
+  assert.ok(game.suspended && game.contents.session.isPersistent())
+  assert.notEqual(game.contents.session, contents.session)
+  await desktop.display(true)
+  assert.deepEqual(await read(game.contents, function mode() {
+    return [typeof consoleMenu, TeleOS.suspended, TeleOS.fullscreen]
+  }), ['undefined', true, true])
+  await desktop.display(false)
+  await until(contents, function resumedLabel() { return document.getElementById('primary').textContent === 'Resume' })
+  await pointer(contents, function play() {
+    const { x, y, width, height } = document.querySelector('.game').getBoundingClientRect()
+    return { x: Math.floor(x + width / 2), y: Math.floor(y + height / 2) }
+  })
+  await changed(function playing() { return menu.phase === 'playing' && !game.suspended })
+  assert.equal(menu.view().status.unplayed, false)
+  assert.equal(contents.isAudioMuted(), true)
+  assert.equal(game.contents.isAudioMuted(), false)
+  await until(game.contents, function awake() { return !TeleOS.suspended && !TeleOS.fullscreen })
+  const comet = game.metadata.id === 'teleos.comet-run'
+  if (comet) await require('./comet.cjs').startFlight(game)
+  else await wait(40)
+  assert.equal(await read(game.contents, function controllers() {
+    window.consoleCheck = performance.timeOrigin
+    TeleOS.showControllers()
+    return true
+  }), true)
+  await changed(function controllers() { return menu.layer?.key === 'controllers' })
+  assert.ok(game.suspended)
+  assert.equal(game.contents.isAudioMuted(), true)
+  if (comet) {
+    await until(game.contents, function checkpointed() {
+      return Circuit.readPilot(localStorage.getItem(Circuit.slotKey(0)))?.live?.t > 0 && TeleOS.suspended
+    })
+  }
+  const time = () => summary(menu.history.entry(menu.home.game)).total
+  const elapsed = time()
+  assert.ok(elapsed > 0)
+  await desktop.dispatch('back')
+  await until(contents, function suspended() {
+    return !document.querySelector('.suspended').hidden && !document.querySelector('.game').classList.contains('new')
+  })
+  await paint(contents, 'paused')
+  await desktop.dispatch('stats')
+  await until(contents, function month() {
+    return document.querySelectorAll('.date').length === 42 && document.activeElement.matches('.date.current')
+  })
+  assert.equal(menu.view().panel.calendar.activeDays, 1)
+  await paint(contents, 'stats')
+  await desktop.dispatch('back')
+  await desktop.dispatch('library')
+  await desktop.dispatch('select')
+  await desktop.dispatch('click-log')
+  assert.ok(desktop.log.reader)
+  assert.equal(desktop.log.reader.contents.session.isPersistent(), false)
+  assert.equal(await read(desktop.log.reader.contents, function noMenu() {
+    return !('consoleMenu' in window) && !('TeleOS' in window)
+  }), true)
+  await desktop.dispatch('back')
+  assert.equal(menu.layer.key, 'libraryGame')
+  assert.equal(menu.layer.focus, 'log')
+  assert.equal(time(), elapsed)
+  await desktop.dispatch('home')
+  await desktop.dispatch('home')
+  assert.equal(desktop.live.game, game)
+  assert.equal(await read(game.contents, function sameDocument() {
+    return window.consoleCheck === performance.timeOrigin && !TeleOS.suspended
+  }), true)
+  if (comet) {
+    assert.equal(await read(game.contents, function inRace() { return document.body.dataset.page }), 'flight')
+    await wait(200)
+  }
+  keys(game.contents, 'Return', command)
+  await changed(function homeShortcut() { return menu.phase === 'home' && game.suspended })
+  await desktop.dispatch('home')
+  assert.equal(menu.phase, 'playing')
+  await desktop.requestQuit()
+  assert.ok(game.suspended)
+  assert.equal(menu.layer.key, 'quit')
+  assert.equal(menu.layer.focus, 'back')
+  await desktop.dispatch('select')
+  assert.equal(game.closing, false)
+  await desktop.dispatch('close')
+  assert.equal(menu.layer.key, 'confirmClose')
+  assert.equal(menu.layer.focus, 'back')
+  await desktop.dispatch('down')
+  await desktop.dispatch('select')
+  assert.ok(game.contents.isDestroyed())
+  assert.equal(menu.phase, 'home')
+  assert.equal(desktop.live, null)
+  return { temporaryRoot: true, isolated: true, home: true, layout: true, navigation: true, resume: true,
+    confirm: true, reader: true, stats: true, theme: themed, catalog, edition: storage.values.edition || 'native',
+    id: menu.home.game.id, music, liveFlight: comet }
+}
+module.exports = { verifyConsole }

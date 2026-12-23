@@ -55,7 +55,7 @@ function describe(menu, layer) {
     case 'welcome':
       return { title: 'Playing on a Mac?', detail: 'TeleOS for Mac is the official, recommended Mac edition.',
         text: 'You can also test Universal here. It keeps a separate library and leaves your Mac games and saves alone.',
-        rows: [row('getMac', 'Get TeleOS for Mac', '↗'), row('continue', 'Continue with Universal')] }
+        rows: [row('getMac', 'Get TeleOS for Mac', '↗', menu.pad || menu.full), row('continue', 'Continue with Universal')] }
     case 'details':
       return { title: game.title, detail: info, text: game.description, controls: game.controls, cover: game.cover,
         rows: [play, ...confirm, ...(game.hasLog ? [log] : []), row('gameStats', 'Play Stats'),
@@ -105,7 +105,7 @@ function describe(menu, layer) {
     case 'about':
       return { title: 'TeleOS Universal', detail: 'Development build  ·  ' + menu.target,
         text: 'Play an offline cartridge, open its developer log, or return Home and resume. TeleOS for Mac remains the recommended edition on macOS.',
-        rows: [...(mac ? [row('getMac', 'Get TeleOS for Mac', '↗')] : []), done] }
+        rows: [...(mac ? [row('getMac', 'Get TeleOS for Mac', '↗', menu.pad || menu.full)] : []), done] }
     case 'updates':
       return { title: 'Updates', detail: 'Offline development build',
         text: 'This checkout uses a pinned runtime and a reviewed catalog. Automatic updates are off.',
