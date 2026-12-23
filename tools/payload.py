@@ -29,6 +29,7 @@ APP_FILES = (
     "src/input/profiles.cjs", "src/packages/identity.cjs", "reference/mac/orbit.json",
     "src/input/manifest.cjs", "src/packages/xml.cjs", "src/packages/listing.cjs", "src/packages/art.cjs",
     "src/packages/cartridge.cjs", "src/runtime/package.cjs", "src/checks/source-log.cjs",
+    "src/packages/catalog.cjs", "src/packages/shop.cjs", "src/packages/music.cjs", "src/runtime/shops.cjs",
     "src/input/catalog.cjs", "src/packages/files.cjs", "src/console/profile-manager.cjs", "src/checks/profiles.cjs",
     "src/console/desktop.cjs", "src/checks/console.cjs", "src/checks/controllers.cjs",
     "src/console/protocol.cjs", "src/console/preload.cjs", "src/console/ui/index.html",

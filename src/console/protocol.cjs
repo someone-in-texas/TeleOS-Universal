@@ -21,7 +21,7 @@ function resources(media, previews = new Map()) {
   const bytes = new Map()
   for (const name of sources) bytes.set(origin + name, fs.readFileSync(path.join(__dirname, 'ui', name)))
   for (const [name, data] of media) {
-    if (!/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.(?:png|jpe?g|webp|m4a|mp3)$/i.test(name)) {
+    if (!/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.(?:png|jpe?g|webp|m4a|mp3|wav)$/i.test(name)) {
       throw new Error('Invalid Home media name')
     }
     bytes.set(origin + name, data)

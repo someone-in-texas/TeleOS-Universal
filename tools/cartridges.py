@@ -50,7 +50,7 @@ def metadata(plan):
             profiles.append(profile(files["Controller.xml"]))
             continue
         if item["kind"] == "shop":
-            shops.append(shop(files["TeleOS-Shop.xml"], files))
+            shops.append(shop(files["TeleOS-Shop.xml"]))
             continue
         xml = manifests.parse(files["cartridge.xml"], "cartridge")
         runtime = xml.find("runtime")

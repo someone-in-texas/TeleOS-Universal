@@ -1,7 +1,7 @@
 'use strict'
 const path = require('node:path')
 const fs = require('node:fs')
-const { randomUUID } = require('node:crypto')
+const { randomUUID, createHash } = require('node:crypto')
 
 // Reject links, alternate streams, device syntax and path aliases before
 // reading a selected file. Never treat a desktop archive as a directory.
@@ -68,6 +68,49 @@ function readDirect(file, limit) {
   }
 }
 
+// A host-owned lock lists every file, including the notices. Reject extras
+// and aliases, and only return the very bytes that matched the lock.
+function readLocked(root, expected, max = 64 * 1024 ** 2) {
+  const children = new Map([['', new Set()]])
+  const result = new Map()
+  for (const [name, hash] of Object.entries(expected)) {
+    const parts = name.split('/')
+    assertDirect(parts.every(portable) && /^[0-9a-f]{64}$/.test(hash))
+    let prefix = ''
+    for (const [i, part] of parts.entries()) {
+      children.get(prefix).add(part)
+      prefix += part + '/'
+      if (i + 1 < parts.length && !children.has(prefix)) children.set(prefix, new Set())
+    }
+  }
+  assertDirect(children.get('').size > 0)
+  const origin = directory(root)
+  for (const [prefix, names] of children) {
+    const parent = path.join(root, prefix.slice(0, -1))
+    const identity = directory(parent)
+    const stream = fs.opendirSync(parent)
+    try {
+      for (let item = stream.readSync(); item; item = stream.readSync()) {
+        assertDirect(names.delete(item.name))
+        const name = prefix + item.name
+        if (children.has(name + '/')) {
+          assertDirect(item.isDirectory() && !Object.hasOwn(expected, name))
+          continue
+        }
+        assertDirect(item.isFile())
+        const bytes = readDirect(path.join(parent, item.name), max)
+        assertDirect(createHash('sha256').update(bytes).digest('hex') === expected[name])
+        max -= bytes.length
+        result.set(name, bytes)
+      }
+      assertDirect(names.size === 0)
+    } finally { stream.closeSync() }
+    directory(parent, identity)
+  }
+  directory(root, origin)
+  return result
+}
+
 // Only a new directory can receive a validated manifest. A hard link places
 // complete bytes without replacing a file at the final path. A volume that
 // cannot provide this operation declines the import.
@@ -108,4 +151,4 @@ function installManifest(root, name, filename, bytes, verify) {
   return file
 }
 
-module.exports = { portable, directory, readDirect, installManifest, info, local }
+module.exports = { portable, directory, readDirect, readLocked, installManifest, info, local }

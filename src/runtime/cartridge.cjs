@@ -5,6 +5,7 @@ const path = require('node:path')
 const { relative, grant } = require('./assets.cjs')
 const { Profiles } = require('../input/profiles.cjs')
 const { artInfo } = require('../packages/art.cjs')
+const { presentShop, orbitShop } = require('./shops.cjs')
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 
@@ -115,38 +116,20 @@ function openHome(appDir, target) {
     manifestPath(profile, 'controller', 'Controller.xml')
     return Object.freeze({ ...profile, bundled: true })
   }).sort((a, b) => a.name.localeCompare(b.name))
-  const shops = catalog.shops.map((shop, index) => {
+  const shops = catalog.shops.map(shop => {
     const base = manifestPath(shop, 'shop', 'TeleOS-Shop.xml')
-    const seen = new Map()
-    let pixels = 0, size = 0
-    const asset = value => {
-      if (!value) return null
-      if (seen.has(value)) return seen.get(value)
-      check(relative(value) && /\.(?:jpe?g|webp|png|mp3|m4a)$/i.test(value))
-      const source = base + '/' + value
-      // A catalog can replace audio without renaming its file. Use the
-      // verified bytes for track identity across shops and revisions.
-      const audio = /\.(?:mp3|m4a)$/i.test(value)
-      const bytes = readFile(root, source, bundle.files[source], (audio ? 12 : 4) * 1024 ** 2)
-      size += bytes.length
-      if (!audio) {
-        const { width, height } = artInfo(bytes, value)
-        pixels += width * height
+    const result = presentShop({
+      get(name, limit) {
+        const file = base + '/' + name
+        check(Object.hasOwn(bundle.files, file))
+        return readFile(root, file, bundle.files[file], limit)
       }
-      check(size <= 32 * 1024 ** 2 && pixels <= 80000000)
-      const key = audio ? 'music/' + hash(bytes) + path.extname(value).toLowerCase()
-        : 'shop-' + index + '/' + value
-      seen.set(value, key)
-      media.set(key, bytes)
-      return key
-    }
-    const { id, name, publisher, description, shelves, version } = shop
-    const art = Object.fromEntries(Object.entries(shop.art).map(([k, v]) => [k, asset(v)]))
-    const items = Object.fromEntries(Object.entries(shop.items).map(([id, item]) =>
-      [id, { ...item, cover: asset(item.cover), screenshots: (item.screenshots || []).map(shot =>
-        ({ caption: shot.caption, src: asset(shot.src) })) }]))
-    return { id, name, publisher, description, version, art, shelves, items }
+    }, media)
+    check(result.id === shop.id && result.version === shop.version && result.manifest === shop.manifest)
+    return result
   })
+  const extra = orbitShop(appDir, build, media)
+  if (extra) shops.push(extra)
   return {
     media, profiles, inputProfiles: new Profiles(profiles), shops,
     game: Object.freeze({ id, title, developer, description, controls, updated, genre, version, minPlayers,

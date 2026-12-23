@@ -1,6 +1,6 @@
-"""Read reviewed controller definitions and shop previews without resolving repositories."""
+"""Read reviewed controller definitions and shop identities without resolving repositories."""
 from contract import manifests
-from contract.safety import check, safe, sha
+from contract.safety import sha
 
 
 def number(value):
@@ -37,36 +37,8 @@ def profile(raw):
     return result
 
 
-def shop(raw, files):
+def shop(raw):
+    """Record identity. The console reads every listing from these same checked bytes."""
     xml = manifests.parse(raw, "shop")
-    result = {key: xml.findtext(key, "").strip() for key in ("id", "name", "publisher", "description", "version")}
-    result.update({"manifest": sha(raw), "items": {}, "shelves": [], "art": {}})
-
-    def asset(name):
-        if not name:
-            return None
-        path = safe(name)
-        check(path in files, "missing offline shop preview")
-        return path
-
-    theme = xml.find("theme")
-    if theme is not None:
-        result["art"] = {key: asset(theme.findtext(key)) for key in ("logo", "background", "music")}
-    for collection in xml.findall("collection"):
-        shelf = {"name": collection.get("name"), "ids": []}
-        for listing in collection:
-            key = listing.get("id")
-            shelf["ids"].append(key)
-            item = result["items"].setdefault(key, {"kind": listing.tag, "id": key})
-            for tag in ("label", "genre", "description"):
-                if listing.findtext(tag):
-                    item[tag] = listing.findtext(tag).strip()
-            cover = listing.find("cover")
-            if cover is not None:
-                item["cover"] = asset(cover.get("src"))
-            screenshots = listing.find("screenshots")
-            if screenshots is not None and screenshots.get("source") == "shop":
-                item["screenshots"] = [{"src": asset(shot.get("src")), "caption": shot.get("caption")}
-                                       for shot in screenshots.findall("screenshot")]
-        result["shelves"].append(shelf)
-    return result
+    return {"id": xml.findtext("id", "").strip(), "version": xml.findtext("version", "").strip(),
+            "manifest": sha(raw)}
