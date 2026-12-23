@@ -58,6 +58,12 @@ The [manifest reader](../src/input/manifest.cjs) accepts a bounded subset of XML
 
 Run `node --test tests/manifest.test.cjs tests/xml.test.cjs tests/identity.test.cjs`. A local comparison against the pinned CartridgeKit used Arcade Stick, Cloud Pad, Orbit Pad, Keys, Test Pad and three generated profiles. Both readers made the same 4,208 admission decisions across these examples and attribute mutations. The 627 accepted inputs also matched on ID, name, version, gamepad ID and driver. Separately, 18,000 generated version pairs and 6,000 repository samples agreed on parsing, ordering or canonical form. These finite checks leave additional inputs and native device behavior to verify.
 
+## Shop confirmation checks
+
+The [input policy](../src/input/consent.cjs) binds a proposed decision to one live connection. It starts on Cancel. The issuing controller needs an isolated confirm press to begin, a visible prompt for at least 220 ms, neutral controls, Right, another release and a fresh isolated confirm. Start cannot confirm. Details restore Cancel. Back or Home cancels from either player. Disconnect, desktop takeover, a context change or lost authorization invalidates the decision, including during preparation. A final synchronous authorization check consumes the result once.
+
+Run `node --test tests/hub.test.cjs` for timing, ownership and revocation. The virtual SDL check also exercises a mapped confirm and a reconnect during preparation. These are simulated decisions. The console has no verified remote installation source yet. Its local sample installs still require desktop review in a normal window.
+
 ## Evidence
 
 Native macOS Apple Silicon development, CMake 4.5.1 and SDL 3.4.22 produced both helper modes. Only the virtual binary was run. Its linked driver table was checked separately. Repeat on all [native targets](targets.md) and report the OS, CPU, controller, transport and driver for hardware checks. No real controller, input latency, battery, Bluetooth, sleep, rumble motor, Windows, Linux or Intel Mac result is implied.

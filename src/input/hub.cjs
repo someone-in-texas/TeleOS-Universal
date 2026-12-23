@@ -2,8 +2,11 @@
 const { InputGate, NavigationPriority, beganInput } = require('./gate.cjs')
 const { Motor, menuEffect } = require('./motor.cjs')
 const { Seats } = require('./seats.cjs')
+const { ControllerConsent } = require('./consent.cjs')
 
 class ControllerHub {
+  #selecting
+
   constructor(callbacks = {}, now = () => performance.now()) {
     this.callbacks = callbacks
     this.now = now
@@ -50,6 +53,7 @@ class ControllerHub {
     this.devices.delete(token)
     // Publish a real gap even if an identical waiting device fills it.
     const previous = this.seats.slots.indexOf(token)
+    if (this.consent?.player === previous) this.consent.cancel()
     if (previous >= 0) {
       this.clearHint()
       if (previous === 0) this.priority.firstUntil = -Infinity
@@ -79,7 +83,7 @@ class ControllerHub {
   }
 
   move(from, to) {
-    if (!this.active || this.playing || this.panel !== 'order' || !this.seats.move(from, to)) return false
+    if (this.consent || !this.active || this.playing || this.panel !== 'order' || !this.seats.move(from, to)) return false
     this.priority.firstUntil = -Infinity
     this.release()
     return true
@@ -87,6 +91,7 @@ class ControllerHub {
 
   context({ active, playing, count, panel, usingPad, haptics }) {
     const transition = this.active !== active || this.playing !== playing || this.panel !== panel
+    if (transition || !usingPad) this.consent?.cancel()
     const first = Math.min(this.count, count)
     const limitChanged = count !== this.count
     if (this.haptics && !haptics && !this.playing) this.stop()
@@ -110,6 +115,7 @@ class ControllerHub {
   publish() { this.callbacks.frames?.(this.frames()) }
 
   desktop(motion) {
+    this.consent?.cancel()
     this.usingPad = false
     if (this.playing) return
     this.priority.desktop(this.now(), motion)
@@ -149,6 +155,7 @@ class ControllerHub {
   }
 
   route(action, index, player) {
+    if (this.consent) return this.consent.input(action, index, player)
     const now = this.now()
     if (action === 'capture') return this.callbacks.action?.(action, index, player.token)
     if (this.panel === 'power' || (this.panel === 'test' && action !== 'home')) return
@@ -162,10 +169,21 @@ class ControllerHub {
     this.usingPad = true
     const jump = action === 'home' && this.hintSeat === index && now < this.hintUntil
     if (jump || (!this.playing && this.hintSeat === index)) this.clearHint()
-    this.callbacks.action?.(jump ? 'order' : action, index, player.token)
+    this.#selecting = action === 'select' ? player : undefined
+    try { this.callbacks.action?.(jump ? 'order' : action, index, player.token) }
+    finally { this.#selecting = undefined }
+  }
+
+  beginConsent(index, token, validate, pages = 0) {
+    if (!this.#selecting || this.players[index] !== this.#selecting) throw new Error('Press confirm again')
+    this.#selecting = undefined
+    this.consent = new ControllerConsent(this, index, token, validate, pages)
+    this.release()
+    return this.consent
   }
 
   tick() {
+    if (this.consent) return this.consent.tick()
     if (!this.active || this.playing || this.panel === 'test' || this.panel === 'power') return
     this.players.forEach((player, index) => {
       const action = player?.gate.tick(this.now())
@@ -191,6 +209,7 @@ class ControllerHub {
   }
 
   clear() {
+    this.consent?.cancel()
     this.active = false
     this.stop()
     this.clearHint()

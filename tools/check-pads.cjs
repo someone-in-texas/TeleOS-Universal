@@ -6,6 +6,7 @@ const { spawnSync } = require('node:child_process')
 const { setTimeout: wait } = require('node:timers/promises')
 const { PadService, environment } = require('../src/input/service.cjs')
 const { Profiles } = require('../src/input/profiles.cjs')
+const { ControllerHub } = require('../src/input/hub.cjs')
 const { prepare, verify } = require('./pads.cjs')
 const { scratch } = require('./scratch.cjs')
 const { host } = require('./targets.cjs')
@@ -78,19 +79,51 @@ async function check(profile, id) {
     assert.equal(pad.profile?.gamepadID, 'Local Stick')
     assert.equal(pad.profile.switchLayout, true)
     assert.equal(pad.switchLayout, false)
-    await next('state')
+    const hub = new ControllerHub({ action(action, index, token) {
+      assert.equal(action, 'select')
+      hub.beginConsent(index, token, () => true)
+    } }, () => now)
+    let now = 0
+    hub.context({ active: true, playing: false, count: 4, panel: 'listing' })
+    hub.event(pad)
+    hub.event(await next('state'))
     await next('power')
     mapped.simulate('set', 1, { axes: [32767, 0, 0, 0, -32768, -32768] })
     assert.deepEqual(pad.profile.map((await next('state')).frame).axes, [-1, 0, 0, 0])
+    const use = async mask => {
+      mapped.simulate('set', 1, { mask })
+      hub.event(await next('state'))
+    }
+    // The profile puts confirm on the east button. Check a complete
+    // simulated decision and a second one interrupted by a hot swap.
+    for (const interrupt of [false, true]) {
+      await use(2)
+      const prompt = hub.consent
+      prompt.presented()
+      await use(0)
+      now += 220
+      hub.tick()
+      await use(1 << 14)
+      await use(0)
+      await use(2)
+      await use(0)
+      assert.equal(prompt.phase, 'checking')
+      if (!interrupt) assert.equal(prompt.consume(), true)
+    }
+    const pending = hub.consent
     mapped.simulate('detach', 1)
     mapped.simulate('attach', 1)
-    await next('drop')
-    assert.equal((await next('add')).profile, pad.profile)
+    hub.event(await next('drop'))
+    const reconnected = await next('add')
+    assert.equal(reconnected.profile, pad.profile)
+    hub.event(reconnected)
+    assert.equal(pending.consume(), false)
+    assert.equal(pending.phase, 'canceled')
     assert.equal(failed, false)
   } finally {
     assert.equal(await mapped.close(), true)
   }
-  console.log(host().id, 'SDL', config.version, 'virtual gamepads, profiles, input, rumble and reconnect passed')
+  console.log(host().id, 'SDL', config.version, 'virtual gamepads, profiles, consent, rumble and reconnect passed')
 }
 
 const profile = fs.mkdtempSync(path.join(scratch().temp, 'virtual-'))

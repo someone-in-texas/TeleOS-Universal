@@ -28,6 +28,131 @@ function fixture() {
   return { hub, show, send, add, drop, press, actions, reports, hints, motors, at: n => { time = n } }
 }
 
+function review(player = 1, valid = () => true, pages = 2) {
+  const controls = fixture()
+  const { hub, press, send, at, actions } = controls
+  const key = player === 1 ? 0 : 1
+  const tap = index => { press(player, index); send(player) }
+  const arm = () => {
+    send(player)
+    hub.consent.presented()
+    at(220)
+    hub.tick()
+  }
+  hub.callbacks.action = (action, index, token) => {
+    if (action === 'select') hub.beginConsent(index, token, valid, pages)
+    else actions.push(action)
+  }
+  press(player, key)
+  return { ...controls, prompt: hub.consent, arm, tap, key }
+}
+
+test('SHOP-13 only the initiating live controller can choose and confirm after presentation', () => {
+  for (const player of [1, 2]) {
+    const { prompt, hub, at, press, tap, send, key, actions } = review(player)
+    const other = player === 1 ? 2 : 1
+    at(1000)
+    hub.tick()
+    assert.equal(prompt.phase, 'waiting')
+    prompt.presented()
+    send(player)
+    tap(15)
+    at(1219)
+    hub.tick()
+    press(player, 15)
+    assert.equal(prompt.phase, 'waiting')
+    at(1220)
+    prompt.presented()
+    hub.tick()
+    assert.equal(prompt.phase, 'armed')
+    assert.equal(prompt.install, false)
+    tap(key) // no neutral since the Right that arrived too early
+    press(other, 15)
+    send(other)
+    assert.equal(prompt.install, false)
+    tap(15)
+    assert.equal(prompt.install, true)
+    press(other, 1 - key)
+    send(other)
+    tap(9) // Start is Select elsewhere, never confirm here
+    send(player, { buttons: neutral.buttons.map((_, i) => Number([key, 5].includes(i))) })
+    send(player)
+    assert.equal(prompt.phase, 'armed')
+    tap(key)
+    assert.equal(prompt.phase, 'checking')
+    assert.deepEqual(actions, [])
+    assert.equal(prompt.consume(), true)
+    assert.equal(prompt.consume(), false)
+    assert.equal(hub.consent, null)
+  }
+})
+
+test('SHOP-13 details restore Cancel, paginate within bounds and never arm an install', () => {
+  const { prompt, arm, tap } = review()
+  arm()
+  tap(15)
+  tap(2)
+  assert.equal(prompt.detail, 0)
+  for (const button of [15, 5, 13, 0]) tap(button)
+  assert.equal(prompt.detail, 1)
+  for (const button of [12, 4, 14]) tap(button)
+  assert.equal(prompt.detail, 0)
+  tap(2)
+  assert.equal(prompt.detail, null)
+  assert.equal(prompt.install, false)
+  tap(0)
+  assert.equal(prompt.phase, 'canceled')
+  assert.equal(prompt.consume(), false)
+})
+
+test('SHOP-13 loss of input ownership or approval cancels even during final checks', () => {
+  for (const cancel of [
+    ({ send }) => send(2, { home: true }),
+    ({ press }) => press(2, 0),
+    ({ press }) => press(1, 1),
+    ({ drop, add }) => { drop(1); add(1) },
+    ({ show }) => show({ active: false }),
+    ({ show }) => show({ panel: 'settings', usingPad: true }),
+    ({ hub }) => hub.desktop(false),
+    ({ hub }) => hub.desktop(true),
+    ({ hub }) => hub.clear()
+  ]) {
+    const controls = review()
+    const { prompt, arm, tap } = controls
+    arm()
+    tap(15)
+    tap(0)
+    assert.equal(prompt.phase, 'checking')
+    cancel(controls)
+    assert.equal(prompt.phase, 'canceled')
+    assert.equal(prompt.consume(), false)
+  }
+  for (const failure of [() => false, () => { throw Error() }, () => Promise.resolve(true)]) {
+    let valid = () => true
+    const { prompt, arm, tap } = review(1, () => valid())
+    arm()
+    tap(15)
+    tap(0)
+    valid = failure
+    assert.equal(prompt.consume(), false)
+    assert.equal(prompt.phase, 'canceled')
+  }
+})
+
+test('SHOP-13 the original press must itself be fresh and isolated', () => {
+  const { hub, press, send } = fixture()
+  const begin = () => hub.beginConsent(0, 1, () => true)
+  press(1, 0)
+  assert.throws(begin)
+  hub.callbacks.action = begin
+  send(1)
+  assert.throws(() => press(1, 9))
+  send(1)
+  assert.throws(() => send(1, { buttons: [1, ...neutral.buttons.slice(1)], axes: [.4, 0, 0, 0] }))
+  assert.throws(() => review(1, () => false))
+  assert.throws(() => review(1, () => true, -1))
+})
+
 test('PAD-08 transitions release held input and a waiting controller never inherits the previous player’s commands', () => {
   const { hub, show, press, add, drop, send, actions, reports } = fixture()
   press(2, 1)

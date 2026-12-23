@@ -20,7 +20,7 @@ APP_FILES = (
     "src/checks/pads.cjs", "src/checks/documents.cjs", "src/checks/reader.cjs",
     "src/checks/renderer.cjs", "src/checks/media.cjs", "src/checks/editing.cjs",
     "src/console/menu.cjs", "src/console/panels.cjs", "src/console/controller-panels.cjs", "src/console/keys.cjs",
-    "src/console/controllers.cjs", "src/input/gate.cjs", "src/input/hub.cjs", "src/input/seats.cjs",
+    "src/console/controllers.cjs", "src/input/gate.cjs", "src/input/hub.cjs", "src/input/seats.cjs", "src/input/consent.cjs",
     "src/console/power.cjs", "src/host/power.cjs", "src/console/shortcuts.cjs",
     "src/console/toolbar.cjs", "src/console/toolbar-preload.cjs", "src/console/window.cjs",
     "src/console/ui/toolbar.html", "src/console/ui/toolbar.css",
