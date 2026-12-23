@@ -3,11 +3,12 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { scheme, denyCapabilities, limitNavigation } = require('../host/isolation.cjs')
 const { respond } = require('../runtime/assets.cjs')
+const { barURL } = require('./window.cjs')
 
 const origin = scheme + '://home/'
 const entry = origin + 'index.html'
 const sources = ['index.html', 'home.css', 'panels.css', 'home.js', 'panels.js', 'sound.js', 'gallery.js', 'gallery.css',
-  'notice.html', 'notice.css', 'notice.js', 'controllers.css', 'controllers.js']
+  'notice.html', 'notice.css', 'notice.js', 'controllers.css', 'controllers.js', 'toolbar.html', 'toolbar.css']
 const direct = new Set(['ready', 'left', 'right', 'up', 'down', 'back', 'previous', 'next', 'select',
   'gameDetails', 'details', 'controllers', 'mute', 'power', 'close', 'sortBack', 'hideControls', 'refresh', 'motion'])
 const policy = [
@@ -33,7 +34,7 @@ function resources(media, previews = new Map()) {
   }
   function allow({ method, url, resourceType }) {
     return (method === 'GET' || method === 'HEAD') && !!get(url) && resourceType !== 'subFrame' &&
-      (resourceType !== 'mainFrame' || url === entry || url === origin + 'notice.html')
+      (resourceType !== 'mainFrame' || url === entry || url === origin + 'notice.html' || url === barURL)
   }
   function serve(request) {
     if (!allow(request)) return new Response(null, { status: 403 })

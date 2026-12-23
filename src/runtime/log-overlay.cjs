@@ -41,7 +41,8 @@ class LogOverlay {
   resize() {
     if (!this.reader) return
     const [width, height] = this.window.getContentSize()
-    this.view.setBounds({ x: 0, y: 0, width, height })
+    const y = this.handlers.top?.() || 0
+    this.view.setBounds({ x: 0, y, width, height: Math.max(1, height - y) })
     this.reader.resize(width)
   }
 

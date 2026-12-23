@@ -81,7 +81,7 @@ function accepted(line, phase) {
   if (storage) return result.phase === phase && result.temporaryRoot && result.indexedDB && result.domStorage
   if (consoleMode) return result.temporaryRoot && result.isolated && result.home && result.navigation &&
     result.resume && result.confirm && result.reader && result.stats && result.theme === theme && result.layout && result.photos &&
-    result.syntheticPower && result.virtualControllers === !!controllerBuild &&
+    result.syntheticPower && result.toolbar && result.virtualControllers === !!controllerBuild &&
     (!theme || result.music) && (result.id === 'example.bench' || (result.id === 'teleos.comet-run' && result.liveFlight))
   if (result.persistent !== false) return false
   if (!play) return result.replies === 2
@@ -124,7 +124,7 @@ function launch(phase) {
 function preview() {
   const dest = fs.mkdtempSync(path.join(local, 'preview-'))
   const files = consoleMode ? ['home.png', 'details.png', 'stats.png', 'shop.png', 'paused.png', 'settings.png',
-    'album.png', 'filter.png', 'battery.png', 'keys.png',
+    'album.png', 'filter.png', 'battery.png', 'keys.png', 'edge.png', 'reader.png',
     ...(controllerBuild ? ['controllers.png', 'order.png', 'tester.png'] : [])]
     : play ? ['game.png', 'log.png', 'race.png'] : ['probe.png']
   for (const file of files) {

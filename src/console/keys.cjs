@@ -16,6 +16,7 @@ function plain(input, area, mac, menu) {
   const { code, alt, meta, control } = input
   if (meta || control || alt) return
   if (area === 'reader') return logKey(input, mac)
+  if (area === 'toolbar' && code === 'Escape') return 'back'
   if (code === 'Home') return 'home'
   if (area !== 'home') return
   if (code === 'Tab') return menu?.onTool ? 'up' : 'down'

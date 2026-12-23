@@ -25,7 +25,7 @@ async function changed(check) {
   assert.fail('Console did not reach ' + check.name)
 }
 
-async function paint(contents, name) {
+async function paint(contents, name, bounds) {
   await read(contents, async function frame() {
     await Promise.all(Array.from(document.images).filter(image => image.src).map(image => image.decode()))
     await new Promise(requestAnimationFrame)
@@ -33,7 +33,7 @@ async function paint(contents, name) {
   })
   if (process.argv.includes('--snapshot')) {
     await wait(200)
-    await snapshot(contents, name)
+    await snapshot(contents, name, bounds && { ...bounds, x: 0, y: 0 })
   }
 }
 
@@ -172,6 +172,82 @@ async function verifyGallery(desktop, gameShot) {
   assert.equal(menu.layer, undefined)
   assert.equal(gallery.media.size, 0)
   assert.equal(desktop.notice.visible, true)
+}
+
+async function verifyHomeButton(desktop) {
+  const { toolbar, menu, live, window } = desktop
+  const { game, view } = live
+  assert.equal(window.getTitle(), menu.home.game.title)
+  assert.deepEqual(view.getBounds(), desktop.bounds().game)
+  assert.deepEqual(toolbar.view.getBounds(), desktop.bounds().edge)
+  assert.ok(toolbar.visible && toolbar.guest === game)
+  const bar = toolbar.contents
+  await until(bar, function edge() {
+    return !!document.querySelector('nav.game:not([hidden])') && !document.querySelector('#home').hidden &&
+      document.querySelector('kbd').textContent.endsWith('H') && document.querySelector('#play').hidden
+  })
+  assert.equal(await read(bar, function isolated() {
+    document.querySelector('#home').click()
+    return !['consoleMenu', 'TeleOS', 'ipcRenderer', 'process', 'require'].some(key => key in window)
+  }), true)
+  assert.deepEqual(await read(bar, function edgeSize() { return [innerWidth, innerHeight] }),
+    [desktop.bounds().edge.width, desktop.bounds().edge.height])
+  await paint(bar, 'edge', toolbar.view.getBounds())
+  assert.equal(menu.phase, 'playing')
+  toolbar.hide()
+  game.contents.sendInputEvent({ type: 'mouseMove', x: 230, y: 140 })
+  await wait(45)
+  assert.ok(!toolbar.visible)
+  game.contents.sendInputEvent({ type: 'mouseMove', x: 230, y: 6 })
+  await changed(function edgeRevealed() { return toolbar.visible })
+  await pointer(bar, function home() { return { x: Math.floor(innerWidth / 2), y: 20 } })
+  await changed(function suspended() { return menu.phase === 'home' && game.suspended && !toolbar.visible })
+  assert.equal(window.getTitle(), 'TeleOS Universal')
+  await desktop.dispatch('home')
+  await until(game.contents, function resumed() { return !TeleOS.suspended })
+}
+
+async function verifyLogBar(desktop) {
+  const { toolbar, log } = desktop
+  const reader = log.reader
+  assert.equal(log.view.getBounds().y, toolbar.view.getBounds().height)
+  const bar = toolbar.contents
+  await until(bar, function logControls() {
+    return !!document.querySelector('nav.reader:not([hidden])') && document.querySelector('span').hidden &&
+      document.querySelector('#play').textContent.includes('Resume') && document.querySelector('#back').hidden
+  })
+  assert.deepEqual(await read(bar, function barSize() { return [innerWidth, innerHeight] }),
+    [desktop.bounds().reader.width, desktop.bounds().reader.height])
+  await paint(bar, 'reader', toolbar.view.getBounds())
+  await pointer(reader.contents, function historyEntry() {
+    window.beforeReload = true
+    const link = document.createElement('a')
+    link.href = '#local-check'
+    link.textContent = 'Local history check'
+    document.body.prepend(link)
+    link.scrollIntoView({ block: 'center', behavior: 'instant' })
+    const rect = link.getBoundingClientRect()
+    return { x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2) }
+  })
+  await until(reader.contents, function followed() { return location.hash === '#local-check' })
+  assert.equal(reader.contents.navigationHistory.canGoBack(), true)
+  await until(bar, function hasHistory() { return !document.querySelector('#back').hidden })
+  await pointer(bar, function back() {
+    const rect = document.getElementById('back').getBoundingClientRect()
+    return { x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2) }
+  })
+  await until(reader.contents, function previous() { return window.beforeReload && !location.hash })
+  await until(bar, function top() { return document.getElementById('back').hidden })
+  await pointer(bar, function reload() {
+    const rect = document.getElementById('reload').getBoundingClientRect()
+    return { x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2) }
+  })
+  await until(reader.contents, function reloaded() { return !window.beforeReload && document.readyState === 'complete' })
+  await pointer(bar, function home() {
+    const rect = document.getElementById('home').getBoundingClientRect()
+    return { x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2) }
+  })
+  await changed(function dismissed() { return !desktop.log })
 }
 
 async function verifyConsole(desktop) {
@@ -316,6 +392,7 @@ async function verifyConsole(desktop) {
   assert.equal(contents.isAudioMuted(), true)
   assert.equal(game.contents.isAudioMuted(), false)
   await until(game.contents, function awake() { return !TeleOS.suspended && !TeleOS.fullscreen })
+  await verifyHomeButton(desktop)
   const comet = game.metadata.id === 'teleos.comet-run'
   if (comet) await require('./comet.cjs').startFlight(game)
   else await wait(320)
@@ -368,14 +445,22 @@ async function verifyConsole(desktop) {
   assert.equal(await read(desktop.log.reader.contents, function noMenu() {
     return !('consoleMenu' in window) && !('TeleOS' in window)
   }), true)
-  await desktop.dispatch('back')
+  await verifyLogBar(desktop)
   assert.equal(menu.layer.key, 'libraryGame')
   assert.equal(menu.layer.focus, 'log')
   assert.equal(time(), elapsed)
   await desktop.dispatch('home')
   await verifyGallery(desktop, gameShot)
   assert.equal(time(), elapsed)
-  await desktop.dispatch('home')
+  await desktop.dispatch('log')
+  await until(desktop.toolbar.contents, function canPlay() {
+    return !document.querySelector('#play').hidden && document.querySelector('span').hidden
+  })
+  await pointer(desktop.toolbar.contents, function playFromLog() {
+    const rect = document.getElementById('play').getBoundingClientRect()
+    return { x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2) }
+  })
+  await changed(function playingAgain() { return !desktop.log && !game.suspended })
   assert.equal(desktop.live.game, game)
   assert.equal(await read(game.contents, function sameDocument() {
     return window.consoleCheck === performance.timeOrigin && !TeleOS.suspended
@@ -403,7 +488,7 @@ async function verifyConsole(desktop) {
   assert.equal(menu.phase, 'home')
   assert.equal(desktop.live, null)
   return { temporaryRoot: true, isolated: true, home: true, layout: true, navigation: true, resume: true,
-    confirm: true, reader: true, stats: true, theme: themed, catalog, edition: storage.values.edition || 'native',
+    confirm: true, reader: true, toolbar: true, stats: true, theme: themed, catalog, edition: storage.values.edition || 'native',
     id: menu.home.game.id, music, liveFlight: comet, photos: true, syntheticPower: true, powerAPI }
 }
 module.exports = { verifyConsole }

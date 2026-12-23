@@ -1,0 +1,22 @@
+* { margin: 0; box-sizing: border-box }
+[hidden] { display: none !important }
+body { background: transparent; color: white; font: 600 16px system-ui, sans-serif; user-select: none }
+nav, button { display: flex; align-items: center; height: 100vh }
+button {
+  padding: 0 9px; gap: .55em; border: 0; cursor: pointer; color: inherit; background: none;
+  font: inherit; white-space: nowrap; justify-content: center;
+}
+svg { width: 1.15em; height: 1.15em; fill: currentColor }
+kbd { font: 600 14px system-ui; color: #c6d6ff }
+button:focus-visible { outline: 2px solid #73faff; outline-offset: -3px }
+.game #home { width: 100%; background: #15203af5; border-radius: 11px; border: 1px solid #92abc7 }
+.game #home:hover { background: #284178 }
+.reader {
+  background: #060a25; padding: 16px 6.4vw 0; gap: 1.1em; font-size: clamp(16px, 1.39vw, 24vh);
+}
+.reader button { height: 90%; border-radius: 12px }
+.reader button:hover { background: #425584 }
+strong { text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1 }
+span { color: #c6d6ff; font-size: .85em }
+#back, #reload { font: 500 1.65em system-ui; width: 1.6em }
+#play { color: #73faff }

@@ -16,6 +16,8 @@ const { Capture, origin } = require('../photos/capture.cjs')
 const { Notice } = require('./notice.cjs')
 const { Controllers } = require('./controllers.cjs')
 const { Power } = require('./power.cjs')
+const { initialSize, layout } = require('./window.cjs')
+const { Toolbar } = require('./toolbar.cjs')
 const { version } = require('../../package.json')
 
 const macEdition = 'https://github.com/someone-in-texas/TeleOS-for-Mac'
@@ -38,8 +40,10 @@ class Desktop {
     this.fail = fail
     this.root = app.getAppPath()
     this.menu = new ConsoleMenu(openHome(this.root, target.id), storage, target.id)
+    const work = smoke ? { width: 1152, height: 648 } : initialSize(require('electron').screen.getPrimaryDisplay().workAreaSize)
     this.window = new BaseWindow({ title: 'TeleOS Universal', backgroundColor: '#060a25',
-      show: false, width: 1152, height: 648, useContentSize: true, minWidth: 850, minHeight: 510 })
+      show: false, ...work, useContentSize: true, minWidth: 850, minHeight: 510,
+      ...(this.menu.mac ? { titleBarStyle: 'hiddenInset' } : {}) })
     this.serial = 0
     const notify = (...args) => this.photoNotice(...args)
     this.photos = new Photos(storage)
@@ -58,6 +62,7 @@ class Desktop {
     this.ready = false
     this.transitioning = false
     this.held = new Map()
+    this.toolbar = new Toolbar(this)
     this.bindWindow()
   }
 
@@ -132,7 +137,7 @@ class Desktop {
         } else if (menu.phase !== 'playing' && !this.log) this.run(() => this.dispatch(key))
       })
     })
-    await deadline(Promise.all([contents.loadURL(protocol.entry), ready]), 15000, 'Home did not start')
+    await deadline(Promise.all([contents.loadURL(protocol.entry), this.toolbar.open(), ready]), 15000, 'Home did not start')
     await Promise.all([this.controllers.open(), this.power.start()])
     this.checkpoint = setInterval(() => this.run(() => menu.history.checkpoint()), 20000)
     if (!this.smoke) {
@@ -144,6 +149,12 @@ class Desktop {
     this.present()
   }
 
+  bounds() {
+    const { menu, live, window, toolbar } = this
+    return layout(window.getContentSize(), menu.mac, menu.full, menu.settings.tvScale,
+      live?.game.metadata.viewportWidth, toolbar.hint)
+  }
+
   resize() {
     if (this.ending || this.window.isDestroyed()) return
     this.serial++
@@ -152,13 +163,12 @@ class Desktop {
     this.screen.setBounds(bounds)
     const live = this.live
     if (live && !live.game.closing) {
-      live.view.setBounds(bounds)
-      const viewport = live.game.metadata.viewportWidth
-      const scale = viewport && this.menu.settings.tvScale
-        ? Math.max(1, Math.min(4, Math.min(width, height * 16 / 9) / viewport)) : 1
-      if (Math.abs(live.game.contents.getZoomFactor() - scale) >= .001) live.game.contents.setZoomFactor(scale)
+      const { game, zoom } = this.bounds()
+      live.view.setBounds(game)
+      if (Math.abs(live.game.contents.getZoomFactor() - zoom) >= .001) live.game.contents.setZoomFactor(zoom)
     }
     this.log?.resize()
+    this.toolbar.resize()
   }
 
   present(cue) {
@@ -180,6 +190,9 @@ class Desktop {
     if (menu.layer?.key === 'test' && foreground) this.controllers.test()
     if (live && !live.game.closing) live.view.setVisible(playing)
     screen.setVisible(!playing)
+    this.toolbar.sync()
+    const title = playing ? live.revision.title : 'TeleOS Universal'
+    if (this.window.getTitle() !== title) this.window.setTitle(title)
     if (foreground) {
       const target = playing ? live.game.contents : contents
       if (!target.isFocused()) target.focus()
@@ -233,6 +246,7 @@ class Desktop {
     this.menu.cancelRecording()
     this.transitioning = true
     this.controllers.sync()
+    this.toolbar.sync()
     this.displayTimer = setTimeout(() => this.run(() => this.display(this.window.isFullScreen())), 2500)
     this.window.setFullScreen(!this.window.isFullScreen())
   }
@@ -283,6 +297,7 @@ class Desktop {
       game.contents.setAudioMuted(true)
       view.setVisible(false)
       this.window.contentView.addChildView(view)
+      this.toolbar.watchGame(live)
       this.bindKeys(view.webContents, 'game', () =>
         this.live === live && menu.phase === 'playing' && !game.editing && !game.closing)
       this.resize()
@@ -380,8 +395,12 @@ class Desktop {
     }
     try {
       this.log = new LogOverlay(this.window, this.live?.cartridge || this.cartridge(), {
-        bindKeys: reader => this.bindKeys(reader.contents, 'reader', () =>
-          this.log?.reader === reader && !reader.closed && !reader.editing),
+        top: () => this.bounds().reader.height,
+        bindKeys: reader => {
+          this.bindKeys(reader.contents, 'reader', () => this.log?.reader === reader && !reader.closed && !reader.editing)
+          this.toolbar.watchReader(reader)
+          this.toolbar.sync()
+        },
         play: fragment => {
           restored()
           return this.play(fragment)
@@ -498,6 +517,7 @@ class Desktop {
   async quit() {
     if (this.ending) return
     this.ending = true
+    this.toolbar.close()
     this.power.close()
     await this.controllers.close()
     this.notice.close()

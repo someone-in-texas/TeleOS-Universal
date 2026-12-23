@@ -22,6 +22,7 @@ button {
   cursor: pointer; outline: none; display: flex; align-items: center; justify-content: center;
 }
 button:disabled { opacity: .44; cursor: default }
+.brand, #clock { app-region: drag }
 button:focus-visible:not([data-id]) { outline: .25rem solid var(--ice); outline-offset: .55rem; border-radius: .6rem }
 svg { stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2.3; fill: none; flex: none }
 svg.symbols { position: absolute; width: 0; height: 0 }

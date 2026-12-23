@@ -1,0 +1,37 @@
+'use strict'
+const { ipcRenderer } = require('electron')
+
+// Only a trusted click on a fixed control in this isolated host document
+// can request an action. No general interface is installed on the page.
+if (process.sandboxed && process.contextIsolated && process.isMainFrame &&
+    location.href === 'teleos-lab://home/toolbar.html') {
+  window.addEventListener('DOMContentLoaded', () => {
+    const find = name => document.querySelector(name)
+    const nav = find('nav')
+    const home = find('#home')
+    let generation
+    ipcRenderer.on('toolbar:view', (_, number, state) => {
+      generation = number
+      const reader = state.mode === 'reader'
+      nav.className = state.mode
+      nav.hidden = false
+      home.title = reader ? 'Return to Home' : 'Suspend game and open Home (' + state.hint + ')'
+      home.setAttribute('aria-label', home.title)
+      find('kbd').hidden = reader
+      find('kbd').textContent = reader ? '' : state.hint
+      find('#back').hidden = !reader || !state.history
+      find('strong').hidden = !reader
+      find('strong').textContent = reader ? state.title + '  ·  Developer Log' : ''
+      find('span').hidden = !reader || !state.loading
+      find('#reload').hidden = !reader
+      find('#play').hidden = !reader
+      find('#play').textContent = state.resume ? '▶  Resume' : '▶  Play'
+    })
+    nav.addEventListener('click', event => {
+      const button = event.target.closest('button')
+      if (event.isTrusted && event.button === 0 && generation && button && !button.hidden && !nav.hidden) {
+        ipcRenderer.send('toolbar:action', generation, button.id)
+      }
+    })
+  }, { once: true })
+}

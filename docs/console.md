@@ -26,6 +26,14 @@ In a shop with music, press M or use its speaker control to mute that catalog. E
 
 In Play Stats use arrows for days and weeks, brackets for months, T for today, Enter to cycle periods and I to change the filter. The calendar uses local days. Time includes a foreground game’s menus and excludes loading, Home, logs, inactive windows and suspension. Time checkpoints run about every 20 seconds and on transitions.
 
+### Window and log controls
+
+In a game, move the pointer to the top 80 pixels to reveal Home for two seconds. The same button appears briefly at launch with desktop controls. Its label follows the Home shortcut. The game fills the usable area below the window controls. TV scaling uses that area and the cartridge viewport width, from 1× to 4×.
+
+The console's Developer Log opens in a separate view. Home returns to the previous panel and Resume returns to the suspended game. Back appears when the reader has history. Escape closes an open dialog first, then goes back or leaves the reader. X or Reload reopens the log from the reviewed cartridge snapshot. Arrow keys scroll and select controls. Enter activates a selection. The direct play harness uses just the keyboard and document.
+
+These controls use a separate [child view](https://www.electronjs.org/docs/latest/api/view#viewaddchildviewview-index). Game [pointer movement](https://www.electronjs.org/docs/latest/api/web-contents#event-before-mouse-event) can reveal the Home button. The host accepts actions only from its own toolbar document for the current view. Offscreen smoke checks set the expected toolbar viewport explicitly because the backing surface can span the parent window. Test the native title bar, pointer, focus and full-screen transitions on each real desktop.
+
 ### Keyboard & Mouse
 
 Open Settings → Keyboard & Mouse. Select any of the six actions and hold Ctrl (⌘ on Mac) with a letter, number, symbol or punctuation key. Escape cancels. Delete or Backspace clears. Left and right reach Clear and Reset. Up and down change rows. Restore All Defaults removes all overrides. Ctrl+Enter (⌘↩ on Mac) remains available for Home even after clearing its shortcut. Home also works from a game. Tab switches between cards and tools.

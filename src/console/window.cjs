@@ -1,0 +1,31 @@
+'use strict'
+
+// Use display-independent coordinates. The Mac window extends behind the
+// native controls. Other desktops already exclude their system title bar.
+function initialSize({ width, height }) {
+  const w = Math.max(850, Math.floor(Math.min(1440, width * .88, height * 1.51)))
+  return { width: w, height: Math.max(510, Math.ceil(w * 9 / 16)) }
+}
+
+function layout([width, height], mac, full, tvScale, viewport, hint = '') {
+  const inset = mac && !full ? 28 : 0
+  const game = { x: 0, y: inset, width, height: Math.max(1, height - inset) }
+  const zoom = viewport && tvScale ? Math.max(1, Math.min(4, Math.min(width, game.height * 16 / 9) / viewport)) : 1
+  const size = Math.max(142, 105 + hint.length * 10)
+  const edge = { x: Math.round((width - size) / 2), y: inset + 4, width: size, height: 42 }
+  const bar = Math.max(55, Math.round(68 * Math.min(width / 1440, height / 810))) + 16
+  return { game, zoom, edge, reader: { x: 0, y: 0, width, height: bar } }
+}
+
+const barURL = 'teleos-lab://home/toolbar.html'
+
+function toolbarCommand(contents, event, args, generation, mode) {
+  if (args.length !== 2 || args[0] !== generation || contents.isDestroyed() || event.sender !== contents ||
+      !event.senderFrame || event.senderFrame !== contents.mainFrame || event.senderFrame.detached ||
+      event.senderFrame.url !== barURL || contents.getURL() !== barURL) return
+  const action = args[1]
+  if (mode === 'game' && action === 'home') return action
+  if (mode === 'reader' && ['home', 'back', 'reload', 'play'].includes(action)) return action
+}
+
+module.exports = { initialSize, layout, toolbarCommand, barURL }
