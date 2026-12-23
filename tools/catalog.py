@@ -64,5 +64,9 @@ def shop(raw, files):
             cover = listing.find("cover")
             if cover is not None:
                 item["cover"] = asset(cover.get("src"))
+            screenshots = listing.find("screenshots")
+            if screenshots is not None and screenshots.get("source") == "shop":
+                item["screenshots"] = [{"src": asset(shot.get("src")), "caption": shot.get("caption")}
+                                       for shot in screenshots.findall("screenshot")]
         result["shelves"].append(shelf)
     return result

@@ -5,8 +5,8 @@ const { deadline } = require('../runtime/session.cjs')
 
 // Only the fixed tests below supply these functions. Run in the real game
 // world, observing the API and DOM just as cartridge code does.
-function read(contents, fn) {
-  return deadline(contents.executeJavaScript('(' + fn.toString() + ')()'), 6000,
+function read(contents, fn, ...args) {
+  return deadline(contents.executeJavaScript('(' + fn.toString() + ')(...' + JSON.stringify(args) + ')'), 6000,
     'Renderer check timed out in ' + fn.name)
 }
 

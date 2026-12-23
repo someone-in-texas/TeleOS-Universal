@@ -6,6 +6,28 @@ const { app } = require('electron')
 const { read, until } = require('./renderer.cjs')
 const { snapshot } = require('./snapshot.cjs')
 const { summary } = require('../console/history.cjs')
+const { artInfo } = require('../packages/art.cjs')
+
+async function verifyArtwork({ menu, contents }) {
+  const images = [...menu.home.media].filter(([name]) => /\.(?:png|jpe?g|webp)$/i.test(name) &&
+    !['Twilight.png', 'Mark.png'].includes(name))
+  const dimensions = images.map(([name, data]) => {
+    const { width, height } = artInfo(data, name, !name.startsWith('cover.'))
+    return [width, height]
+  })
+  const decoded = await read(contents, async function decodeShopArt(names) {
+    const sizes = []
+    for (const name of names) {
+      const image = new Image()
+      image.src = name
+      await image.decode()
+      sizes.push([image.naturalWidth, image.naturalHeight])
+    }
+    return sizes
+  }, images.map(([name]) => name))
+  assert.deepEqual(decoded, dimensions)
+  return decoded.length
+}
 
 function keys(contents, keyCode, modifiers = []) {
   for (const type of ['keyDown', 'keyUp']) contents.sendInputEvent({ type, keyCode, modifiers })
@@ -280,6 +302,7 @@ async function verifyConsole(desktop) {
     return !document.querySelector('#home').inert && document.activeElement.dataset.id === 'game'
   })
   await homeAtSizes(desktop)
+  const images = await verifyArtwork(desktop)
   const { menus } = desktop
   assert.equal(menus.main.getMenuItemById('close').enabled, false)
   assert.equal(menus.launcher.getMenuItemById('play-' + menu.home.game.id).enabled, true)
@@ -504,6 +527,6 @@ async function verifyConsole(desktop) {
   await require('./profiles.cjs').verifyProfiles(desktop)
   return { temporaryRoot: true, isolated: true, home: true, layout: true, navigation: true, resume: true, profiles: true,
     confirm: true, reader: true, toolbar: true, stats: true, theme: themed, catalog, edition: storage.values.edition || 'native',
-    id: menu.home.game.id, music, liveFlight: comet, photos: true, syntheticPower: true, powerAPI }
+    id: menu.home.game.id, images, music, liveFlight: comet, photos: true, syntheticPower: true, powerAPI }
 }
 module.exports = { verifyConsole }

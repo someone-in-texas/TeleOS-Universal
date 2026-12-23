@@ -4,6 +4,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { relative, grant } = require('./assets.cjs')
 const { Profiles } = require('../input/profiles.cjs')
+const { artInfo } = require('../packages/art.cjs')
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 
@@ -90,7 +91,9 @@ function openHome(appDir, target) {
   if (game.icon && /\.(?:jpe?g|png|webp)$/i.test(game.icon)) {
     const name = game.directory + '/' + game.icon
     cover = 'cover.' + game.icon.split('.').pop().toLowerCase()
-    media.set(cover, readFile(root, name, bundle.files[name], 8 * 1024 ** 2))
+    const bytes = readFile(root, name, bundle.files[name], 5 * 1024 ** 2)
+    artInfo(bytes, name, false)
+    media.set(cover, bytes)
   }
   for (const [name, digest] of Object.entries(build.files)) {
     if (!name.startsWith('presentation/')) continue
@@ -114,22 +117,34 @@ function openHome(appDir, target) {
   }).sort((a, b) => a.name.localeCompare(b.name))
   const shops = catalog.shops.map((shop, index) => {
     const base = manifestPath(shop, 'shop', 'TeleOS-Shop.xml')
+    const seen = new Map()
+    let pixels = 0, size = 0
     const asset = value => {
       if (!value) return null
+      if (seen.has(value)) return seen.get(value)
       check(relative(value) && /\.(?:jpe?g|webp|png|mp3|m4a)$/i.test(value))
       const source = base + '/' + value
       // A catalog can replace audio without renaming its file. Use the
       // verified bytes for track identity across shops and revisions.
-      const bytes = readFile(root, source, bundle.files[source], 32 * 1024 ** 2)
-      const key = /\.(?:mp3|m4a)$/i.test(value) ? 'music/' + hash(bytes) + path.extname(value).toLowerCase()
+      const audio = /\.(?:mp3|m4a)$/i.test(value)
+      const bytes = readFile(root, source, bundle.files[source], (audio ? 12 : 4) * 1024 ** 2)
+      size += bytes.length
+      if (!audio) {
+        const { width, height } = artInfo(bytes, value)
+        pixels += width * height
+      }
+      check(size <= 32 * 1024 ** 2 && pixels <= 80000000)
+      const key = audio ? 'music/' + hash(bytes) + path.extname(value).toLowerCase()
         : 'shop-' + index + '/' + value
+      seen.set(value, key)
       media.set(key, bytes)
       return key
     }
     const { id, name, publisher, description, shelves, version } = shop
     const art = Object.fromEntries(Object.entries(shop.art).map(([k, v]) => [k, asset(v)]))
     const items = Object.fromEntries(Object.entries(shop.items).map(([id, item]) =>
-      [id, { ...item, cover: asset(item.cover) }]))
+      [id, { ...item, cover: asset(item.cover), screenshots: (item.screenshots || []).map(shot =>
+        ({ caption: shot.caption, src: asset(shot.src) })) }]))
     return { id, name, publisher, description, version, art, shelves, items }
   })
   return {
