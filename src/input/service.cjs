@@ -14,8 +14,8 @@ function environment(profile) {
 }
 
 class PadService {
-  constructor({ binary, mode, version }, onEvent, unavailable) {
-    this.stream = new Protocol(mode, version)
+  constructor({ binary, mode, version, profiles }, onEvent, unavailable) {
+    this.stream = new Protocol(mode, version, profiles)
     this.pending = new Map()
     this.next = 0
     const cwd = path.dirname(binary)
@@ -56,6 +56,7 @@ class PadService {
         })
       } catch { fail() }
     })
+    child.stdin.write(this.stream.configuration)
   }
 
   write(line) {

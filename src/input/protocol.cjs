@@ -1,6 +1,6 @@
 'use strict'
 
-// Protocol 1 uses the first sixteen SDL 3 gamepad buttons, then the
+// Protocol 2 uses the first sixteen SDL 3 gamepad buttons, then the
 // two analog triggers. Only button positions cross the host boundary.
 const positions = [0, 1, 2, 3, 9, 10, null, null, 4, 6, 7, 8, 11, 12, 13, 14]
 const max = 0x7fffffff
@@ -21,7 +21,7 @@ function rawFrame(mask, axes) {
   return { axes: sticks, buttons, home: !!(mask & 32), capture: !!(mask & 32768) }
 }
 
-function parse(line, virtual) {
+function parse(line, virtual, aliases) {
   const [kind, ...fields] = line.split(' ')
   const values = fields.map(field => {
     if (!/^(?:0|-?[1-9]\d{0,9})$/.test(field)) throw new Error('Invalid controller number')
@@ -34,8 +34,11 @@ function parse(line, virtual) {
   const token = integer(a, 1, max)
   switch (kind) {
     case 'add':
-      if (values.length === 4) return { kind, token, key: integer(b, 0, 64),
-        switchLayout: !!integer(c, 0, 1), rumble: !!integer(d, 0, 1) }
+      if (values.length === 5) {
+        const match = integer(values[4], 0, aliases.length)
+        return { kind, token, key: integer(b, 0, 64), switchLayout: !!integer(c, 0, 1),
+          rumble: !!integer(d, 0, 1), ...(match ? { profile: aliases[match - 1] } : {}) }
+      }
       break
     case 'state':
       if (values.length === 8) return { kind, token, frame: rawFrame(b, values.slice(2)) }
@@ -53,8 +56,23 @@ function parse(line, virtual) {
 }
 
 class Protocol {
-  constructor(mode, version) {
-    this.header = 'ready 1 ' + mode + ' ' + version
+  constructor(mode, version, profiles) {
+    const rules = profiles?.rules() ?? []
+    const entries = profiles?.entries ?? []
+    if (rules.length > 256) throw new Error('The SDL helper supports up to 256 controller aliases')
+    // Freeze the ordinal assignment for this process, including reconnects.
+    // An OS alias may supply a layout or input mapping, never a direct HID
+    // identity, reader or any additional output capabilities.
+    this.aliases = rules.map(({ index, value }) => {
+      const { driver, name, switchLayout, map } = entries[index]
+      return Object.freeze({ switchLayout, map, gamepadID: driver === 'gamecontroller' ? name : value })
+    })
+    this.configuration = rules.map(({ kind, value }) => {
+      const hex = Buffer.from(value, 'utf8').toString('hex')
+      if (!hex.length || hex.length > 960) throw new Error('Invalid SDL controller alias')
+      return (kind === 'vendor' ? 'v ' : 'c ') + hex + '\n'
+    }).join('') + 'begin\n'
+    this.header = 'ready 2 ' + mode + ' ' + version + ' ' + rules.length
     this.virtual = mode === 'virtual'
     this.seen = 0
     this.current = new Set()
@@ -67,7 +85,7 @@ class Protocol {
       this.header = null
       return { kind: 'ready' }
     }
-    const event = parse(line, this.virtual)
+    const event = parse(line, this.virtual, this.aliases)
     const { token, kind } = event
     if (kind === 'add') {
       if (token <= this.seen || this.current.size >= 16) throw new Error('Invalid controller connection')

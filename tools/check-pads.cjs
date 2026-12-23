@@ -5,6 +5,7 @@ const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { setTimeout: wait } = require('node:timers/promises')
 const { PadService, environment } = require('../src/input/service.cjs')
+const { Profiles } = require('../src/input/profiles.cjs')
 const { prepare, verify } = require('./pads.cjs')
 const { scratch } = require('./scratch.cjs')
 const { host } = require('./targets.cjs')
@@ -13,8 +14,11 @@ async function check(profile, id) {
   const config = prepare('virtual', id, profile)
   assert.throws(() => verify('devices', id))
   // Only a virtual binary reaches these malformed input checks.
-  for (const input of ['attach 1 2\n', 'set -1\n', 'x\n', 'detach 2147483648\n',
-    'rumble 1 1 1 0 0\n', 'rumble 1 1 1 1 5001\n', 'attach 2 0\0\n', '0'.repeat(512)]) {
+  const invalid = ['attach 1 2\n', 'set -1\n', 'x\n', 'detach 2147483648\n',
+    'rumble 1 1 1 0 0\n', 'rumble 1 1 1 1 5001\n', 'attach 2 0\0\n', '0'.repeat(512),
+    'v 506164\n', 'begin\n']
+  for (const input of ['attach 1 0\n', 'v 0\n', 'c 0a\n', 'v 00\n', 'v 0g\n', 'v \n', 'c 45\n'.repeat(257),
+    'c ' + '24'.repeat(481) + '\n', ...invalid.map(line => 'begin\n' + line)]) {
     const result = spawnSync(config.binary, ['--virtual'], {
       cwd: profile, env: environment(profile), input, timeout: 3000, windowsHide: true
     })
@@ -59,7 +63,34 @@ async function check(profile, id) {
   } finally {
     assert.equal(await service.close(), true)
   }
-  console.log(host().id, 'SDL', config.version, 'virtual gamepads, input, rumble and reconnect passed')
+
+  // Test the last alias in a full table and force many partial pipe reads.
+  const aliases = Array.from({ length: 255 }, (_, i) => ({ vendor: '🎮'.repeat(117) + i }))
+  const profiles = new Profiles()
+  profiles.addPersonal({ driver: 'gamecontroller', id: 'example.stick', name: 'Local Stick', version: '1.0',
+    layout: 'switch', matches: [...aliases, { vendor: 'TeleOS Test Controller' }], axes: { leftX: '-leftX' } })
+  events.length = 0
+  const mapped = new PadService({ ...config, profiles }, e => events.push(e), () => { failed = true })
+  try {
+    assert.equal(await mapped.started, true)
+    mapped.simulate('attach', 1)
+    const pad = await next('add')
+    assert.equal(pad.profile?.gamepadID, 'Local Stick')
+    assert.equal(pad.profile.switchLayout, true)
+    assert.equal(pad.switchLayout, false)
+    await next('state')
+    await next('power')
+    mapped.simulate('set', 1, { axes: [32767, 0, 0, 0, -32768, -32768] })
+    assert.deepEqual(pad.profile.map((await next('state')).frame).axes, [-1, 0, 0, 0])
+    mapped.simulate('detach', 1)
+    mapped.simulate('attach', 1)
+    await next('drop')
+    assert.equal((await next('add')).profile, pad.profile)
+    assert.equal(failed, false)
+  } finally {
+    assert.equal(await mapped.close(), true)
+  }
+  console.log(host().id, 'SDL', config.version, 'virtual gamepads, profiles, input, rumble and reconnect passed')
 }
 
 const profile = fs.mkdtempSync(path.join(scratch().temp, 'virtual-'))

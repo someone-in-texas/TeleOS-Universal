@@ -1,5 +1,5 @@
 /* Optional controller service. Only the host speaks this protocol.
- * Never send device names, paths, addresses, GUIDs or raw reports. */
+ * Never return device names, paths, addresses, GUIDs or raw reports. */
 #define SDL_MAIN_HANDLED
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -18,7 +18,7 @@
 #include <unistd.h>
 #endif
 
-enum { LIMIT = 16, AXES = 6, BUTTONS = 16, MAX_LINE = 128 };
+enum { LIMIT = 16, AXES = 6, BUTTONS = 16, MAX_LINE = 1024, RULES = 256, NAME_BYTES = 480 };
 typedef struct {
     SDL_Gamepad *gamepad;
     SDL_JoystickID id;
@@ -30,6 +30,55 @@ typedef struct {
 
 static Pad pads[LIMIT];
 static int next_token = 1;
+
+/* Match ordered, input-only profile aliases inside the service. A match is
+ * never evidence of a specific hardware model or actuator. Only the ordinal
+ * goes back to the parent. No files, shell expansion or command line names. */
+typedef struct { char name[NAME_BYTES + 1]; bool vendor; } Rule;
+static Rule rules[RULES];
+static int rule_count;
+static bool configured;
+
+static int digit(char c)
+{
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    return -1;
+}
+
+static bool configure(const char *line)
+{
+    if (strcmp(line, "begin") == 0) {
+        configured = true;
+        return true;
+    }
+    if (rule_count == RULES || (line[0] != 'v' && line[0] != 'c') || line[1] != ' ') return false;
+    Rule *rule = &rules[rule_count];
+    rule->vendor = line[0] == 'v';
+    const char *hex = line + 2;
+    const size_t length = strlen(hex);
+    if (!length || length % 2 || length > 2 * NAME_BYTES) return false;
+    for (size_t i = 0; i < length; i += 2) {
+        int a = digit(hex[i]), b = digit(hex[i + 1]);
+        if (a < 0 || b < 0) return false;
+        int byte = 16 * a + b;
+        if (byte < 32 || byte == 127) return false;
+        rule->name[i / 2] = (char)byte;
+    }
+    ++rule_count;
+    return true;
+}
+
+static int match(SDL_Gamepad *gamepad)
+{
+    const char *vendor = SDL_GetJoystickName(SDL_GetGamepadJoystick(gamepad));
+    const char *category = SDL_GetGamepadName(gamepad);
+    for (int i = 0; i < rule_count; ++i) {
+        const char *name = rules[i].vendor ? vendor : category;
+        if (name && strcmp(rules[i].name, name) == 0) return i + 1;
+    }
+    return 0;
+}
 
 #ifdef VIRTUAL_ONLY
 #define MODE "virtual"
@@ -127,7 +176,7 @@ static void add_pad(SDL_JoystickID id)
     identify(pad);
     pad->rumble = SDL_GetBooleanProperty(SDL_GetGamepadProperties(gamepad),
                                         SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN, false);
-    printf("add %d %d %d %d\n", pad->token, pad->key, pad->flip, pad->rumble);
+    printf("add %d %d %d %d %d\n", pad->token, pad->key, pad->flip, pad->rumble, match(gamepad));
 }
 
 static void drop_pad(Pad *pad)
@@ -259,14 +308,22 @@ static int pump(void)
 {
     char line[MAX_LINE], bytes[512];
     size_t used = 0;
-    printf("ready 1 " MODE " %d.%d.%d\n", SDL_MAJOR_VERSION, SDL_MINOR_VERSION, SDL_MICRO_VERSION);
     while (fflush(stdout) == 0) {
         int length = input(bytes, (int)sizeof(bytes));
         if (!length) break;
         for (int i = 0; i < length; ++i) {
             if (bytes[i] == '\n') {
                 line[used] = '\0';
-                if (!command(line)) return 3;
+                if (!configured) {
+                    if (!configure(line)) return 3;
+                    used = 0;
+                    if (configured) {
+                        printf("ready 2 " MODE " %d.%d.%d %d\n", SDL_MAJOR_VERSION, SDL_MINOR_VERSION,
+                               SDL_MICRO_VERSION, rule_count);
+                    }
+                    continue;
+                }
+                if (used >= 128 || !command(line)) return 3;
                 used = 0;
 #ifdef VIRTUAL_ONLY
                 // A single pipe read can contain attach, press and release.
@@ -278,11 +335,11 @@ static int pump(void)
                 line[used++] = bytes[i];
             }
         }
-        update();
+        if (configured) update();
         if (fflush(stdout) != 0) break;
-        SDL_Delay(4);
+        if (length < 0 || configured) SDL_Delay(4);
     }
-    return used ? 3 : 0;
+    return !configured || used ? 3 : 0;
 }
 
 int main(int argc, char **argv)

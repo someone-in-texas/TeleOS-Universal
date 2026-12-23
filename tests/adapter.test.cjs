@@ -8,9 +8,10 @@ const { verify } = require('../tools/pads.cjs')
 const { scratch } = require('../tools/scratch.cjs')
 const { Protocol, rawFrame, simulate, vibration } = require('../src/input/protocol.cjs')
 const { PadService, environment } = require('../src/input/service.cjs')
+const { Profiles } = require('../src/input/profiles.cjs')
 const lock = require('../reference/sdl.json')
 
-const header = 'ready 1 virtual ' + lock.version
+const header = 'ready 2 virtual ' + lock.version + ' 0'
 function input(protocol, text) {
   const events = []
   protocol.read(Buffer.from(text), e => events.push(e))
@@ -26,19 +27,45 @@ test('PAD-05 helper rejects wrong initialization, partial and oversized lines, d
   }
   assert.throws(() => input(new Protocol('devices', lock.version), header + '\n'))
   assert.throws(() => input(new Protocol('virtual', '0.0.0'), header + '\n'))
-  for (const text of ['\n', 'a'.repeat(128), 'state\0', 'add 1 0 2 0\n', 'add 0 0 0 0\n',
+  for (const text of ['\n', 'a'.repeat(128), 'state\0', 'add 1 0 2 0 0\n', 'add 0 0 0 0 0\n',
+    'add 1 0 0 0 1\n', 'add 1 0 0 0 -1\n', 'add 1 0 0 0\n',
     'add 3 0 0 1 address\n', 'power 1 0 -1\n', 'state 1 0 0 0 0 0 0 0\n', 'motor 1 -1 5\n',
-    'ack 5 6 2\n', 'add 2147483648 1 1 1\n', 'add 1 2 3 4\n', 'drop 6\n', 'ready 2\n']) {
+    'ack 5 6 2\n', 'add 2147483648 1 1 1 0\n', 'add 1 2 3 4 0\n', 'drop 6\n', 'ready 2\n']) {
     assert.throws(() => input(ready(), text))
   }
   const protocol = ready()
-  const events = input(protocol, 'add 4 3 1 0\npower 4 3 64\ndrop 4\n')
+  const events = input(protocol, 'add 4 3 1 0 0\npower 4 3 64\ndrop 4\n')
   assert.deepEqual(events, [{ kind: 'add', token: 4, key: 3, switchLayout: true, rumble: false },
     { kind: 'power', token: 4, status: 3, percent: 64 }, { kind: 'drop', token: 4 }])
-  assert.throws(() => input(protocol, 'add 4 3 1 0\n'))
+  assert.throws(() => input(protocol, 'add 4 3 1 0 0\n'))
   const real = new Protocol('devices', lock.version)
   input(real, header.replace('virtual', 'devices') + '\n')
   assert.throws(() => input(real, 'motor 1 100 200\n'))
+})
+
+test('PAD-01 SDL aliases are opaque, immutable per helper and supply only input mapping', () => {
+  const pad = { name: 'Test', id: 'example.test', driver: 'hid', version: '1.0', layout: 'switch',
+    device: { vendorID: 1, productID: 2, product: 'Test', transport: 'USB', usage: 'gamepad' },
+    report: { id: 0, bytes: 1, fields: [{ kind: 'button', name: 'east', byte: 0, bit: 0 }] },
+    matches: [{ category: 'Test pad' }, { vendor: 'á!' }] }
+  const registry = new Profiles([pad])
+  const stream = () => new Protocol('virtual', lock.version, registry)
+  assert.throws(() => input(stream(), header + '\n'))
+  const protocol = stream()
+  assert.equal(protocol.configuration, 'v c3a121\nc 5465737420706164\nbegin\n')
+  registry.addPersonal({ name: 'Later', id: 'example.later', version: '2', driver: 'gamecontroller',
+    layout: 'standard', matches: [{ vendor: 'Later' }] })
+  input(protocol, header.slice(0, -1) + '2\n')
+  const [a, b] = input(protocol, 'add 1 1 0 0 2\nadd 2 2 0 0 1\n')
+  assert.deepEqual(Object.keys(a.profile).sort(), ['gamepadID', 'map', 'switchLayout'])
+  assert.equal(a.profile.gamepadID, 'Test pad')
+  assert.equal(b.profile.gamepadID, 'á!')
+  assert.equal(a.profile.switchLayout, true)
+  assert.equal(b.rumble, false)
+  assert.throws(() => input(protocol, 'add 3 0 0 0 3\n'))
+  registry.addPersonal({ name: 'Long', id: 'example.long', version: '2', driver: 'gamecontroller',
+    layout: 'standard', matches: Array.from({ length: 254 }, (_, i) => ({ vendor: 'Pad ' + i })) })
+  assert.throws(stream, /256/)
 })
 
 test('PAD-05 SDL positions, triggers and reserved bits stay separate', () => {
