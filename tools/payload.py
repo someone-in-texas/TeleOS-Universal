@@ -19,7 +19,7 @@ APP_FILES = (
     "src/checks/storage.cjs", "src/checks/comet.cjs", "src/checks/snapshot.cjs",
     "src/checks/pads.cjs", "src/checks/documents.cjs", "src/checks/reader.cjs",
     "src/checks/renderer.cjs", "src/checks/media.cjs",
-    "src/console/storage.cjs", "src/input/frames.cjs", "src/runtime/log-overlay.cjs",
+    "src/console/history.cjs", "src/console/storage.cjs", "src/input/frames.cjs", "src/runtime/log-overlay.cjs",
     "src/runtime/view.cjs", "src/runtime/reader.cjs", "src/runtime/reader-preload.cjs",
     "src/runtime/desktop.cjs", "src/runtime/session.cjs", "src/runtime/verify.cjs",
     "tools/targets.cjs", "src/runtime/assets.cjs", "src/runtime/cartridge.cjs",

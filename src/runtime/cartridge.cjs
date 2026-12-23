@@ -101,7 +101,7 @@ function openHome(appDir, target) {
   return {
     media,
     game: Object.freeze({ id, title, developer, description, controls, updated, genre, version, minPlayers,
-      maxPlayers, cover, hasLog: !!game.log })
+      maxPlayers, cover, hasLog: !!game.log, entryHash: game.assets[game.entry] })
   }
 }
 
