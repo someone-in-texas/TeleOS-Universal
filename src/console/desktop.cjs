@@ -18,6 +18,8 @@ const { Controllers } = require('./controllers.cjs')
 const { Power } = require('./power.cjs')
 const { initialSize, layout } = require('./window.cjs')
 const { Toolbar } = require('./toolbar.cjs')
+const { Menus } = require('./menus.cjs')
+const { enabled } = require('./commands.cjs')
 const { version } = require('../../package.json')
 
 const macEdition = 'https://github.com/someone-in-texas/TeleOS-for-Mac'
@@ -63,6 +65,7 @@ class Desktop {
     this.transitioning = false
     this.held = new Map()
     this.toolbar = new Toolbar(this)
+    this.menus = new Menus(this)
     this.bindWindow()
   }
 
@@ -120,6 +123,7 @@ class Desktop {
       app.off('before-quit', request)
       clearTimeout(this.toastTimer)
       clearTimeout(this.displayTimer)
+      clearTimeout(this.menuTimer)
       clearInterval(this.checkpoint)
       if (!contents.isDestroyed()) contents.close({ waitForBeforeUnload: false })
     })
@@ -176,7 +180,12 @@ class Desktop {
     if (!this.ready || this.ending) return
     this.serial++
     this.controllers.sync()
-    this.capture.browsing(menu.layers.some(item => item.key === 'shop'))
+    const leavingShop = this.capture.shop && !menu.browsing
+    this.capture.browsing(!!menu.browsing)
+    if (leavingShop) {
+      clearTimeout(this.menuTimer)
+      this.menuTimer = setTimeout(() => this.run(() => this.menus.sync()), 320)
+    }
     const gallery = menu.phase === 'home' && menu.layer?.key === 'gallery' && !this.log
     if (gallery && !this.gallery.active) this.gallery.open().catch(this.fail)
     if (!gallery && this.gallery.active) this.gallery.close()
@@ -191,6 +200,7 @@ class Desktop {
     if (live && !live.game.closing) live.view.setVisible(playing)
     screen.setVisible(!playing)
     this.toolbar.sync()
+    this.menus.sync()
     const title = playing ? live.revision.title : 'TeleOS Universal'
     if (this.window.getTitle() !== title) this.window.setTitle(title)
     if (foreground) {
@@ -256,6 +266,7 @@ class Desktop {
     this.transitioning = true
     this.controllers.sync()
     this.toolbar.sync()
+    this.menus.sync()
     this.displayTimer = setTimeout(() => this.run(() => this.display(this.window.isFullScreen())), 2500)
     this.window.setFullScreen(!this.window.isFullScreen())
   }
@@ -419,12 +430,14 @@ class Desktop {
       })
       this.present()
       await this.log.open()
+      this.menus.sync()
     } catch { failed() }
   }
 
   async dispatch(key, pad = false, command = false) {
     const { menu } = this
     if (!this.active || this.ending || this.transitioning) return
+    if (command && !enabled(this, key)) return
     if (menu.recording) {
       menu.action(key, pad)
       return this.present()
@@ -453,8 +466,7 @@ class Desktop {
       this.log.close()
       this.log = null
     }
-    if (command && ['welcome', 'confirmClose', 'quit', 'power', 'problem'].includes(menu.layer?.key)) return
-    if (command && ['controllers', 'gallery', 'stats', 'shop', 'settings', 'add', 'help', 'close', 'log'].includes(key)
+    if (command && ['controllers', 'gallery', 'stats', 'shop', 'settings', 'add', 'help', 'about', 'close', 'log'].includes(key)
         && menu.layer) menu.shelf()
     if (this.gallery.active && menu.layer?.key === 'gallery' && key !== 'home') {
       menu.pad = pad
@@ -463,17 +475,17 @@ class Desktop {
       return
     }
     if (menu.phase === 'playing') {
-      if (!['home', 'log', 'close', 'controllers', 'gallery', 'stats', 'shop', 'settings', 'add', 'help'].includes(key)) return
+      if (!['home', 'log', 'close', 'controllers', 'gallery', 'stats', 'shop', 'settings', 'add', 'help', 'about'].includes(key)) return
       await this.home()
       if (key === 'home') return
     }
     const before = menu.layer?.focus || menu.focus
     const previous = menu.layer
-    if (key === 'help' && command) {
-      menu.show('help')
+    if (['help', 'about'].includes(key) && command) {
+      menu.show(key)
       return this.present('select')
     }
-    const effect = menu.action(key, pad)
+    const effect = command && key === 'refresh' ? 'refresh' : menu.action(key, pad)
     if (effect?.type === 'reorder') this.controllers.reorder(effect.from, effect.to)
     if (pad && key === 'down' && !previous) this.controllers.hub.release()
     if (pad && previous?.key === 'order' && menu.layer !== previous) this.controllers.hub.release()
@@ -486,10 +498,19 @@ class Desktop {
       case 'log': return this.openLog()
       case 'refresh':
         try {
-          this.cartridge()
-          this.toast('Library checked')
+          if (menu.browsing) {
+            openHome(this.root, menu.target)
+            this.toast('Offline catalog checked')
+          } else {
+            this.cartridge()
+            if (command) {
+              menu.shelf()
+              menu.show('library')
+            }
+            this.toast('Library checked')
+          }
         } catch {
-          menu.problem('Library', 'The cartridge or its local files have changed. Rebuild before playing.')
+          menu.problem(menu.browsing ? 'Discover' : 'Library', 'The reviewed files have changed. Rebuild before playing.')
         }
         break
       case 'settings': this.resize(); break

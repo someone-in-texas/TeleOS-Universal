@@ -24,6 +24,7 @@ APP_FILES = (
     "src/console/power.cjs", "src/host/power.cjs", "src/console/shortcuts.cjs",
     "src/console/toolbar.cjs", "src/console/toolbar-preload.cjs", "src/console/window.cjs",
     "src/console/ui/toolbar.html", "src/console/ui/toolbar.css",
+    "src/console/commands.cjs", "src/console/menus.cjs",
     "src/input/protocol.cjs", "src/input/service.cjs", "tools/pads.cjs", "reference/sdl.json",
     "src/console/desktop.cjs", "src/checks/console.cjs", "src/checks/controllers.cjs",
     "src/console/protocol.cjs", "src/console/preload.cjs", "src/console/ui/index.html",

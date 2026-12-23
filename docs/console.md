@@ -26,6 +26,12 @@ In a shop with music, press M or use its speaker control to mute that catalog. E
 
 In Play Stats use arrows for days and weeks, brackets for months, T for today, Enter to cycle periods and I to change the filter. The calendar uses local days. Time includes a foreground game’s menus and excludes loading, Home, logs, inactive windows and suspension. Time checkpoints run about every 20 seconds and on transitions.
 
+### Desktop menus
+
+Use the [application menu](https://www.electronjs.org/docs/latest/api/menu#menusetapplicationmenumenu) on Mac or the console window menu on Windows and Linux. Game offers Home, Controllers, Discover, screenshots, Gallery, the current log, stats and close. Refresh checks the library or offline catalog, reindexes Gallery or reloads the log, depending on the current screen. About and Add Game are windowed desktop actions. The Add Game panel still describes offline choices. It cannot install anything.
+
+On Mac the [Dock menu](https://www.electronjs.org/docs/latest/api/dock#docksetmenumenu) offers Home, Resume when suspended, and up to six games in recent play order. The Launch menu provides those choices on Windows and Linux. Only staged games appear. Native editing roles stay separate from the console's shortcut dispatcher. Installed menu behavior, focus recovery and OS shortcuts still need manual native checks. Hidden tests construct the menus and exercise callbacks without setting a desktop or Dock menu.
+
 ### Window and log controls
 
 In a game, move the pointer to the top 80 pixels to reveal Home for two seconds. The same button appears briefly at launch with desktop controls. Its label follows the Home shortcut. The game fills the usable area below the window controls. TV scaling uses that area and the cartridge viewport width, from 1× to 4×.

@@ -51,7 +51,10 @@ class Toolbar {
   watchReader(reader) {
     for (const name of ['did-start-loading', 'did-stop-loading', 'did-navigate-in-page']) {
       reader.contents.on(name, () => {
-        if (this.guest === reader && !reader.closed) this.sync()
+        if (this.guest === reader && !reader.closed) {
+          this.sync()
+          this.host.menus.sync()
+        }
       })
     }
   }

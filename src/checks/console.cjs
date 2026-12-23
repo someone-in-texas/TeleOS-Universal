@@ -71,6 +71,7 @@ async function verifyShortcuts(desktop, command) {
   await until(contents, function editing() { return document.activeElement.dataset.id === 'bind-home' })
   keys(contents, 'Return')
   await changed(function recording() { return menu.recording === 'home' })
+  assert.equal(desktop.menus.main.getMenuItemById('quit').enabled, false)
   keys(contents, 'Q', command)
   await until(contents, function reserved() {
     return document.querySelector('.conflict')?.textContent.includes('reserved for Quit')
@@ -87,6 +88,7 @@ async function verifyShortcuts(desktop, command) {
     return document.querySelector('[data-id="controllers"]').title.endsWith('H')
   })
   await paint(contents, 'keys')
+  assert.ok(desktop.menus.main.getMenuItemById('controllers').label.endsWith('H'))
   assert.equal(await read(contents, function keyContrast() {
     const key = document.querySelector('[data-id="bind-settings"] kbd')
     return getComputedStyle(key).color === getComputedStyle(document.querySelector('.auxiliary')).color
@@ -278,6 +280,13 @@ async function verifyConsole(desktop) {
     return !document.querySelector('#home').inert && document.activeElement.dataset.id === 'game'
   })
   await homeAtSizes(desktop)
+  const { menus } = desktop
+  assert.equal(menus.main.getMenuItemById('close').enabled, false)
+  assert.equal(menus.launcher.getMenuItemById('play-' + menu.home.game.id).enabled, true)
+  menus.main.getMenuItemById('refresh').click()
+  await changed(function libraryMenu() { return menu.layer?.key === 'library' })
+  desktop.toast('')
+  await desktop.dispatch('back')
   await paint(contents, 'home')
   await verifyPower(desktop)
   const powerAPI = await read(contents, function powerSupport() {
@@ -407,6 +416,8 @@ async function verifyConsole(desktop) {
   await changed(function controllers() { return menu.layer?.key === 'controllers' })
   assert.ok(game.suspended)
   assert.equal(game.contents.isAudioMuted(), true)
+  assert.equal(menus.main.getMenuItemById('close').enabled, true)
+  assert.equal(menus.launcher.getMenuItemById('resume').enabled, true)
   if (comet) {
     await until(game.contents, function checkpointed() {
       return Circuit.readPilot(localStorage.getItem(Circuit.slotKey(0)))?.live?.t > 0 && TeleOS.suspended
@@ -435,6 +446,7 @@ async function verifyConsole(desktop) {
   await desktop.dispatch('select')
   await desktop.dispatch('click-log')
   assert.ok(desktop.log.reader)
+  assert.ok(menus.main.getMenuItemById('refresh').label.startsWith('Reload Developer Log'))
   await until(desktop.log.reader.contents, async function documentReady() {
     await new Promise(requestAnimationFrame)
     return document.readyState === 'complete'
