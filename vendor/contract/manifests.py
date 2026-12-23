@@ -5,6 +5,7 @@ Files are already captured, so no XML reference can cause a disk or network read
 """
 from datetime import date
 import re
+import unicodedata
 from xml.etree import ElementTree as ET
 
 from .safety import Invalid, check, safe, sha
@@ -18,15 +19,23 @@ BUILTINS = {
 GALLERY = "b318853b366a370960ce736dd330f2c5038328df0bacd34b69f634efacecc857"
 BUTTONS = "south east west north leftShoulder rightShoulder leftTrigger rightTrigger view menu leftStick rightStick up down left right".split()
 AXES = ["leftX", "leftY", "rightX", "rightY"]
+DECLARATION = re.compile(
+    r"""^<\?xml\s+version\s*=\s*["']1\.0["'](?:\s+encoding\s*=\s*["'](?i:utf-8)["'])?"""
+    r"""(?:\s+standalone\s*=\s*["'](?:yes|no)["'])?\s*\?>""")
+
+
+def plain(text):
+    return not any(unicodedata.category(char) in ("Cc", "Cf", "Zl", "Zp") for char in text)
 
 
 def parse(data, kind):
     check(0 < len(data) <= LIMITS[kind], "manifest size")
     try:
         text = data.decode("utf-8-sig")
-        check("\0" not in text and not re.search(r"<!\s*(?:DOCTYPE|ENTITY|\[CDATA)|<\?(?!xml\s)|\bxmlns[:=]",
-                                                 text, re.I), "unsupported XML declaration")
-        check(not re.search(r'''<\?xml[^?]*encoding\s*=\s*["'](?!utf-8["'])''', text, re.I), "UTF-8 required")
+        declaration = DECLARATION.match(text[:256])
+        body = text[declaration.end():] if declaration else text
+        check("\0" not in text and not re.search(r"<!\s*(?:DOCTYPE|ENTITY|\[CDATA)|<\?|\bxmlns\s*[:=]",
+                                                 body, re.I), "expected UTF-8 XML 1.0 without extensions")
         root = ET.fromstring(text)
     except (UnicodeError, ET.ParseError) as exc:
         raise Invalid("malformed XML") from exc
@@ -45,7 +54,7 @@ def parse(data, kind):
 
 def shape(node, attrs="", children="", repeat=""):
     check(set(node.attrib) <= set(attrs.split()), "unexpected attributes on " + node.tag)
-    check(all(v.strip() and v == v.strip() for v in node.attrib.values()), "empty or padded XML field")
+    check(all(v and v == v.strip() and plain(v) for v in node.attrib.values()), "invalid XML field")
     check(not (node.text or "").strip(), "unexpected text on " + node.tag)
     seen = set()
     for child in node:
@@ -59,9 +68,10 @@ def field(root, tag, limit, required=False):
     if node is None:
         check(not required, "missing " + tag)
         return None
-    value = (node.text or "").strip()
-    check(not node.attrib and not len(node) and 0 < len(value) <= limit and not re.search(
-        r"[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]", value), "invalid " + tag)
+    value = node.text or ""
+    if tag != "folder":
+        value = value.strip(" \t\r\n")
+    check(not node.attrib and not len(node) and 0 < len(value) <= limit and plain(value), "invalid " + tag)
     return value
 
 
@@ -90,8 +100,11 @@ def policy(root, version, policy):
         numeric(minimum)
     repo = field(root, "repository", 240)
     if repo:
-        check(re.fullmatch(r"https://github\.com/[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_][A-Za-z0-9_.-]*/?", repo),
-              "invalid GitHub repository")
+        source = repo.lower().removesuffix("/").removesuffix(".git")
+        match = re.fullmatch(r"https://github\.com/([a-z0-9-]{1,39})/([a-z0-9_.-]{1,100})", source)
+        check(repo.isascii() and match and not match[1].startswith("-") and not match[1].endswith("-")
+              and "--" not in match[1] and not match[2].startswith(".")
+              and not match[2].endswith((".", ".git")), "invalid GitHub repository")
 
 
 def number(node, name, low, high, default=None):
