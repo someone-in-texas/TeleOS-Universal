@@ -1,0 +1,9 @@
+{
+  "version": "3.4.22",
+  "url": "https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/SDL3-3.4.22.tar.gz",
+  "bytes": 15668511,
+  "sha256": "60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427",
+  "licenseSha256": "1c040b8271b37e5076359f8fd54240e371114112924d2df81ef87c7d6a1dfdfd",
+  "driversSha256": "a053485d8651bf05284a48524c71cf08b9b392414eb2bcfc5b21d99d785cfcf6",
+  "dynamicSha256": "fb36fb0560027d83410c3762fc6e437ef7aeac9bbf08082f80f6363456aca09d"
+}

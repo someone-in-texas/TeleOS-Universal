@@ -1,0 +1,25 @@
+# Optional controller service
+
+Controller work targets the [Mac 2.1.0 input model](https://github.com/someone-in-texas/TeleOS-for-Mac/tree/fc3e814f16f52e65c06a2c87944fab8f150630aa/Sources). The helper is optional. Ordinary builds, tests and keyboard play require no native toolchain or controller permission.
+
+## Native development test
+
+Use the [native target procedure](targets.md) on Windows and Linux x64 and ARM64, and optionally either Mac CPU. Use the appropriate native C compiler and build tools, CMake 3.22 or later and a local filesystem with sufficient space for the extracted SDL sources. This build expects a Visual Studio generator and installed Windows SDK on Windows, or a native C toolchain with Make on Linux and Mac. On Linux check the distribution’s [SDL build dependencies](https://wiki.libsdl.org/SDL3/README-linux). Never change device permissions to pass a check.
+
+1. Get [SDL3-3.4.22.tar.gz](https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/SDL3-3.4.22.tar.gz) from the [SDL release](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.22). Keep the unopened archive under `.local/cache/`. Compare the release digest with [the lock](../reference/sdl.json).
+2. Run `python3 -I tools/pads.py virtual` in Universal. Use `py -3` on Windows. This verifies and extracts the pinned archive into a fresh build directory. CMake progress goes to standard error. Save the 64-character build ID from standard output.
+3. Run `node tools/check-pads.cjs BUILD_ID` with that ID. The test verifies the target, helper sources, build mode, binary and license. It uses only the bytes from the selected build, copied to a new temporary directory. Use only IDs returned by your own reviewed build. A hash identifies bytes and does not certify who built them.
+
+The test binary uses SDL’s [virtual joystick driver](https://wiki.libsdl.org/SDL3/SDL_AttachVirtualJoystick). The build makes two marked changes in a temporary source copy. It restricts the joystick registry to that driver and turns off SDL’s dynamic API for the test. This prevents replacement with an ordinary SDL driver list. The original archive stays intact. The test covers malformed commands, five controllers, all sixteen SDL button bits, both sticks, both triggers, unavailable battery data, dual motor feedback, expiry, disconnect and reconnect with a new handle. It neither enumerates nor operates real controllers.
+
+## Device build and limits
+
+`python3 -I tools/pads.py devices` builds a separate helper with the OS backends and no virtual controls in its pipe interface. Building it never runs it. The C code uses SDL’s gamepad abstraction. Raw HID joystick drivers and libusb integration are disabled. No Bluetooth pairing, custom writes, sleep commands, LED control, automatic installation, global hooks or radio changes are included. Devices reported through an OS API may have incomplete mappings or limited output. Check each device on each OS. A gamepad category or button layout does not establish vendor-specific hardware identity.
+
+Both builds place a manifest, native executable and the original SDL [zlib license](https://github.com/libsdl-org/SDL/blob/release-3.4.22/LICENSE.txt) under ignored `out/pads-BUILD_ID/`. Keep that notice with any binary. These development artifacts have no installer or automatic update path. Source changes require rebuilding. Review dependency updates and all target results before changing the lock.
+
+Only ordinary positional values, power indicators and process-local connection numbers pass through the anonymous pipes. The host uses a small reconnect cache in process memory when SDL supplies a path. A missing or changed path loses that preference. Numeric input and output fields are bounded and malformed records close the service. The controller process receives an isolated home and no SDL settings from the shell. The game has no service command channel.
+
+## Evidence
+
+Native macOS Apple Silicon development, CMake 4.5.1 and SDL 3.4.22 produced both helper modes. Only the virtual binary was run. Its linked driver table was checked separately. Repeat on all [native targets](targets.md) and report the OS, CPU, controller, transport and driver for hardware checks. No real controller, input latency, battery, Bluetooth, sleep, rumble motor, Windows, Linux or Intel Mac result is implied.

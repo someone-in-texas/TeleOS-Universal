@@ -1,0 +1,100 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const { spawnSync } = require('node:child_process')
+const { verify } = require('../tools/pads.cjs')
+const { scratch } = require('../tools/scratch.cjs')
+const { Protocol, rawFrame, simulate, vibration } = require('../src/input/protocol.cjs')
+const { environment } = require('../src/input/service.cjs')
+const lock = require('../reference/sdl.json')
+
+const header = 'ready 1 virtual ' + lock.version
+function input(protocol, text) {
+  const events = []
+  protocol.read(Buffer.from(text), e => events.push(e))
+  return events
+}
+
+test('PAD-05 helper rejects wrong initialization, partial and oversized lines, device identity and stale input', () => {
+  function ready() {
+    const protocol = new Protocol('virtual', lock.version)
+    assert.deepEqual(input(protocol, 'read'), [])
+    assert.deepEqual(input(protocol, header.slice(4) + '\n'), [{ kind: 'ready' }])
+    return protocol
+  }
+  assert.throws(() => input(new Protocol('devices', lock.version), header + '\n'))
+  assert.throws(() => input(new Protocol('virtual', '0.0.0'), header + '\n'))
+  for (const text of ['\n', 'a'.repeat(128), 'state\0', 'add 1 0 2 0\n', 'add 0 0 0 0\n',
+    'add 3 0 0 1 address\n', 'power 1 0 -1\n', 'state 1 0 0 0 0 0 0 0\n', 'motor 1 -1 5\n',
+    'ack 5 6 2\n', 'add 2147483648 1 1 1\n', 'add 1 2 3 4\n', 'drop 6\n', 'ready 2\n']) {
+    assert.throws(() => input(ready(), text))
+  }
+  const protocol = ready()
+  const events = input(protocol, 'add 4 3 1 0\npower 4 3 64\ndrop 4\n')
+  assert.deepEqual(events, [{ kind: 'add', token: 4, key: 3, switchLayout: true, rumble: false },
+    { kind: 'power', token: 4, status: 3, percent: 64 }, { kind: 'drop', token: 4 }])
+  assert.throws(() => input(protocol, 'add 4 3 1 0\n'))
+  const real = new Protocol('devices', lock.version)
+  input(real, header.replace('virtual', 'devices') + '\n')
+  assert.throws(() => input(real, 'motor 1 100 200\n'))
+})
+
+test('PAD-05 SDL positions, triggers and reserved bits stay separate', () => {
+  const axes = [0, 300, -32768, 32767, 0, 0]
+  for (const [bit, index] of [0, 1, 2, 3, 8, -1, 9, 10, 11, 4, 5, 12, 13, 14, 15, -1].entries()) {
+    const sample = rawFrame(1 << bit, axes)
+    assert.equal(sample.home, bit === 5)
+    assert.equal(sample.capture, bit === 15)
+    assert.deepEqual(sample.axes, [0, 0, -1, 1])
+    assert.deepEqual(sample.buttons, Array.from({ length: 16 }, (_, i) => Number(i === index)))
+  }
+  assert.deepEqual(rawFrame(0, [0, 0, 0, 0, 16384, 32767]).buttons.slice(6, 8), [16384 / 32767, 1])
+  for (const bad of [[1, 2], [0, 0, 0, 0, -1, 0], [32768, 0, 0, 0, 0, 0]]) {
+    assert.throws(() => rawFrame(0, bad))
+  }
+})
+
+test('PAD-17 output is a bounded device command with no path or string interpolation', () => {
+  assert.equal(vibration(1, 2, 65535, 0, 5000), 'rumble 1 2 65535 0 5000\n')
+  assert.equal(vibration(1, 3, 0, 0, 0), 'rumble 1 3 0 0 0\n')
+  assert.equal(simulate('attach', 1), 'attach 1 0\n')
+  assert.equal(simulate('set', 2), 'set 2 0 0 0 0 0 -32768 -32768\n')
+  assert.equal(simulate('detach', 2), 'detach 2\n')
+  for (const args of [[0, 2, 3, 4, 5], ['1\n', 1, 2, 3, 4], [1, 0, 0, 0, 0],
+    [1, 1, -1, 0, 5], [1, 1, 1, 1, 0], [1, 1, 0, 0, 5001]]) {
+    assert.throws(() => vibration(...args))
+  }
+  assert.throws(() => simulate('set', 17))
+  assert.throws(() => simulate('set', 3, { mask: '\n' }))
+  assert.throws(() => simulate('set', 1, { axes: Array(6) }))
+  assert.throws(() => simulate('run', 1))
+  const env = environment('probe')
+  assert.equal(env.HOME, 'probe')
+  assert.equal(env.SDL3_DYNAMIC_API, undefined)
+  assert.equal(env.PATH, undefined)
+  assert.equal(env.SteamVirtualGamepadInfo, undefined)
+})
+
+test('native build refuses a damaged archive before invoking a compiler and never searches for helpers', t => {
+  const cwd = fs.mkdtempSync(path.join(scratch().temp, 'pad build '))
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }))
+  const root = path.resolve(__dirname, '..')
+  for (const name of ['targets.json', 'reference/sdl.json', 'tools/archives.py', 'tools/pads.py',
+    'native/pads/main.c', 'native/pads/CMakeLists.txt']) {
+    fs.mkdirSync(path.dirname(path.join(cwd, name)), { recursive: true })
+    fs.copyFileSync(path.join(root, name), path.join(cwd, name))
+  }
+  const filename = new URL(lock.url).pathname.split('/').at(-1)
+  fs.mkdirSync(path.join(cwd, '.local/cache'), { recursive: true })
+  fs.writeFileSync(path.join(cwd, '.local/cache', filename), 'invalid archive')
+  const [bin, ...prefix] = process.platform === 'win32' ? ['py', '-3'] : ['python3']
+  const invalid = spawnSync(bin, [...prefix, '-I', 'tools/pads.py', 'virtual'], { cwd, encoding: 'utf8' })
+  assert.notEqual(invalid.status, 0)
+  assert.match(invalid.stderr, /wrong SDL archive/)
+  assert.deepEqual(fs.readdirSync(path.join(cwd, 'out')), [])
+  for (const name of ['teleos-pad', '../..', '0'.repeat(65), '0'.repeat(64)]) {
+    assert.throws(() => verify('virtual', name, cwd))
+  }
+})

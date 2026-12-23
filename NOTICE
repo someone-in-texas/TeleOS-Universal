@@ -8,3 +8,8 @@ A fork must not imply official approval or endorsement.
 
 The game bridge includes MIT-licensed code from Resources/Bridge.js in
 TeleOS for Mac, copyright (c) 2026 someone-in-texas. See LICENSE.
+
+The optional controller helper uses Simple DirectMedia Layer (SDL),
+copyright (C) 1997-2026 Sam Lantinga. Preserve the zlib license in the
+helper's LICENSE.txt. Virtual tests use a modified, virtual-only driver
+registry and static API. No copy of SDL is included in this source tree.

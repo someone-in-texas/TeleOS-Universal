@@ -1,0 +1,102 @@
+'use strict'
+const { spawn } = require('node:child_process')
+const path = require('node:path')
+const { Protocol, simulate, vibration } = require('./protocol.cjs')
+
+function environment(profile) {
+  const env = {}
+  for (const key of ['SystemRoot', 'WINDIR', 'LANG', 'LC_ALL']) {
+    if (process.env[key]) env[key] = process.env[key]
+  }
+  for (const key of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'CFFIXED_USER_HOME',
+    'TMPDIR', 'TEMP', 'TMP', 'XDG_CACHE_HOME', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME']) env[key] = profile
+  return env
+}
+
+class PadService {
+  constructor({ binary, mode, version }, onEvent, unavailable) {
+    this.stream = new Protocol(mode, version)
+    this.pending = new Map()
+    this.next = 0
+    const cwd = path.dirname(binary)
+    const child = this.child = spawn(binary, ['--' + mode], {
+      cwd, stdio: ['pipe', 'pipe', 'ignore'], env: environment(cwd), windowsHide: true
+    })
+    const fail = () => {
+      if (this.closing) return
+      this.close()
+      unavailable()
+    }
+    this.started = new Promise(resolve => { this.start = resolve })
+    this.timeout = setTimeout(fail, 5000)
+    this.done = new Promise(resolve => child.once('close', code => {
+      fail()
+      clearTimeout(this.kill)
+      resolve(code === 0 && !this.stream.line)
+    }))
+    for (const emitter of [child, child.stdout, child.stdin]) emitter.on('error', fail)
+    child.stdout.on('data', bytes => {
+      if (this.closing) return
+      try {
+        this.stream.read(bytes, event => {
+          if (this.closing) return
+          if (event.kind === 'ready') {
+            clearTimeout(this.timeout)
+            this.start(true)
+          } else if (event.kind === 'ack') {
+            const reply = this.pending.get(event.serial)
+            if (reply?.token === event.token) reply.finish(event.ok)
+          } else {
+            if (event.kind === 'drop') {
+              for (const reply of this.pending.values()) if (reply.token === event.token) reply.finish(false)
+            }
+            onEvent(event)
+          }
+        })
+      } catch { fail() }
+    })
+  }
+
+  write(line) {
+    if (this.closing || this.stream.header || !this.child.stdin.writable ||
+        this.child.stdin.writableLength >= 8192) return false
+    this.child.stdin.write(line)
+    return true
+  }
+
+  simulate(...args) {
+    if (!this.stream.virtual || !this.write(simulate(...args))) throw new Error('Virtual service unavailable')
+  }
+
+  rumble(token, low, high, duration) {
+    if (!this.stream.current.has(token) || this.pending.size >= 64 || this.next >= 0x7fffffff) {
+      return Promise.resolve(false)
+    }
+    const serial = ++this.next
+    const line = vibration(token, serial, low, high, duration)
+    return new Promise(resolve => {
+      const finish = ok => {
+        clearTimeout(timer)
+        this.pending.delete(serial)
+        resolve(ok)
+      }
+      const timer = setTimeout(() => finish(false), 500)
+      this.pending.set(serial, { token, finish })
+      if (!this.write(line)) finish(false)
+    })
+  }
+
+  close() {
+    if (!this.closing) {
+      this.closing = true
+      clearTimeout(this.timeout)
+      this.start(false)
+      for (const reply of this.pending.values()) reply.finish(false)
+      this.child.stdin.end()
+      this.kill = setTimeout(() => this.child.kill('SIGKILL'), 1000).unref()
+    }
+    return this.done
+  }
+}
+
+module.exports = { PadService, environment }
