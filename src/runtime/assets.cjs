@@ -1,0 +1,107 @@
+'use strict'
+
+// Behavior reference: Mac CartridgeKit/Asset.swift. Requests only index the
+// captured byte map, never a directory, URL helper, or host network client.
+const types = new Map(Object.entries({
+  js: 'text/javascript', mjs: 'text/javascript', css: 'text/css',
+  html: 'text/html; charset=utf-8', htm: 'text/html; charset=utf-8',
+  wasm: 'application/wasm', json: 'application/json', svg: 'image/svg+xml',
+  glb: 'model/gltf-binary', gltf: 'model/gltf+json', webp: 'image/webp',
+  woff2: 'font/woff2', woff: 'font/woff', vtt: 'text/vtt', ttf: 'font/ttf', otf: 'font/otf',
+  mp3: 'audio/mpeg', m4a: 'audio/mp4', ogg: 'audio/ogg', wav: 'audio/wav',
+  mp4: 'video/mp4', webm: 'video/webm', jpg: 'image/jpeg', jpeg: 'image/jpeg',
+  gif: 'image/gif', png: 'image/png', avif: 'image/avif', ico: 'image/x-icon', txt: 'text/plain'
+}))
+const offlinePolicy = [
+  "default-src 'self' teleos: data: blob: 'unsafe-inline' 'wasm-unsafe-eval'",
+  "object-src 'none'", "frame-src 'none'", "base-uri 'self'", "form-action 'none'", "frame-ancestors 'none'"
+].join('; ')
+const permissions = ['camera', 'microphone', 'geolocation', 'gamepad', 'usb', 'serial', 'hid',
+  'display-capture', 'payment', 'midi'].map(feature => feature + '=()').join(', ')
+
+function relative(name) {
+  return typeof name === 'string' && name.length > 0 && name.length <= 1024 &&
+    !/[\\:\x00-\x1f\x7f]/.test(name) && name.split('/').every(component =>
+      component && !component.startsWith('.') && !component.endsWith('.') && component.trim() === component)
+}
+
+function resourceName(url, origin, entry) {
+  if (typeof url !== 'string' || !url.startsWith(origin)) return null
+  const path = url.slice(origin.length).split(/[?#]/, 1)[0]
+  if (!path) return entry
+  try {
+    const decoded = decodeURIComponent(path)
+    return relative(decoded) ? decoded : null
+  } catch {
+    return null
+  }
+}
+
+function byteRange(value, size) {
+  const pair = /^bytes=([0-9]{0,19})-([0-9]{0,19})$/.exec(value)
+  if (!size || !pair) return null
+  const [, start, end] = pair
+  const max = 9223372036854775807n
+  if ((start && BigInt(start) > max) || (end && BigInt(end) > max)) return null
+  if (!start) return Number(end) > 0 ? [Math.max(0, size - Number(end)), size] : null
+  const first = Number(start)
+  if (first >= size || (end && Number(end) < first)) return null
+  return [first, end ? Math.min(size, Number(end) + 1) : size]
+}
+
+function respond(method, name, bytes, range) {
+  const type = types.get(name.split('.').pop().toLowerCase()) || 'application/octet-stream'
+  const headers = {
+    'Content-Type': type,
+    'Cache-Control': 'no-store',
+    'Accept-Ranges': 'bytes',
+    'Access-Control-Allow-Origin': '*',
+    'X-Content-Type-Options': 'nosniff',
+    'Permissions-Policy': permissions
+  }
+  if (type.startsWith('text/html')) headers['Content-Security-Policy'] = offlinePolicy
+  const size = bytes.length
+  const selection = range === null ? [0, size] : byteRange(range, size)
+  if (!selection) {
+    headers['Content-Length'] = '0'
+    headers['Content-Range'] = 'bytes */' + size
+    return new Response(null, { status: 416, headers })
+  }
+  const [first, limit] = selection
+  headers['Content-Length'] = String(limit - first)
+  if (range !== null) headers['Content-Range'] = 'bytes ' + first + '-' + (limit - 1) + '/' + size
+  const body = method === 'HEAD' || first === limit ? null : bytes.subarray(first, limit)
+  return new Response(body, { status: range === null ? 200 : 206, headers })
+}
+
+function grant(game, assets) {
+  const origin = 'teleos://' + game.id + '/'
+  const lookup = url => resourceName(url, origin, game.entry)
+  const urlFor = name => origin + name.split('/').map(encodeURIComponent).join('/')
+  function owns(url) {
+    const name = lookup(url)
+    return name !== null && assets.has(name)
+  }
+  function document(url) {
+    return owns(url) && /\.html?$/i.test(lookup(url))
+  }
+  function allow({ url, method, resourceType }) {
+    if (method !== 'GET' && method !== 'HEAD') return false
+    if (resourceType === 'subFrame') return false
+    if (resourceType === 'mainFrame') return document(url)
+    if (url.startsWith('data:') || url.startsWith('blob:' + origin)) return true
+    return lookup(url) !== null
+  }
+  function serve(request) {
+    const name = lookup(request.url)
+    if (!name || !allow(request)) return new Response(null, { status: 403 })
+    if (!assets.has(name)) return new Response(null, { status: 404 })
+    return respond(request.method, name, assets.get(name), request.headers.get('range'))
+  }
+  return Object.freeze({
+    origin, entry: urlFor(game.entry), log: game.log ? urlFor(game.log) : null,
+    lookup, owns, document, allow, serve
+  })
+}
+
+module.exports = { relative, resourceName, byteRange, grant }
