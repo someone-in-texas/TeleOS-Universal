@@ -1,0 +1,129 @@
+'use strict'
+const { owned, deadline } = require('./session.cjs')
+
+function destination(access, url) {
+  if (typeof url !== 'string' || url.length > 4096 || !access.document(url)) return null
+  if (access.lookup(url) !== access.lookup(access.entry)) return { url }
+  const hash = new URL(url).hash
+  return { play: true, fragment: hash ? hash.slice(1) : undefined }
+}
+
+function logZoom(width) {
+  return Math.min(3, Math.max(1, width / 1440))
+}
+
+// This fixed script is evaluated in the isolated world. The log cannot
+// replace the methods the host uses to inspect the active selection.
+function interact(action) {
+  const dialog = document.querySelector('dialog[open]')
+  if (action === 'back') {
+    if (!dialog) return false
+    dialog.close()
+    return true
+  }
+  if (action === 'up' || action === 'down') {
+    const top = innerHeight * (action === 'up' ? -0.55 : 0.55)
+    const target = dialog || window
+    target.scrollBy({ top, behavior: 'smooth' })
+    return
+  }
+  if (action === 'left' || action === 'right') {
+    const root = dialog || document
+    const nodes = root.querySelectorAll('a[href],button:enabled,video[controls],audio[controls],input:enabled,summary')
+    const items = Array.from(nodes).filter(node => node.getClientRects().length && !node.closest('[hidden],[inert]'))
+    if (items.length === 0) return
+    const i = items.indexOf(document.activeElement)
+    const delta = action === 'left' ? -1 : 1
+    const next = items[((i < 0 && delta < 0 ? 0 : i) + delta + items.length) % items.length]
+    next.focus({ preventScroll: true })
+    next.scrollIntoView({ block: 'nearest' })
+  }
+  if (action === 'select') {
+    const item = document.activeElement
+    if (item instanceof HTMLMediaElement) {
+      if (item.paused) item.play().catch(() => {})
+      else item.pause()
+    } else if (item instanceof HTMLAnchorElement && !item.hasAttribute('download')) return item.href
+    else if (item && item !== document.body) item.click()
+    else document.querySelector('a[href],button:enabled')?.focus()
+  }
+}
+
+class LogReader {
+  constructor(contents, access, callbacks) {
+    if (!access.log) throw new Error('No developer log for this cartridge')
+    this.contents = contents
+    this.access = access
+    this.callbacks = callbacks
+    this.closed = false
+    contents.ipc.on('reader:link', (event, ...args) => {
+      if (args.length !== 1 || this.closed || !owned(contents, access, event)) return
+      this.follow(args[0]).catch(() => this.failed())
+    })
+    for (const name of ['render-process-gone', 'preload-error']) contents.on(name, () => this.failed())
+  }
+
+  failed() {
+    if (!this.closed) this.callbacks.failure(new Error('The developer log could not load'))
+  }
+
+  async load(url = this.access.log) {
+    if (this.closed) return
+    if (!destination(this.access, url)?.url) throw new Error('Invalid reader document')
+    try {
+      await deadline(this.contents.loadURL(url), 30000, 'Log loading timed out')
+    } catch (error) {
+      if (!this.closed && error.code !== 'ERR_ABORTED') this.failed()
+    }
+  }
+
+  resize(width) {
+    if (!this.closed) this.contents.setZoomFactor(logZoom(width))
+  }
+
+  async follow(url) {
+    if (this.closed) return
+    const next = destination(this.access, url)
+    if (next?.play) return this.callbacks.play(next.fragment)
+    if (next?.url) await this.load(next.url)
+  }
+
+  async handle(action) {
+    if (this.closed) return
+    if (action === 'home') return this.callbacks.dismiss()
+    if (action === 'details') return this.load()
+    if (!['back', 'up', 'down', 'left', 'right', 'select'].includes(action)) return
+    const code = '(' + interact.toString() + ')(' + JSON.stringify(action) + ')'
+    const result = await this.contents.executeJavaScriptInIsolatedWorld(1001, [{ code }])
+    if (this.closed) return
+    if (action === 'select' && result) return this.follow(result)
+    if (action === 'back' && !result) {
+      const history = this.contents.navigationHistory
+      if (history.canGoBack()) history.goBack()
+      else return this.callbacks.dismiss()
+    }
+  }
+
+  close() {
+    if (this.closed) return
+    this.closed = true
+    if (!this.contents.isDestroyed()) {
+      this.contents.setAudioMuted(true)
+      this.contents.stop()
+      this.contents.close({ waitForBeforeUnload: false })
+    }
+  }
+}
+
+function logKey(input, mac = process.platform === 'darwin') {
+  if (input.alt || input.shift) return
+  if (input.meta || input.control) {
+    if (input.meta === mac && input.control !== mac && input.code === 'KeyL') return 'toggle'
+    return
+  }
+  const keys = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
+    Enter: 'select', NumpadEnter: 'select', KeyX: 'details', Escape: 'back', Backspace: 'back' }
+  if (Object.hasOwn(keys, input.code)) return keys[input.code]
+}
+
+module.exports = { LogReader, destination, logZoom, logKey }

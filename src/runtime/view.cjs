@@ -1,0 +1,53 @@
+'use strict'
+const path = require('node:path')
+const { randomUUID } = require('node:crypto')
+const { WebContentsView, session } = require('electron')
+const { storeID, options } = require('./session.cjs')
+const { preferences, denyCapabilities } = require('../host/isolation.cjs')
+
+const restricted = new WeakSet()
+const active = new WeakSet()
+
+function createView(cartridge, reader = false) {
+  const { access, metadata } = cartridge
+  const key = reader ? 'log-' + randomUUID() : 'game-' + storeID(metadata.id)
+  const partition = session.fromPartition(key, { cache: false })
+  if (active.has(partition)) throw new Error('Game already open')
+  if (!restricted.has(partition)) {
+    denyCapabilities(partition)
+    restricted.add(partition)
+  }
+  active.add(partition)
+  const entry = access.lookup(access.entry)
+  const blocked = url => reader && access.lookup(url) === entry
+  partition.webRequest.onBeforeRequest((details, done) => done({
+    cancel: !access.allow(details) || (details.resourceType === 'mainFrame' && blocked(details.url))
+  }))
+  partition.protocol.handle('teleos', access.serve)
+  const prefs = preferences(partition, path.join(__dirname, reader ? 'reader-preload.cjs' : 'game-preload.cjs'))
+  if (!reader) {
+    const settings = encodeURIComponent(JSON.stringify(options(metadata, false)))
+    prefs.additionalArguments = ['--teleos-options=' + settings]
+  }
+  const smoke = process.argv.includes('--smoke')
+  const view = new WebContentsView({ webPreferences: { ...prefs, offscreen: smoke,
+    backgroundThrottling: !smoke, autoplayPolicy: 'no-user-gesture-required' } })
+  const contents = view.webContents
+  if (smoke && contents.isOffscreen()) contents.startPainting()
+  view.setBackgroundColor('#101924')
+  contents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  contents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp')
+  contents.on('will-frame-navigate', event => {
+    if (!event.isMainFrame || !access.document(event.url) || blocked(event.url)) event.preventDefault()
+  })
+  contents.on('will-redirect', event => event.preventDefault())
+  contents.on('will-attach-webview', event => event.preventDefault())
+  contents.on('destroyed', () => {
+    partition.protocol.unhandle('teleos')
+    partition.webRequest.onBeforeRequest(null)
+    active.delete(partition)
+  })
+  return view
+}
+
+module.exports = { createView }

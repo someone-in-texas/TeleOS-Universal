@@ -1,7 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
 
-async function verify(game, players) {
+async function verify(game, players, desktop) {
   const info = await game.contents.executeJavaScript(`({
     id: window.TeleOS?.id,
     version: window.TeleOS?.version,
@@ -24,6 +24,7 @@ async function verify(game, players) {
   await checks.display(game)
   await checks.lifecycle(game)
   const media = await require('../checks/media.cjs').media(game)
-  return { ...info, players, ...media, offline: true, lifecycle: true, mode: true }
+  const log = await require('../checks/reader.cjs').verifyReader(game, desktop)
+  return { ...info, players, log, ...media, offline: true, lifecycle: true, mode: true }
 }
 module.exports = { verify }

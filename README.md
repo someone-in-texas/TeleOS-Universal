@@ -43,3 +43,5 @@ npm run play
 These commands build the native development payload with Signal Bench, then launch it hidden for checks or in its own window. Press Enter twice, switch away and back, then press Enter again. Expect **Pulse 3**. Close the window to exit. Each launch uses disposable storage. Progress is discarded when the process ends.
 
 After [staging the pinned official selection](docs/resources.md), use `npm run play:smoke -- --bundle official` or `npm run play -- --bundle official` for the original Comet Run. Both commands accept a native target ID after the bundle label. A build for a different OS or CPU needs a matching desktop to run. No arbitrary folders, browser profiles, catalog downloads or hardware permissions are needed.
+
+Use **⌘L** on Mac or **Ctrl+L** on Windows and Linux to open the developer log while playing. The game pauses in place. Up and Down scroll, Left and Right cycle controls, Enter activates, X reloads, and Escape returns through dialogs and history. The log has separate temporary storage and no game API. Use the start link to resume.

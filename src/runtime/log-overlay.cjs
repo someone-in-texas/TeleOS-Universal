@@ -1,0 +1,62 @@
+'use strict'
+const { createView } = require('./view.cjs')
+const { LogReader, logKey } = require('./reader.cjs')
+
+class LogOverlay {
+  constructor(window, cartridge, handlers) {
+    this.window = window
+    this.cartridge = cartridge
+    this.handlers = handlers
+    this.reader = null
+  }
+
+  async open() {
+    if (this.reader || !this.cartridge.access.log) return
+    const view = createView(this.cartridge, true)
+    const reader = new LogReader(view.webContents, this.cartridge.access, {
+      failure: error => this.handlers.failure(error),
+      play: fragment => this.finish(true, fragment),
+      dismiss: () => this.finish(false)
+    })
+    this.view = view
+    this.reader = reader
+    this.window.contentView.addChildView(view)
+    this.resize()
+    view.webContents.on('before-input-event', (event, input) => {
+      const action = logKey(input)
+      if (!action) return
+      event.preventDefault()
+      if (input.type !== 'keyDown' || (input.isAutoRepeat && !['up', 'down'].includes(action))) return
+      reader.handle(action === 'toggle' ? 'home' : action).catch(() => reader.failed())
+    })
+    await reader.load()
+    if (this.reader === reader) {
+      this.resize()
+      view.webContents.focus()
+    }
+  }
+
+  resize() {
+    if (!this.reader) return
+    const [width, height] = this.window.getContentSize()
+    this.view.setBounds({ x: 0, y: 0, width, height })
+    this.reader.resize(width)
+  }
+
+  finish(play, fragment) {
+    if (!this.reader) return
+    this.close()
+    return play ? this.handlers.play(fragment) : this.handlers.dismiss()
+  }
+
+  close() {
+    if (!this.reader) return
+    const reader = this.reader
+    this.reader = null
+    if (!this.window.isDestroyed()) this.window.contentView.removeChildView(this.view)
+    this.view = null
+    reader.close()
+  }
+}
+
+module.exports = { LogOverlay }
