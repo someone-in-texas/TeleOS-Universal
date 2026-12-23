@@ -50,6 +50,10 @@ Only the two exact offline example packages have this option. Installing through
 
 Use arrows for days and weeks, brackets for months, T for today, Enter to cycle periods and I to change the filter. The calendar uses local days. Time includes a foreground game’s menus and excludes loading, Home, logs, inactive windows and suspension. Time checkpoints run about every 20 seconds and on transitions.
 
+### Update checks
+
+This build stays offline. The [update policy tests](updates.md) use synthetic histories and release records. No updater service is active.
+
 ### Desktop menus
 
 Use the [application menu](https://www.electronjs.org/docs/latest/api/menu#menusetapplicationmenumenu) on Mac or the console window menu on Windows and Linux. Game offers Home, Controllers, Discover, screenshots, Gallery, the current log, stats and close. Refresh checks the library or offline catalog, reindexes Gallery or reloads the log, depending on the current screen. About and Add Game are windowed desktop actions. The Add Game panel still describes offline choices. It cannot install anything.
