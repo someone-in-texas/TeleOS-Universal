@@ -501,7 +501,8 @@ async function verifyConsole(desktop) {
   assert.ok(game.contents.isDestroyed())
   assert.equal(menu.phase, 'home')
   assert.equal(desktop.live, null)
-  return { temporaryRoot: true, isolated: true, home: true, layout: true, navigation: true, resume: true,
+  await require('./profiles.cjs').verifyProfiles(desktop)
+  return { temporaryRoot: true, isolated: true, home: true, layout: true, navigation: true, resume: true, profiles: true,
     confirm: true, reader: true, toolbar: true, stats: true, theme: themed, catalog, edition: storage.values.edition || 'native',
     id: menu.home.game.id, music, liveFlight: comet, photos: true, syntheticPower: true, powerAPI }
 }

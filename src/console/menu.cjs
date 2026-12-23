@@ -307,6 +307,11 @@ class ConsoleMenu {
       case 'log': return 'log'
       case 'back': return this.back()
       case 'refresh': return 'refresh'
+      case 'refreshTypes':
+      case 'importProfile':
+      case 'installProfile':
+      case 'openProfiles': return key
+      case 'profileIssues': return this.show('profileIssues')
       case 'full': return this.pad ? undefined : 'full'
       case 'mark':
         this.history.markUnread(this.home.game)
@@ -352,6 +357,7 @@ class ConsoleMenu {
       return
     }
     this.pad = pad
+    if (pad && this.layer?.key === 'importReview') return this.back()
     if (this.phase !== 'home') {
       if (this.phase === 'loading' && ['home', 'back'].includes(command)) return 'cancel'
       return

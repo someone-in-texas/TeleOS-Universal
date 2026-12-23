@@ -1,0 +1,74 @@
+'use strict'
+const fs = require('node:fs')
+const path = require('node:path')
+const { app } = require('electron')
+const assert = require('node:assert/strict')
+const { until } = require('./renderer.cjs')
+const { snapshot } = require('./snapshot.cjs')
+
+async function verifyProfiles(desktop) {
+  const { storage, menu, profiles, contents } = desktop
+  const home = app.getPath('temp')
+  const root = storage.controllerFolder()
+  assert.ok(desktop.smoke && path.dirname(path.dirname(root)) === home && !profiles.choose && !profiles.reveal)
+  const count = menu.home.profiles.length
+  assert.deepEqual(menu.home.profileIssues, [])
+  const source = fs.mkdtempSync(path.join(home, 'selection-'))
+  const xml = '<controller schema="1" id="demo.arcade" name="Arcade Pad" version="1.0" ' +
+    'driver="gamecontroller" layout="standard"><match vendor="Arcade Guest"/><axes leftX="-leftX"/></controller>'
+  fs.writeFileSync(path.join(source, 'Controller.xml'), xml)
+  fs.writeFileSync(path.join(source, 'companion.txt'), 'Not part of the profile')
+  const broken = path.join(root, 'Broken')
+  fs.mkdirSync(broken)
+  fs.writeFileSync(path.join(broken, 'Controller.xml'), '<unknown/>')
+  profiles.choose = async () => ({ filePaths: [path.join(source, 'Controller.xml')], canceled: false })
+  const dispatch = (key, pad = false) => desktop.dispatch(key, pad)
+  await dispatch('controllers')
+  await dispatch('click-types')
+  await desktop.dispatch('refresh', false, true)
+  assert.equal(menu.home.profileIssues.length, 1)
+  await dispatch('click-profileIssues')
+  assert.equal(menu.layer.key, 'profileIssues')
+  await dispatch('back')
+  await dispatch('click-importProfile')
+  assert.equal(menu.layer.key, 'importReview')
+  assert.equal(menu.layer.focus, 'back')
+  assert.ok(!desktop.captureTarget())
+  assert.ok(!JSON.stringify(menu.view()).includes(source))
+  await until(contents, function review() {
+    return document.querySelector('#panelTitle')?.textContent === 'Import Arcade Pad?' &&
+      document.activeElement.dataset.id === 'back'
+  })
+  await snapshot(contents, 'import')
+  await dispatch('select', true)
+  assert.equal(menu.layer.key, 'types')
+  assert.equal(menu.home.profiles.length, count)
+  await dispatch('click-importProfile')
+  await dispatch('down')
+  await dispatch('select')
+  assert.equal(menu.layer.key, 'types')
+  assert.equal(menu.layer.focus, 'profile-' + count)
+  assert.equal(menu.home.profiles.length, count + 1)
+  assert.equal(menu.home.inputProfiles.standard('Arcade Guest', '').id, 'demo.arcade')
+  const dest = path.join(root, 'Arcade Pad')
+  assert.deepEqual(fs.readdirSync(dest), ['Controller.xml'])
+  assert.equal(fs.readFileSync(path.join(dest, 'Controller.xml'), 'utf8'), xml)
+  desktop.toast('')
+  desktop.present()
+  await until(contents, function added() {
+    return document.activeElement?.textContent.includes('Arcade Pad') &&
+      document.querySelector('[data-id="profileIssues"]')?.textContent.includes('1')
+  })
+  await snapshot(contents, 'types')
+  await dispatch('select')
+  assert.equal(menu.layer.key, 'profile')
+  await dispatch('back')
+  await dispatch('click-importProfile')
+  assert.equal(menu.layer.key, 'problem')
+  assert.equal(menu.home.profiles.length, count + 1)
+  profiles.choose = null
+  await dispatch('home')
+  await until(contents, function atHome() { return document.activeElement.dataset.id === 'game' })
+}
+
+module.exports = { verifyProfiles }

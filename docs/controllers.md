@@ -29,6 +29,16 @@ The host sends up to 256 ordered profile aliases over an anonymous pipe at start
 
 Only a match number, positional values, power indicators, process-local connection numbers and capability or output status come back. The game sees the matched standard profile label, the matching alias for a fallback device, or a generic name. A match never authorizes direct device output. When SDL supplies a path the helper keeps a small reconnect cache in process memory. A missing or changed path loses that preference. Numeric input and output fields are bounded and malformed records close the service. The controller process receives an isolated home and no SDL settings from the shell. The game has no service command channel.
 
+## Personal profiles
+
+In a normal window, open **Controllers → Controller Types → Import Controller…** with a keyboard or mouse. Choose a local Controller.xml, up to 64 KiB. On Mac the [file picker](https://www.electronjs.org/docs/latest/api/dialog#dialogshowopendialogwindow-options) also accepts the containing folder. Review the name, version and ID before selecting Import. A bad mapping can interfere with input. Use Cancel to leave the library alone.
+
+Only the checked XML is copied to a new folder under `.local/console-v1/MyControllers/`. The reviewed file and current catalog are checked again before writing. No companions, program, Git metadata or repository downloads are included. Links, existing destinations, reserved names and conflicting profiles are rejected. The destination volume must support hard links for the final no-replacement write. The console keeps its own marker in this directory. Leave that file intact.
+
+Refresh reads visible immediate folders in name order and shows skipped profiles. The development catalog bounds the scan to 128 profile folders and 1024 total directory entries, with up to 256 match rules including bundled mappings. The active helper uses the mappings from startup. Restart the console after changes. OS input profiles can remap buttons and axes. A raw HID mapping can be validated and inspected, but the SDL helper can only use its OS match aliases and layout. It cannot read raw hardware reports.
+
+The console smoke check uses a simulated selection. It verifies default cancellation, controller interruption, the saved file, details, refresh, rejected duplicate and visible skipped-profile result. Native file pickers and file manager handoff still need interactive checks on each desktop.
+
 ## Input report checks
 
 [The report reader](../src/input/reports.cjs) consumes the checked data model from Controller.xml. It validates byte and bit coverage, hat positions, axis formats and calibration, trigger ranges, signed axis permutations and implicit mappings. Report ID and size must match exactly. Home and Capture remain host-only. This is an input decoder with no device or output access.

@@ -6,7 +6,7 @@ function controlsAvailable(host) {
   const { menu } = host
   return host.ready && !host.ending && !host.transitioning && !menu.recording &&
     ['home', 'playing'].includes(menu.phase) &&
-    !['welcome', 'quit', 'power', 'confirmClose', 'problem'].includes(menu.layer?.key)
+    !['welcome', 'quit', 'power', 'confirmClose', 'problem', 'importReview'].includes(menu.layer?.key)
 }
 
 // Checked both when drawing a menu and when a command arrives. Editing
@@ -34,6 +34,7 @@ function refreshLabel(host) {
   if (host.log) return 'Reload Developer Log'
   if (host.menu.browsing) return 'Check Offline Catalog'
   if (host.menu.layer?.key === 'gallery') return 'Refresh Gallery'
+  if (host.menu.layer?.key === 'types') return 'Refresh Controller Types'
   return 'Refresh Library'
 }
 

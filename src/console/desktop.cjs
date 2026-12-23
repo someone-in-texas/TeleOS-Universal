@@ -1,7 +1,7 @@
 'use strict'
 const path = require('node:path')
 const { once } = require('node:events')
-const { app, BaseWindow, WebContentsView, session, shell, powerMonitor } = require('electron')
+const { app, BaseWindow, WebContentsView, session, shell, dialog, powerMonitor } = require('electron')
 const { preferences } = require('../host/isolation.cjs')
 const { openHome, openCartridge } = require('../runtime/cartridge.cjs')
 const { GameSession, deadline } = require('../runtime/session.cjs')
@@ -15,6 +15,7 @@ const { Gallery } = require('../photos/gallery.cjs')
 const { Capture, origin } = require('../photos/capture.cjs')
 const { Notice } = require('./notice.cjs')
 const { Controllers } = require('./controllers.cjs')
+const { ProfileManager } = require('./profile-manager.cjs')
 const { Power } = require('./power.cjs')
 const { initialSize, layout } = require('./window.cjs')
 const { Toolbar } = require('./toolbar.cjs')
@@ -55,6 +56,8 @@ class Desktop {
     this.window.contentView.addChildView(this.screen)
     this.contents = this.screen.webContents
     this.notice = new Notice(this.window, this.contents.session, smoke)
+    this.profiles = new ProfileManager(this, smoke ? null : options => dialog.showOpenDialog(this.window, options),
+      smoke ? null : folder => shell.openPath(folder))
     this.controllers = new Controllers(this)
     this.power = new Power(this)
     this.live = null
@@ -179,6 +182,7 @@ class Desktop {
     const { menu, screen, contents, live, active } = this
     if (!this.ready || this.ending) return
     this.serial++
+    this.profiles.sync()
     this.controllers.sync()
     const leavingShop = this.capture.shop && !menu.browsing
     this.capture.browsing(!!menu.browsing)
@@ -264,6 +268,7 @@ class Desktop {
     if (this.smoke || this.transitioning || this.ending) return
     this.menu.cancelRecording()
     this.transitioning = true
+    this.profiles.sync()
     this.controllers.sync()
     this.toolbar.sync()
     this.menus.sync()
@@ -496,7 +501,17 @@ class Desktop {
       case 'quit': return this.quit()
       case 'full': return this.toggleFull()
       case 'log': return this.openLog()
+      case 'importProfile':
+      case 'installProfile':
+      case 'openProfiles':
+      case 'refreshTypes':
+        await this.profiles.action(effect)
+        break
       case 'refresh':
+        if (menu.layer?.key === 'types') {
+          await this.profiles.action('refreshTypes')
+          break
+        }
         try {
           if (menu.browsing) {
             openHome(this.root, menu.target)

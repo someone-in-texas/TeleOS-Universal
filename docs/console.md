@@ -58,6 +58,8 @@ The [PNG reader](../src/photos/png.cjs) accepts non-interlaced 8-bit RGB and RGB
 
 The [optional SDL helper](controllers.md) adds four player seats, Change Order, button and stick testing, reserved actions and ordinary dual rumble. The console works without it. Controller input is off by default. See the separate virtual test and explicit device opt-in before trying hardware.
 
+**Controllers → Controller Types** lists the bundled and personal mappings. Use a keyboard or mouse in a normal window to import a local Controller.xml. The [profile review](controllers.md#personal-profiles) defaults to Cancel. Refresh repeats the scan and lists skipped profiles. Restart with the helper to apply changed aliases.
+
 ## Power indicators
 
 The interactive host checks [Electron power events](https://www.electronjs.org/docs/latest/api/power-monitor) and the [Battery Status API](https://www.w3.org/TR/battery-status/) in the trusted Home document. It refreshes at launch, wake, supported power changes and every ten seconds. Some systems cannot distinguish an absent battery from a full one. Until there is evidence of a battery, the indicator stays hidden. Verify estimates, charging limits, multiple batteries, UPS behavior and sleep on each real target.

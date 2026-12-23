@@ -132,14 +132,36 @@ function describe(menu, layer) {
     case 'player':
     case 'test':
     case 'order': return controllerPanel(menu, layer, row)
-    case 'types':
-      return { title: 'Controller Types', detail: 'Included with this build',
-        rows: [...profiles.map((p, i) => row('profile-' + i, p.name, 'v' + p.version)), done] }
+    case 'types': {
+      const disabled = menu.pad || menu.full
+      const issues = home.profileIssues || []
+      const detail = menu.controllerMode && menu.profilesChanged ? 'Restart to use the new mappings.' :
+        disabled ? 'Import with a keyboard or mouse in a normal window.' :
+          'Add a mapping from a local Controller.xml file.'
+      return { title: 'Controller Types', detail, rows: [
+        ...(issues.length ? [row('profileIssues', 'Review Skipped Profiles', String(issues.length))] : []),
+        ...profiles.map((p, i) => row('profile-' + i, p.name, (p.bundled ? 'Built in' : 'Personal') + '  ·  v' + p.version)),
+        row('importProfile', 'Import Controller…', '', disabled),
+        row('refreshTypes', 'Refresh Controller Types'), row('openProfiles', 'Open MyControllers', '', disabled), done] }
+    }
+    case 'profileIssues':
+      return { title: 'Skipped Profiles', detail: 'Check these folders in MyControllers.',
+        text: home.profileIssues.slice(0, 4).join('\n'), rows: [done] }
+    case 'importReview': {
+      const p = layer.profile
+      const controls = p.driver === 'hid' ? 'Direct HID input is unavailable. Only matching OS aliases can work.' :
+        'A mapping changes how TeleOS reads your controller.'
+      return { title: 'Import ' + p.name + '?', detail: p.id + '  ·  v' + p.version,
+        text: 'Copy Controller.xml into MyControllers. ' + controls,
+        rows: [cancel, row('installProfile', 'Import Controller', '', menu.pad || menu.full)] }
+    }
     case 'profile': {
       const profile = profiles[layer.index]
       return { title: profile.name, detail: profile.id + '  ·  v' + profile.version,
         text: [profile.layout === 'switch' ? 'Switch layout' : 'Standard layout', profile.device?.transport,
-          profile.report ? profile.report.bytes + '-byte input report' : 'Built-in profile'].filter(Boolean).join('  ·  '),
+          profile.report ? profile.report.bytes + '-byte input report' :
+            profile.driver === 'gamecontroller' ? 'OS mapping' : 'Built-in profile'].filter(Boolean).join('  ·  '),
+        controls: profile.report ? 'Direct HID input is unavailable in this build.' : undefined,
         rows: [done] }
     }
     case 'stats': return stats(menu, layer)

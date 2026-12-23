@@ -13,7 +13,7 @@ h2 { flex: 1; font-size: 3.4rem; font-weight: 700; line-height: 1.16; letter-spa
 .dismiss:hover { color: var(--ice); background: #3972a8 }
 .description { display: flex; align-items: start; gap: 2rem; max-height: 32vh; overflow: auto; line-height: 1.38 }
 .description img { width: 14rem; height: 14rem; object-fit: cover; border-radius: 1.5rem }
-.description p { overflow-wrap: anywhere }
+.description p { overflow-wrap: anywhere; white-space: pre-line }
 .description p + p { margin-top: 1rem }
 .byline { color: var(--ice); font-weight: 630; font-size: 1.95rem }
 .instructions, .sub { font-size: 1.85rem; color: var(--mist) }
