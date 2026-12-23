@@ -57,13 +57,14 @@ if (play) options.push('--play')
 if (snapshot) options.push('--snapshot')
 const child = spawn(electron, options, { cwd: root, env, stdio: ['ignore', 'pipe', 'inherit'] })
 let passed = false
-const limit = smoke && setTimeout(() => child.kill('SIGKILL'), 30000)
+const limit = smoke && setTimeout(() => child.kill('SIGKILL'), play ? 60000 : 30000)
 const lines = require('node:readline').createInterface({ input: child.stdout })
 lines.on('line', line => {
   console.log(line)
   if (play && line.startsWith('TELEOS_GAME ')) {
     const result = JSON.parse(line.slice('TELEOS_GAME '.length))
-    passed = result.target === target.id && result.persistent === false && result.version === 1 && result.isolated
+    passed = result.target === target.id && result.persistent === false && result.version === 1 &&
+      result.isolated && result.lifecycle && result.mediaClock && result.offline && result.mode
   }
   if (!play && line.startsWith('TELEOS_SMOKE ')) {
     const result = JSON.parse(line.slice('TELEOS_SMOKE '.length))

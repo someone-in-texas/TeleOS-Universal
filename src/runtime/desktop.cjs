@@ -6,11 +6,16 @@ const { openCartridge } = require('./cartridge.cjs')
 const { GameSession, storeID, options } = require('./session.cjs')
 const { preferences, denyCapabilities } = require('../host/isolation.cjs')
 
+const restricted = new WeakSet()
+
 function createView(cartridge, reader = false) {
   const { access, metadata } = cartridge
   const key = reader ? 'log-' + randomUUID() : 'game-' + storeID(metadata.id)
   const partition = session.fromPartition(key, { cache: false })
-  denyCapabilities(partition)
+  if (!restricted.has(partition)) {
+    denyCapabilities(partition)
+    restricted.add(partition)
+  }
   partition.webRequest.onBeforeRequest((details, done) => done({ cancel: !access.allow(details) }))
   partition.protocol.handle('teleos', access.serve)
   const prefs = preferences(partition, reader ? undefined : path.join(__dirname, 'game-preload.cjs'))
@@ -18,8 +23,11 @@ function createView(cartridge, reader = false) {
     const settings = encodeURIComponent(JSON.stringify(options(metadata, false)))
     prefs.additionalArguments = ['--teleos-options=' + settings]
   }
-  const view = new WebContentsView({ webPreferences: { ...prefs, autoplayPolicy: 'no-user-gesture-required' } })
+  const smoke = process.argv.includes('--smoke')
+  const view = new WebContentsView({ webPreferences: { ...prefs, offscreen: smoke,
+    backgroundThrottling: !smoke, autoplayPolicy: 'no-user-gesture-required' } })
   const contents = view.webContents
+  if (smoke && contents.isOffscreen()) contents.startPainting()
   view.setBackgroundColor('#101924')
   contents.setWindowOpenHandler(() => ({ action: 'deny' }))
   contents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp')
@@ -74,8 +82,9 @@ async function play(target, smoke, fail) {
     contents.focus()
     return
   }
-  const result = await require('./verify.cjs').verify(game, players)
-  console.log('TELEOS_GAME ' + JSON.stringify({ ...result, target: target.id, persistent: contents.session.isPersistent() }))
+  const persistent = contents.session.isPersistent()
+  const result = await require('./verify.cjs').verify(game, players, { window, view, cartridge, createView })
+  console.log('TELEOS_GAME ' + JSON.stringify({ ...result, target: target.id, persistent }))
   window.close()
 }
 

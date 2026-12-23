@@ -19,6 +19,11 @@ async function verify(game, players) {
     assert.equal(info.startup, 'Bridge checks passed')
     assert.deepEqual(players.slice(-2), [2, 4])
   }
-  return { ...info, players }
+  const checks = require('../checks/renderer.cjs')
+  await checks.boundaries(game.contents)
+  await checks.display(game)
+  await checks.lifecycle(game)
+  const media = await require('../checks/media.cjs').media(game)
+  return { ...info, players, ...media, offline: true, lifecycle: true, mode: true }
 }
 module.exports = { verify }

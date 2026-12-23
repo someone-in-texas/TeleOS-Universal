@@ -16,6 +16,7 @@ APP_FILES = (
     "LICENSE", "NOTICE", "package.json", "package-lock.json", "targets.json",
     "src/main.cjs", "src/preload.cjs", "src/host/isolation.cjs", "src/host/services.cjs",
     "src/host/smoke.cjs", "src/probe/index.html", "src/probe/probe.css", "src/probe/probe.js",
+    "src/checks/renderer.cjs", "src/checks/media.cjs",
     "src/runtime/desktop.cjs", "src/runtime/session.cjs", "src/runtime/verify.cjs",
     "tools/targets.cjs", "src/runtime/assets.cjs", "src/runtime/cartridge.cjs",
 )

@@ -32,6 +32,7 @@ function scratch(label) {
 for (const key of ['appData', 'userData', 'sessionData', 'crashDumps']) app.setPath(key, scratch(key))
 app.setAppLogsPath(scratch('logs'))
 app.commandLine.appendSwitch('disable-background-networking')
+if (smoke) app.commandLine.appendSwitch('mute-audio')
 if (process.platform === 'darwin') app.commandLine.appendSwitch('use-mock-keychain')
 const schemes = [
   { scheme: isolation.scheme, privileges: { standard: true, secure: true, supportFetchAPI: true } }
