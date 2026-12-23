@@ -153,7 +153,11 @@ function openStorage(base) {
       active()
       return claim(root, 'MyPhotos')
     }
-    return Object.freeze({ values, write, gameFolder, sessionRoot, photoFolder, close })
+    function controllerFolder() {
+      active()
+      return claim(root, 'MyControllers')
+    }
+    return Object.freeze({ values, write, gameFolder, sessionRoot, photoFolder, controllerFolder, close })
   } catch (error) {
     close()
     throw error

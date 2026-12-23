@@ -18,11 +18,11 @@ function text(value, max = 120) {
 function hardware(device, withUsage = false) {
   if (!device) return
   const { vendorID, productID, product, transport, usage } = device
-  return JSON.stringify([vendorID, productID, product, transport, ...(withUsage ? [usage] : [])])
+  return JSON.stringify([vendorID, productID, product, transport, ...(withUsage ? [usage] : [])]).normalize()
 }
 
 function matchKey(kind, value) {
-  return JSON.stringify([kind, value])
+  return JSON.stringify([kind, value]).normalize()
 }
 
 function verifyDevice(device) {
@@ -117,7 +117,10 @@ class Profiles {
   }
 
   standard(vendor, category) {
-    const rule = this.rules().find(item => item.value === (item.kind === 'vendor' ? vendor : category))
+    const rule = this.rules().find(item => {
+      const label = item.kind === 'vendor' ? vendor : category
+      return typeof label === 'string' && item.value.normalize() === label.normalize()
+    })
     return rule && this.#entries[rule.index]
   }
 

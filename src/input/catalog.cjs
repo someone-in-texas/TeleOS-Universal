@@ -1,0 +1,128 @@
+'use strict'
+const fs = require('node:fs')
+const path = require('node:path')
+const { info, local, directory, readDirect, portable, installManifest } = require('../packages/files.cjs')
+const { personalProfile } = require('./manifest.cjs')
+const { Profiles } = require('./profiles.cjs')
+
+const filename = 'Controller.xml'
+const limit = 128
+const alias = name => name.normalize().toLowerCase()
+const key = name => Buffer.from(name.normalize())
+
+function selection(input) {
+  if (typeof input !== 'string' || !path.isAbsolute(input)) throw new Error('Choose a controller package')
+  const file = local(input)?.isDirectory() ? path.join(input, filename) : input
+  if (path.basename(file) !== filename) throw new Error('Choose Controller.xml or its folder')
+  directory(path.dirname(file))
+  const bytes = readDirect(file, 65536)
+  return { bytes, profile: personalProfile(bytes) }
+}
+
+function folders(root) {
+  directory(root)
+  const names = []
+  const dir = fs.opendirSync(root)
+  try {
+    let count = 0
+    for (let entry; (entry = dir.readSync());) {
+      if (++count > 1024) throw new Error('Too many items in MyControllers')
+      if (entry.name.startsWith('.') || (!entry.isDirectory() && !entry.isSymbolicLink())) continue
+      if (names.length === limit) throw new Error('Too many controller folders')
+      names.push(entry.name)
+    }
+  } finally { dir.closeSync() }
+  return names.sort((a, b) => Buffer.compare(key(a), key(b)) || Buffer.compare(Buffer.from(a), Buffer.from(b)))
+}
+
+class ProfileCatalog {
+  #bundled
+  #storage
+  #pending
+
+  constructor(storage, bundled) {
+    this.#storage = storage
+    this.#bundled = bundled.slice()
+  }
+
+  #scan() {
+    const profiles = this.#bundled.slice()
+    const inputProfiles = new Profiles(profiles)
+    const profileIssues = []
+    const root = this.#storage.controllerFolder()
+    const names = folders(root)
+    let rules = inputProfiles.rules().length
+    for (const name of names) {
+      const folder = path.join(root, name)
+      try {
+        directory(folder)
+        const { profile } = selection(folder)
+        if (rules + profile.matches.length > 256) throw new Error('Too many controller matches')
+        inputProfiles.addPersonal(profile)
+        profiles.push(profile)
+        rules += profile.matches.length
+      } catch (error) {
+        const label = portable(name) && name.length <= 64 ? name : 'Controller folder'
+        // File errors include absolute paths. Only share fixed diagnostics.
+        const reason = error.code || error instanceof TypeError ? 'Check Controller.xml' : error.message
+        profileIssues.push(label + ' · ' + reason)
+      }
+    }
+    return { root, names, rules, result: { profiles, inputProfiles, profileIssues } }
+  }
+
+  refresh() {
+    this.cancel()
+    try { return this.#scan().result } catch {
+      return { profiles: this.#bundled.slice(), inputProfiles: new Profiles(this.#bundled),
+        profileIssues: ['MyControllers is unavailable. Check the folder and its size.'] }
+    }
+  }
+
+  #check(candidate) {
+    const { root, names, rules, result } = this.#scan()
+    const { name } = candidate
+    if (!portable(name)) throw new Error('Choose a portable profile name')
+    if (names.length >= limit || rules + candidate.matches.length > 256) {
+      throw new Error('Controller profile limit reached')
+    }
+    if (names.some(n => alias(n) === alias(name)) || info(path.join(root, name))) {
+      throw new Error('The profile folder already exists')
+    }
+    result.inputProfiles.addPersonal(candidate)
+    return root
+  }
+
+  preview(input) {
+    this.cancel()
+    const { profile } = selection(input)
+    this.#check(profile)
+    const { id, name, version, driver, layout, manifest } = profile
+    const view = Object.freeze({ id, name, version, driver, layout })
+    this.#pending = { input, manifest, view }
+    return view
+  }
+
+  cancel() { this.#pending = null }
+
+  install(view, allowed) {
+    const pending = this.#pending
+    this.cancel()
+    if (!pending || view !== pending.view || !allowed()) throw new Error('Controller import canceled')
+    const { bytes, profile } = selection(pending.input)
+    if (profile.manifest !== pending.manifest) throw new Error('The selected profile changed')
+    const root = this.#check(profile)
+    const file = installManifest(root, profile.name, filename, bytes, () => {
+      if (selection(pending.input).profile.manifest !== pending.manifest || this.#check(profile) !== root ||
+          !allowed()) throw new Error('Review the controller again')
+    })
+    if (!readDirect(file, 65536).equals(bytes)) throw new Error('Check the new profile folder')
+    const result = this.refresh()
+    if (!result.profiles.some(p => p.id === profile.id && p.manifest === pending.manifest)) {
+      throw new Error('The new profile could not be loaded')
+    }
+    return result
+  }
+}
+
+module.exports = { ProfileCatalog }
