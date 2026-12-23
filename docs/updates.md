@@ -3,7 +3,7 @@
 These checks compare rules with the [pinned Mac implementation](https://github.com/someone-in-texas/TeleOS-for-Mac/tree/fc3e814f16f52e65c06a2c87944fab8f150630aa/Sources/CartridgeKit/Updates). They operate on in-memory examples. They provide no network client, scheduled checks, source approval or authority to update any installation.
 
 ```sh
-node --test tests/update-history.test.cjs tests/releases.test.cjs tests/resolver.test.cjs tests/update.test.cjs
+node --test tests/update-history.test.cjs tests/releases.test.cjs tests/resolver.test.cjs tests/update.test.cjs tests/approvals.test.cjs
 ```
 
 ## Console reminders
@@ -25,3 +25,9 @@ The [resolver](../src/updates/resolver.cjs) uses the installed declaration throu
 The [offline decision tests](../tests/update.test.cjs) supply a fake repository service to the [source checks](../src/updates/check.cjs). They verify owner and repository numbers, the selected branch, package kind and ID. A shop update also needs the same shop and subdirectory, a forward revision, and a higher package version. A matching shared digest can establish a baseline without accepting a new version. Incompatible offers retain their minimum requirement. A separate recheck compares the installation and offer again. Neither an observation nor an offer is install consent.
 
 The tests supply the installed identity, manifest digest, markers and receipt evidence directly. They do not inspect an actual checkout, discover operating system file attributes, contact a repository, store a receipt or update software. A real service still needs independent verification of every input and of the staged package, including recovery after interruption.
+
+## Individual controller approvals
+
+The [offline policy](../src/updates/approvals.cjs) models a separate opt-in for one reviewed shop source. Its bounded preference rows contain only digests. Enabling starts empty. Forgetting clears approvals while retaining the opt-in. Removal clears both. A review resolves the listing from the accepted XML and binds the shop revision, catalog, package, exact repository identities, branch, subtree, version, policy, tag, network mode, manifest digest and staged payload digest. Controllers receive XML only.
+
+The [tests](../tests/approvals.test.cjs) supply synthetic transport evidence. They simulate a fresh read and a final live controller check, including cancellation after approval is withdrawn. This path rejects updates, access gates and local projects. It is independent of trust for games. It is outside the shipped application until a verified transport, desktop review and activation procedure exist.

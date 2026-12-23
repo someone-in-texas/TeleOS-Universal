@@ -167,4 +167,4 @@ async function recheckUpdate(current, expected, service, options) {
   return result
 }
 
-module.exports = { checkUpdate, recheckUpdate, compatible }
+module.exports = { checkUpdate, recheckUpdate, compatible, identity, packageInfo }
