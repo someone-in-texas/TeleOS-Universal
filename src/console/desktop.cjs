@@ -465,6 +465,9 @@ class Desktop {
         }
         break
       case 'settings': this.resize(); break
+      case 'mutedHome': this.toast('Raise Home music in Settings to hear this shop.'); break
+      case 'shopMusicOn': this.toast('Music on for this shop'); break
+      case 'shopMusicOff': this.toast('Music off for this shop'); break
       case 'marked': this.toast('Marked as unread'); break
       case 'mac':
         if (menu.mac && !pad && !this.smoke && !menu.full) {

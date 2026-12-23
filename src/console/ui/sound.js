@@ -27,6 +27,7 @@ function menuAudio() {
   function silence() {
     clearInterval(fade)
     music?.pause()
+    if (music) music.volume = 0
     fade = music = null
   }
   function apply() {
@@ -56,7 +57,7 @@ function menuAudio() {
       level = 0
       silence()
     } else {
-      const file = shopMusic || (theme && 'Audio/NightWindow.m4a')
+      const file = state.browsing ? shopMusic : theme && 'Audio/NightWindow.m4a'
       const track = file && phase === 'home' ? player(file) : null
       choose(track, track ? settings.music * .075 : 0)
     }

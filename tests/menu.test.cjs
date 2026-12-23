@@ -188,6 +188,31 @@ test('STAT-03 navigate days, periods and filters without moving the shelf', () =
   assert.equal(menu.focus, 'game')
 })
 
+test('MENU-04 M toggles only the selected shop, never overrides a global mute or plays on Wishlist', () => {
+  const values = {}
+  const catalog = { ...shop, id: 'example.test', art: { music: 'shop.mp3' } }
+  const menu = build('windows-arm64', values)
+  menu.home.shops = [catalog]
+  go(menu, 'shop')
+  assert.equal(menu.view().shopMusic, 'shop.mp3')
+  assert.equal(menu.action('shopMute'), 'shopMusicOff')
+  assert.equal(menu.view().shopMusic, null)
+  assert.equal(menu.settings.music, 2)
+  const reopened = build('windows-arm64', values)
+  reopened.home.shops = [catalog]
+  go(reopened, 'shop')
+  assert.equal(reopened.view().shopMusic, null)
+  assert.equal(reopened.action('click-shopMute'), 'shopMusicOn')
+  assert.equal(reopened.view().shopMusic, 'shop.mp3')
+  go(reopened, 'details')
+  assert.equal(reopened.view().shopMusic, null)
+  assert.equal(reopened.action('shopMute'), undefined)
+  go(reopened, 'details')
+  reopened.volume(0)
+  assert.equal(reopened.action('shopMute'), 'mutedHome')
+  assert.deepEqual(values.mutedShops, [])
+})
+
 test('SHOP-05 repeated listings, local wishes, empty states and no unbundled launches', () => {
   const values = {}
   const menu = build('windows-x64', values)

@@ -31,6 +31,8 @@ class ConsoleMenu {
     this.mac = target.startsWith('macos-')
     this.settings = preferences(storage.values.settings)
     this.shortcuts = new Shortcuts(this.mac, storage.values.keyboardShortcuts)
+    this.mutedShops = new Set(Array.isArray(storage.values.mutedShops) ?
+      storage.values.mutedShops.filter(id => typeof id === 'string') : [])
     this.wishlist = Array.isArray(storage.values.wishlist)
       ? storage.values.wishlist.filter(key => typeof key === 'string') : []
     this.card = this.focus = 'game'
@@ -50,6 +52,11 @@ class ConsoleMenu {
   get layer() { return this.layers.at(-1) }
   get onTool() { return tools.includes(this.focus) }
   get browsing() { return this.layers.find(item => item.key === 'shop') }
+  get shop() { return this.home.shops[0] }
+  get shopTrack() {
+    if (!this.browsing || (this.layer?.key === 'shop' && this.browsing.wishlist)) return
+    return this.shop?.art.music
+  }
   get recording() { return this.layer?.key === 'keys' && this.layer.recording }
   get items() { return this.layer ? describe(this, this.layer).rows.filter(row => !row.disabled) : [] }
 
@@ -57,11 +64,11 @@ class ConsoleMenu {
     const { entryHash, ...game } = this.home.game
     const layer = this.layer
     const panel = layer ? { key: layer.key, ...describe(this, layer), focus: layer.focus } : null
-    const shopMusic = this.browsing && this.home.shops[0]?.art.music
+    const shopMusic = this.shopTrack && !this.mutedShops.has(this.shop.id) && this.shopTrack
     const shortcuts = Object.fromEntries(Object.keys(this.shortcuts.values).map(name =>
       [name, this.shortcuts.values[name] ? this.shortcuts.hint(name) : null]))
     return { phase: this.phase, card: this.card, focus: this.focus, game, suspended: this.suspended, full: this.full,
-      shopMusic: shopMusic || null, shortcuts,
+      browsing: !!this.browsing, shopMusic: shopMusic || null, shortcuts,
       status: this.history.status(this.home.game), settings: this.settings, theme: this.home.media.has('Mark.png'),
       mac: this.mac, toast: this.toast, panel, pad: this.pad, players: this.players }
   }
@@ -205,6 +212,17 @@ class ConsoleMenu {
     this.save()
   }
 
+  toggleShopMusic() {
+    if (!this.shopTrack) return
+    if (!this.settings.music) return 'mutedHome'
+    const { id } = this.shop
+    const muted = this.mutedShops.delete(id)
+    if (!muted) this.mutedShops.add(id)
+    this.storage.values.mutedShops = [...this.mutedShops].sort()
+    this.storage.write()
+    return muted ? 'shopMusicOn' : 'shopMusicOff'
+  }
+
   cancelRecording() {
     if (this.layer?.key !== 'keys') return
     delete this.layer.recording
@@ -295,6 +313,7 @@ class ConsoleMenu {
         this.back()
         return 'marked'
       case 'music': return this.volume((this.settings.music + 1) % 6)
+      case 'shopMute': return this.toggleShopMusic()
       case 'sort':
         this.order = cycle(this.order, 1, orders.length)
         return
@@ -379,6 +398,7 @@ class ConsoleMenu {
       return
     }
     if (layer?.key === 'welcome') return
+    if (command === 'shopMute') return this.toggleShopMusic()
     if (command === 'home') {
       if (!layer && this.suspended) return 'play'
       return this.shelf()

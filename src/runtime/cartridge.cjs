@@ -117,8 +117,12 @@ function openHome(appDir, target) {
       if (!value) return null
       check(relative(value) && /\.(?:jpe?g|webp|png|mp3|m4a)$/i.test(value))
       const source = base + '/' + value
-      const key = 'shop-' + index + '/' + value
-      media.set(key, readFile(root, source, bundle.files[source], 32 * 1024 ** 2))
+      // A catalog can replace audio without renaming its file. Use the
+      // verified bytes for track identity across shops and revisions.
+      const bytes = readFile(root, source, bundle.files[source], 32 * 1024 ** 2)
+      const key = /\.(?:mp3|m4a)$/i.test(value) ? 'music/' + hash(bytes) + path.extname(value).toLowerCase()
+        : 'shop-' + index + '/' + value
+      media.set(key, bytes)
       return key
     }
     const { id, name, publisher, description, shelves, version } = shop

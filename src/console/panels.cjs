@@ -38,8 +38,10 @@ function shop(menu, layer) {
   const cards = ids.map(id => ({ ...items[id], saved: menu.wishlist.includes(id), installed: menu.home.game.id === id }))
   return { title: name, detail: catalog.publisher, shop: {
     art, cards, shelves: shelves.map(item => item.name), shelf: layer.shelf,
+    music: menu.shopTrack ? !menu.mutedShops.has(catalog.id) : null,
     wishlist: layer.wishlist, wishCount: menu.wishlist.length, version: catalog.version
   }, rows: [...cards.map((item, i) => row('item-' + i, item.label || item.id)),
+    ...(menu.shopTrack ? [row('shopMute', 'Shop music')] : []),
     row('wishlist', layer.wishlist ? 'All shelves' : 'Wishlist'), row('back', 'Back')] }
 }
 

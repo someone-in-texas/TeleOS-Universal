@@ -22,6 +22,8 @@ From a checkout with the [native dependencies](../README.md), run `npm run conso
 
 On Mac use ⌘ in place of Ctrl for the ordinary shortcuts. Escape stays with the game. On Home, Right reaches Add Game and Down enters the shortcuts. Down again reaches All Games. Move left and right through shop cards, up and down through shelves and press I to toggle the local wishlist. The catalog is an offline snapshot. Only the staged game can play. Catalog entries never trigger downloads. Power closes TeleOS alone.
 
+In a shop with music, press M or use its speaker control to mute that catalog. Each shop remembers its own choice. The wishlist is quiet. Home volume applies to all music. Sound effects have their own switch.
+
 In Play Stats use arrows for days and weeks, brackets for months, T for today, Enter to cycle periods and I to change the filter. The calendar uses local days. Time includes a foreground game’s menus and excludes loading, Home, logs, inactive windows and suspension. Time checkpoints run about every 20 seconds and on transitions.
 
 ### Keyboard & Mouse

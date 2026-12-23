@@ -24,6 +24,7 @@ function plain(input, area, mac, menu) {
     if (code === 'PageUp') return 'previous'
     if (code === 'PageDown') return 'next'
   }
+  if (code === 'KeyM' && menu?.shopTrack) return 'shopMute'
   if (panel && ['KeyP', 'KeyV', 'KeyS', 'KeyG', 'KeyL', 'KeyC'].includes(code)) return
   if (code === 'KeyT' && panel !== 'stats') return
   if (code === 'KeyH' && panel !== 'gallery') return

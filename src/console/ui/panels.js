@@ -178,6 +178,14 @@ function shopPanel(panel) {
   const view = element('div', 'market')
   const bar = titleBar(panel.title, false)
   if (shop.art.logo) bar.prepend(picture(shop.art.logo))
+  if (shop.music !== null) {
+    const music = button('shopMute', '', 'pill')
+    music.append(icon(shop.music ? 'volume' : 'muted'))
+    music.title = (shop.music ? 'Mute' : 'Unmute') + ' shop music  ·  M'
+    music.setAttribute('aria-label', 'Shop music')
+    music.setAttribute('aria-pressed', shop.music)
+    bar.append(music)
+  }
   bar.append(button('wishlist', shop.wishlist ? 'All shelves' : '♡  Wishlist  ' + shop.wishCount, 'pill'),
     button('back', 'Back', 'pill'))
   view.append(bar)

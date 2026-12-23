@@ -88,6 +88,7 @@ h2 { flex: 1; font-size: 3.4rem; font-weight: 700; line-height: 1.16; letter-spa
 .market .titleBar { margin-bottom: 4.5rem }
 .market .titleBar img { width: 6.5rem; height: 6.5rem; object-fit: contain }
 .pill { padding: 1.1rem 2.2rem; background: #ffffff20; border-radius: 4rem; font-weight: 620 }
+.pill svg { width: 2.45rem; height: 2.45rem }
 .shelves { display: flex; align-items: center; gap: 3.4rem; font-size: 2.3rem; margin-bottom: 2rem }
 .shelves button { padding-bottom: .8rem; border-bottom: .34rem solid transparent; font-weight: 670; text-shadow: inherit }
 .shelves [aria-current] { color: var(--ice); border-color: currentColor }

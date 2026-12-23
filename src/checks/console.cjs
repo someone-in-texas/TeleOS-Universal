@@ -257,6 +257,16 @@ async function verifyConsole(desktop) {
   const catalog = !!menu.home.shops.length
   if (catalog) {
     await until(contents, function shelfLoaded() { return document.querySelectorAll('.shopCard').length === 5 })
+    assert.match(menu.view().shopMusic, /^music\/[0-9a-f]{64}\.mp3$/)
+    keys(contents, 'M')
+    await until(contents, function shopMuted() {
+      return document.querySelector('[data-id="shopMute"]')?.getAttribute('aria-pressed') === 'false'
+    })
+    assert.equal(menu.view().shopMusic, null)
+    keys(contents, 'M')
+    await changed(function restored() { return !!menu.view().shopMusic })
+    desktop.toast('')
+    desktop.present()
     await paint(contents, 'shop')
     await desktop.dispatch('select')
     await desktop.dispatch('click-wish')
