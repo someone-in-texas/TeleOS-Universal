@@ -86,7 +86,7 @@ function accepted(line, phase) {
   if (result.persistent !== false) return false
   if (!play) return result.replies === 2
   return result.version === 1 && result.isolated && result.lifecycle && result.log && result.mediaClock &&
-    result.offline && result.mode && result.syntheticPads && result.syntheticRumble && result.documentStart &&
+    result.offline && result.mode && result.syntheticPads && result.syntheticRumble && result.documentStart && result.editing &&
     result.cooperative &&
     result.idIsolation && result.closeOrder && (result.id === 'example.bench' ||
     (result.id === 'teleos.comet-run' && result.comet?.campaign && result.comet.replay &&

@@ -14,7 +14,10 @@ async function verifyReader(game, { log, openLog }) {
     assert.notEqual(contents.session, game.contents.session)
     assert.equal(contents.session.isPersistent(), false)
     assert.equal(contents.getURL(), game.access.log)
-    if (closeBy === 'link') await require('./snapshot.cjs').snapshot(contents, 'log')
+    if (closeBy === 'link') {
+      await require('./snapshot.cjs').snapshot(contents, 'log')
+      await require('./editing.cjs').editing(reader, true)
+    }
     const flags = await read(contents, function isolated() {
       const fromPrior = localStorage.getItem('reader-check')
       localStorage.setItem('reader-check', 'reader')

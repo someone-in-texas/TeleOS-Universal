@@ -56,6 +56,7 @@ async function documents({ window }) {
   const partition = contents.session
   assert.throws(() => createView(cartridge), /already open/)
   await game.load('opening')
+  await require('./editing.cjs').editing(game)
   assert.deepEqual(await read(contents, function early() {
     localStorage.setItem('marker', 'test')
     return [window.early, window.moduleReady, window.loadedMarker, location.hash, TeleOS.suspended]
@@ -106,7 +107,7 @@ async function documents({ window }) {
   await assert.rejects(broken.game.load(), /startup script failed/)
   await broken.close()
   return { syntheticPads: true, syntheticRumble: true, documentStart: true, cooperative: true, idIsolation: true,
-    closeOrder: true }
+    closeOrder: true, editing: true }
 }
 
 module.exports = { documents, fixture, open }

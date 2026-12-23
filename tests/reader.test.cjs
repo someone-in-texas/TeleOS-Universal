@@ -55,6 +55,9 @@ test('reader binds links to a live reader document and retires only once', async
   })
   const event = { sender: contents, senderFrame: frame }
   await reader.load()
+  contents.ipc.emit('document:editing', event, true)
+  assert.equal(reader.editing, true)
+  contents.ipc.emit('document:editing', event, false)
   await assert.rejects(reader.load(access.entry), /Invalid reader/)
   contents.ipc.emit('reader:link', { ...event, senderFrame: { ...frame } }, access.entry)
   contents.ipc.emit('reader:link', event, access.entry, access.log)
@@ -62,6 +65,8 @@ test('reader binds links to a live reader document and retires only once', async
   await reader.handle('back')
   await reader.handle('details')
   reader.close()
+  contents.ipc.emit('document:editing', event, true)
+  assert.equal(reader.editing, false)
   contents.ipc.emit('reader:link', event, access.entry)
   reader.close()
   assert.deepEqual(calls, [access.log, 'play', 'history', access.log, 'stop', 'close'])

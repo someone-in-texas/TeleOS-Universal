@@ -15,7 +15,7 @@ const chords = new Map(Object.entries({
 
 function shortcut(input, area, mac) {
   const { code, alt, shift, meta, control } = input
-  if (alt || input.isComposing) return
+  if (!area || alt || input.isComposing) return
   if (mac && meta && control && !shift && code === 'KeyF') return 'full'
   if (!mac && !meta && !control && !shift && code === 'F11') return 'full'
   if (mac ? meta && !control : control && !meta) return chords.get((shift ? 'shift-' : '') + code)

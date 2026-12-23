@@ -23,6 +23,7 @@ class LogOverlay {
     this.window.contentView.addChildView(view)
     this.resize()
     view.webContents.on('before-input-event', (event, input) => {
+      if (reader.editing || input.isComposing) return
       const action = logKey(input)
       if (!action) return
       event.preventDefault()

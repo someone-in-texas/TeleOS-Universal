@@ -31,7 +31,7 @@ async function play(target, smoke, fail) {
     if (!game.closing) await log.open()
   }
   contents.on('before-input-event', (event, input) => {
-    if (logKey(input) !== 'toggle') return
+    if (game.editing || input.isComposing || logKey(input) !== 'toggle') return
     event.preventDefault()
     if (input.type === 'keyDown' && !input.isAutoRepeat) openLog().catch(fail)
   })

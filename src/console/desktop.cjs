@@ -264,7 +264,7 @@ class Desktop {
       game.contents.setAudioMuted(true)
       view.setVisible(false)
       this.window.contentView.addChildView(view)
-      routeKeys(view.webContents, menu.mac, () => 'game', key => this.run(() => {
+      routeKeys(view.webContents, menu.mac, () => game.editing ? null : 'game', key => this.run(() => {
         if (this.live === live && menu.phase === 'playing') return this.dispatch(key)
       }))
       this.resize()
@@ -372,7 +372,7 @@ class Desktop {
       this.present()
       const log = this.log
       const opening = log.open()
-      if (log.view) routeKeys(log.view.webContents, menu.mac, () => 'reader', key => {
+      if (log.view) routeKeys(log.view.webContents, menu.mac, () => log.reader?.editing ? null : 'reader', key => {
         if (this.log === log && ['capture', 'quit'].includes(key)) this.run(() => this.dispatch(key))
       })
       await opening

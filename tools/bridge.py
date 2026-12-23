@@ -4,11 +4,21 @@ from hashlib import sha256
 BRIDGE = "b45710bbca1be996ed27877e92417bf91fb98b3b1b852e4aba6ea725240c6769"
 
 
-def compile_preload(project):
+def compile_preload(project, name):
     raw = project / "reference/mac/Bridge.js"
-    loader = project / "src/runtime/game-preload.cjs"
-    if any(f.resolve() != f or not f.is_file() or f.stat().st_nlink != 1 for f in (raw, loader)):
+    if name not in ("game", "reader"):
+        raise ValueError("unknown preload")
+    loader = project / f"src/runtime/{name}-preload.cjs"
+    observer = project / "src/runtime/editing.js"
+    if any(f.resolve() != f or not f.is_file() or f.stat().st_nlink != 1 for f in (raw, loader, observer)):
         raise ValueError("expected direct host sources")
+    template = loader.read_text(encoding="utf-8")
+    marker = "/* INSERT EDITING OBSERVER */"
+    if template.count(marker) != 1:
+        raise ValueError("invalid preload template")
+    template = template.replace(marker, observer.read_text(encoding="utf-8"))
+    if name == "reader":
+        return template.encode("utf-8")
     data = raw.read_bytes()
     if sha256(data).hexdigest() != BRIDGE:
         raise ValueError("Mac bridge differs from reviewed revision")
@@ -23,7 +33,6 @@ def compile_preload(project):
         if source.count(old) != 1:
             raise ValueError("unexpected bridge template")
         source = source.replace(old, new)
-    template = loader.read_text(encoding="utf-8")
     marker = "/* INSERT PINNED GAME API */"
     if template.count(marker) != 1:
         raise ValueError("invalid game preload template")

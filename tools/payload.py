@@ -18,7 +18,7 @@ APP_FILES = (
     "src/host/smoke.cjs", "src/probe/index.html", "src/probe/probe.css", "src/probe/probe.js",
     "src/checks/storage.cjs", "src/checks/comet.cjs", "src/checks/snapshot.cjs",
     "src/checks/pads.cjs", "src/checks/documents.cjs", "src/checks/reader.cjs",
-    "src/checks/renderer.cjs", "src/checks/media.cjs",
+    "src/checks/renderer.cjs", "src/checks/media.cjs", "src/checks/editing.cjs",
     "src/console/menu.cjs", "src/console/panels.cjs", "src/console/controller-panels.cjs", "src/console/keys.cjs",
     "src/console/controllers.cjs", "src/input/gate.cjs", "src/input/hub.cjs", "src/input/seats.cjs",
     "src/console/power.cjs", "src/host/power.cjs",
@@ -34,7 +34,7 @@ APP_FILES = (
     "src/photos/worker.cjs", "src/photos/store.cjs", "src/photos/capture.cjs", "src/photos/gallery.cjs",
     "src/console/history.cjs", "src/console/storage.cjs", "src/input/frames.cjs", "src/input/motor.cjs",
     "src/runtime/log-overlay.cjs",
-    "src/runtime/view.cjs", "src/runtime/reader.cjs", "src/runtime/reader-preload.cjs",
+    "src/runtime/view.cjs", "src/runtime/reader.cjs",
     "src/runtime/desktop.cjs", "src/runtime/session.cjs", "src/runtime/verify.cjs",
     "tools/targets.cjs", "src/runtime/assets.cjs", "src/runtime/cartridge.cjs",
 )
@@ -92,7 +92,8 @@ def build(target_id, label=None, theme=False):
                 raise ValueError("invalid application file")
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(source.read_bytes())
-        (folder / "app/src/runtime/game-preload.cjs").write_bytes(compile_preload(PROJECT))
+        for name in ("game", "reader"):
+            (folder / f"app/src/runtime/{name}-preload.cjs").write_bytes(compile_preload(PROJECT, name))
         plan = selection(PROJECT, label)
         catalog = metadata(plan)
         (folder / "app/catalog.json").write_bytes((json.dumps(catalog, sort_keys=True, indent=2) + "\n").encode())

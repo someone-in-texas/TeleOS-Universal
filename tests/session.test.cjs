@@ -77,6 +77,24 @@ test('game messages bind an exact live main frame, page and allowed argument', (
   assert.deepEqual(calls, ['home', 'controllers', 2, 3])
 })
 
+test('MENU-07 only a live document may set one boolean editing flag', async () => {
+  const { game, event, contents } = fixture()
+  const send = (...args) => contents.ipc.emit('document:editing', event, ...args)
+  for (const value of [1, null, 'true', { editing: true }, [true]]) send(value)
+  send(true, false)
+  contents.ipc.emit('document:editing', { ...event, senderFrame: { ...event.senderFrame } }, true)
+  assert.equal(game.editing, false)
+  send(true)
+  contents.emit('did-start-navigation', { isMainFrame: false })
+  contents.emit('did-start-navigation', { isMainFrame: true, isSameDocument: true })
+  assert.equal(game.editing, true)
+  contents.emit('did-start-navigation', { isMainFrame: true })
+  assert.equal(game.editing, false)
+  await game.close()
+  send(true)
+  assert.equal(game.editing, false)
+})
+
 test('only the startup hash can change and a wrong or missing API fails closed', async () => {
   const { game, contents, calls } = fixture()
   await game.load('https://example.invalid/')

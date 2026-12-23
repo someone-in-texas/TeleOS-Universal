@@ -1,5 +1,5 @@
 'use strict'
-const { owned, deadline } = require('./session.cjs')
+const { owned, deadline, trackEditing } = require('./session.cjs')
 
 function destination(access, url) {
   if (typeof url !== 'string' || url.length > 4096 || !access.document(url)) return null
@@ -56,6 +56,7 @@ class LogReader {
     this.access = access
     this.callbacks = callbacks
     this.closed = false
+    trackEditing(this)
     contents.ipc.on('reader:link', (event, ...args) => {
       if (args.length !== 1 || this.closed || !owned(contents, access, event)) return
       this.follow(args[0]).catch(() => this.failed())

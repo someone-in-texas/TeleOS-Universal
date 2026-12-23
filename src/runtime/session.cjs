@@ -26,6 +26,19 @@ function owned(contents, access, event) {
     frame.url === contents.getURL() && access.document(frame.url)
 }
 
+function trackEditing(guest) {
+  const { contents, access } = guest
+  guest.editing = false
+  contents.ipc.on('document:editing', (event, ...args) => {
+    if (guest.closed || guest.closing || guest.failure || args.length !== 1 ||
+        typeof args[0] !== 'boolean' || !owned(contents, access, event)) return
+    guest.editing = args[0]
+  })
+  contents.on('did-start-navigation', details => {
+    if (details.isMainFrame && !details.isSameDocument) guest.editing = false
+  })
+}
+
 function deadline(operation, milliseconds, reason) {
   let alarm
   const timeout = new Promise((resolve, reject) => {
@@ -47,6 +60,7 @@ class GameSession {
     this.closing = false
     this.immersive = false
     this.failure = null
+    trackEditing(this)
     contents.ipc.on('game:request', (event, ...args) => this.receive(event, args))
     contents.ipc.handle('game:rumble', (event, ...args) => this.rumble(event, args))
     contents.on('did-start-navigation', details => {
@@ -188,4 +202,4 @@ class GameSession {
   }
 }
 
-module.exports = { GameSession, storeID, options, owned, deadline }
+module.exports = { GameSession, storeID, options, owned, deadline, trackEditing }
