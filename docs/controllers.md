@@ -41,6 +41,15 @@ The console smoke check uses a simulated selection. It verifies default cancella
 
 ## Input report checks
 
+Validate a personal profile by folder or by its exact `Controller.xml` path. For a raw HID mapping, an optional hexadecimal sample also exercises the decoder. Both commands work from a fresh checkout, without Electron, SDL, a physical device or a library.
+
+```sh
+npm run controller:check -- vendor/contract/fixtures/Keys
+npm run controller:check -- vendor/contract/fixtures/Pad --report "01 07 08 ff"
+```
+
+The sample sets the first button, moves the first axis fully positive and reports both Home and Capture. The validator returns 0 for success and 64 for invalid arguments, profile data or input. It never applies a mapping.
+
 [The report reader](../src/input/reports.cjs) consumes the checked data model from Controller.xml. It validates byte and bit coverage, hat positions, axis formats and calibration, trigger ranges, signed axis permutations and implicit mappings. Report ID and size must match exactly. Home and Capture remain host-only. This is an input decoder with no device or output access.
 
 Run `node --test tests/reports.test.cjs` for the portable vectors. In a separate Apple Silicon comparison, the pinned Mac CartridgeKit and Universal decoded 20,000 generated reports across the Test Pad, mixed-width, signed and unsigned endian, and calibrated axis cases. A second pass applied the Keys button and axis mapping to each result. All 880,000 values agreed within 0.0000001, including exact agreement on zero versus active. This exercises synthetic inputs.

@@ -49,10 +49,10 @@ function artwork(icon, files, shop) {
     check(bytes.toString('base64') === text, 'Invalid inline cover')
   } else {
     check(!icon.text.trim())
-    bytes = files.get(mediaPath(icon.attrs.src))
+    bytes = files.get(mediaPath(icon.attrs.src), (shop ? 4 : 5) * 1024 ** 2)
   }
   const { width, height, format } = artInfo(bytes, shop ? icon.attrs.src : undefined, shop)
-  return { width, height, format, bytes }
+  return { width, height, format, bytes, src: icon.attrs.src }
 }
 
 // Separate reading a declaration from granting execution. The only inputs
@@ -111,7 +111,7 @@ function readGame(files, { shop = false } = {}) {
     panel: controllerPanel ?? null, windowedOnly: windowedOnly ?? null,
     viewportWidth: viewportWidth === undefined ? null : decimal(viewportWidth, 640, 3840)
   })
-  return { id, info, metadata, entry, log, source, prefix, network, minimum,
+  return { id, info, metadata, entry, log, source, prefix, network, minimum, playersDeclared: !!players,
     manifest: digest(bytes), repository: repository && githubSource(repository).url,
     policy: updatePolicy(optional(root, 'updatePolicy', 16), version), listing: packageListing(root),
     icon: artwork(single(root, 'icon'), files, shop) }

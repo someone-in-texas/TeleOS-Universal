@@ -62,6 +62,22 @@ npm run build -- all --orbit
 
 `--orbit` checks the [sixteen locked files](../reference/mac/orbit.json), including LICENSE and NOTICE. It stages the original shop, Orbit Relay and Orbit Pad in a separate `orbit/` directory. This option is independent of `--bundle` and `--theme`. It does not change the production selection, install a package or run any of the example code during a build.
 
+## Offline shop validation
+
+Run the first command directly from a fresh checkout. Supply a folder or the exact `TeleOS-Shop.xml` file. The shortcuts in the last two commands require the Orbit export and staged official bundle respectively.
+
+```sh
+npm run shop:check -- vendor/contract/fixtures
+npm run shop:check -- --example
+npm run shop:check -- --gallery
+```
+
+The command lists local package metadata, counts distinct sources and marks every repository **Unchecked**. It opens no desktop app, runs no package code and makes no network requests. Exit 0 indicates a valid offline selection. Exit 64 indicates invalid arguments, format or resources. The two shortcuts also check the files read against the pinned hashes. Validation does not check every game asset, confer trust or approve installation.
+
+The [local reader](../src/packages/shop.cjs) checks declared local packages, player details, cover precedence, preview captions and shop art. It allows up to 16 MiB of local package manifests per catalog. For portability the CLI uses direct files with a single link and file names safe on all targets, capped at 240 UTF-8 bytes per component, 128 MiB per entry or log and 512 MiB of reads per run. It may reject a larger selection accepted on Mac. Text limits count Unicode code points, which can be stricter for composed characters.
+
+On Apple Silicon, a comparison using the pinned Mac CartridgeKit agreed on all 1,589 generated variations of a repository listing. The 610 accepted inputs agreed on name, shop ID, version, membership digest and ordered source keys. The unchanged Signal Shop, Orbit Arcade and Game Gallery catalogs also agreed on these fields. These results cover an offline sample only.
+
 The [catalog reader](../src/packages/catalog.cjs) validates the format, stable source membership, access declarations and repeated listings before reading media. A repository declaration, website, numeric identity or pin never grants network access. As in the pinned Mac reader, an entirely empty shop is valid, but each declared collection must have members. See [the shop tests](../tests/shop-catalog.test.cjs).
 
 The [shop music reader](../src/packages/music.cjs) accepts 12 MiB or less of mono or stereo audio at 8–96 kHz, up to 180 seconds. It checks [PCM WAV structure](https://www.mmsp.ece.mcgill.ca/Documents/AudioFormats/WAVE/WAVE.html), walks [MPEG Layer III frame headers](https://teslabs.com/openplayer/docs/docs/specs/mp3_structure2.pdf) and skips a bounded [ID3 header](https://id3.org/id3v2.4.0-structure). The supported subset excludes free bitrate frames, changing channel counts, extensible WAV and unusual trailing metadata. Duration includes complete compressed frames before any decoder trimming. Playback of reviewed tracks requires a separate decoder check.
