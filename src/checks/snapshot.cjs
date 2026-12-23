@@ -6,7 +6,8 @@ const { app } = require('electron')
 async function snapshot(contents, name) {
   if (!process.argv.includes('--snapshot') || !process.argv.includes('--smoke')) return
   const home = process.env.TELEOS_PROBE_HOME
-  const allowed = ['game', 'race', 'home', 'log', 'details', 'stats', 'shop', 'paused', 'settings', 'album', 'filter']
+  const allowed = ['game', 'race', 'home', 'log', 'details', 'stats', 'shop', 'paused', 'settings', 'album', 'filter',
+    'controllers', 'order', 'tester']
   if (app.getPath('temp') !== home || !allowed.includes(name)) {
     throw new Error('Invalid diagnostic preview location')
   }

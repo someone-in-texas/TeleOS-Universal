@@ -5,3 +5,4 @@ p {
 }
 p::before { content: "✓"; font-size: 22px; color: #73faff }
 p.error::before { content: "!"; color: #ffc761 }
+p.hint::before { content: "⌂"; color: #73faff }

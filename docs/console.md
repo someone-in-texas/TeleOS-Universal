@@ -29,13 +29,17 @@ Photos stay in `.local/console-v1/MyPhotos/`. Back up personal photos privately.
 
 The [PNG reader](../src/photos/png.cjs) accepts non-interlaced 8-bit RGB and RGBA stills with the TeleOS Photo 1 comment, including the bounded Apple ImageIO XMP form. It checks [PNG chunks](https://www.w3.org/TR/png-3/), CRCs, identity and dimensions, then bounds raster inflation. The worker verifies a fresh temporary file before publishing it without replacement. This requires a local filesystem with hard-link support. Unsupported formats and duplicate IDs are skipped. The eight portable effects approximate the Mac Core Image filters. Confirm appearance and color handling on the actual displays. Reader captures currently include the log document alone.
 
+## Controllers
+
+The [optional SDL helper](controllers.md) adds four player seats, Change Order, button and stick testing, reserved actions and ordinary dual rumble. The console works without it. Controller input is off by default. See the separate virtual test and explicit device opt-in before trying hardware.
+
 ## Data and limits
 
 The interactive console uses a marked `.local/console-v1/` in this checkout and holds a single-writer lock while running. Preferences, local wishes and history use a small state file. Each game has a separate Chromium storage directory keyed by its stable cartridge ID. Reopening an unchanged ID can restore game-owned progress. The suspended document lasts only within a session. Close confirms before discarding it. A reader never inherits game or console storage. No Mac paths are read or migrated.
 
 Preserve this directory when changing development builds. Never commit it, replace a lock, combine profiles, or run two writers against one directory. If the launcher refuses unexpected state, leave the files intact, close any other instance and inspect a private backup before attempting recovery. Smoke runs under `.local/tmp/` have their own marked store that is removed on exit.
 
-The standalone fallback uses a drawn landscape and no Home audio. The optional presentation includes checked files and notices. This is an early host, with no general library importer, remote installations, updater, native controller access, battery integration or platform installer. A listed controller profile describes a bundled mapping. It provides no hardware verification. The development build remains version 0.0.0. Keep the current website and production installation path unchanged.
+The standalone fallback uses a drawn landscape and no Home audio. The optional presentation includes checked files and notices. This is an early host, with no general library importer, remote installations, updater, system battery integration or platform installer. A listed controller profile describes a bundled mapping. It provides no hardware verification. The development build remains version 0.0.0. Keep the current website and production installation path unchanged.
 
 ## Verification
 

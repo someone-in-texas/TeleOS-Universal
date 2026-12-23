@@ -6,10 +6,11 @@ const { origin } = require('./protocol.cjs')
 // An independent click-through receipt stays out of both the cartridge DOM
 // and the content captured by WebContents.capturePage().
 class Notice {
-  constructor(parent, session, smoke) {
+  constructor(parent, session, smoke, hint = false) {
     this.parent = parent
     this.session = session
     this.smoke = smoke
+    this.hint = hint
     this.generation = 0
     parent.on('move', () => this.place())
     parent.on('resize', () => this.place())
@@ -17,8 +18,10 @@ class Notice {
 
   place() {
     if (!this.visible || !this.window || this.window.isDestroyed() || this.parent.isDestroyed()) return
-    const { x, y, width } = this.parent.getContentBounds()
-    this.window.setBounds({ x: x + Math.round((width - 340) / 2), y: y + 32, width: 340, height: 58 })
+    const { x, y, width, height } = this.parent.getContentBounds()
+    const size = this.hint ? 425 : 340
+    this.window.setBounds({ x: x + Math.round((width - size) / 2),
+      y: y + (this.hint ? height - 98 : 32), width: size, height: 58 })
   }
 
   async show(text, success, sound) {
@@ -35,14 +38,14 @@ class Notice {
     }
     await this.ready
     if (this.generation !== id) return
-    const args = JSON.stringify([text, success, sound])
+    const args = JSON.stringify([text, success, sound, this.hint])
     await this.window.webContents.executeJavaScript('showNotice(...' + args + ')')
     if (this.generation !== id || !text) return
     this.visible = true
     this.place()
     if (!this.smoke) this.window.showInactive()
     clearTimeout(this.timer)
-    this.timer = setTimeout(() => this.hide(), success ? 1600 : 3000)
+    this.timer = setTimeout(() => this.hide(), this.hint ? 4000 : success ? 1600 : 3000)
   }
 
   hide() {

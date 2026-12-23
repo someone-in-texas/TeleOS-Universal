@@ -7,7 +7,7 @@ const { spawnSync } = require('node:child_process')
 const { verify } = require('../tools/pads.cjs')
 const { scratch } = require('../tools/scratch.cjs')
 const { Protocol, rawFrame, simulate, vibration } = require('../src/input/protocol.cjs')
-const { environment } = require('../src/input/service.cjs')
+const { PadService, environment } = require('../src/input/service.cjs')
 const lock = require('../reference/sdl.json')
 
 const header = 'ready 1 virtual ' + lock.version
@@ -75,6 +75,22 @@ test('PAD-17 output is a bounded device command with no path or string interpola
   assert.equal(env.SDL3_DYNAMIC_API, undefined)
   assert.equal(env.PATH, undefined)
   assert.equal(env.SteamVirtualGamepadInfo, undefined)
+})
+
+test('PAD-18 ordinary output is throttled before it can prevent an urgent stop', async () => {
+  const messages = []
+  const service = Object.assign(Object.create(PadService.prototype), {
+    stream: { current: new Set([3]) }, next: 100, pending: { size: 64 },
+    write: line => messages.push(line), fail() { this.closed = true }
+  })
+  assert.equal(await service.rumble(3, 128, 256, 100), false)
+  assert.equal(await service.rumble(4, 0, 0, 0), false)
+  assert.deepEqual(messages, [])
+  await service.rumble(3, 0, 0, 0)
+  assert.deepEqual(messages, ['rumble 3 102 0 0 0\n'])
+  service.write = () => false
+  await service.rumble(3, 0, 0, 0)
+  assert.equal(service.closed, true)
 })
 
 test('native build refuses a damaged archive before invoking a compiler and never searches for helpers', t => {

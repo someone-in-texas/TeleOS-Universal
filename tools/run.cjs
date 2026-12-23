@@ -13,6 +13,14 @@ const play = args.includes('--play')
 const storage = args.includes('--storage')
 const consoleMode = args.includes('--console')
 const theme = args.includes('--theme')
+const padFlag = smoke ? '--virtual-controllers' : '--controllers'
+let controllerBuild
+if (consoleMode && args.includes(padFlag)) {
+  const index = args.indexOf(padFlag)
+  controllerBuild = args[index + 1]
+  require('./pads.cjs').verify(smoke ? 'virtual' : 'devices', controllerBuild)
+  args.splice(index, 2)
+}
 const built = args.includes('--built') || play || storage || consoleMode
 let bundle
 if ((play || storage || consoleMode) && args.includes('--bundle')) {
@@ -27,7 +35,8 @@ if (targets.length > 1 || new Set(args).size !== args.length ||
     args.some(a => a !== requested && !['--smoke', '--snapshot', '--built', '--play', '--storage', '--console', '--theme'].includes(a)) ||
     (snapshot && !smoke) || (theme && !consoleMode) || (storage && (!smoke || snapshot)) ||
     [storage, play, consoleMode].filter(Boolean).length > 1) {
-  throw new Error('Usage: node tools/run.cjs [--smoke] [--snapshot] [--built] [--play | --storage | --console [--theme]] [--bundle label] [target]')
+  throw new Error('Usage: node tools/run.cjs [--smoke] [--snapshot] [--built] [--play | --storage | --console [--theme] [' +
+    padFlag + ' BUILD_ID]] [--bundle label] [target]')
 }
 verifyDependencies()
 const target = requested ? select(requested) : host()
@@ -59,6 +68,7 @@ const options = ['--user-data-dir=' + path.join(profile, 'chromium'), appFolder]
 if (smoke) options.push('--smoke')
 if (play) options.push('--play')
 if (consoleMode) options.push('--console')
+if (controllerBuild) options.push(padFlag + '=' + controllerBuild)
 if (snapshot) options.push('--snapshot')
 if (storage) options.push('--storage')
 
@@ -71,6 +81,7 @@ function accepted(line, phase) {
   if (storage) return result.phase === phase && result.temporaryRoot && result.indexedDB && result.domStorage
   if (consoleMode) return result.temporaryRoot && result.isolated && result.home && result.navigation &&
     result.resume && result.confirm && result.reader && result.stats && result.theme === theme && result.layout && result.photos &&
+    result.virtualControllers === !!controllerBuild &&
     (!theme || result.music) && (result.id === 'example.bench' || (result.id === 'teleos.comet-run' && result.liveFlight))
   if (result.persistent !== false) return false
   if (!play) return result.replies === 2
@@ -113,7 +124,7 @@ function launch(phase) {
 function preview() {
   const dest = fs.mkdtempSync(path.join(local, 'preview-'))
   const files = consoleMode ? ['home.png', 'details.png', 'stats.png', 'shop.png', 'paused.png', 'settings.png',
-    'album.png', 'filter.png']
+    'album.png', 'filter.png', ...(controllerBuild ? ['controllers.png', 'order.png', 'tester.png'] : [])]
     : play ? ['game.png', 'log.png', 'race.png'] : ['probe.png']
   for (const file of files) {
     const source = path.join(profile, file)

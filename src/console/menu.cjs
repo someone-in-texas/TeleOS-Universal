@@ -66,6 +66,7 @@ class ConsoleMenu {
   }
 
   show(key, fields = {}) {
+    this.toast = ''
     const parent = this.layers.findIndex(layer => layer.key === key)
     if (parent >= 0) this.layers.length = parent
     const layer = { key, ...fields }

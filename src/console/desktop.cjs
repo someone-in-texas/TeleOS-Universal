@@ -14,6 +14,7 @@ const { Photos } = require('../photos/worker.cjs')
 const { Gallery } = require('../photos/gallery.cjs')
 const { Capture, origin } = require('../photos/capture.cjs')
 const { Notice } = require('./notice.cjs')
+const { Controllers } = require('./controllers.cjs')
 const { version } = require('../../package.json')
 
 const macEdition = 'https://github.com/someone-in-texas/TeleOS-for-Mac'
@@ -47,6 +48,7 @@ class Desktop {
     this.window.contentView.addChildView(this.screen)
     this.contents = this.screen.webContents
     this.notice = new Notice(this.window, this.contents.session, smoke)
+    this.controllers = new Controllers(this)
     this.live = null
     this.log = null
     this.active = smoke
@@ -114,6 +116,7 @@ class Desktop {
       })
     })
     await deadline(Promise.all([contents.loadURL(protocol.entry), ready]), 15000, 'Home did not start')
+    await this.controllers.open()
     this.checkpoint = setInterval(() => this.run(() => menu.history.checkpoint()), 20000)
     if (!this.smoke) {
       window.show()
@@ -145,6 +148,7 @@ class Desktop {
     const { menu, screen, contents, live, active } = this
     if (!this.ready || this.ending) return
     this.serial++
+    this.controllers.sync()
     this.capture.browsing(menu.layers.some(item => item.key === 'shop'))
     const gallery = menu.phase === 'home' && menu.layer?.key === 'gallery' && !this.log
     if (gallery && !this.gallery.active) this.gallery.open().catch(this.fail)
@@ -155,6 +159,7 @@ class Desktop {
     const view = menu.view()
     if (gallery) Object.assign(view.panel, { gallery: this.gallery.view(), mac: menu.mac, pad: menu.pad })
     contents.send('console:view', { ...view, foreground }, cue)
+    if (menu.layer?.key === 'test' && foreground) this.controllers.test()
     if (live && !live.game.closing) live.view.setVisible(playing)
     screen.setVisible(!playing)
     if (foreground) {
@@ -206,6 +211,7 @@ class Desktop {
   toggleFull() {
     if (this.smoke || this.transitioning || this.ending) return
     this.transitioning = true
+    this.controllers.sync()
     this.displayTimer = setTimeout(() => this.run(() => this.display(this.window.isFullScreen())), 2500)
     this.window.setFullScreen(!this.window.isFullScreen())
   }
@@ -242,10 +248,16 @@ class Desktop {
       const view = createView(cartridge, false, this.storage)
       const game = new GameSession(view.webContents, cartridge, {
         home: controllers => this.run(() => this.live === live && this.home(controllers ? 'controllers' : null)),
+        players: () => { if (this.live === live) this.controllers.sync() },
+        rumble: request => this.live === live && this.controllers.hub.rumble(request),
+        stopRumble: first => {
+          if (this.live === live && this.controllers.hub.playing) this.controllers.hub.stop(first)
+        },
         failure: error => this.run(() => this.live === live && this.gameProblem(error)),
         closeTimeout: () => this.toast('The game did not respond to Close.')
       })
       this.live = live = { view, game, cartridge, revision: menu.home.game }
+      if (this.controllers.mode) this.controllers.hub.publish()
       game.contents.setAudioMuted(true)
       view.setVisible(false)
       this.window.contentView.addChildView(view)
@@ -367,6 +379,16 @@ class Desktop {
   async dispatch(key, pad = false) {
     const { menu } = this
     if (!this.active || this.ending || this.transitioning) return
+    if (!pad) {
+      const motion = key === 'motion' || key.startsWith('hover-')
+      this.controllers.hub.desktop(motion)
+      const wasPad = menu.pad
+      menu.pad = false
+      if (key === 'motion') {
+        if (wasPad) this.present()
+        return
+      }
+    }
     if (key === 'quit') return this.requestQuit()
     if (key === 'capture') return this.capture.take()
     if (key === 'hide' && !pad && !this.smoke) return this.window.minimize()
@@ -389,6 +411,9 @@ class Desktop {
     const before = menu.layer?.focus || menu.focus
     const previous = menu.layer
     const effect = menu.action(key, pad)
+    if (effect?.type === 'reorder') this.controllers.reorder(effect.from, effect.to)
+    if (pad && key === 'down' && !previous) this.controllers.hub.release()
+    if (pad && previous?.key === 'order' && menu.layer !== previous) this.controllers.hub.release()
     switch (effect) {
       case 'play': return this.play()
       case 'cancel':
@@ -435,6 +460,7 @@ class Desktop {
   async quit() {
     if (this.ending) return
     this.ending = true
+    await this.controllers.close()
     this.notice.close()
     this.gallery.close()
     await this.capture.drain()
@@ -449,6 +475,11 @@ async function runConsole(target, storage, smoke, fail) {
   await desktop.open()
   if (!smoke) return
   const result = await require('../checks/console.cjs').verifyConsole(desktop)
+  result.virtualControllers = false
+  if (desktop.controllers.mode === 'virtual') {
+    await require('../checks/controllers.cjs').verifyControllers(desktop)
+    result.virtualControllers = true
+  }
   console.log('TELEOS_CONSOLE ' + JSON.stringify({ ...result, target: target.id }))
   await desktop.quit()
 }

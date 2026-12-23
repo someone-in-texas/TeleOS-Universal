@@ -29,6 +29,8 @@ These run a hidden check and an interactive development console with Signal Benc
 
 After [staging the official selection and optional presentation assets](docs/resources.md), use `npm run console -- --bundle official --theme` to play the unchanged Comet Run, open its log and browse the offline shop. Omit `--theme` to use the built-in landscape.
 
+For [optional controller testing](docs/controllers.md), build the pinned SDL helper on the matching OS and CPU. Virtual tests run without physical controllers. Real gamepad access requires an explicit opt-in.
+
 **Local state.** The interactive console keeps preferences, statistics and game data in ignored `.local/console-v1/`. Keep that directory safe. It has no Git backup. Every smoke check uses disposable data. These development commands never open a Mac installation or a personal library.
 
 ## Run the desktop diagnostic

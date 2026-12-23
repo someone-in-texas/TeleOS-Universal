@@ -93,8 +93,8 @@ class ControllerHub {
     if (transition || limitChanged) this.release(transition ? 0 : first)
   }
 
-  stop() {
-    for (const player of this.devices.values()) player.motor?.stop()
+  stop(first = 0) {
+    for (const player of this.players.slice(first)) player?.motor?.stop()
   }
 
   release(first = 0) {

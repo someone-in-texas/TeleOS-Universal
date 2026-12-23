@@ -27,6 +27,7 @@ class PadService {
       this.close()
       unavailable()
     }
+    this.fail = fail
     this.started = new Promise(resolve => { this.start = resolve })
     this.timeout = setTimeout(fail, 5000)
     this.done = new Promise(resolve => child.once('close', code => {
@@ -69,11 +70,18 @@ class PadService {
   }
 
   rumble(token, low, high, duration) {
-    if (!this.stream.current.has(token) || this.pending.size >= 64 || this.next >= 0x7fffffff) {
+    if (!this.stream.current.has(token) || this.closing) return Promise.resolve(false)
+    if (this.next >= 0x7fffffff) {
+      this.fail()
       return Promise.resolve(false)
     }
     const serial = ++this.next
     const line = vibration(token, serial, low, high, duration)
+    if (this.pending.size >= 64) {
+      // A burst of requests must never crowd a stop out of the queue.
+      if (!duration && !this.write(line)) this.fail()
+      return Promise.resolve(false)
+    }
     return new Promise(resolve => {
       const finish = ok => {
         clearTimeout(timer)
@@ -82,7 +90,10 @@ class PadService {
       }
       const timer = setTimeout(() => finish(false), 500)
       this.pending.set(serial, { token, finish })
-      if (!this.write(line)) finish(false)
+      if (!this.write(line)) {
+        finish(false)
+        if (!duration) this.fail()
+      }
     })
   }
 
