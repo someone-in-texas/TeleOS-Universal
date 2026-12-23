@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "upstream": "https://github.com/someone-in-texas/TeleOS-Platform",
+  "revision": "e4fe4e3c0bca19353e69707178fee92ae83d6c66",
+  "files": {
+    "contract/__init__.py": "4ac1a574e1684af997b18e71621e62ddf064f1158d4c83e3500673ba621e04ef",
+    "contract/bundle.py": "9c3d605d95a50c46b097428c5957d09f5c3f1331c4e480b170c08ad1edcf2e77",
+    "contract/fixtures/Bench/cartridge.xml": "ddee1f782af4657c797e5866c77ab6f769dff3c0d72eeaf1f0e1e8b786cbb302",
+    "contract/fixtures/Bench/site/bench.css": "feae9800e78104b42886f47fed70595c340aa4d5c597b3c8bad421d6fcbc5a2f",
+    "contract/fixtures/Bench/site/bench.js": "9ef58f579931113998e9095c215089cb9eb35e08e02dc1b39ca8b1ac1a6c07e8",
+    "contract/fixtures/Bench/site/index.html": "cb063289d164c8e7b43ea82843dfd27a6d686e2b7c99848f6dd9eeb6d6e5ad6a",
+    "contract/fixtures/Bench/site/log.html": "9d2201777fdfa5bacb99bc1a12da0b46c34451d3430838c8a1ad40e112d3c520",
+    "contract/fixtures/Keys/Controller.xml": "77894f040825227f81cb3ec85dd05f52ecb41dfdaef4f8a1057f654defd574b8",
+    "contract/fixtures/LICENSE": "2e82fd9b9a342413288763ee56fd9cec2357feabb8247d565e7adb9b86bc94ba",
+    "contract/fixtures/NOTICE": "08ce6cdda72a220f44c9926d329a8cfe5f320fd4b7de048b7f5a3ce2e6ae4ef0",
+    "contract/fixtures/Pad/Controller.xml": "1d8e2aa98235959eb13405c083b684cda3dbac506fc8fd04d846400e5c89c41d",
+    "contract/fixtures/TeleOS-Shop.xml": "f28e84d9267af7c4a4d792fbb581d65aea0555cae8dd05d30a5cf827e0750804",
+    "contract/manifests.py": "020d762c94be14579adec7a7f33c0b7c2f52cbc0bac6b54bb67f9b4d61db802a",
+    "contract/profile.schema.json": "c1cc3f3b51e20669e722e329faffd7afea910e0443146ef5708d97bf7edee9f8",
+    "contract/profiles/fork.json": "0b6d6739ff6787193f659d5a82b028baefef4b54dd73cb68731a45bc62deff7e",
+    "contract/profiles/minimal.json": "30035acf13c61e1b35da658982cbc62cfddc77573623c1f642675fbed0007d47",
+    "contract/profiles/official.json": "c741bba5207ff499a61efaaf3654c0a2242f75fc4b33be92a7cb35d1ecf17068",
+    "contract/safety.py": "c946a961556f3bc0c148fcbf42056bd47dd34eb20aa3a9ef80042103782e1195",
+    "contract/schema.py": "7ebc705fcfeff6fdf2b730eb1d840f83e23c1439264ca54fd98e8356308f5e3e"
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "id": "fork",
+  "resources": [
+    {
+      "kind": "cartridge",
+      "id": "example.bench",
+      "version": "1.0.0",
+      "root": "fixtures",
+      "source": "Bench",
+      "destination": "Cartridges/Signal Bench",
+      "notices": [
+        "license",
+        "notice"
+      ],
+      "files": {
+        "cartridge.xml": "ddee1f782af4657c797e5866c77ab6f769dff3c0d72eeaf1f0e1e8b786cbb302",
+        "site/bench.css": "feae9800e78104b42886f47fed70595c340aa4d5c597b3c8bad421d6fcbc5a2f",
+        "site/bench.js": "9ef58f579931113998e9095c215089cb9eb35e08e02dc1b39ca8b1ac1a6c07e8",
+        "site/index.html": "cb063289d164c8e7b43ea82843dfd27a6d686e2b7c99848f6dd9eeb6d6e5ad6a",
+        "site/log.html": "9d2201777fdfa5bacb99bc1a12da0b46c34451d3430838c8a1ad40e112d3c520"
+      }
+    },
+    {
+      "kind": "controller",
+      "id": "example.test-pad",
+      "version": "1.0",
+      "root": "fixtures",
+      "source": "Pad",
+      "destination": "Controllers/Test Pad",
+      "notices": [
+        "license",
+        "notice"
+      ],
+      "files": {
+        "Controller.xml": "1d8e2aa98235959eb13405c083b684cda3dbac506fc8fd04d846400e5c89c41d"
+      }
+    }
+  ],
+  "notices": [
+    {
+      "id": "license",
+      "root": "fixtures",
+      "source": "LICENSE",
+      "destination": "Legal/LICENSE",
+      "sha256": "2e82fd9b9a342413288763ee56fd9cec2357feabb8247d565e7adb9b86bc94ba"
+    },
+    {
+      "id": "notice",
+      "root": "fixtures",
+      "source": "NOTICE",
+      "destination": "Legal/NOTICE",
+      "sha256": "08ce6cdda72a220f44c9926d329a8cfe5f320fd4b7de048b7f5a3ce2e6ae4ef0"
+    }
+  ]
+}

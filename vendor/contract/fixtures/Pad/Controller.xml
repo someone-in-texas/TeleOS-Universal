@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<controller schema="1" id="example.test-pad" name="Test Pad" version="1.0" driver="hid" layout="standard">
+  <device vendorID="0xf00d" productID="0x1234" product="Example Test Pad" transport="USB" usage="gamepad"/>
+  <match vendor="Example Test Pad"/>
+  <report id="1" bytes="4">
+    <button name="south" byte="1" bit="0"/>
+    <button name="home" byte="1" bit="1"/>
+    <button name="capture" byte="1" bit="2"/>
+    <hat byte="2"/>
+    <axis name="leftX" byte="3" format="u8"/>
+  </report>
+</controller>

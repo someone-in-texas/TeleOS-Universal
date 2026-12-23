@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Signal Bench</title>
+  <link rel="stylesheet" href="bench.css">
+  <script defer src="bench.js"></script>
+</head>
+<body>
+  <main>
+    <header><span>TELEOS / LAB</span><span>01 &nbsp; INPUT</span></header>
+    <h1>Signal Bench</h1>
+    <p id="mode">Starting local checks…</p>
+    <ol id="seats" aria-label="Player slots">
+      <li>1<span>—</span></li><li>2<span>—</span></li>
+      <li>3<span>—</span></li><li>4<span>—</span></li>
+    </ol>
+    <section>
+      <h2>Last event</h2>
+      <output id="event" aria-live="polite">Ready</output>
+    </section>
+    <button type="button" id="pulse">Send a test pulse <kbd>Enter</kbd></button>
+    <p id="result" role="status">Checking…</p>
+  </main>
+</body>
+</html>

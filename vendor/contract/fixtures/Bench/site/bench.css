@@ -1,0 +1,18 @@
+:root { color-scheme: dark; font: 100%/1.5 system-ui, sans-serif; color: #eff6ff; background: #0b1828 }
+body { min-height: 100vh; margin: 0; display: grid; place-items: center }
+main { width: min(88vw, 48rem); margin: 2rem 0 }
+header, section { display: flex; justify-content: space-between; align-items: center; gap: 1rem }
+header, h2, li span, output, #result { font: 600 .85rem/1.5 ui-monospace, monospace }
+header, h2 { text-transform: uppercase; letter-spacing: .12em; color: #a7bcd4 }
+header { padding-bottom: 1rem; border-bottom: 1px solid #4d647d }
+h1 { font-size: clamp(2.25rem, 7vw, 4rem); line-height: 1.05; letter-spacing: -.055em; margin-bottom: 0 }
+p { color: #c5d7ec }
+ol { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .6rem; padding: 0; list-style: none }
+li { background: #162c44; border-block-start: .25rem solid #4d647d; padding: 1rem; font-size: 2rem; font-weight: bold }
+li span { display: block; color: #b3c9e0; overflow-wrap: anywhere }
+li[data-active] { border-color: #76efd1; color: #76efd1 }
+section { padding: .5rem 0 1rem }
+button { cursor: pointer; font: 650 1rem system-ui, sans-serif; background: #76efd1; color: #0b1828; border: 0; padding: 1rem 1.2rem; border-radius: .5rem }
+button:focus-visible { outline: .2rem solid white; outline-offset: .35rem }
+kbd { margin-inline-start: .8rem; border: 1px solid currentColor; border-radius: .2rem; padding: .08rem .25rem }
+@media (max-width: 32rem) { ol { grid-template-columns: repeat(2,1fr) } }

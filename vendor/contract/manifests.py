@@ -1,0 +1,294 @@
+"""Release admission for an intentionally bounded subset of TeleOS format 1.
+
+This is a packaging check. Mac's runtime specifications remain authoritative.
+Files are already captured, so no XML reference can cause a disk or network read.
+"""
+from datetime import date
+import re
+from xml.etree import ElementTree as ET
+
+from .safety import Invalid, check, safe, sha
+
+MANIFEST = {"cartridge": "cartridge.xml", "controller": "Controller.xml", "shop": "TeleOS-Shop.xml"}
+LIMITS = {"cartridge": 8 * 1024**2, "controller": 65536, "shop": 262144}
+BUILTINS = {
+    "teleos.switch-pro": "02273f6dc72691d866a9637f5f0dbc525f95b5843e381bbb303e12567da96444",
+    "teleos.horipad": "33344323dbaccaa187af2fccaefa1e22ba2228c69bb019f5dcb7c52022e181c9",
+}
+GALLERY = "b318853b366a370960ce736dd330f2c5038328df0bacd34b69f634efacecc857"
+BUTTONS = "south east west north leftShoulder rightShoulder leftTrigger rightTrigger view menu leftStick rightStick up down left right".split()
+AXES = ["leftX", "leftY", "rightX", "rightY"]
+
+
+def parse(data, kind):
+    check(0 < len(data) <= LIMITS[kind], "manifest size")
+    try:
+        text = data.decode("utf-8-sig")
+        check("\0" not in text and not re.search(r"<!\s*(?:DOCTYPE|ENTITY|\[CDATA)|<\?(?!xml\s)|\bxmlns[:=]",
+                                                 text, re.I), "unsupported XML declaration")
+        check(not re.search(r'''<\?xml[^?]*encoding\s*=\s*["'](?!utf-8["'])''', text, re.I), "UTF-8 required")
+        root = ET.fromstring(text)
+    except (UnicodeError, ET.ParseError) as exc:
+        raise Invalid("malformed XML") from exc
+    check(root.tag == kind and root.get("format" if kind == "shop" else "schema") == "1",
+          "unexpected manifest root or version")
+    stack, count = [(root, 1)], 0
+    while stack:
+        node, depth = stack.pop()
+        count += 1
+        check(count <= 4096 and depth <= 16, "manifest structure exceeds budget")
+        stack.extend((child, depth + 1) for child in node)
+    return root
+
+
+def shape(node, attrs="", children="", repeat=""):
+    check(set(node.attrib) <= set(attrs.split()), "unexpected attributes on " + node.tag)
+    check(all(v.strip() and v == v.strip() for v in node.attrib.values()), "empty or padded XML field")
+    check(not (node.text or "").strip(), "unexpected text on " + node.tag)
+    seen = set()
+    for child in node:
+        check(child.tag in children.split() and not (child.tail or "").strip(), "unexpected child on " + node.tag)
+        check(child.tag not in seen or child.tag in repeat.split(), "duplicate " + child.tag)
+        seen.add(child.tag)
+
+
+def field(root, tag, limit, required=False):
+    node = root.find(tag)
+    if node is None:
+        check(not required, "missing " + tag)
+        return None
+    value = (node.text or "").strip()
+    check(not node.attrib and not len(node) and 0 < len(value) <= limit and not re.search(
+        r"[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]", value), "invalid " + tag)
+    return value
+
+
+def identifier(value, dotted=False):
+    check(value and len(value) <= 120 and (not dotted or "." in value) and all(
+        re.fullmatch(r"[a-z][a-z0-9-]{0,62}", label) and not label.endswith("-")
+        for label in value.split(".")), "invalid identifier")
+    return value
+
+
+def numeric(value):
+    check(value and re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){0,2}"
+                                 r"(?:-[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*)?"
+                                 r"(?:\+[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*)?", value),
+          "invalid numeric version")
+    pre = value.split("+")[0].partition("-")[2]
+    check(all(not re.fullmatch(r"0[0-9]+", p) for p in pre.split(".")), "invalid prerelease")
+
+
+def policy(root, version, policy):
+    check(policy in (None, "commit", "version", "release"), "unknown update policy")
+    if policy in ("version", "release"):
+        numeric(version)
+    minimum = field(root, "minimumTeleOSVersion", 32)
+    if minimum:
+        numeric(minimum)
+    repo = field(root, "repository", 240)
+    if repo:
+        check(re.fullmatch(r"https://github\.com/[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_][A-Za-z0-9_.-]*/?", repo),
+              "invalid GitHub repository")
+
+
+def number(node, name, low, high, default=None):
+    value = node.get(name, str(default))
+    check(re.fullmatch(r"-?[0-9]{1,8}|0x[A-Fa-f0-9]{1,6}", value), "invalid number " + name)
+    n = int(value, 16 if value.startswith("0x") else 10)
+    check(low <= n <= high, "out of range " + name)
+    return n
+
+
+def cartridge(root, files):
+    shape(root, "schema id", "title version developer updated genre description controls players runtime "
+          "developerLog icon input updatePolicy repository minimumTeleOSVersion")
+    identity = identifier(root.get("id"))
+    field(root, "title", 80, True)
+    version = field(root, "version", 32)
+    policy(root, version, field(root, "updatePolicy", 16))
+    for name, limit in (("developer", 100), ("genre", 40), ("description", 480), ("controls", 360)):
+        field(root, name, limit)
+    updated = field(root, "updated", 10)
+    if updated:
+        try:
+            check(date.fromisoformat(updated).isoformat() == updated, "invalid updated date")
+        except ValueError as error:
+            raise Invalid("invalid updated date") from error
+    runtime = root.find("runtime")
+    check(runtime is not None and runtime.get("type") == "web", "missing web runtime")
+    shape(runtime, "type root entry network suspension viewportWidth")
+    check(runtime.get("network", "offline") in ("offline", "https") and
+          runtime.get("suspension", "managed") in ("managed", "cooperative"), "invalid runtime policy")
+    if "viewportWidth" in runtime.attrib:
+        check(runtime.get("viewportWidth").isdecimal(), "invalid viewport")
+        number(runtime, "viewportWidth", 640, 3840)
+    site = runtime.get("root", ".")
+    base = "" if site == "." else safe(site) + "/"
+    entry = runtime.get("entry", "index.html")
+    pages = [entry]
+    log = root.find("developerLog")
+    if log is not None:
+        shape(log, "src")
+        pages.append(log.get("src", ""))
+    for name in pages:
+        check(safe(name).lower().endswith((".html", ".htm")) and files.get(base + name),
+              "missing or invalid HTML page")
+    check(len(set(pages)) == len(pages), "log and game entry must differ")
+    players = root.find("players")
+    if players is not None:
+        shape(players, "min max")
+        check(all(v.isdecimal() for v in players.attrib.values()), "invalid player range")
+        number(players, "max", number(players, "min", 1, 4, 1), 4, 1)
+    inputs = root.find("input")
+    if inputs is not None:
+        shape(inputs, "controllerPanel gamepads windowedOnly")
+        check(inputs.get("gamepads", "standard") in ("standard", "horipad-native"), "invalid gamepad format")
+    icon = root.find("icon")
+    if icon is not None:
+        shape(icon, "src")
+        image = files.get(safe(icon.get("src", "")), b"")
+        check(0 < len(image) <= 5 * 1024**2 and
+              (image.startswith((b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff")) or
+               image.startswith(b"RIFF") and image[8:12] == b"WEBP"), "invalid local icon")
+    return identity, version
+
+
+def report(node):
+    shape(node, "id bytes", "button hat trigger axis", "button hat trigger axis")
+    rid = number(node, "id", 0, 255)
+    size = number(node, "bytes", 2 if rid else 1, 512)
+    check(len(node), "empty report")
+    used = [0] * size
+    if rid:
+        used[0] = 255
+    mapped = set()
+    for control in node:
+        pos = number(control, "byte", 0, size - 1)
+        name = control.get("name")
+        names, mask, width = {name}, 255, 1
+        if control.tag == "button":
+            shape(control, "name byte bit")
+            check(name in BUTTONS + ["home", "capture"], "unknown button")
+            mask = 1 << number(control, "bit", 0, 7)
+        elif control.tag == "hat":
+            shape(control, "byte shift first")
+            names = set(BUTTONS[12:])
+            mask = 15 << number(control, "shift", 0, 4, 0)
+            number(control, "first", 0, 1, 0)
+        elif control.tag == "trigger":
+            shape(control, "name byte min max")
+            check(name in BUTTONS[6:8] and number(control, "min", 0, 255, 0) <
+                  number(control, "max", 0, 255, 255), "invalid trigger")
+        else:
+            shape(control, "name byte format min center max invert")
+            fmt = control.get("format", "")
+            check(name in AXES and fmt in ("u8", "s8", "u16le", "s16le", "u16be", "s16be")
+                  and control.get("invert", "false") in ("false", "true"), "invalid axis")
+            width = 1 if fmt.endswith("8") else 2
+            count = 1 << (width * 8)
+            minimum = 0 if fmt.startswith("u") else -count // 2
+            maximum = minimum + count - 1
+            lo = number(control, "min", minimum, maximum, minimum)
+            hi = number(control, "max", minimum, maximum, maximum)
+            number(control, "center", lo + 1, hi - 1, (lo + hi + 1) // 2)
+        check(mapped.isdisjoint(names), "duplicate control")
+        mapped.update(names)
+        for i in range(pos, pos + width):
+            check(i < size and not (used[i] & mask), "overlapping or out-of-range report bits")
+            used[i] |= mask
+
+
+def controller(root, files, identities):
+    identity = identifier(root.get("id"), True)
+    version, driver, name = root.get("version"), root.get("driver"), root.get("name", "")
+    builtin = BUILTINS.get(identity) == sha(files[MANIFEST["controller"]])
+    check(len(identity) <= 96 and (builtin or not identity.startswith("teleos.")), "reserved profile")
+    check(0 < len(name) <= 64 and len(name.encode()) <= 240 and "/" not in safe(name), "bad controller name")
+    check(version and len(version) <= 24 and root.get("layout") in ("standard", "switch"), "profile fields")
+    check(builtin or driver in ("gamecontroller", "hid"), "unapproved driver")
+    controls = "buttons axes" if driver == "gamecontroller" else "device" if builtin else "device report"
+    shape(root, "schema id name version driver layout updatePolicy",
+          "match repository minimumTeleOSVersion " + controls, "match")
+    policy(root, version, root.get("updatePolicy"))
+    matches = root.findall("match")
+    for match in matches:
+        shape(match, "vendor category")
+        key = tuple(match.attrib.items())
+        check(len(key) == 1 and len(key[0][1]) <= 120 and key not in identities, "ambiguous match")
+        identities.add(key)
+    if driver == "gamecontroller":
+        check(matches, "missing controller match")
+        for tag, labels in (("buttons", BUTTONS + ["capture"]), ("axes", AXES)):
+            mapping = root.find(tag)
+            if mapping is None:
+                continue
+            shape(mapping, " ".join(labels))
+            used = set()
+            for dest in labels:
+                source = mapping.get(dest, dest)
+                if tag == "axes":
+                    source = source.removeprefix("-")
+                elif source == "none":
+                    continue
+                check(source in labels and source not in used and (dest == "capture" or source != "capture"),
+                      "invalid or duplicate mapping")
+                used.add(source)
+    else:
+        device = root.find("device")
+        check(device is not None, "missing device")
+        shape(device, "vendorID productID product transport usage")
+        key = (number(device, "vendorID", 1, 65535), number(device, "productID", 0, 65535),
+               device.get("product", ""), device.get("transport"))
+        check(0 < len(key[2]) <= 120 and key[3] in ("USB", "Bluetooth", "Bluetooth Low Energy")
+              and device.get("usage") in ("gamepad", "joystick") and key not in identities,
+              "invalid or duplicate device identity")
+        identities.add(key)
+        if not builtin:
+            check(root.find("report") is not None, "missing HID report")
+            report(root.find("report"))
+    return identity, version
+
+
+def shop(root, files):
+    identity = identifier(field(root, "id", 120, True), True)
+    version = field(root, "version", 32, True)
+    numeric(version)
+    for name, limit in (("name", 80), ("publisher", 100), ("description", 480)):
+        field(root, name, limit, True)
+    if identity == "org.teleos.game-gallery":
+        # Only the reviewed catalog is eligible. Never resolve its listed packages.
+        check(sha(files[MANIFEST["shop"]]) == GALLERY, "unreviewed Gallery catalog")
+        return identity, version
+    shape(root, "format", "id name publisher version description collection updatePolicy", "collection")
+    policy(root, version, field(root, "updatePolicy", 16))
+    groups = root.findall("collection")
+    check(1 <= len(groups) <= 32, "invalid collection count")
+    sources, labels, count = {}, set(), 0
+    for group in groups:
+        shape(group, "name", "cartridge controller", "cartridge controller")
+        label = group.get("name", "").casefold()
+        check(0 < len(label) <= 80 and label not in labels and len(group), "invalid shelf")
+        labels.add(label)
+        for listing in group:
+            count += 1
+            shape(listing, "id", "folder")
+            folder = safe(field(listing, "folder", 240, True))
+            child_id = identifier(listing.get("id"))
+            check(count <= 512 and child_id != identity and
+                  sources.setdefault(child_id, (folder, listing.tag)) == (folder, listing.tag)
+                  and len(sources) <= 128, "conflicting or excessive listings")
+            package = {k[len(folder) + 1:]: v for k, v in files.items() if k.startswith(folder + "/")}
+            actual, _ = validate(listing.tag, package)
+            check(actual == child_id and actual not in BUILTINS, "wrong shop package identity")
+    return identity, version
+
+
+def validate(kind, files, identities=None):
+    check(kind in MANIFEST and MANIFEST[kind] in files, "missing manifest with exact spelling")
+    root = parse(files[MANIFEST[kind]], kind)
+    if kind == "cartridge":
+        return cartridge(root, files)
+    if kind == "controller":
+        return controller(root, files, identities if identities is not None else set())
+    return shop(root, files)

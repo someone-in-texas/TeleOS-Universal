@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "id": "minimal",
+  "resources": [
+    {
+      "kind": "controller",
+      "id": "example.keys",
+      "version": "1.1",
+      "root": "fixtures",
+      "source": "Keys",
+      "destination": "Controllers/Keys",
+      "notices": [
+        "license",
+        "notice"
+      ],
+      "files": {
+        "Controller.xml": "77894f040825227f81cb3ec85dd05f52ecb41dfdaef4f8a1057f654defd574b8"
+      }
+    }
+  ],
+  "notices": [
+    {
+      "id": "license",
+      "root": "fixtures",
+      "source": "LICENSE",
+      "destination": "Legal/LICENSE",
+      "sha256": "2e82fd9b9a342413288763ee56fd9cec2357feabb8247d565e7adb9b86bc94ba"
+    },
+    {
+      "id": "notice",
+      "root": "fixtures",
+      "source": "NOTICE",
+      "destination": "Legal/NOTICE",
+      "sha256": "08ce6cdda72a220f44c9926d329a8cfe5f320fd4b7de048b7f5a3ce2e6ae4ef0"
+    }
+  ]
+}

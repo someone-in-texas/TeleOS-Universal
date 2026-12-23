@@ -1,0 +1,146 @@
+{
+  "format": 1,
+  "id": "official",
+  "resources": [
+    {
+      "kind": "cartridge",
+      "id": "teleos.comet-run",
+      "version": "4.0.1",
+      "root": "mac",
+      "source": "Cartridges/CometRun",
+      "destination": "Cartridges/CometRun",
+      "notices": [
+        "license",
+        "notice"
+      ],
+      "files": {
+        "cartridge.xml": "4afcce55e34cb374046328e792998abf428a0e168a0c04de1c28216841a59be1",
+        "cover.jpg": "de0443931e9126b073e0ad1c100bcb62114eddf5a0e357aca64af40a43f17d3e",
+        "site/audio/bloom.mp3": "b42483a6d0f8c838926b0674f6c5b52d5436cfead43308030d02125efa801d83",
+        "site/audio/canyon.mp3": "41355429d0a1873b40ac7748ec434fc7c73e9385d3a26e9dac9e27892bd63190",
+        "site/audio/eclipse.mp3": "be286a669337c4e2efb8a297460fd49c28a7d2474fdbb1f7ba36646f021b4f7e",
+        "site/audio/ember.mp3": "c082fbf1797605b600f8356d7cad609ab1eaa18dbd2926777e4e030ae227779f",
+        "site/audio/finish.mp3": "f010791481cdbe1f355480e52de1c1d3cfd7d86cbc7f81261c3380f89ca9823c",
+        "site/audio/flypast.mp3": "a476cdf646782287ce8549bedf043268d0471a7d9809621fbde6f629b378d764",
+        "site/audio/ignition.mp3": "fe4421ee73d9efe830499bccffe4e43db5336606461ff338e2d620f988a15ceb",
+        "site/audio/meteor.mp3": "7254f5fa0d017a091021dab9cbb2d164824cf3ce5b6b7483d17ef3721b269a2c",
+        "site/audio/midnight.mp3": "8c24c6f9ed5c09b1e1eddfa1feaa1ec6a8f00df8799824fa1976cc8546d8785a",
+        "site/audio/neon.mp3": "f24610dbc1aefe93827f8cacbe59d1aaa04d65cd8684a35e8c6ba10209c44f62",
+        "site/audio/polar.mp3": "350ba9f295b0252ffe9e7d7e14558e7794ea742b5d763fc8b4999990abbc4280",
+        "site/bloom.jpg": "21319b428f46571989ed94a4781888627010485842d9c70c777ba4c6c7c64a53",
+        "site/canyon.jpg": "bf6e82f7c4891d0a19e982d3bd64b2006572db8274f37253dbf1f63285a28390",
+        "site/circuit.js": "89f13fbebd6ad27befa9795f6c887178541b9d7c927c7946bef1484a99cecda6",
+        "site/eclipse.jpg": "a61d46caf175b4ca8d9019a67762353fc1262462a744e236458e7325509ddf85",
+        "site/fleet.js": "d0c823c5ae56413e45f913265d140b53346922a9d351ebce71480aeb977e2135",
+        "site/fleet/bank-0.webp": "025d84b25239c0e2ce31776bcae8ac680985bec23190f520bbe92b880d4f5341",
+        "site/fleet/bank-1.webp": "a31b66fce4ea825933ae90831699d31176a6f826074be6fa51395e298ef2be21",
+        "site/fleet/bank-2.webp": "6447e1be19b4c815e8befcf14e26bf1a80ae0a540160474edd561c8a3f289965",
+        "site/fleet/bank-3.webp": "76d9144a73e348ac11aa48a6b87c34038c3eb03d393e4474b23c0ba27c8e1da5",
+        "site/fleet/bank-4.webp": "f986b0639c6fb2abe78a169a877a9c0d9432c73a5ca8ec600874cad6419acb47",
+        "site/fleet/bank-5.webp": "0106159ef89950fa5729a550ee25fd70f030ed9d2936f4e3dcd24ce7be93bdb1",
+        "site/fleet/bank-6.webp": "ff8e4c920f3a432121842d3dca3320ce238e078464047e2aa0799cc46f6d737b",
+        "site/fleet/bank-7.webp": "b522ff1ecb03e38b2a13e7e2cccf60a992a28970fd0bfe9fc94790021ebfbd38",
+        "site/fleet/bank-8.webp": "b302f25dce61ab37a34175fecaddaf6e696e38a5edaa0ec954ac7faa6ad6b6d1",
+        "site/fleet/bank-9.webp": "cb6eff7e064a6f2f9f16f903e3448c6e13a95465a601367059160814fd43e25b",
+        "site/fleet/debris.webp": "e18d91f14413b581be64e2c570b5a7e2b6f0c065970783c71e782effc8663549",
+        "site/fleet/display-0.webp": "ee6aac251a070cbd5e926e1bc581f13db9a60922395687526333236e1251ecca",
+        "site/fleet/display-1.webp": "0657420fa6f6e0433e447aeed0ec5fa15d19ff61971890af2897ffb08e5683a3",
+        "site/fleet/display-2.webp": "3279099d6a4d604497e759a607c7ad58b169c6a76891a1b02cf457451f9bf45d",
+        "site/fleet/display-3.webp": "89405dfce20d825c6dffc892307cb44d6843a7eebcd09bd4cd772b058a0d1093",
+        "site/fleet/display-4.webp": "5a5209839935ebd31476185c8c6f775958ebd2b318c49cbc003d93cfc5e99d83",
+        "site/fleet/display-5.webp": "769aee3e1dd31139292b96fd3e27670f24574e8ece17011ded3104d4d4d6f838",
+        "site/fleet/display-6.webp": "99144e348377c703f495a16666671431cac5751417f841d3e84faa6d1087536c",
+        "site/fleet/items.webp": "71eccbe768a0bcf017e42748aec17a927a031b631440ec96e1d35eb7ac467336",
+        "site/fleet/magma.webp": "39703f6f56c523fdea5e9edc15a84859a27db157e35d3ade5a176c65ef495c22",
+        "site/fleet/ports.js": "fa8f690037c2254c70b6827f8ac45b9514ded9fe47016faaf159f64d6ccc86f2",
+        "site/fleet/trim.js": "20ccbffe0a0d0c21a915921c15de754f05e1c309e34ec7c06eb5460977d3621d",
+        "site/fleet/vapor.webp": "b135971095d8854990d1bb1ca2daea22be6e1fcd1d53a83d683c28f464d45190",
+        "site/flight-log.html": "cca63d5485cfac1b4e64b2c4ccc20d9883903306efcdbd46ec41ee1194d91faa",
+        "site/flight-view.js": "1ffc45dca75d678effeeb49bd008588f45a644fb09cc16b653cdd8f0c94ea62c",
+        "site/game.css": "08e94ec19b622bfe45a87fd1d053ccc5a01768d94d1db56b63032380f7eb90e2",
+        "site/game.js": "f2766ff0e9c61665bec66140d542f386010f3a4e3166a9f709bb37c7ac7efb46",
+        "site/index.html": "8cbbbe47e9445e6667ccdf581f5d04a6ca5bf18d2a2bda9e39821370975b0ed7",
+        "site/landmarks.js": "9a46382ecf067a952cea876633b5d56913aef1fb6a4c235a33b2922c4f217803",
+        "site/neon.jpg": "8cf836b0a189f484da250db1d136953d85f68ca3cb59178542c21de6c3ae81cf",
+        "site/night-flight.jpg": "5fe87d0169d2789bdd5a9bb801998abb560452a2f6c7bdde4c395a73003d6ded",
+        "site/polar.jpg": "5c84f54bd3ce25b122749584ad831ca4878eb62ac0b9ea8df79d6f1902c74e68",
+        "site/skyway.js": "2b735f537ed2f3299fd3231b16a592abc55a77ac53123a453c5adc34612052fd",
+        "site/sound.js": "5d12cff44074e7e090d835d0c78686c9ac6163cd65348c213fcd735eec51e166"
+      }
+    },
+    {
+      "kind": "controller",
+      "id": "teleos.switch-pro",
+      "version": "1.0",
+      "root": "mac",
+      "source": "Controllers/Nintendo Switch Pro Controller",
+      "destination": "Controllers/Nintendo Switch Pro Controller",
+      "notices": [
+        "license",
+        "notice"
+      ],
+      "files": {
+        "Controller.xml": "02273f6dc72691d866a9637f5f0dbc525f95b5843e381bbb303e12567da96444"
+      }
+    },
+    {
+      "kind": "controller",
+      "id": "teleos.horipad",
+      "version": "1.0",
+      "root": "mac",
+      "source": "Controllers/Wireless HORIPAD",
+      "destination": "Controllers/Wireless HORIPAD",
+      "notices": [
+        "license",
+        "notice"
+      ],
+      "files": {
+        "Controller.xml": "33344323dbaccaa187af2fccaefa1e22ba2228c69bb019f5dcb7c52022e181c9"
+      }
+    },
+    {
+      "kind": "shop",
+      "id": "org.teleos.game-gallery",
+      "version": "1.2.0",
+      "root": "mac",
+      "source": "Shops/Game Gallery",
+      "destination": "Shops/Game Gallery",
+      "notices": [
+        "license",
+        "notice"
+      ],
+      "files": {
+        "NOTICE": "6914b4644c9fe6fdcdc59d177e8050f421e344f1c593f954cd4804d3d2372895",
+        "TeleOS-Shop.xml": "b318853b366a370960ce736dd330f2c5038328df0bacd34b69f634efacecc857",
+        "assets/comet-run.webp": "0f46debd32114f40b34e6f6815ede353e0ca7b711c29dad3d1be592117cbbb85",
+        "assets/lantern-isles.webp": "f05660e3d3deb96c07e6e461df5bf29562e0179799f0c12f8b846a2ab72d093a",
+        "assets/rings.webp": "e30872f9070e03ce8d026ecdc11527fb50e6e41143ea67d19c3451432498433c",
+        "assets/soccer-breaker.webp": "0d58733ebdd59ebf3a8eb9426309f9f337e4afcf9016c0621151b522f584c149",
+        "assets/splitstone.webp": "c69049cd739c5b341490d1ba4a6f74706814fa896154eed2c06ab0767951f301",
+        "assets/starlane.mp3": "cc1c4df18745b9854dedf000b1c0d5fa68e4f4ad36813eba0bd1deb1941ea94d",
+        "assets/sustain-lake.webp": "c478cebed80ed3bd9e1f7d57677d52f70acc325cabd828e559dbfde8db3cb03b",
+        "assets/sustain-motel.webp": "1eaf882fd54bf3ff4a967ceacd60d5e69a686d03f703d8d0bfe394feca9ac1a9",
+        "assets/sustain-piano.webp": "5c6d8de15319a9a66ec8c0171dfc4c1ae40314e351ad05f9d1dcbe33d6962c1a",
+        "assets/sustain-station.webp": "453990b231a755201ddbd5952c1ff2c26c315adb1517a8e76dff1f9e77abb574",
+        "assets/sustain.webp": "50ba7c6b8b71ba666bfd1b6dda409251d9963e4ec890962195993329e77b46e1",
+        "assets/teleos.png": "d2c0677fd6867a87bf7128c8b41b92875c9a6c649b0b4f62bf869419729fa6c5"
+      }
+    }
+  ],
+  "notices": [
+    {
+      "id": "license",
+      "root": "mac",
+      "source": "LICENSE",
+      "destination": "Legal/LICENSE",
+      "sha256": "2e82fd9b9a342413288763ee56fd9cec2357feabb8247d565e7adb9b86bc94ba"
+    },
+    {
+      "id": "notice",
+      "root": "mac",
+      "source": "NOTICE",
+      "destination": "Legal/NOTICE",
+      "sha256": "8a7777c6767bc64562d3c2959d8df17fbc436cb0bf22aed6f77ff7bff612242c"
+    }
+  ]
+}

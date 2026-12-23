@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<shop format="1">
+  <id>example.signal-shop</id>
+  <name>Signal Shop</name>
+  <publisher>TeleOS Examples</publisher>
+  <version>1.0.0</version>
+  <description>Offline fixtures for validating local listings and repeated shelves.</description>
+  <collection name="Featured">
+    <cartridge id="example.bench"><folder>Bench</folder></cartridge>
+  </collection>
+  <collection name="Play together">
+    <cartridge id="example.bench"><folder>Bench</folder></cartridge>
+  </collection>
+  <collection name="Controls">
+    <controller id="example.test-pad"><folder>Pad</folder></controller>
+  </collection>
+</shop>

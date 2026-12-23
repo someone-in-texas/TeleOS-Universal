@@ -1,0 +1,141 @@
+"""Conservative build-time checks for reviewed release inputs."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import stat
+import unicodedata
+
+
+class Invalid(ValueError):
+    pass
+
+
+def check(ok, message):
+    if not ok:
+        raise Invalid(message)
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def unique(pairs):
+    value = {}
+    for key, item in pairs:
+        check(key not in value, "duplicate JSON field")
+        value[key] = item
+    return value
+
+
+def read_json(path):
+    try:
+        data = regular_file(Path(path), limit=2 * 1024**2, unique_link=False)
+        return json.loads(data.decode("utf-8"), object_pairs_hook=unique)
+    except (UnicodeError, json.JSONDecodeError, RecursionError) as error:
+        raise Invalid("invalid JSON document") from error
+
+
+# These are packaging restrictions. Never use them to migrate installed games.
+PRIVATE = {"mycartridges", "mycontrollers", "myshops", "myphotos", "subscriptions",
+           "receipts", "profiles", "userdata", "user data", "saves", "captures", "credentials",
+           "localcartridges.txt", "repository.json", "settings", "sessions", "cookies", "history",
+           "local storage", "indexeddb", "cache", "caches", "node_modules", "__pycache__",
+           "build", "dist", "out", "temp", "tmp", "logs", "secrets", "private", "thumbs.db"}
+SENSITIVE = re.compile(r"(?:^|[._ -])(?:api[ _-]?key|credentials?|secrets?|passwords?|tokens?|"
+                       r"id_rsa|id_ed25519|session|savegame|save|receipt|cache|private|backup|"
+                       r"workspace\.local|contributor\.local|website\.local)(?:[._ -]|$)", re.I)
+RESERVED = re.compile(r"(?:con|aux|prn|nul|com[1-9]|lpt[1-9])(?:\..*)?", re.I)
+ALLOWED = frozenset("xml html htm css js mjs json txt md wasm glb gltf bin png webp jpg jpeg svg "
+                    "gif avif ico woff woff2 ttf otf ogg m4a mp3 mp4 vtt webm wav".split())
+
+
+def key(path):
+    return unicodedata.normalize("NFKC", path).casefold()
+
+
+def safe(path):
+    check(isinstance(path, str) and 0 < len(path) <= 512, "expected a relative path")
+    parts = path.split("/")
+    check(len(parts) <= 32, "too many directory levels")
+    for part in parts:
+        name = key(part)
+        check(name and len(name.encode("utf-8")) <= 240 and not name.startswith((".", " "))
+              and not name.endswith((".", " ")) and not any(c in name for c in '<>:"/\\|?*')
+              and not any(unicodedata.category(c).startswith("C") for c in name)
+              and not RESERVED.fullmatch(name) and name not in PRIVATE and not SENSITIVE.search(name),
+              "unsafe, reserved or private path component")
+    return path
+
+
+def allowed_file(path):
+    safe(path)
+    name = Path(path).name
+    check(name in ("LICENSE", "NOTICE") or Path(name).suffix[1:].lower() in ALLOWED,
+          "file type is outside the build allowlist")
+
+
+def check_content(data):
+    # A guard against accidental inclusion. Every digest still needs human review.
+    check(not re.search(rb"-----BEGIN [A-Z ]*PRIVATE KEY-----|github_pat_[a-zA-Z0-9_]{30,}|"
+                        rb"gh[pousr]_[a-zA-Z0-9]{30,}|AKIA[A-Z0-9]{16}|"
+                        rb"(?i:https?://[^\s/<>]{1,200}:[^\s/<>]{1,200}@)|"
+                        rb"(?i:(?:password|api[_-]?key|access[_-]?token|client[_-]?secret)"
+                        rb'''["']?\s*[:=]\s*["'][^"'\n]{6,})|'''
+                        rb"/Users/[^/\s]+/|[A-Za-z]:\\Users\\[^\\\r\n]+\\|/home/[^/\s]+/", data),
+          "possible credential or machine-specific content")
+
+
+def link_or_reparse(info):
+    return stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400
+
+
+def real_directory(path):
+    path = Path(path)
+    check(path.is_absolute() and path.resolve() == path and path.is_dir(), "directory is aliased or missing")
+    for part in (path, *path.parents):
+        check(not link_or_reparse(part.lstat()), "linked directory")
+
+
+def regular_file(path, limit=128 * 1024**2, unique_link=True):
+    info = path.lstat()
+    check(stat.S_ISREG(info.st_mode) and not link_or_reparse(info) and info.st_size <= limit
+          and (not unique_link or info.st_nlink == 1), "expected a bounded regular unlinked file")
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+    with os.fdopen(os.open(path, flags), "rb") as stream:
+        opened = os.fstat(stream.fileno())
+        check(os.path.samestat(info, opened), "input changed before read")
+        data = stream.read(limit + 1)
+        check(len(data) == info.st_size <= limit, "input changed during read")
+        return data
+
+
+def checked_files(root, approved):
+    """Reject even empty extra directories. Read data once and pin the bytes in memory."""
+    real_directory(root)
+    expected_dirs = {str(p.as_posix()) for f in approved for p in Path(f).parents if p != Path(".")}
+    seen = {}
+    total = 0
+
+    def walk(folder, prefix):
+        nonlocal total
+        for child in folder.iterdir():
+            name = safe(prefix + child.name)
+            info = child.lstat()
+            check(not link_or_reparse(info), "linked input")
+            if stat.S_ISDIR(info.st_mode):
+                check(name in expected_dirs, "unapproved input directory")
+                walk(child, name + "/")
+            else:
+                allowed_file(name)
+                check(name in approved, "unapproved input file")
+                total += info.st_size
+                check(total <= 512 * 1024**2, "resource exceeds build budget")
+                data = regular_file(child)
+                check(sha(data) == approved[name], "content changed for " + name)
+                check_content(data)
+                seen[name] = data
+    walk(root, "")
+    check(set(seen) == set(approved), "approved file missing or wrong case")
+    return seen

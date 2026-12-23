@@ -13,3 +13,7 @@ npm test
 ```
 
 The lockfile and [matrix](targets.json) pin Electron and the release archive digests. These checks compare configuration with npm's embedded checksum table and inspect the extractor package. They do not run a foreign binary. No sibling repositories or workspace preferences are required.
+
+## Stage a resource bundle
+
+Run `python3 -I tools/resources.py stage --profile fork --out sample` in a fresh checkout, or use `py -3` in place of `python3` on Windows. Python 3.9+ is needed for building resources and the test suite. [Offline builds](docs/resources.md) use the locked Platform contract and redistributable fixtures without npm, network access or a sibling checkout.

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<cartridge schema="1" id="example.bench">
+  <title>Signal Bench</title>
+  <version>1.0.0</version>
+  <developer>TeleOS</developer>
+  <players min="1" max="4"/>
+  <description>Offline input and lifecycle checks with no saved data.</description>
+  <controls>Press Return or use the test button. Try Home and Resume in an isolated test host.</controls>
+  <runtime type="web" root="site" entry="index.html" network="offline" suspension="managed"/>
+  <developerLog src="log.html"/>
+</cartridge>
