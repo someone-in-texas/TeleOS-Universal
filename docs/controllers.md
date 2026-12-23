@@ -27,6 +27,12 @@ Both builds place a manifest, native executable and the original SDL [zlib licen
 
 Only ordinary positional values, power indicators and process-local connection numbers pass through the anonymous pipes. The host uses a small reconnect cache in process memory when SDL supplies a path. A missing or changed path loses that preference. Numeric input and output fields are bounded and malformed records close the service. The controller process receives an isolated home and no SDL settings from the shell. The game has no service command channel.
 
+## Input report checks
+
+[The report reader](../src/input/reports.cjs) consumes the checked data model from Controller.xml. It validates byte and bit coverage, hat positions, axis formats and calibration, trigger ranges, signed axis permutations and implicit mappings. Report ID and size must match exactly. Home and Capture remain host-only. This is an input decoder with no device or output access.
+
+Run `node --test tests/reports.test.cjs` for the portable vectors. In a separate Apple Silicon comparison, the pinned Mac CartridgeKit and Universal decoded 20,000 generated reports across the Test Pad, mixed-width, signed and unsigned endian, and calibrated axis cases. A second pass applied the Keys button and axis mapping to each result. All 880,000 values agreed within 0.0000001, including exact agreement on zero versus active. This exercises synthetic inputs.
+
 ## Evidence
 
 Native macOS Apple Silicon development, CMake 4.5.1 and SDL 3.4.22 produced both helper modes. Only the virtual binary was run. Its linked driver table was checked separately. Repeat on all [native targets](targets.md) and report the OS, CPU, controller, transport and driver for hardware checks. No real controller, input latency, battery, Bluetooth, sleep, rumble motor, Windows, Linux or Intel Mac result is implied.
