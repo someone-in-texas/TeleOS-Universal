@@ -1,0 +1,145 @@
+'use strict'
+const { createHash } = require('node:crypto')
+
+// The Mac store key uses the first half of SHA-256 with custom UUID version
+// and RFC variant bits. This is only an ID, never a Mac storage location.
+function storeID(id) {
+  const bytes = createHash('sha256').update('teleos.cartridge.' + id).digest().subarray(0, 16)
+  bytes[6] = (bytes[6] & 15) | 128
+  bytes[8] = (bytes[8] & 63) | 128
+  return [bytes.subarray(0, 4), bytes.subarray(4, 6), bytes.subarray(6, 8),
+    bytes.subarray(8, 10), bytes.subarray(10)].map(part => part.toString('hex')).join('-')
+}
+
+function options(metadata, immersive) {
+  const { id, maxPlayers, panel, windowedOnly, managed, rawHoripad } = metadata
+  return { id, maxPlayers, panel, windowedOnly, managed, rawHoripad, immersive,
+    maxRumbleTime: 5000, switchRumbleMagnitudes: [], frames: [null, null, null, null] }
+}
+
+function owned(contents, access, event) {
+  if (contents.isDestroyed() || event.sender !== contents) return false
+  const frame = event.senderFrame
+  return !!frame && frame === contents.mainFrame && !frame.detached &&
+    frame.url === contents.getURL() && access.document(frame.url)
+}
+
+function deadline(operation, milliseconds, reason) {
+  let alarm
+  const timeout = new Promise((resolve, reject) => {
+    alarm = setTimeout(() => reject(new Error(reason)), milliseconds)
+  })
+  return Promise.race([operation, timeout]).finally(() => clearTimeout(alarm))
+}
+
+class GameSession {
+  constructor(contents, cartridge, callbacks = {}) {
+    this.contents = contents
+    this.access = cartridge.access
+    this.metadata = cartridge.metadata
+    this.callbacks = callbacks
+    this.playerCount = this.metadata.maxPlayers
+    this.ready = false
+    this.suspended = false
+    this.closing = false
+    this.immersive = false
+    this.failure = null
+    contents.ipc.on('game:request', (event, ...args) => this.receive(event, args))
+    contents.on('did-navigate', () => {
+      if (this.closing || this.failure) return
+      this.ready = false
+      this.playerCount = this.metadata.maxPlayers
+      this.callbacks.players?.(this.playerCount)
+    })
+    contents.on('did-finish-load', () => {
+      if (this.closing || this.failure) return
+      this.ready = true
+      if (this.suspended) this.#send('suspend').catch(error => this.failed(error))
+      this.displayMode(this.immersive).catch(error => this.failed(error))
+    })
+    contents.on('render-process-gone', () => this.failed(new Error('Game renderer exited')))
+    contents.on('preload-error', () => this.failed(new Error('Game API preload failed')))
+  }
+
+  failed(error) {
+    if (this.closing || this.failure) return
+    this.failure = error
+    this.ready = false
+    this.callbacks.failure?.(error)
+  }
+
+  receive(event, args) {
+    if (this.closing || this.failure || args.length !== 1 || !owned(this.contents, this.access, event)) return
+    const message = args[0]
+    if (message === 'script-error') return this.failed(new Error('A cartridge startup script failed'))
+    if (message === 'home' || message === 'controllers') {
+      if (!this.suspended) this.callbacks.home?.(message === 'controllers')
+      return
+    }
+    if (typeof message !== 'string' || !/^players:[1-4]$/.test(message)) return
+    const count = Number(message.slice(-1))
+    if (count > this.metadata.maxPlayers || count === this.playerCount) return
+    this.playerCount = count
+    this.callbacks.players?.(count)
+  }
+
+  async load(fragment) {
+    try {
+      const url = new URL(this.access.entry)
+      if (fragment) url.hash = fragment
+      const startup = async () => {
+        await this.contents.loadURL(url.href)
+        if (this.failure) throw this.failure
+        if (this.closing) return
+        const value = await this.contents.executeJavaScript('window.TeleOS?.id')
+        if (value !== this.metadata.id) throw new Error('Missing game API at startup')
+      }
+      await deadline(startup(), 30000, 'Game loading timed out')
+    } catch (error) {
+      if (!this.contents.isDestroyed()) this.contents.stop()
+      this.failed(error)
+      throw error
+    }
+  }
+
+  async #send(method, ...args) {
+    if (this.contents.isDestroyed() || !this.access.document(this.contents.getURL())) return
+    const values = args.map(value => JSON.stringify(value)).join(',')
+    await this.contents.executeJavaScript('window.__teleos?.' + method + '(' + values + ')')
+  }
+
+  async displayMode(value) {
+    this.immersive = Boolean(value)
+    if (this.ready && !this.closing) await this.#send('displayMode', this.immersive)
+  }
+
+  async suspend() {
+    if (this.closing || this.suspended) return
+    this.suspended = true
+    this.contents.setAudioMuted(true)
+    if (this.ready) await this.#send('suspend')
+  }
+
+  async resume() {
+    if (this.closing || !this.suspended) return
+    this.suspended = false
+    this.contents.setAudioMuted(false)
+    if (this.ready) await this.#send('resume', [null, null, null, null])
+  }
+
+  close() {
+    if (this.closing) return this.finished
+    this.closing = true
+    this.finished = deadline(this.#send('close'), 1500, 'Close reply timed out')
+      .catch(() => { this.callbacks.closeTimeout?.() })
+      .finally(() => {
+        if (!this.contents.isDestroyed()) {
+          this.contents.stop()
+          this.contents.close({ waitForBeforeUnload: false })
+        }
+      })
+    return this.finished
+  }
+}
+
+module.exports = { GameSession, storeID, options, owned, deadline }

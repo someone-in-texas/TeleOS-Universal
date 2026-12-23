@@ -9,8 +9,9 @@ const { host } = require('../tools/targets.cjs')
 const { electron } = require('../targets.json')
 
 const smoke = process.argv.includes('--smoke')
+const play = process.argv.includes('--play')
 const target = host()
-app.setName('TeleOS Universal Diagnostic')
+app.setName(play ? 'TeleOS Universal Developer' : 'TeleOS Universal Diagnostic')
 app.setAppUserModelId('org.teleos.universal.diagnostic')
 app.enableSandbox()
 
@@ -32,9 +33,13 @@ for (const key of ['appData', 'userData', 'sessionData', 'crashDumps']) app.setP
 app.setAppLogsPath(scratch('logs'))
 app.commandLine.appendSwitch('disable-background-networking')
 if (process.platform === 'darwin') app.commandLine.appendSwitch('use-mock-keychain')
-protocol.registerSchemesAsPrivileged([{
-  scheme: isolation.scheme, privileges: { standard: true, secure: true, supportFetchAPI: true }
-}])
+const schemes = [
+  { scheme: isolation.scheme, privileges: { standard: true, secure: true, supportFetchAPI: true } }
+]
+if (play) schemes.push({
+  scheme: 'teleos', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true }
+})
+protocol.registerSchemesAsPrivileged(schemes)
 
 let win
 let replies = 0
@@ -46,7 +51,7 @@ ipcMain.handle('probe:status', (event, ...args) => {
 })
 
 function fail(error) {
-  console.error('Probe failed:', error.message)
+  console.error(play ? 'Game failed:' : 'Probe failed:', error.message)
   app.exit(1)
 }
 
@@ -55,6 +60,7 @@ app.whenReady().then(async () => {
   if (smoke && app.runningUnderARM64Translation) throw new Error('Translated binary, native test unavailable')
   if (smoke && process.platform === 'darwin') app.dock.hide()
   Menu.setApplicationMenu(null)
+  if (play) return require('./runtime/desktop.cjs').play(target, smoke, fail)
   const temporary = session.fromPartition('teleos-universal-probe', { cache: false })
   isolation.installProtocol(temporary)
   win = new BrowserWindow({

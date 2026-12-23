@@ -15,7 +15,7 @@ test('build all six payloads offline, check every selected byte and preserve alt
   const { temp } = scratch()
   const cwd = fs.mkdtempSync(path.join(temp, 'target build-'))
   t.after(() => fs.rmSync(cwd, { recursive: true, force: true }))
-  for (const file of ['vendor', 'contract.lock.json', 'LICENSE', 'NOTICE', 'targets.json',
+  for (const file of ['vendor', 'reference', 'contract.lock.json', 'LICENSE', 'NOTICE', 'targets.json',
     'package.json', 'package-lock.json', 'tools', 'src']) {
     fs.cpSync(path.join(root, file), path.join(cwd, file), { recursive: true })
   }
@@ -81,6 +81,14 @@ test('build all six payloads offline, check every selected byte and preserve alt
   fs.writeFileSync(file, JSON.stringify(updated, null, 2) + '\n')
   assert.notEqual(build(target.id, '--bundle', 'sample').status, 0)
   assert.equal(build(target.id).status, 0)
+  const original = path.join(cwd, 'reference/mac/Bridge.js')
+  const source = fs.readFileSync(original)
+  fs.appendFileSync(original, '\n// unreviewed')
+  assert.notEqual(build(target.id).status, 0)
+  fs.writeFileSync(original, source)
+  const preload = fs.readFileSync(path.join(dir, 'app/src/runtime/game-preload.cjs'), 'utf8')
+  assert.doesNotMatch(preload, /__TELEOS_OPTIONS__|window[.]webkit|INSERT PINNED/)
+  assert.match(preload, /Object.defineProperty\(window, 'TeleOS'/)
   const changed = path.join(dir, 'app/src/main.cjs')
   fs.writeFileSync(changed, 'preserve me')
   assert.notEqual(build(target.id).status, 0)

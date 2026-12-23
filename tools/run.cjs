@@ -9,10 +9,21 @@ const root = path.resolve(__dirname, '..')
 const args = process.argv.slice(2)
 const smoke = args.includes('--smoke')
 const snapshot = args.includes('--snapshot')
-const built = args.includes('--built')
-const requested = args.find(s => !s.startsWith('--'))
-if (args.some(a => a !== requested && !['--smoke', '--snapshot', '--built'].includes(a)) || (snapshot && !smoke)) {
-  throw new Error('Usage: node tools/run.cjs [--smoke] [--snapshot] [--built] [target]')
+const play = args.includes('--play')
+const built = args.includes('--built') || play
+let bundle
+if (play && args.includes('--bundle')) {
+  const index = args.indexOf('--bundle')
+  bundle = args[index + 1]
+  if (!bundle || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/.test(bundle)) throw new Error('Invalid bundle label')
+  args.splice(index, 2)
+}
+const targets = args.filter(s => !s.startsWith('--'))
+const [requested] = targets
+if (targets.length > 1 || new Set(args).size !== args.length ||
+    args.some(a => a !== requested && !['--smoke', '--snapshot', '--built', '--play'].includes(a)) ||
+    (snapshot && (!smoke || play))) {
+  throw new Error('Usage: node tools/run.cjs [--smoke] [--snapshot] [--built] [--play [--bundle label]] [target]')
 }
 verifyDependencies()
 const target = requested ? select(requested) : host()
@@ -30,7 +41,7 @@ for (const key of Object.keys(process.env)) {
 }
 process.env.electron_config_cache = cache
 process.env.TMPDIR = process.env.TEMP = process.env.TMP = temp
-const appFolder = built ? require('./build.cjs').build(target) : root
+const appFolder = built ? require('./build.cjs').build(target, bundle) : root
 const electron = require('electron')
 const profile = fs.mkdtempSync(path.join(temp, 'universal-'))
 const env = { TELEOS_PROBE_HOME: profile }
@@ -42,6 +53,7 @@ for (const key of ['HOME', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'TMPDIR', '
   'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_DATA_HOME']) env[key] = profile
 const options = ['--user-data-dir=' + path.join(profile, 'chromium'), appFolder]
 if (smoke) options.push('--smoke')
+if (play) options.push('--play')
 if (snapshot) options.push('--snapshot')
 const child = spawn(electron, options, { cwd: root, env, stdio: ['ignore', 'pipe', 'inherit'] })
 let passed = false
@@ -49,7 +61,11 @@ const limit = smoke && setTimeout(() => child.kill('SIGKILL'), 30000)
 const lines = require('node:readline').createInterface({ input: child.stdout })
 lines.on('line', line => {
   console.log(line)
-  if (line.startsWith('TELEOS_SMOKE ')) {
+  if (play && line.startsWith('TELEOS_GAME ')) {
+    const result = JSON.parse(line.slice('TELEOS_GAME '.length))
+    passed = result.target === target.id && result.persistent === false && result.version === 1 && result.isolated
+  }
+  if (!play && line.startsWith('TELEOS_SMOKE ')) {
     const result = JSON.parse(line.slice('TELEOS_SMOKE '.length))
     passed = result.target === target.id && result.persistent === false && result.replies === 2
   }

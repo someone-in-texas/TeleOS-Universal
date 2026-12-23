@@ -1,0 +1,30 @@
+"""Build a sandbox-compatible single-file preload from reviewed host code."""
+from hashlib import sha256
+
+BRIDGE = "b45710bbca1be996ed27877e92417bf91fb98b3b1b852e4aba6ea725240c6769"
+
+
+def compile_preload(project):
+    raw = project / "reference/mac/Bridge.js"
+    loader = project / "src/runtime/game-preload.cjs"
+    if any(f.resolve() != f or not f.is_file() or f.stat().st_nlink != 1 for f in (raw, loader)):
+        raise ValueError("expected direct host sources")
+    data = raw.read_bytes()
+    if sha256(data).hexdigest() != BRIDGE:
+        raise ValueError("Mac bridge differs from reviewed revision")
+    source = data.decode("utf-8")
+    changes = {
+        "window.webkit.messageHandlers.consoleHost.postMessage(message)": "post(message)",
+        "window.webkit.messageHandlers.gamepadRumble.postMessage(JSON.stringify({ index, id, effect }))":
+            "'preempted'",
+        "__TELEOS_OPTIONS__": "config",
+    }
+    for old, new in changes.items():
+        if source.count(old) != 1:
+            raise ValueError("unexpected bridge template")
+        source = source.replace(old, new)
+    template = loader.read_text(encoding="utf-8")
+    marker = "/* INSERT PINNED GAME API */"
+    if template.count(marker) != 1:
+        raise ValueError("invalid game preload template")
+    return template.replace(marker, source).encode("utf-8")

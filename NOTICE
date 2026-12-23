@@ -5,3 +5,6 @@ components have separate terms. Preserve the LICENSE and LICENSES.chromium.html
 delivered with the runtime and review platform-specific notices before
 distribution. Check each game, profile, catalog and media license separately.
 A fork must not imply official approval or endorsement.
+
+The game bridge includes MIT-licensed code from Resources/Bridge.js in
+TeleOS for Mac, copyright (c) 2026 someone-in-texas. See LICENSE.

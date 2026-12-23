@@ -37,3 +37,9 @@ SDL provides event pumping, consistent mappings and [ordinary rumble](https://wi
 ## Optional host services
 
 Keep a future Linux appliance behind the same unprivileged game interface. Session startup, network configuration, pairing, display selection, audio routing, power and recovery are separate operator-only services. Check availability in the trusted host and provide an unavailable state on the desktop. Never forward system command strings, paths, addresses or credentials into game APIs. A missing service must leave ordinary play intact. This scaffold includes no kiosk, network configurator or privileged process.
+
+## First game session
+
+The launcher admits two byte-pinned offline development bundles. The host checks the build, catalog, manifest and every captured runtime file before loading. Each request indexes an immutable snapshot, including media ranges. A separate session serves the exact `teleos://` cartridge origin, enforces navigation and request policy, and denies downloads and permissions. No game shares the probe session. The UUID derived from the cartridge ID follows the Mac key derivation. The development launcher's storage is disposable.
+
+[The page bridge](../reference/mac/README.md) preserves the public getters and runs through the sandboxed preload's [executeInMainWorld](https://www.electronjs.org/docs/latest/api/context-bridge) before game scripts. This Electron API is experimental. Recheck delivery and timing on runtime upgrades. Only fixed Home, controller, startup failure and player count messages can leave the isolated world. The receiving WebContents checks its current main frame, document, liveness, message shape and manifest player limit. The game has no channel to call arbitrary host functions. The page's own `__teleos` callbacks change page state only. No devices, cross-process saves, general library trust or network games are enabled by this slice.

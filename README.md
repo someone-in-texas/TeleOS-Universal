@@ -32,3 +32,14 @@ The smoke command starts a hidden sandboxed page, exercises the status button tw
 ## Build the probe
 
 Use `npm run build -- all` for the six deterministic application payloads and `npm run smoke -- --built` to exercise the current native payload. See the [target and packaging matrix](docs/targets.md) and [architecture decision](docs/architecture.md). A payload is a development input to the launcher. No installer or release is published.
+
+## Play a reviewed offline cartridge
+
+```sh
+npm run play:smoke
+npm run play
+```
+
+These commands build the native development payload with Signal Bench, then launch it hidden for checks or in its own window. Press Enter twice, switch away and back, then press Enter again. Expect **Pulse 3**. Close the window to exit. Each launch uses disposable storage. Progress is discarded when the process ends.
+
+After [staging the pinned official selection](docs/resources.md), use `npm run play:smoke -- --bundle official` or `npm run play -- --bundle official` for the original Comet Run. Both commands accept a native target ID after the bundle label. A build for a different OS or CPU needs a matching desktop to run. No arbitrary folders, browser profiles, catalog downloads or hardware permissions are needed.
