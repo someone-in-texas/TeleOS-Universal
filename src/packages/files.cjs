@@ -41,6 +41,23 @@ function directory(folder, identity) {
   return stat
 }
 
+function folders(root, limit = 128) {
+  directory(root)
+  const names = []
+  const dir = fs.opendirSync(root)
+  try {
+    let count = 0
+    for (let entry; (entry = dir.readSync());) {
+      if (++count > 1024) throw new Error('Too many library items')
+      if (entry.name.startsWith('.') || (!entry.isDirectory() && !entry.isSymbolicLink())) continue
+      if (names.length === limit) throw new Error('Too many package folders')
+      names.push(entry.name)
+    }
+  } finally { dir.closeSync() }
+  return names.sort((a, b) => Buffer.compare(Buffer.from(a.normalize()), Buffer.from(b.normalize())) ||
+    Buffer.compare(Buffer.from(a), Buffer.from(b)))
+}
+
 function readDirect(file, limit) {
   const stat = local(file)
   assertDirect(stat?.isFile() && stat.nlink === 1n && stat.size > 0n && stat.size <= limit)
@@ -151,4 +168,4 @@ function installManifest(root, name, filename, bytes, verify) {
   return file
 }
 
-module.exports = { portable, directory, readDirect, readLocked, installManifest, info, local }
+module.exports = { portable, directory, folders, readDirect, readLocked, installManifest, info, local }

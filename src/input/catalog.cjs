@@ -1,14 +1,12 @@
 'use strict'
-const fs = require('node:fs')
 const path = require('node:path')
-const { info, local, directory, readDirect, portable, installManifest } = require('../packages/files.cjs')
+const { info, local, directory, folders, readDirect, portable, installManifest } = require('../packages/files.cjs')
 const { personalProfile } = require('./manifest.cjs')
 const { Profiles } = require('./profiles.cjs')
 
 const filename = 'Controller.xml'
 const limit = 128
 const alias = name => name.normalize().toLowerCase()
-const key = name => Buffer.from(name.normalize())
 
 function selection(input) {
   if (typeof input !== 'string' || !path.isAbsolute(input)) throw new Error('Choose a controller package')
@@ -17,22 +15,6 @@ function selection(input) {
   directory(path.dirname(file))
   const bytes = readDirect(file, 65536)
   return { bytes, profile: personalProfile(bytes) }
-}
-
-function folders(root) {
-  directory(root)
-  const names = []
-  const dir = fs.opendirSync(root)
-  try {
-    let count = 0
-    for (let entry; (entry = dir.readSync());) {
-      if (++count > 1024) throw new Error('Too many items in MyControllers')
-      if (entry.name.startsWith('.') || (!entry.isDirectory() && !entry.isSymbolicLink())) continue
-      if (names.length === limit) throw new Error('Too many controller folders')
-      names.push(entry.name)
-    }
-  } finally { dir.closeSync() }
-  return names.sort((a, b) => Buffer.compare(key(a), key(b)) || Buffer.compare(Buffer.from(a), Buffer.from(b)))
 }
 
 class ProfileCatalog {
@@ -50,7 +32,7 @@ class ProfileCatalog {
     const inputProfiles = new Profiles(profiles)
     const profileIssues = []
     const root = this.#storage.controllerFolder()
-    const names = folders(root)
+    const names = folders(root, limit)
     let rules = inputProfiles.rules().length
     for (const name of names) {
       const folder = path.join(root, name)
@@ -93,9 +75,10 @@ class ProfileCatalog {
     return root
   }
 
-  preview(input) {
+  preview(input, expected) {
     this.cancel()
     const { profile } = selection(input)
+    if (expected !== undefined && profile.manifest !== expected) throw new Error('The selected profile changed')
     this.#check(profile)
     const { id, name, version, driver, layout, manifest } = profile
     const view = Object.freeze({ id, name, version, driver, layout })

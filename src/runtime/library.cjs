@@ -1,0 +1,104 @@
+'use strict'
+const path = require('node:path')
+const { check, parse } = require('../packages/xml.cjs')
+const { info, directory, folders, readDirect, readLocked, portable } = require('../packages/files.cjs')
+const { readGame } = require('../packages/cartridge.cjs')
+const { reviewedGame } = require('./package.cjs')
+const { openCartridge } = require('./cartridge.cjs')
+const { orbitRoot, orbitID } = require('./shops.cjs')
+const orbit = require('../../reference/mac/orbit.json')
+
+const relayID = orbitID + '.relay'
+const relayPrefix = orbitRoot + 'packages/Orbit Relay/'
+const gameLock = Object.freeze(Object.fromEntries(Object.entries(orbit.files)
+  .filter(([file]) => file.startsWith(relayPrefix) || ['LICENSE', 'NOTICE'].includes(file))
+  .map(([file, digest]) => [file.startsWith(relayPrefix) ? file.slice(relayPrefix.length) : file, digest])))
+
+// Probe declared IDs in the two owned library folders. Never start a game
+// to test for conflicts. A new package cannot shadow either package kind.
+function unused(storage, home, id) {
+  if ([...(home.games || [home.game]), ...home.profiles].some(item => item.id === id)) return false
+  let budget = 32 * 1024 ** 2
+  for (const [root, name, max] of [[storage.cartridgeFolder(), 'cartridge.xml', 8 * 1024 ** 2],
+    [storage.controllerFolder(), 'Controller.xml', 65536]]) {
+    if (info(path.join(root, name))) return false
+    for (const folder of folders(root)) {
+      if (!portable(folder)) return false
+      const parent = path.join(root, folder)
+      directory(parent)
+      const file = path.join(parent, name)
+      if (!info(file)) continue
+      const bytes = readDirect(file, Math.min(max, budget))
+      budget -= bytes.length
+      let doc
+      try { doc = parse(bytes, max) } catch { continue }
+      if (doc.attrs.id?.trim() === id) return false
+    }
+  }
+  return true
+}
+
+function gameBytes(root) {
+  return readLocked(path.join(root, relayID), gameLock)
+}
+
+function installedInfo(files, media) {
+  const game = readGame(files)
+  check(game.id === relayID && game.network === 'offline' && game.manifest === gameLock['cartridge.xml'])
+  const cover = 'shop/' + gameLock[game.icon.src] + '.' + game.icon.format
+  media.set(cover, game.icon.bytes)
+  return Object.freeze({ ...game.info, cover })
+}
+
+// Only the reviewed local example can join the selected build in this
+// development host. Unrecognized folders never expand execution authority.
+class GameLibrary {
+  constructor(appDir, target, storage, home) {
+    this.appDir = appDir
+    this.target = target
+    this.storage = storage
+    this.home = home
+    this.bundled = home.game
+    this.refresh()
+  }
+
+  refresh() {
+    const games = [], issues = []
+    try {
+      const root = this.storage.cartridgeFolder()
+      const names = folders(root)
+      for (const name of names) {
+        if (name !== relayID || this.bundled.id === relayID) {
+          issues.push('Unrecognized game folder. Only reviewed offline games can run.')
+          continue
+        }
+        try {
+          games.push(installedInfo(gameBytes(root), this.home.media))
+        } catch {
+          issues.push('Orbit Relay is incomplete or changed. The original folder was preserved.')
+        }
+      }
+    } catch {
+      issues.push('MyCartridges is unavailable. Check the folder and its size.')
+    }
+    games.push(this.bundled)
+    this.home.games = games
+    this.home.gameIssues = issues
+    this.home.game = games.find(g => g.id === this.home.game.id) || this.bundled
+  }
+
+  open(id) {
+    check(this.home.games.some(game => game.id === id), 'Game unavailable')
+    if (id === this.bundled.id) {
+      const cartridge = openCartridge(this.appDir, this.target)
+      check(cartridge.metadata.id === id, 'Cartridge identity changed')
+      return cartridge
+    }
+    check(id === relayID)
+    const cartridge = reviewedGame(gameBytes(this.storage.cartridgeFolder()))
+    check(cartridge.metadata.id === id)
+    return cartridge
+  }
+}
+
+module.exports = { GameLibrary, unused, relayID, relayPrefix, gameLock }
