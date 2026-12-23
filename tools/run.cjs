@@ -65,7 +65,7 @@ lines.on('line', line => {
     const result = JSON.parse(line.slice('TELEOS_GAME '.length))
     passed = result.target === target.id && result.persistent === false && result.version === 1 &&
       result.isolated && result.lifecycle && result.log && result.mediaClock && result.offline && result.mode &&
-      result.documentStart && result.cooperative && result.idIsolation && result.closeOrder
+      result.syntheticPads && result.documentStart && result.cooperative && result.idIsolation && result.closeOrder
   }
   if (!play && line.startsWith('TELEOS_SMOKE ')) {
     const result = JSON.parse(line.slice('TELEOS_SMOKE '.length))

@@ -1,0 +1,92 @@
+'use strict'
+const assert = require('node:assert/strict')
+const { setTimeout: wait } = require('node:timers/promises')
+const { read, until } = require('./renderer.cjs')
+const neutralHat = 8 * 2 / 7 - 1
+
+function pad(id, flags = {}) {
+  return { id, axes: [0, 0, 0, 0], buttons: Array(16).fill(0), ...flags }
+}
+
+async function verifyPads({ game, contents }) {
+  const one = pad('Standard')
+  const three = pad('Switch layout', { switchLayout: true })
+  const four = pad('Wireless HORIPAD', { verifiedHoripad: true, switchLayout: true })
+  const input = () => game.input([one, null, three, four])
+  await read(contents, function listen() {
+    window.edges = []
+    addEventListener('gamepadconnected', e => edges.push(['in', e.gamepad.index]))
+    addEventListener('gamepaddisconnected', e => edges.push(['out', e.gamepad.index]))
+  })
+  await input()
+  await input()
+  const initial = await read(contents, function sampled() {
+    const seats = navigator.getGamepads()
+    const [a, b, c, d] = seats
+    window.lastSeat = c
+    return [seats.length, seats !== navigator.getGamepads(), b, c.index, c.switchLayout,
+      a.buttons.length, a.axes.length, a.buttons[16].value, a.mapping, Object.isFrozen(a),
+      Object.isFrozen(a.axes), Object.isFrozen(a.buttons[0]), d.buttons.length, d.axes.length,
+      d.mapping, d.axes[0], TeleOS.getRumbleCapabilities(0), a.vibrationActuator, edges]
+  })
+  assert.deepEqual(initial, [4, true, null, 2, true, 17, 4, 0, 'standard', true, true, true,
+    16, 5, '', neutralHat, null, null, [['in', 0], ['in', 2], ['in', 3]]])
+  one.buttons[0] = 1
+  await input()
+  one.buttons[0] = 0
+  await input()
+  assert.equal(await read(contents, function first() { return TeleOS.pollGamepads()[0].buttons[0].pressed }), false)
+  one.buttons[0] = 1
+  await input()
+  one.axes[0] = 0.65
+  one.buttons[0] = 0
+  await input()
+  assert.deepEqual(await read(contents, function buffered() {
+    const live = navigator.getGamepads()
+    const latched = TeleOS.pollGamepads()
+    return [live[0].buttons[0].pressed, latched[0].buttons[0].pressed, latched[0].axes[0],
+      TeleOS.pollGamepads()[0].buttons[0].pressed, live[2] === lastSeat, live[2].timestamp === lastSeat.timestamp]
+  }), [false, true, 0.65, false, true, true])
+  one.buttons[0] = 1
+  await input()
+  one.buttons[0] = 0
+  await input()
+  await wait(100)
+  assert.equal(await read(contents, function expired() { return TeleOS.pollGamepads()[0].buttons[0].pressed }), false)
+  four.buttons[12] = 1
+  await input()
+  assert.deepEqual(await read(contents, function rawHat() {
+    const d = navigator.getGamepads()[3]
+    return [d.axes[0], d.buttons[12].pressed]
+  }), [-1, false])
+  one.buttons[1] = 1
+  await input()
+  await game.suspend()
+  assert.deepEqual(await read(contents, function neutral() {
+    const [pad, , , d] = TeleOS.pollGamepads()
+    return [pad.buttons[1].pressed, pad.axes[0], d.mapping, d.axes[0]]
+  }), [false, 0, '', neutralHat])
+  await game.resume()
+  assert.equal(await read(contents, function released() { return TeleOS.pollGamepads()[0].buttons[1].pressed }), false)
+  three.buttons[1] = 1
+  await input()
+  assert.deepEqual(await read(contents, function smaller() {
+    return [TeleOS.setPlayerCount(2), TeleOS.setPlayerCount(2), TeleOS.setPlayerCount(0),
+      TeleOS.setPlayerCount(2.5), TeleOS.setPlayerCount('2'), TeleOS.setPlayerCount(5),
+      TeleOS.playerCount, navigator.getGamepads().slice(2),
+      TeleOS.setPlayerCount(4), navigator.getGamepads().slice(2)]
+  }), [true, true, false, false, false, false, 2, [null, null], true, [null, null]])
+  await until(contents, function expanded() { return !!navigator.getGamepads()[2] })
+  assert.equal(await read(contents, function gated() { return navigator.getGamepads()[2].buttons[1].pressed }), false)
+  three.buttons[1] = 0
+  await input()
+  three.buttons[1] = 1
+  await input()
+  assert.equal(await read(contents, function enabled() { return navigator.getGamepads()[2].buttons[1].pressed }), true)
+  await game.input([null, null, null, null])
+  assert.deepEqual(await read(contents, function done() { return [TeleOS.pollGamepads(), edges] }),
+    [[null, null, null, null], [['in', 0], ['in', 2], ['in', 3], ['out', 2], ['out', 3],
+      ['in', 2], ['in', 3], ['out', 0], ['out', 2], ['out', 3]]])
+}
+
+module.exports = { verifyPads, pad }

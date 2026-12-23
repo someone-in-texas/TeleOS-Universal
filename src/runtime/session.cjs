@@ -1,5 +1,6 @@
 'use strict'
 const { createHash } = require('node:crypto')
+const { GameInputs } = require('../input/frames.cjs')
 
 // The Mac store key uses the first half of SHA-256 with custom UUID version
 // and RFC variant bits. This is only an ID, never a Mac storage location.
@@ -39,6 +40,7 @@ class GameSession {
     this.metadata = cartridge.metadata
     this.callbacks = callbacks
     this.playerCount = this.metadata.maxPlayers
+    this.inputs = new GameInputs(this.playerCount)
     this.ready = false
     this.suspended = false
     this.closing = false
@@ -49,12 +51,14 @@ class GameSession {
       if (this.closing || this.failure) return
       this.ready = false
       this.playerCount = this.metadata.maxPlayers
+      this.inputs.reset(this.playerCount)
       this.callbacks.players?.(this.playerCount)
     })
     contents.on('did-finish-load', () => {
       if (this.closing || this.failure) return
       this.ready = true
       if (this.suspended) this.#send('suspend').catch(error => this.failed(error))
+      else this.#refresh().catch(error => this.failed(error))
       this.displayMode(this.immersive).catch(error => this.failed(error))
     })
     contents.on('render-process-gone', () => this.failed(new Error('Game renderer exited')))
@@ -80,7 +84,9 @@ class GameSession {
     const count = Number(message.slice(-1))
     if (count > this.metadata.maxPlayers || count === this.playerCount) return
     this.playerCount = count
+    this.inputs.limit(count)
     this.callbacks.players?.(count)
+    this.#refresh().catch(error => this.failed(error))
   }
 
   async load(fragment) {
@@ -113,6 +119,18 @@ class GameSession {
     if (this.ready && !this.closing) await this.#send('displayMode', this.immersive)
   }
 
+  async #refresh() {
+    if (this.closing || this.suspended || !this.ready) return
+    const command = this.inputs.changes()
+    if (command) await this.#send(...command)
+  }
+
+  async input(frames) {
+    if (this.closing || this.failure) return
+    this.inputs.update(frames)
+    await this.#refresh()
+  }
+
   async suspend() {
     if (this.closing || this.suspended) return
     this.suspended = true
@@ -124,7 +142,7 @@ class GameSession {
     if (this.closing || !this.suspended) return
     this.suspended = false
     this.contents.setAudioMuted(false)
-    if (this.ready) await this.#send('resume', [null, null, null, null])
+    if (this.ready) await this.#send('resume', this.inputs.resume())
   }
 
   close() {

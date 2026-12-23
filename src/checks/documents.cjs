@@ -71,6 +71,7 @@ async function documents({ window }) {
       document.getElementById('picker').hidden, document.getElementById('keep').textContent]
   }), [1, false, 'Keep this binding'])
   assert.deepEqual(first.requests, [true, false])
+  await require('./pads.cjs').verifyPads(first)
   await game.displayMode(true)
   assert.equal(await read(contents, function disabled() { return document.getElementById('keep').disabled }), true)
   await game.displayMode(false)
@@ -104,7 +105,7 @@ async function documents({ window }) {
   const broken = open(window, fixture('example.broken', '1', true))
   await assert.rejects(broken.game.load(), /startup script failed/)
   await broken.close()
-  return { documentStart: true, cooperative: true, idIsolation: true, closeOrder: true }
+  return { syntheticPads: true, documentStart: true, cooperative: true, idIsolation: true, closeOrder: true }
 }
 
 module.exports = { documents, fixture, open }
