@@ -74,16 +74,16 @@ function respond(method, name, bytes, range) {
   return new Response(body, { status: range === null ? 200 : 206, headers })
 }
 
-function grant(game, assets) {
+function grant(game, assets, redirects = new Map()) {
   const origin = 'teleos://' + game.id + '/'
   const lookup = url => resourceName(url, origin, game.entry)
   const urlFor = name => origin + name.split('/').map(encodeURIComponent).join('/')
   function owns(url) {
     const name = lookup(url)
-    return name !== null && assets.has(name)
+    return name !== null && (assets.has(name) || redirects.has(name))
   }
   function document(url) {
-    return owns(url) && /\.html?$/i.test(lookup(url))
+    return owns(url) && !redirects.has(lookup(url)) && /\.html?$/i.test(lookup(url))
   }
   function allow({ url, method, resourceType }) {
     if (method !== 'GET' && method !== 'HEAD') return false
@@ -95,6 +95,8 @@ function grant(game, assets) {
   function serve(request) {
     const name = lookup(request.url)
     if (!name || !allow(request)) return new Response(null, { status: 403 })
+    const alias = redirects.get(name)
+    if (alias) return respond(request.method, alias.target, alias.bytes, request.headers.get('range'))
     if (!assets.has(name)) return new Response(null, { status: 404 })
     return respond(request.method, name, assets.get(name), request.headers.get('range'))
   }

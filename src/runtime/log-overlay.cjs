@@ -12,8 +12,9 @@ class LogOverlay {
 
   async open() {
     if (this.reader || !this.cartridge.access.log) return
-    const view = createView(this.cartridge, true)
-    const reader = new LogReader(view.webContents, this.cartridge.access, {
+    const access = this.cartridge.reader || this.cartridge.access
+    const view = createView({ metadata: this.cartridge.metadata, access }, true)
+    const reader = new LogReader(view.webContents, access, {
       failure: error => this.handlers.failure(error),
       play: fragment => this.finish(true, fragment),
       dismiss: () => this.finish(false)

@@ -106,8 +106,9 @@ async function documents({ window }) {
   const broken = open(window, fixture('example.broken', '1', true))
   await assert.rejects(broken.game.load(), /startup script failed/)
   await broken.close()
+  await require('./source-log.cjs').sourceLog(window, open)
   return { syntheticPads: true, syntheticRumble: true, documentStart: true, cooperative: true, idIsolation: true,
-    closeOrder: true, editing: true }
+    closeOrder: true, editing: true, sourceLog: true }
 }
 
 module.exports = { documents, fixture, open }

@@ -1,0 +1,128 @@
+'use strict'
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const { createHash } = require('node:crypto')
+const { gameID, readGame } = require('../src/packages/cartridge.cjs')
+const { reviewedGame } = require('../src/runtime/package.cjs')
+const { encode } = require('../src/photos/pixels.cjs')
+
+const text = '<cartridge schema="1" id="sample.flight"><title>Moon</title><runtime type="web"/></cartridge>'
+const data = input => Buffer.from(input)
+const add = field => text.replace('</cartridge>', field + '</cartridge>')
+const runtime = value => text.replace('type="web"', 'type="web" ' + value)
+const packageFiles = manifest => new Map([['cartridge.xml', data(manifest)], ['index.html', data('Hello')]])
+const parse = xml => readGame(packageFiles(xml))
+
+test('CART-02 validate cartridge label and manifest bounds before opening files', () => {
+  assert.equal(gameID('one'), true)
+  assert.equal(gameID('a'.repeat(63) + '.' + 'b'.repeat(56)), true)
+  for (const value of ['x'.repeat(64), 'a'.repeat(63) + '.' + 'b'.repeat(57), 'A', '-y', '0', 'a.a-',
+    'a..b', 'a.1', '.a', '', 'm/other', 'a_b', 'ab\n', '1.2.3.4']) assert.ok(!gameID(value))
+  for (const input of [text.replace('"1"', '"2"'), text.replace('Moon', ' '.repeat(3)),
+    text.replace('Moon', 'x'.repeat(81)), text.replace('web', 'native'), add('<runtime type="web"/>'),
+    add('<title>Duplicate</title>'), add('<updated>2025-02-29</updated>'), add('<players min="2"/>'),
+    add('<players max="5"/>'), add('<players min="0"/>'), add('<developerLog src="index.html"/>'),
+    add('<input gamepads="unsupported"/>'), add('<updatePolicy>release</updatePolicy>'),
+    runtime('suspension="pause"'), runtime('network="http"'), runtime('viewportWidth="3841"'),
+    runtime('viewportWidth="639"'), runtime('entry="missing.html"'), runtime('entry="index.js"'),
+    '<!DOCTYPE cartridge>' + text, text.padEnd(8 * 1024 ** 2 + 1)]) assert.throws(() => parse(input))
+})
+
+test('CART-03 preserve web defaults, exact declared data and the distinction between review and execution', () => {
+  const game = parse(text)
+  assert.equal(game.entry, 'index.html')
+  assert.equal(game.prefix, '')
+  assert.equal(game.info.hasLog, false)
+  assert.equal(game.network, 'offline')
+  assert.deepEqual(game.metadata, { id: 'sample.flight', title: 'Moon', version: undefined, minPlayers: 1,
+    maxPlayers: 1, managed: true, rawHoripad: false, panel: null, windowedOnly: null, viewportWidth: null })
+  assert.equal(game.info.entryHash, createHash('sha256').update('Hello').digest('hex'))
+  const files = packageFiles(add('<version>1.0</version><minimumTeleOSVersion>99.0</minimumTeleOSVersion>' +
+    '<input controllerPanel="#players" windowedOnly=".file" gamepads="horipad-native"/>' +
+    '<updated>2024-02-29</updated><players min="2" max="4"/><developerLog src="log.htm"/>')
+    .replace('type="web"', 'type="web" viewportWidth="640" suspension="cooperative" network="https"'))
+  files.set('log.htm', data('Log'))
+  const other = readGame(files)
+  assert.equal(other.metadata.managed, false)
+  assert.equal(other.metadata.panel, '#players')
+  assert.equal(other.metadata.windowedOnly, '.file')
+  assert.equal(other.metadata.rawHoripad, true)
+  assert.equal(other.metadata.viewportWidth, 640)
+  assert.equal(other.metadata.maxPlayers, 4)
+  assert.equal(other.minimum, '99.0')
+  assert.throws(() => reviewedGame(files), /separate review/)
+  files.set('index.html', Buffer.alloc(2 * 1024 ** 2 + 1))
+  assert.equal(readGame(files).info.entryHash, null)
+})
+
+test('CART-03 validate local and embedded cover art without resolving other files', () => {
+  const cover = encode({ width: 1, height: 1, rgba: Buffer.from([5, 4, 3, 255]) })
+  const inline = parse(add('<icon encoding="base64">\n' + cover.toString('base64') + '\n</icon>'))
+  assert.equal(inline.icon.width, 1)
+  assert.deepEqual(inline.icon.bytes, cover)
+  const files = packageFiles(add('<icon src="art/cover.png"/>'))
+  assert.throws(() => readGame(files))
+  files.set('art/cover.png', cover)
+  assert.equal(readGame(files).icon.format, 'png')
+  for (const field of ['<icon encoding="base64">invalid!</icon>', '<icon src="cover" encoding="base64"/>',
+    '<icon src="https://invalid/a.png"/>']) assert.throws(() => parse(add(field)))
+})
+
+test('CART-04 keep root, entry, imports and icons inside the approved snapshot', () => {
+  for (const bad of ['', '.', '..', '../../file', '/absolute', 'C:/a', 'a\\b', '.GIT/config', 'a/.git/HEAD',
+    'a//b', 'a/./b', 'x%2fy', '~', 'src/.env', 'a:b', 'a#b']) {
+    const files = packageFiles(runtime('entry="' + bad + '.html"'))
+    files.set(bad + '.html', data('test'))
+    if (bad !== '..' && bad !== '.') assert.throws(() => readGame(files), bad)
+    if (bad === '.') continue
+    const nested = packageFiles(runtime('root="' + bad + '"'))
+    nested.set(bad + '/index.html', data('inside'))
+    assert.throws(() => readGame(nested), bad)
+  }
+})
+
+test('LOG-02 development mounts are reader-only with exact bundle matching and all-or-nothing fallback', async () => {
+  const manifest = add('<developerLog src="log.html"><source html="src/log.html" assets="public">' +
+    '<import path="src/log.ts" bundle="bundles/log-*.mjs"/><import path="styles" bundle="site.css"/>' +
+    '</source></developerLog>').replace('type="web"', 'type="web" root="dist"')
+  const files = packageFiles(manifest)
+  for (const [name, value] of Object.entries({
+    'dist/index.html': 'entry', 'dist/log.html': 'built', 'src/log.html': 'current',
+    'src/log.ts': 'source', 'public/cover.png': 'mounted', 'dist/site.css': 'body{}',
+    'dist/bundles/log-2026.mjs': 'export default 2'
+  })) files.set(name, data(value))
+  const { access, reader } = reviewedGame(files)
+  const get = (grant, name) => grant.serve(new Request(grant.origin + name))
+  assert.equal(await get(access, 'log.html').text(), 'built')
+  assert.equal(await get(reader, 'log.html').text(), 'current')
+  assert.equal(await get(reader, 'cover.png').text(), 'mounted')
+  assert.equal(get(access, 'cover.png').status, 404)
+  assert.equal(get(access, 'src/log.ts').status, 404)
+  assert.match(get(reader, 'src/log.ts').headers.get('Content-Type'), /javascript/)
+  assert.equal(await get(reader, 'src/log.ts').text(), 'import "/bundles/log-2026.mjs";')
+  assert.equal(await get(reader, 'styles').text(), '@import url("/site.css");')
+  for (const missing of ['dist/site.css', 'src/log.html', 'public/cover.png', 'dist/bundles/log-2026.mjs']) {
+    const changed = new Map(files)
+    changed.delete(missing)
+    assert.equal(reviewedGame(changed).reader, undefined)
+  }
+  files.set('dist/bundles/log-new.mjs', data('not unique'))
+  assert.equal(reviewedGame(files).reader, undefined)
+  for (const bad of ['../log.js', 'bundle*/log.js', 'src/a.ts', 'out/**.css']) {
+    files.set('cartridge.xml', data(manifest.replace('bundles/log-*.mjs', bad)))
+    assert.throws(() => reviewedGame(files))
+  }
+})
+
+test('CART-07 read the real offline diagnostic from a captured package', () => {
+  const base = path.resolve(__dirname, '../vendor/contract/fixtures/Bench')
+  const names = ['cartridge.xml', ...fs.readdirSync(path.join(base, 'site')).map(n => 'site/' + n)]
+  const files = new Map(names.map(n => [n, fs.readFileSync(path.join(base, n))]))
+  const game = reviewedGame(files)
+  assert.equal(game.metadata.id, 'example.bench')
+  assert.equal(game.access.entry, 'teleos://example.bench/index.html')
+  assert.equal(game.access.log, 'teleos://example.bench/log.html')
+  assert.ok(!game.access.owns('teleos://example.bench/cartridge.xml'))
+})
