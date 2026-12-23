@@ -10,9 +10,10 @@ const args = process.argv.slice(2)
 const smoke = args.includes('--smoke')
 const snapshot = args.includes('--snapshot')
 const play = args.includes('--play')
-const built = args.includes('--built') || play
+const storage = args.includes('--storage')
+const built = args.includes('--built') || play || storage
 let bundle
-if (play && args.includes('--bundle')) {
+if ((play || storage) && args.includes('--bundle')) {
   const index = args.indexOf('--bundle')
   bundle = args[index + 1]
   if (!bundle || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/.test(bundle)) throw new Error('Invalid bundle label')
@@ -21,9 +22,9 @@ if (play && args.includes('--bundle')) {
 const targets = args.filter(s => !s.startsWith('--'))
 const [requested] = targets
 if (targets.length > 1 || new Set(args).size !== args.length ||
-    args.some(a => a !== requested && !['--smoke', '--snapshot', '--built', '--play'].includes(a)) ||
-    (snapshot && !smoke)) {
-  throw new Error('Usage: node tools/run.cjs [--smoke] [--snapshot] [--built] [--play [--bundle label]] [target]')
+    args.some(a => a !== requested && !['--smoke', '--snapshot', '--built', '--play', '--storage'].includes(a)) ||
+    (snapshot && !smoke) || (storage && (!smoke || snapshot || play))) {
+  throw new Error('Usage: node tools/run.cjs [--smoke] [--snapshot] [--built] [--play | --storage] [--bundle label] [target]')
 }
 verifyDependencies()
 const target = requested ? select(requested) : host()
@@ -55,45 +56,82 @@ const options = ['--user-data-dir=' + path.join(profile, 'chromium'), appFolder]
 if (smoke) options.push('--smoke')
 if (play) options.push('--play')
 if (snapshot) options.push('--snapshot')
-const child = spawn(electron, options, { cwd: root, env, stdio: ['ignore', 'pipe', 'inherit'] })
-let passed = false
-const limit = smoke && setTimeout(() => child.kill('SIGKILL'), play ? 60000 : 30000)
-const lines = require('node:readline').createInterface({ input: child.stdout })
-lines.on('line', line => {
-  console.log(line)
-  if (play && line.startsWith('TELEOS_GAME ')) {
-    const result = JSON.parse(line.slice('TELEOS_GAME '.length))
-    passed = result.target === target.id && result.persistent === false && result.version === 1 &&
-      result.isolated && result.lifecycle && result.log && result.mediaClock && result.offline && result.mode &&
-      result.syntheticPads && result.documentStart && result.cooperative && result.idIsolation && result.closeOrder &&
-      (result.id === 'example.bench' || (result.id === 'teleos.comet-run' && result.comet?.campaign &&
-        result.comet.replay && result.comet.players === 4 && result.comet.canvas && result.mp3Decoded))
-  }
-  if (!play && line.startsWith('TELEOS_SMOKE ')) {
-    const result = JSON.parse(line.slice('TELEOS_SMOKE '.length))
-    passed = result.target === target.id && result.persistent === false && result.replies === 2
-  }
+if (storage) options.push('--storage')
+
+function accepted(line, phase) {
+  const tag = storage ? 'TELEOS_STORAGE ' : play ? 'TELEOS_GAME ' : 'TELEOS_SMOKE '
+  if (!line.startsWith(tag)) return false
+  let result
+  try { result = JSON.parse(line.slice(tag.length)) } catch { return false }
+  if (result?.target !== target.id) return false
+  if (storage) return result.phase === phase && result.temporaryRoot && result.indexedDB && result.domStorage
+  if (result.persistent !== false) return false
+  if (!play) return result.replies === 2
+  return result.version === 1 && result.isolated && result.lifecycle && result.log && result.mediaClock &&
+    result.offline && result.mode && result.syntheticPads && result.documentStart && result.cooperative &&
+    result.idIsolation && result.closeOrder && (result.id === 'example.bench' ||
+    (result.id === 'teleos.comet-run' && result.comet?.campaign && result.comet.replay &&
+      result.comet.players === 4 && result.comet.canvas && result.comet.resize &&
+      result.comet.resourcesIntact && result.mp3Decoded))
+}
+
+let child
+let interrupted = false
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => {
+  interrupted = true
+  child?.kill(signal)
 })
-for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal))
-child.on('error', error => console.error('Could not start the runtime:', error.code))
-child.on('close', code => {
-  if (limit) clearTimeout(limit)
+
+function launch(phase) {
+  return new Promise(resolve => {
+    const args = phase ? [...options, '--' + phase] : options
+    child = spawn(electron, args, { cwd: root, env, stdio: ['ignore', 'pipe', 'inherit'] })
+    let passed = false
+    const limit = smoke && setTimeout(() => child.kill('SIGKILL'), play ? 60000 : 30000)
+    const lines = require('node:readline').createInterface({ input: child.stdout })
+    lines.on('line', line => {
+      console.log(line)
+      if (accepted(line, phase)) passed = true
+    })
+    child.on('error', error => console.error('Could not start the runtime:', error.code))
+    child.on('close', code => {
+      child = null
+      if (limit) clearTimeout(limit)
+      resolve(!interrupted && code === 0 && (!smoke || passed))
+    })
+  })
+}
+
+function preview() {
+  const dest = fs.mkdtempSync(path.join(local, 'preview-'))
+  const files = play ? ['game.png', 'log.png', 'race.png'] : ['probe.png']
+  for (const file of files) {
+    const source = path.join(profile, file)
+    if (file === 'race.png' && !fs.existsSync(source)) continue
+    const stat = fs.lstatSync(source)
+    if (fs.realpathSync(source) !== source || !stat.isFile() || stat.nlink !== 1) {
+      throw new Error('Invalid diagnostic preview file')
+    }
+    fs.copyFileSync(source, path.join(dest, file), fs.constants.COPYFILE_EXCL)
+    console.log('Preview:', path.relative(root, dest) + '/' + file)
+  }
+}
+
+async function run() {
   try {
-    if (snapshot && passed) {
-      const dest = fs.mkdtempSync(path.join(local, 'preview-'))
-      const files = play ? ['game.png', 'log.png', 'race.png'] : ['probe.png']
-      for (const file of files) {
-        const source = path.join(profile, file)
-        if (file === 'race.png' && !fs.existsSync(source)) continue
-        if (fs.realpathSync(source) !== source || !fs.lstatSync(source).isFile()) {
-          throw new Error('Invalid diagnostic preview file')
-        }
-        fs.copyFileSync(source, path.join(dest, file), fs.constants.COPYFILE_EXCL)
-        console.log('Preview:', path.relative(root, dest) + '/' + file)
+    for (const phase of storage ? ['write', 'read'] : [null]) {
+      if (!await launch(phase)) {
+        process.exitCode = 1
+        return
       }
     }
+    if (snapshot) preview()
   } finally {
     fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   }
-  process.exitCode = code === 0 && (!smoke || passed) ? 0 : 1
+}
+
+run().catch(error => {
+  console.error('Launch failed:', error.message)
+  process.exitCode = 1
 })

@@ -15,6 +15,7 @@
     "smoke": "node tools/run.cjs --smoke",
     "play": "node tools/run.cjs --play",
     "play:smoke": "node tools/run.cjs --play --smoke",
+    "storage:smoke": "node tools/run.cjs --storage --smoke",
     "build": "node tools/build.cjs"
   },
   "devDependencies": {

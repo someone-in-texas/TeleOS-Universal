@@ -24,8 +24,9 @@ function preferences(session, preload) {
   }
 }
 
-function denyCapabilities(session) {
-  if (session.isPersistent()) throw new Error('Probe requires a temporary session')
+function denyCapabilities(session, profile) {
+  if (profile === undefined ? session.isPersistent() :
+    !session.isPersistent() || session.storagePath !== profile) throw new Error('Unexpected session storage')
   session.setPermissionRequestHandler((_contents, _permission, respond) => respond(false))
   session.setPermissionCheckHandler(() => false)
   session.setDevicePermissionHandler(() => false)

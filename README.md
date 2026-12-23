@@ -45,3 +45,7 @@ These commands build the native development payload with Signal Bench, then laun
 After [staging the pinned official selection](docs/resources.md), use `npm run play:smoke -- --bundle official` or `npm run play -- --bundle official` for the original Comet Run. Both commands accept a native target ID after the bundle label. A build for a different OS or CPU needs a matching desktop to run. No arbitrary folders, browser profiles, catalog downloads or hardware permissions are needed.
 
 Use **⌘L** on Mac or **Ctrl+L** on Windows and Linux to open the developer log while playing. The game pauses in place. Up and Down scroll, Left and Right cycle controls, Enter activates, X reloads, and Escape returns through dialogs and history. The log has separate temporary storage and no game API. Use the start link to resume.
+
+### Check saves across restarts
+
+Run `npm run storage:smoke` or `npm run storage:smoke -- --bundle official`. The command starts two native processes in sequence with a fresh test store. The first writes a synthetic IndexedDB record and a local storage value at close. The next validates the records and a fresh game document. The launcher removes only its temporary test directory after both processes exit.

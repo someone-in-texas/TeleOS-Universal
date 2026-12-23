@@ -8,13 +8,14 @@ const { preferences, denyCapabilities } = require('../host/isolation.cjs')
 const restricted = new WeakSet()
 const active = new WeakSet()
 
-function createView(cartridge, reader = false) {
+function createView(cartridge, reader = false, storage) {
   const { access, metadata } = cartridge
   const key = reader ? 'log-' + randomUUID() : 'game-' + storeID(metadata.id)
-  const partition = session.fromPartition(key, { cache: false })
+  const profile = !reader && storage ? storage.gameFolder(metadata.id) : undefined
+  const partition = profile ? session.fromPath(profile, { cache: false }) : session.fromPartition(key, { cache: false })
   if (active.has(partition)) throw new Error('Game already open')
   if (!restricted.has(partition)) {
-    denyCapabilities(partition)
+    denyCapabilities(partition, profile)
     restricted.add(partition)
   }
   active.add(partition)

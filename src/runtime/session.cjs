@@ -152,6 +152,7 @@ class GameSession {
       .catch(() => { this.callbacks.closeTimeout?.() })
       .finally(() => {
         if (!this.contents.isDestroyed()) {
+          this.contents.session?.flushStorageData()
           this.contents.stop()
           this.contents.close({ waitForBeforeUnload: false })
         }

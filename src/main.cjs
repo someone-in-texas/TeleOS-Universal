@@ -10,6 +10,7 @@ const { electron } = require('../targets.json')
 
 const smoke = process.argv.includes('--smoke')
 const play = process.argv.includes('--play')
+const storage = smoke && process.argv.includes('--storage')
 const target = host()
 app.setName(play ? 'TeleOS Universal Developer' : 'TeleOS Universal Diagnostic')
 app.setAppUserModelId('org.teleos.universal.diagnostic')
@@ -30,6 +31,14 @@ function scratch(label) {
   return dir
 }
 for (const key of ['appData', 'userData', 'sessionData', 'crashDumps']) app.setPath(key, scratch(key))
+let store
+if (storage) {
+  const { storageBase, openStorage } = require('./console/storage.cjs')
+  store = openStorage(storageBase(app.getAppPath(), home, smoke))
+  const sessions = store.sessionRoot()
+  app.setPath('sessionData', sessions)
+  assert.equal(app.getPath('sessionData'), sessions)
+}
 app.setAppLogsPath(scratch('logs'))
 app.commandLine.appendSwitch('disable-background-networking')
 if (smoke) app.commandLine.appendSwitch('mute-audio')
@@ -37,7 +46,7 @@ if (process.platform === 'darwin') app.commandLine.appendSwitch('use-mock-keycha
 const schemes = [
   { scheme: isolation.scheme, privileges: { standard: true, secure: true, supportFetchAPI: true } }
 ]
-if (play) schemes.push({
+if (play || storage) schemes.push({
   scheme: 'teleos', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true }
 })
 protocol.registerSchemesAsPrivileged(schemes)
@@ -61,6 +70,10 @@ app.whenReady().then(async () => {
   if (smoke && app.runningUnderARM64Translation) throw new Error('Translated binary, native test unavailable')
   if (smoke && process.platform === 'darwin') app.dock.hide()
   Menu.setApplicationMenu(null)
+  if (storage) {
+    const phase = process.argv.includes('--read') ? 'read' : 'write'
+    return require('./checks/storage.cjs').checkStorage(target, store, phase)
+  }
   if (play) return require('./runtime/desktop.cjs').play(target, smoke, fail)
   const temporary = session.fromPartition('teleos-universal-probe', { cache: false })
   isolation.installProtocol(temporary)
@@ -89,5 +102,6 @@ app.whenReady().then(async () => {
 
 app.on('window-all-closed', () => app.quit())
 app.on('quit', () => {
+  store?.close()
   try { fs.rmSync(folder, { recursive: true, force: true }) } catch { /* launcher removes the whole session */ }
 })

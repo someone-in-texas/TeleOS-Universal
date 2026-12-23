@@ -1,0 +1,78 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const { storageBase, openStorage } = require('../src/console/storage.cjs')
+const { scratch } = require('../tools/scratch.cjs')
+
+function fixture(t) {
+  const { temp } = scratch()
+  const base = fs.mkdtempSync(path.join(temp, 'library-'))
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }))
+  return base
+}
+
+test('developer storage stays in the approved workspace, smoke profiles stay separate', t => {
+  const base = fixture(t)
+  const { temp, local } = scratch(base)
+  const home = fs.mkdtempSync(path.join(temp, 'universal-'))
+  const app = path.join(base, 'out', 'target', 'app')
+  assert.equal(storageBase(app, home, true), home)
+  assert.equal(storageBase(app, home, false), local)
+  assert.throws(() => storageBase(app, temp, false))
+  assert.throws(() => storageBase(path.join(base, 'other'), home, true))
+})
+
+test('per-ID state survives reopen with a single writer and no cross-game access', t => {
+  const base = fixture(t)
+  const store = openStorage(base)
+  assert.throws(() => openStorage(base), /already running/)
+  const original = store.gameFolder('example.one')
+  assert.notEqual(original, store.gameFolder('example.two'))
+  assert.ok(original.startsWith(base + path.sep))
+  assert.ok(!original.includes('example.one'))
+  store.values.settings = { motion: false }
+  store.write()
+  store.write()
+  store.close()
+  store.close()
+  assert.throws(() => store.write())
+  const next = openStorage(base)
+  assert.equal(next.gameFolder('example.one'), original)
+  assert.deepEqual(next.values.settings, { motion: false })
+  next.close()
+})
+
+test('preserve unrelated folders, external changes, hard links and unknown versions', t => {
+  const base = fixture(t)
+  const root = path.join(base, 'console-v1')
+  fs.mkdirSync(root)
+  assert.throws(() => openStorage(base))
+  assert.deepEqual(fs.readdirSync(root), [])
+  fs.rmdirSync(root)
+  const store = openStorage(base)
+  const file = path.join(root, 'state.json')
+  const dest = store.gameFolder('example.one')
+  store.write()
+  fs.linkSync(file, path.join(dest, 'alias'))
+  assert.throws(() => store.gameFolder('example.one'))
+  assert.throws(() => store.write())
+  fs.unlinkSync(path.join(dest, 'alias'))
+  fs.writeFileSync(file, '{"format":2}')
+  assert.throws(() => store.write())
+  store.close()
+  assert.throws(() => openStorage(base))
+  assert.equal(fs.readFileSync(file, 'utf8'), '{"format":2}')
+  assert.equal(fs.existsSync(path.join(root, 'running')), false)
+})
+
+test('a linked profile is never opened and no files are written through it', t => {
+  const base = fixture(t)
+  const store = openStorage(base)
+  const outside = fs.mkdtempSync(path.join(base, 'unrelated-'))
+  fs.symlinkSync(outside, path.join(base, 'console-v1/games'), 'junction')
+  assert.throws(() => store.gameFolder('example.one'))
+  assert.deepEqual(fs.readdirSync(outside), [])
+  store.close()
+})

@@ -62,7 +62,9 @@ test('sandbox, permission, navigation, download and popup restrictions', () => {
     'webviewTag', 'allowRunningInsecureContent', 'navigateOnDragDrop', 'devTools']) assert.equal(pref[name], false)
   mock.isPersistent = () => true
   assert.throws(() => policy.denyCapabilities(mock))
+  assert.throws(() => policy.denyCapabilities(mock, 'approved'))
   mock.isPersistent = () => false
+  assert.throws(() => policy.denyCapabilities(mock, 'approved'))
   for (const prop of ['PermissionCheck', 'PermissionRequest', 'DisplayMediaRequest', 'DevicePermission', 'WindowOpen']) {
     mock['set' + prop + 'Handler'] = fn => { mock[prop] = fn }
   }
