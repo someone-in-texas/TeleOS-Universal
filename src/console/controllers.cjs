@@ -32,7 +32,7 @@ class Controllers {
     this.mode = desktop.smoke ? 'virtual' : 'devices'
     const config = prepare(this.mode, value.slice(flag.length), app.getPath('temp'),
       path.resolve(desktop.root, '../../..'))
-    this.overlay = new Notice(desktop.window, desktop.contents.session, desktop.smoke, true)
+    this.overlay = new Notice(desktop.window, desktop.contents.session, desktop.smoke, 'player')
     this.service = new PadService(config, event => {
       if (event.kind === 'motor') {
         if (desktop.smoke) this.lastOutput = event

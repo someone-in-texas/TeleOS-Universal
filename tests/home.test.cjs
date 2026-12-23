@@ -11,6 +11,8 @@ test('Home exposes a closed resource map with a strict policy and bounded media 
   const request = (url, init) => assets.serve(new Request(url, init))
   const page = request(entry)
   assert.equal(page.status, 200)
+  assert.match(page.headers.get('permissions-policy'), /battery=\(self\)/)
+  assert.match(request(origin + 'notice.html').headers.get('permissions-policy'), /battery=\(\)/)
   const policy = page.headers.get('content-security-policy')
   assert.match(policy, /default-src 'none'/)
   assert.doesNotMatch(policy, /unsafe|https:|data:|blob:/)

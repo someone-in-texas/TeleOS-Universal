@@ -17,7 +17,7 @@ const offlinePolicy = [
   "object-src 'none'", "frame-src 'none'", "base-uri 'self'", "form-action 'none'", "frame-ancestors 'none'"
 ].join('; ')
 const permissions = ['camera', 'microphone', 'geolocation', 'gamepad', 'usb', 'serial', 'hid',
-  'display-capture', 'payment', 'midi'].map(feature => feature + '=()').join(', ')
+  'display-capture', 'payment', 'midi', 'battery'].map(feature => feature + '=()').join(', ')
 
 function relative(name) {
   return typeof name === 'string' && name.length > 0 && name.length <= 1024 &&

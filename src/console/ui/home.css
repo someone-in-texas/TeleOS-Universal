@@ -91,6 +91,28 @@ header { top: 9.3%; justify-content: space-between }
 .players svg { width: 3.6rem; height: 3.6rem }
 .players span { gap: .3rem }
 .players b { width: .65rem; height: .45rem; border-radius: .12rem; background: #fff6 }
+.charge {
+  display: flex; gap: 1.05rem; align-items: center; color: white; font-size: 2rem;
+  font-weight: 650; font-variant-numeric: tabular-nums;
+}
+.charge i {
+  position: relative; width: 3.6rem; height: 2rem;
+  border: .22rem solid currentColor; border-radius: .6rem; padding: .22rem;
+}
+.charge b { display: block; border-radius: .22rem; background: currentColor; height: 100% }
+.charge i::after {
+  position: absolute; content: ""; background-color: currentColor; width: .32rem; height: .9rem;
+  right: -.68rem; border-radius: .3rem; top: 50%; transform: translateY(-50%);
+}
+.charge[data-source="charging"] i::before, .charge[data-source="external"] i::before {
+  content: "ϟ"; font-style: normal; font-size: 2.6rem; font-weight: 850;
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  color: var(--night); text-shadow: 0 0 .22rem currentColor; -webkit-text-stroke: .075rem white;
+}
+.charge[data-source="external"] i::before { content: "∿"; font-size: 1.8rem }
+.charge[data-source="charging"] { color: #91ff78 }
+.charge[data-level="amber"] { color: var(--amber) }
+.charge[data-level="red"] { color: #ff6669 }
 time { border-left: .13rem solid #fff5; padding-left: 3rem; font-size: 2.7rem; font-weight: 600; font-variant-numeric: tabular-nums }
 .status .power { width: 4.6rem; height: 4.6rem; border-radius: 50%; background: #210c30a8; color: #ffc2cc }
 .status button:hover { color: var(--ice) }

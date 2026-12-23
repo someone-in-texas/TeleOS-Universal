@@ -1,0 +1,74 @@
+'use strict'
+
+function severity(reading) {
+  if (reading.kind !== 'battery') return 'normal'
+  return reading.percent < 15 ? 'red' : reading.percent === 15 ? 'amber' : 'normal'
+}
+
+// Chromium can report the same values for an absent and a fully charged
+// battery. Wait for evidence of a battery before showing 100% on AC.
+class PowerReadings {
+  observed = false
+
+  sample(info, onBattery) {
+    const external = onBattery === false
+    const unknown = external ? { kind: 'external', percent: null, charging: false } : { kind: 'unknown' }
+    if (!info || !Number.isFinite(info.level) || info.level < 0 || info.level > 1 ||
+        typeof info.charging !== 'boolean') return unknown
+    if (onBattery === true && info.charging) return { kind: 'unknown' }
+    if (info.level < 1 || !info.charging) this.observed = true
+    if (!this.observed) return { kind: 'desktop' }
+    const percent = Math.round(100 * (info.level + Number.EPSILON))
+    if (external || info.charging) return { kind: 'external', percent, charging: info.charging && percent < 100 }
+    return { kind: 'battery', percent }
+  }
+}
+
+function lowPad(power) {
+  if (power?.status !== 1) return false
+  if (Number.isInteger(power.bars)) return power.bars >= 0 && power.bars <= 1
+  return Number.isInteger(power.percent) && power.percent >= 0 && power.percent <= 10
+}
+
+class Warnings {
+  lowest = Infinity
+  warned = new Set()
+  current = null
+
+  // Check again at display time. Never store a stale warning behind a
+  // visible one. The seat can change without starting a new discharge.
+  update(active, host, players, now) {
+    if (host.kind === 'desktop' || host.kind === 'external') this.lowest = Infinity
+    const tokens = new Set(players.map(p => p?.token))
+    for (const token of this.warned) if (!tokens.has(token)) this.warned.delete(token)
+    for (const player of players) {
+      const power = player?.power
+      if (!power?.status || (power.status === 1 && power.percent < 0 && power.bars === undefined)) continue
+      if (!lowPad(power)) this.warned.delete(player.token)
+    }
+    if (!active) {
+      this.current = null
+      return null
+    }
+    const red = severity(host) === 'red'
+    const last = this.current
+    if (last && now < last.until) {
+      if (last.kind === 'host' && red) return last
+      const player = players[last.index]
+      if (last.kind === 'pad' && player?.token === last.token && lowPad(player.power)) return last
+    }
+    this.current = null
+    const index = players.findIndex(player => player && lowPad(player.power) && !this.warned.has(player.token))
+    if (index >= 0) {
+      const { token } = players[index]
+      this.warned.add(token)
+      this.current = { kind: 'pad', token, index, until: now + 4000 }
+    } else if (red && host.percent < this.lowest) {
+      this.lowest = host.percent
+      this.current = { kind: 'host', percent: host.percent, until: now + 4000 }
+    }
+    return this.current
+  }
+}
+
+module.exports = { PowerReadings, Warnings, severity, lowPad }

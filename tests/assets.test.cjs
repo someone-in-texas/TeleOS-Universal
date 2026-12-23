@@ -16,6 +16,8 @@ const request = (url, method = 'GET', headers = {}) => access.serve({ url, metho
 
 test('CART-04 and CART-06 only serve the exact origin and one decoded in-root path', async () => {
   const { origin } = access
+  assert.match(request(origin).headers.get('permissions-policy'), /battery=\(\)/)
+  assert.match(request(access.log).headers.get('permissions-policy'), /battery=\(\)/)
   assert.equal(await request(origin + '?test').text(), 'welcome')
   assert.equal(await request(origin + 'images/A%20B.png?x=1#cover').text(), 'picture')
   assert.equal(access.lookup(origin + 'images/A%2520B.png'), 'images/A%20B.png')

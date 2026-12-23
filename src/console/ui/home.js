@@ -64,6 +64,18 @@ function showArt(node, file) {
 function renderShelf(view) {
   const { game, suspended, status, card, focus, settings, full, pad } = view
   indicators(view.players)
+  const battery = $('.charge')
+  battery.hidden = !view.power
+  if (view.power) {
+    const { kind, charging, severity, percent } = view.power
+    const status = kind === 'battery' ? 'On battery' : charging ? 'Charging' : 'Connected to power'
+    battery.dataset.level = severity
+    battery.dataset.source = charging ? 'charging' : kind
+    battery.querySelector('b').style.width = percent + '%'
+    battery.querySelector('span').textContent = percent + '%'
+    battery.title = status
+    battery.setAttribute('aria-label', status + ', ' + percent + '%')
+  }
   const adding = card === 'add'
   const players = game.minPlayers === game.maxPlayers ? game.maxPlayers : game.minPlayers + '–' + game.maxPlayers
   const count = players + (players === 1 ? ' player' : ' players')

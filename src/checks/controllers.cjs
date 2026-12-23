@@ -30,6 +30,15 @@ async function verifyControllers(desktop) {
   await until(contents, function fourLights() {
     return document.querySelectorAll('.players b.connected').length === 4
   })
+  hub.event({ token: 2, kind: 'power', status: 1, percent: 9 })
+  await changed(() => desktop.power.notice.visible, 'low controller warning')
+  assert.equal(desktop.power.warnings.current.index, 1)
+  desktop.power.receive({ kind: 'battery', percent: 7 })
+  assert.equal(desktop.power.warnings.current.kind, 'pad')
+  hub.event({ token: 2, kind: 'power', status: 3, percent: 9 })
+  assert.equal(desktop.power.warnings.current.kind, 'host')
+  desktop.power.receive({ kind: 'desktop' })
+  assert.equal(desktop.power.warnings.current, null)
   await wait(920) // Allow the previous desktop action to yield priority.
   tap(1, 12)
   await focus('controllers')
@@ -41,6 +50,7 @@ async function verifyControllers(desktop) {
   await panel('order')
   tap(2, 3) // Switch X, while P1 still has priority.
   await changed(() => hub.seats.slots[0] === 2, 'promotion')
+  assert.equal(menu.players[0].power.percent, 9)
   assert.deepEqual(hub.seats.slots, [2, 1, 3, 4])
   await shot('order')
   tap(2, 0)

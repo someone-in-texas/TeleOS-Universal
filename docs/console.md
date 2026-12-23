@@ -33,13 +33,19 @@ The [PNG reader](../src/photos/png.cjs) accepts non-interlaced 8-bit RGB and RGB
 
 The [optional SDL helper](controllers.md) adds four player seats, Change Order, button and stick testing, reserved actions and ordinary dual rumble. The console works without it. Controller input is off by default. See the separate virtual test and explicit device opt-in before trying hardware.
 
+## Power indicators
+
+The interactive host checks [Electron power events](https://www.electronjs.org/docs/latest/api/power-monitor) and the [Battery Status API](https://www.w3.org/TR/battery-status/) in the trusted Home document. It refreshes at launch, wake, supported power changes and every ten seconds. Some systems cannot distinguish an absent battery from a full one. Until there is evidence of a battery, the indicator stays hidden. Verify estimates, charging limits, multiple batteries, UPS behavior and sleep on each real target.
+
+The indicator turns amber at 15% and red below it while on battery. During a discharge a lower percentage can trigger another warning. Connecting power resets the threshold. When several batteries run low, warnings for controllers appear before the next host warning. A discharging controller at 10% or less gets a single alert until it recovers or charges. Alerts last four seconds, never take focus and recheck queued readings. Smoke tests use synthetic readings and report API presence separately.
+
 ## Data and limits
 
 The interactive console uses a marked `.local/console-v1/` in this checkout and holds a single-writer lock while running. Preferences, local wishes and history use a small state file. Each game has a separate Chromium storage directory keyed by its stable cartridge ID. Reopening an unchanged ID can restore game-owned progress. The suspended document lasts only within a session. Close confirms before discarding it. A reader never inherits game or console storage. No Mac paths are read or migrated.
 
 Preserve this directory when changing development builds. Never commit it, replace a lock, combine profiles, or run two writers against one directory. If the launcher refuses unexpected state, leave the files intact, close any other instance and inspect a private backup before attempting recovery. Smoke runs under `.local/tmp/` have their own marked store that is removed on exit.
 
-The standalone fallback uses a drawn landscape and no Home audio. The optional presentation includes checked files and notices. This is an early host, with no general library importer, remote installations, updater, system battery integration or platform installer. A listed controller profile describes a bundled mapping. It provides no hardware verification. The development build remains version 0.0.0. Keep the current website and production installation path unchanged.
+The standalone fallback uses a drawn landscape and no Home audio. The optional presentation includes checked files and notices. This is an early host, with no general library importer, remote installations, updater or platform installer. A listed controller profile describes a bundled mapping. It provides no hardware verification. The development build remains version 0.0.0. Keep the current website and production installation path unchanged.
 
 ## Verification
 

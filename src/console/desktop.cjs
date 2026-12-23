@@ -15,6 +15,7 @@ const { Gallery } = require('../photos/gallery.cjs')
 const { Capture, origin } = require('../photos/capture.cjs')
 const { Notice } = require('./notice.cjs')
 const { Controllers } = require('./controllers.cjs')
+const { Power } = require('./power.cjs')
 const { version } = require('../../package.json')
 
 const macEdition = 'https://github.com/someone-in-texas/TeleOS-for-Mac'
@@ -49,6 +50,7 @@ class Desktop {
     this.contents = this.screen.webContents
     this.notice = new Notice(this.window, this.contents.session, smoke)
     this.controllers = new Controllers(this)
+    this.power = new Power(this)
     this.live = null
     this.log = null
     this.active = smoke
@@ -116,7 +118,7 @@ class Desktop {
       })
     })
     await deadline(Promise.all([contents.loadURL(protocol.entry), ready]), 15000, 'Home did not start')
-    await this.controllers.open()
+    await Promise.all([this.controllers.open(), this.power.start()])
     this.checkpoint = setInterval(() => this.run(() => menu.history.checkpoint()), 20000)
     if (!this.smoke) {
       window.show()
@@ -157,6 +159,7 @@ class Desktop {
     const foreground = active && !this.log
     contents.setAudioMuted(!foreground || playing)
     const view = menu.view()
+    view.power = this.power.update()
     if (gallery) Object.assign(view.panel, { gallery: this.gallery.view(), mac: menu.mac, pad: menu.pad })
     contents.send('console:view', { ...view, foreground }, cue)
     if (menu.layer?.key === 'test' && foreground) this.controllers.test()
@@ -460,6 +463,7 @@ class Desktop {
   async quit() {
     if (this.ending) return
     this.ending = true
+    this.power.close()
     await this.controllers.close()
     this.notice.close()
     this.gallery.close()

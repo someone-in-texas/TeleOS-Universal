@@ -40,6 +40,10 @@ function resources(media, previews = new Map()) {
     const { method, url, headers } = request
     const response = respond(method, url, get(url), headers.get('range'))
     response.headers.set('Content-Security-Policy', policy)
+    if (url === entry) {
+      const permissions = response.headers.get('Permissions-Policy')
+      response.headers.set('Permissions-Policy', permissions.replace('battery=()', 'battery=(self)'))
+    }
     response.headers.delete('Access-Control-Allow-Origin')
     return response
   }

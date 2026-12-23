@@ -37,6 +37,34 @@ async function paint(contents, name) {
   }
 }
 
+async function verifyPower({ contents, power }) {
+  const host = percent => power.receive({ kind: 'battery', percent })
+  const ac = charging => power.receive({ kind: 'external', percent: 13, charging })
+  const hidden = () => read(contents, function hidden() { return document.querySelector('.charge').hidden })
+  assert.equal(await hidden(), true)
+  host(15)
+  await until(contents, function threshold() {
+    const node = document.querySelector('.charge')
+    return !node.hidden && node.dataset.level === 'amber' && node.getAttribute('aria-label') === 'On battery, 15%'
+  })
+  assert.ok(!power.notice.visible)
+  host(14)
+  await changed(function batteryNotice() { return power.notice.visible })
+  assert.equal(power.notice.window.isVisible(), false)
+  assert.equal(await read(power.notice.window.webContents, function chargeNow() {
+    return document.querySelector('p[role="status"]').textContent
+  }), '14% battery  ·  Connect to power')
+  assert.equal(await read(contents, function warning() { return document.querySelector('.charge').dataset.level }), 'red')
+  await paint(contents, 'battery')
+  ac(false)
+  assert.ok(!power.notice.visible)
+  await until(contents, function pluggedIn() { return document.querySelector('.charge').title === 'Connected to power' })
+  ac(true)
+  await until(contents, function charging() { return document.querySelector('.charge').title === 'Charging' })
+  power.receive({ kind: 'desktop' })
+  await until(contents, function desktop() { return document.querySelector('.charge').hidden })
+}
+
 async function homeAtSizes(desktop) {
   const { window, contents } = desktop
   for (const [width, height] of [[850, 510], [910, 940], [1530, 590], [1152, 648]]) {
@@ -136,6 +164,10 @@ async function verifyConsole(desktop) {
   })
   await homeAtSizes(desktop)
   await paint(contents, 'home')
+  await verifyPower(desktop)
+  const powerAPI = await read(contents, function powerSupport() {
+    return typeof navigator.getBattery === 'function'
+  })
   keys(contents, 'S', [...command, 'shift'])
   await changed(function receipt() { return desktop.notice.visible })
   const { photos: [homeShot] } = await desktop.photos.request('index')
@@ -322,6 +354,6 @@ async function verifyConsole(desktop) {
   assert.equal(desktop.live, null)
   return { temporaryRoot: true, isolated: true, home: true, layout: true, navigation: true, resume: true,
     confirm: true, reader: true, stats: true, theme: themed, catalog, edition: storage.values.edition || 'native',
-    id: menu.home.game.id, music, liveFlight: comet, photos: true }
+    id: menu.home.game.id, music, liveFlight: comet, photos: true, syntheticPower: true, powerAPI }
 }
 module.exports = { verifyConsole }
