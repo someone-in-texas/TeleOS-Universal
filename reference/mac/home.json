@@ -1,0 +1,17 @@
+{
+  "source": "https://github.com/someone-in-texas/TeleOS-for-Mac",
+  "revision": "fc3e814f16f52e65c06a2c87944fab8f150630aa",
+  "files": {
+    "LICENSE": "2e82fd9b9a342413288763ee56fd9cec2357feabb8247d565e7adb9b86bc94ba",
+    "NOTICE": "8a7777c6767bc64562d3c2959d8df17fbc436cb0bf22aed6f77ff7bff612242c",
+    "Resources/Audio/NightWindow.m4a": "7ce15fb058438ba30b223420c28e27b038339e035846adddc229fe86a1927707",
+    "Resources/Audio/back.m4a": "39eabbf94b984a2ef4032d2ed8ec243ad7f222a2c0712514c6fdd2b0479bfa62",
+    "Resources/Audio/capture.m4a": "4c28493ba6e3e97252c924c934bebfd9f6ae1a48e70511ec6cb641cfefa7cbcb",
+    "Resources/Audio/home.m4a": "0d054136843ef46e9135d88bfeb2a677aa64d7396d11c96ec4f96114902a00b0",
+    "Resources/Audio/launch.m4a": "69e17609239ea0cda5e4bd7791e9516b860adf459abdd081c2432ce348e6b122",
+    "Resources/Audio/move.m4a": "881f27a44b9763b0cd3570992581add4cee13e50e9e2d6896718039a66429631",
+    "Resources/Audio/select.m4a": "b7648d312839d7d50e85080562656d00f01237e55d1fb5769801694591128ebb",
+    "Resources/Mark.png": "d2c0677fd6867a87bf7128c8b41b92875c9a6c649b0b4f62bf869419729fa6c5",
+    "Resources/Twilight.png": "475a0ab23eddea2321344875b4835f42e866564aaa6500979e2da7c87c8f05e3"
+  }
+}

@@ -37,3 +37,15 @@ npm run build -- all --bundle official
 ```
 
 The second build contains the original Comet Run 4.0.1 files, stock profiles, shop snapshot and notices. The builder checks an approved manifest digest, every resource byte and each cartridge declaration. The generated host catalog names only the game's runtime files. A modified manifest, relabeled package, extra file or link fails before assembly. A build does not execute resource scripts.
+
+## Optional Mac presentation assets
+
+The public reference supplies a separate Home background, controller mark, music and six cues. The development build can include those files and their notices for a direct comparison. The default build remains offline and independent. Use the same verified public Git revision as above. The input must be a new, dedicated export.
+
+```sh
+mkdir -p .local/inputs
+mkdir .local/inputs/home && git -C "$PUBLIC_MAC" archive fc3e814f16f52e65c06a2c87944fab8f150630aa -- LICENSE NOTICE Resources/Mark.png Resources/Twilight.png Resources/Audio | tar -x -C .local/inputs/home
+npm run build -- all --bundle official --theme
+```
+
+The optional `--theme` checks the complete [Home pin](../reference/mac/home.json), then stages the media and original notices in a separate presentation directory. The cartridge manifest remains identical. This material is covered by the [specific media notice](https://github.com/someone-in-texas/TeleOS-for-Mac/blob/fc3e814f16f52e65c06a2c87944fab8f150630aa/NOTICE). Keep the attribution and review rights before distribution. Never treat the media as standalone assets or as evidence of endorsement.

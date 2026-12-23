@@ -57,7 +57,7 @@ function capture(root, game) {
   return grant(game, assets)
 }
 
-function openCartridge(appDir, target) {
+function readCatalog(appDir, target) {
   const folder = path.dirname(appDir)
   check(path.basename(appDir) === 'app' && fs.realpathSync(folder) === folder)
   const buildFile = path.join(folder, 'build.json')
@@ -78,6 +78,35 @@ function openCartridge(appDir, target) {
   for (const [name, digest] of Object.entries(game.assets)) {
     check(bundle.files[game.root + '/' + name] === digest)
   }
+  return { folder, build, root, bundle, game }
+}
+
+function openHome(appDir, target) {
+  const { folder, build, root, bundle, game } = readCatalog(appDir, target)
+  const media = new Map()
+  const { id, title, developer, description, controls, updated, genre, version, minPlayers, maxPlayers } = game
+  let cover = null
+  if (game.icon && /\.(?:jpe?g|png|webp)$/i.test(game.icon)) {
+    const name = game.directory + '/' + game.icon
+    cover = 'cover.' + game.icon.split('.').pop().toLowerCase()
+    media.set(cover, readFile(root, name, bundle.files[name], 8 * 1024 ** 2))
+  }
+  for (const [name, digest] of Object.entries(build.files)) {
+    if (!name.startsWith('presentation/')) continue
+    const bytes = readFile(folder, name, digest, 8 * 1024 ** 2)
+    if (/^presentation\/Resources\/(?:Mark\.png|Twilight\.png|Audio\/[A-Za-z]+\.m4a)$/.test(name)) {
+      media.set(name.slice('presentation/Resources/'.length), bytes)
+    }
+  }
+  return {
+    media,
+    game: Object.freeze({ id, title, developer, description, controls, updated, genre, version, minPlayers,
+      maxPlayers, cover, hasLog: !!game.log })
+  }
+}
+
+function openCartridge(appDir, target) {
+  const { root, game } = readCatalog(appDir, target)
   const access = capture(root, game)
   const { id, title, version, maxPlayers, minPlayers, managed, rawHoripad, viewportWidth, panel, windowedOnly } = game
   return Object.freeze({
@@ -87,4 +116,4 @@ function openCartridge(appDir, target) {
   })
 }
 
-module.exports = { capture, openCartridge }
+module.exports = { capture, openCartridge, openHome }

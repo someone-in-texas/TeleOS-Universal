@@ -58,6 +58,12 @@ def metadata(plan):
         games.append({
             "id": identity,
             "title": xml.findtext("title").strip(),
+            "developer": xml.findtext("developer", "").strip(),
+            "description": xml.findtext("description", "").strip(),
+            "controls": xml.findtext("controls", "").strip(),
+            "genre": xml.findtext("genre", "").strip(),
+            "updated": xml.findtext("updated", "").strip(),
+            "icon": xml.find("icon").get("src") if xml.find("icon") is not None else None,
             "version": version,
             "directory": item["destination"],
             "manifest": sha(files["cartridge.xml"]),

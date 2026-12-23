@@ -3,11 +3,17 @@ const { execFileSync } = require('node:child_process')
 const path = require('node:path')
 const { validate, host, select } = require('./targets.cjs')
 
-function build(target, bundle) {
+function build(target, bundle, theme = false) {
   const root = path.resolve(__dirname, '..')
   const [python, ...prefix] = process.platform === 'win32' ? ['py', '-3'] : ['python3']
   const args = [...prefix, '-I', 'tools/payload.py', target.id]
-  if (bundle !== undefined) args.push(bundle)
+  if (bundle !== undefined) {
+    if (typeof bundle !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/.test(bundle)) {
+      throw new Error('Invalid bundle label')
+    }
+    args.push(bundle)
+  }
+  if (theme) args.push('--theme')
   const folder = execFileSync(python, args,
     { cwd: root, timeout: 30000, encoding: 'utf8' }).trim()
   if (!new RegExp('^out/' + target.id + '-[a-f0-9]{16}$').test(folder)) throw new Error('Invalid build directory')
@@ -16,10 +22,13 @@ function build(target, bundle) {
 }
 
 if (require.main === module) {
-  const id = process.argv[2]
-  if (process.argv.length > 3 && (process.argv.length !== 5 || process.argv[3] !== '--bundle')) {
-    throw new Error('Provide a target ID or all, optionally followed by --bundle LABEL')
+  const args = process.argv.slice(2)
+  const theme = args.at(-1) === '--theme'
+  if (theme) args.pop()
+  const id = args.shift()
+  if (args.length && (args.length !== 2 || args[0] !== '--bundle')) {
+    throw new Error('Provide a target ID or all, optionally followed by --bundle LABEL and --theme')
   }
-  for (const target of id === 'all' ? validate() : [id ? select(id) : host()]) build(target, process.argv[4])
+  for (const target of id === 'all' ? validate() : [id ? select(id) : host()]) build(target, args[1], theme)
 }
 module.exports = { build }

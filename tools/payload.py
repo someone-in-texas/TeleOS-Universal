@@ -43,7 +43,20 @@ def contents(folder):
     return files
 
 
-def build(target_id, label=None):
+def stage_theme(destination):
+    from contract.safety import check, checked_files, read_json
+    pin = read_json(PROJECT / "reference/mac/home.json")
+    check(pin["revision"] == "fc3e814f16f52e65c06a2c87944fab8f150630aa", "unreviewed Home revision")
+    files = checked_files(PROJECT / ".local/inputs/home", pin["files"])
+    check({"LICENSE", "NOTICE"}.issubset(files), "missing Home notices")
+    for name, data in files.items():
+        dest = destination / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        with dest.open("xb") as stream:
+            stream.write(data)
+
+
+def build(target_id, label=None, theme=False):
     revision = verify()
     sys.path.insert(0, str(VENDOR))
     from contract import bundle
@@ -70,6 +83,8 @@ def build(target_id, label=None):
         catalog = metadata(plan)
         (folder / "app/catalog.json").write_bytes((json.dumps(catalog, sort_keys=True, indent=2) + "\n").encode())
         bundle.stage(plan, folder / "resources")
+        if theme:
+            stage_theme(folder / "presentation")
         manifest = {"format": 1, "target": target, "electron": matrix["electron"],
                     "contract": revision, "files": contents(folder)}
         data = (json.dumps(manifest, sort_keys=True, indent=2) + "\n").encode()
@@ -90,8 +105,12 @@ def build(target_id, label=None):
 
 if __name__ == "__main__":
     try:
-        if len(sys.argv) not in (2, 3):
-            raise ValueError("provide target and optional approved bundle label")
-        build(*sys.argv[1:])
+        args = sys.argv[1:]
+        theme = args[-1:] == ["--theme"]
+        if theme:
+            args.pop()
+        if len(args) not in (1, 2):
+            raise ValueError("provide target and optional approved bundle label and --theme")
+        build(*args, theme=theme)
     except (ValueError, OSError, IndexError) as error:
         sys.exit(str(error))
