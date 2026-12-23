@@ -104,4 +104,4 @@ function grant(game, assets) {
   })
 }
 
-module.exports = { relative, resourceName, byteRange, grant }
+module.exports = { relative, resourceName, byteRange, grant, respond }

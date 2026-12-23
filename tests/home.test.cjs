@@ -1,0 +1,89 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { EventEmitter } = require('node:events')
+const { resources, action, entry, origin } = require('../src/console/protocol.cjs')
+const { shortcut, routeKeys } = require('../src/console/keys.cjs')
+
+test('Home exposes a closed resource map with a strict policy and bounded media reads', async () => {
+  const music = 'Audio/NightWindow.m4a'
+  const assets = resources(new Map([[music, Buffer.from('test')]]))
+  const request = (url, init) => assets.serve(new Request(url, init))
+  const page = request(entry)
+  assert.equal(page.status, 200)
+  const policy = page.headers.get('content-security-policy')
+  assert.match(policy, /default-src 'none'/)
+  assert.doesNotMatch(policy, /unsafe|https:|data:|blob:/)
+  assert.equal(page.headers.has('access-control-allow-origin'), false)
+  const html = await page.text()
+  assert.match(html, /aria-modal="true"/)
+  for (const match of html.matchAll(/(?:href|src)="([^"#]+)"/g)) {
+    const result = request(origin + match[1])
+    assert.equal(result.status, 200)
+    if (match[1].endsWith('.js')) {
+      const source = await result.text()
+      assert.doesNotMatch(source, /innerHTML|outerHTML|document\.write|eval\(/)
+      new (require('node:vm').Script)(source)
+    }
+  }
+  assert.equal(request(origin + music, { method: 'HEAD' }).headers.get('content-length'), '4')
+  const partial = request(origin + music, { headers: { Range: 'bytes=2-3' } })
+  assert.equal(partial.status, 206)
+  assert.equal(await partial.text(), 'st')
+  assert.equal(request(origin + music, { method: 'POST' }).status, 403)
+  for (const url of [entry + '?extra', 'file:///missing', origin + 'preload.cjs', 'teleos://example.bench/',
+    'https://example.invalid/', origin + 'unknown.jpg', origin + 'Audio/%2e%2e%2findex.html']) {
+    assert.equal(request(url).status, 403)
+  }
+  for (const key of ['../index.html', 'photo.png?name', '.hidden/Mark.png', 'remote.js']) {
+    assert.throws(() => resources(new Map([[key, Buffer.from('')]])))
+  }
+  assert.equal(assets.allow({ method: 'GET', resourceType: 'subFrame', url: entry }), false)
+  assert.equal(assets.allow({ method: 'GET', resourceType: 'mainFrame', url: origin + 'home.js' }), false)
+})
+
+test('only the live main Home frame can issue pointer commands', () => {
+  const frame = { url: entry }
+  const contents = { isDestroyed: () => false, mainFrame: frame, getURL: () => entry }
+  const event = { sender: contents, senderFrame: frame }
+  for (const key of ['ready', 'hover-game', 'click-game', 'click-item-11', 'day-42', 'shelf-3', 'close']) {
+    assert.equal(action(contents, event, [key]), key)
+  }
+  for (const args of [[], ['ready', true], [''], ['quit'], ['click-'], ['getMac'],
+    ['hide'], ['click-' + 'a'.repeat(45)], ['day-222'], [{ key: 'ready' }], ['click-../']]) {
+    assert.equal(action(contents, event, args), null)
+  }
+  assert.equal(action(contents, { ...event, sender: {} }, ['ready']), null)
+  assert.equal(action(contents, { ...event, senderFrame: { ...frame } }, ['ready']), null)
+  frame.detached = true
+  assert.equal(action(contents, event, ['ready']), null)
+  frame.detached = false
+  frame.url = 'teleos://example.bench/'
+  assert.equal(action(contents, event, ['ready']), null)
+})
+
+test('game input passes through outside a host chord and repeated actions stay local', () => {
+  for (const code of ['ArrowLeft', 'Space', 'Escape', 'KeyI', 'Tab', 'KeyP']) {
+    assert.equal(shortcut({ code }, 'game', false), undefined)
+    assert.equal(typeof shortcut({ code }, 'home', true), 'string')
+  }
+  assert.equal(shortcut({ code: 'Enter', meta: true }, 'game', true), 'home')
+  assert.equal(shortcut({ code: 'KeyH', control: true }, 'game', false), 'home')
+  assert.equal(shortcut({ code: 'KeyH', control: true }, 'home', true), undefined)
+  assert.equal(shortcut({ code: 'F11' }, 'game', false), 'full')
+  assert.equal(shortcut({ code: 'KeyF', meta: true, control: true }, 'game', true), 'full')
+  assert.equal(shortcut({ code: 'KeyL', meta: true, isComposing: true }, 'home', true), undefined)
+  const contents = new EventEmitter()
+  const actions = []
+  routeKeys(contents, false, () => 'home', action => actions.push(action))
+  let prevented = 0
+  const send = (code, type, isAutoRepeat = false) => contents.emit('before-input-event',
+    { preventDefault() { prevented++ } }, { code, type, isAutoRepeat })
+  send('Enter', 'keyDown')
+  send('Enter', 'keyDown', true)
+  send('Enter', 'keyUp')
+  send('Escape', 'keyUp')
+  send('ArrowUp', 'keyDown', true)
+  assert.deepEqual(actions, ['select', 'up'])
+  assert.equal(prevented, 4)
+})

@@ -1,0 +1,169 @@
+'use strict'
+
+const $ = selector => document.querySelector(selector)
+const home = $('#home')
+const layer = $('#layer')
+const showPanel = panelRenderer(layer)
+const playSound = menuAudio()
+const press = key => window.consoleMenu.press(key)
+let state
+
+for (const [id, name, glyph, tint] of [
+  ['controllers', 'Controllers', 'pad', '#61ecff'], ['gallery', 'Gallery', 'photos', '#b8a1ff'],
+  ['stats', 'Play Stats', 'bars', '#64ebd0'], ['shop', 'Discover', 'compass', '#ffd16d'],
+  ['settings', 'Settings', 'gear', '#c9d7ff'], ['full', 'Full Screen', 'expand', '#79bcff']
+]) {
+  const tool = button(id, '')
+  const disk = element('span')
+  disk.append(icon(glyph))
+  disk.style.setProperty('--tint', tint)
+  tool.append(disk, document.createTextNode(name))
+  $('.tools').append(tool)
+}
+
+// Mirror the distribution over the top 72% of the reference wallpaper.
+// Let the compositor animate opacity, without a JavaScript display timer.
+for (let i = 0; i < 54; i++) {
+  const star = element('i')
+  star.style.left = (347 * i + 7) % 1013 / 1013 * 100 + '%'
+  star.style.bottom = 28 + (573 * i * i + 31) % 1087 / 1087 * 72 + '%'
+  star.style.width = (1 + i * 7 % 3) / 16 + 'vw'
+  star.style.setProperty('--duration', 1.9 + .47 * (i % 11) + 's')
+  star.style.setProperty('--phase', -(i % 17) + 's')
+  star.style.setProperty('--peak', .5 + .08 * (i % 6))
+  $('#stars').append(star)
+}
+
+const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
+function tick() {
+  const now = new Date()
+  $('#clock').textContent = clock.format(now)
+  setTimeout(tick, 60000 - Date.now() % 60000 + 10)
+}
+tick()
+
+function markSelection(container, key) {
+  let selected
+  for (const node of container.querySelectorAll('[data-id]')) {
+    const current = node.dataset.id === key
+    node.classList.toggle('current', current)
+    node.tabIndex = current ? 0 : -1
+    if (current) {
+      node.setAttribute('aria-current', 'true')
+      selected = node
+    } else node.removeAttribute('aria-current')
+  }
+  return selected
+}
+
+function showArt(node, file) {
+  node.hidden = !file
+  if (file && node.getAttribute('src') !== file) node.src = file
+}
+
+function renderShelf(view) {
+  const { game, suspended, status, card, focus, settings, full, pad } = view
+  const adding = card === 'add'
+  const players = game.minPlayers === game.maxPlayers ? game.maxPlayers : game.minPlayers + '–' + game.maxPlayers
+  const count = players + (players === 1 ? ' player' : ' players')
+  const title = adding ? 'Add Game' : game.title
+  if ($('#title').textContent !== title) $('#title').textContent = title
+  $('.meta').hidden = adding
+  $('#genre').textContent = game.genre
+  $('#count').textContent = count
+  $('.game').setAttribute('aria-label', [game.title, count, suspended && 'Suspended', status.unplayed && 'New',
+    status.unread && 'Updated'].filter(Boolean).join(', '))
+  $('.game').classList.toggle('new', status.unplayed)
+  $('.placeholder').textContent = game.title
+  $('.placeholder').hidden = !!game.cover
+  $('.unread').hidden = !status.unread
+  $('.suspended').hidden = !suspended
+  showArt($('#mark'), view.theme && 'Mark.png')
+  showArt($('#cover'), game.cover)
+  $('#volumeButton use').setAttribute('href', settings.music ? '#volume' : '#muted')
+  $('#volumeButton').setAttribute('aria-label', (settings.music ? 'Mute' : 'Unmute') + ' Home music')
+  $('.power').hidden = full
+  $('[data-id=full]').lastChild.textContent = full ? 'Windowed' : 'Full Screen'
+  $('[data-id=full] use').setAttribute('href', full ? '#shrink' : '#expand')
+  $('[data-id=full]').disabled = pad
+  $('[data-action=details]').hidden = adding
+  $('[data-action=details] kbd').textContent = pad ? 'X' : 'I'
+  $('[data-action=close]').hidden = !suspended
+  $('[data-action=close] kbd').textContent = pad ? 'Y' : '⌫'
+  $('[data-action=select] kbd').textContent = pad ? 'A' : '↵'
+  $('#primary').textContent = focus === 'game' ? suspended ? 'Resume' : 'Play' : focus === 'add' ? 'Add' : 'Select'
+  return markSelection(home, focus)
+}
+
+function render(view, cue) {
+  state = view
+  const busy = ['loading', 'stopping'].includes(view.phase)
+  document.body.classList.toggle('themed', view.theme)
+  document.body.classList.toggle('reduced', view.settings.reduced)
+  document.body.classList.toggle('paused', !view.foreground || !!view.panel || view.phase !== 'home')
+  home.hidden = false
+  home.inert = !!view.panel || view.phase !== 'home'
+  $('#loading').hidden = !busy
+  $('#loading button').hidden = view.phase !== 'loading'
+  $('#loading h2').textContent = (view.phase === 'loading' ? 'Starting ' : 'Closing ') + view.game.title + '…'
+  $('#message').hidden = !view.toast
+  $('#message').textContent = view.toast
+  const shelf = renderShelf(view)
+  const modal = showPanel(view.phase === 'home' && view.panel, view.game)
+  const selected = busy ? $('#loading button') : modal || shelf
+  if (view.foreground && selected && document.activeElement !== selected) {
+    selected.focus({ preventScroll: true })
+    if (modal) selected.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }
+  playSound(view, cue)
+}
+
+let hover
+let hovering
+function resetHover() {
+  clearTimeout(hover)
+  hovering = null
+}
+document.addEventListener('pointermove', event => {
+  if (event.pointerType !== 'mouse' || (!event.movementX && !event.movementY)) return
+  const node = event.target.closest('button[data-id]:enabled')
+  if (hovering === node) return
+  resetHover()
+  if (!node || node.classList.contains('current') || node.classList.contains('danger')) return
+  hovering = node
+  hover = setTimeout(() => {
+    if (hovering === node && node.matches(':hover') && !node.closest('[inert]')) press('hover-' + node.dataset.id)
+  }, 180)
+})
+document.addEventListener('pointerleave', resetHover)
+document.addEventListener('keydown', resetHover)
+document.addEventListener('click', event => {
+  resetHover()
+  if (event.target === layer) return press('back')
+  const node = event.target.closest('button:enabled')
+  if (node && !node.closest('[inert]')) press(node.dataset.action || 'click-' + node.dataset.id)
+})
+document.addEventListener('contextmenu', event => {
+  event.preventDefault()
+  if (event.target.closest('.game') && !home.inert) press('gameDetails')
+})
+let wheelTime = 0
+let wheelSum = 0
+let wheelKey
+document.addEventListener('wheel', event => {
+  if (state?.phase !== 'home' || state.panel || event.ctrlKey) return
+  event.preventDefault()
+  const horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY)
+  const value = horizontal ? event.deltaX : event.deltaY
+  const key = horizontal ? value > 0 ? 'right' : 'left' : value > 0 ? 'down' : 'up'
+  if (key !== wheelKey || event.timeStamp - wheelTime > 150) wheelSum = 0
+  wheelTime = event.timeStamp
+  wheelKey = key
+  // Some desktops have no inertial phase flag. Limit a continuous pixel
+  // gesture to one step so the tail cannot keep moving the cursor.
+  if (!value || event.momentumPhase || wheelSum >= 50) return
+  wheelSum += event.deltaMode === 0 ? Math.abs(value) : 50
+  if (wheelSum >= 50) press(key)
+}, { passive: false })
+
+document.fonts.ready.then(() => window.consoleMenu.start(render))

@@ -1,0 +1,93 @@
+#layer {
+  position: absolute; inset: 0; background: #060a25ab; display: grid; place-items: center;
+  backdrop-filter: blur(.45rem);
+}
+.sheet {
+  width: 71rem; max-height: 90vh; border-radius: 3.2rem; border: .14rem solid #ffffff38;
+  display: flex; flex-direction: column; gap: 1.7rem; padding: 3.2rem;
+  background: linear-gradient(135deg, #1f2e63, #0c102e); box-shadow: 0 1.6rem 4.8rem #0007;
+}
+.titleBar { display: flex; align-items: center; gap: 1.4rem }
+h2 { flex: 1; font-size: 3.4rem; font-weight: 700; line-height: 1.16; letter-spacing: -.07rem; overflow-wrap: anywhere }
+.dismiss { font-size: 2.7rem; border-radius: 50%; width: 3.7rem; height: 3.7rem; background-color: #ffffff22; flex: none }
+.dismiss:hover { color: var(--ice); background: #3972a8 }
+.description { display: flex; align-items: start; gap: 2rem; max-height: 32vh; overflow: auto; line-height: 1.38 }
+.description img { width: 14rem; height: 14rem; object-fit: cover; border-radius: 1.5rem }
+.description p { overflow-wrap: anywhere }
+.description p + p { margin-top: 1rem }
+.byline { color: var(--ice); font-weight: 630; font-size: 1.95rem }
+.instructions, .sub { font-size: 1.85rem; color: var(--mist) }
+.choices {
+  overflow-y: auto; max-height: 67vh; display: grid; gap: .7rem; padding-block: .2rem;
+  scrollbar-width: thin; scrollbar-color: #9ab3dc80 transparent;
+}
+.choice {
+  width: 100%; min-height: 5.8rem; background: #ffffff0c; border-radius: 1.5rem; text-align: left;
+  padding-inline: 1.6rem; font-weight: 630; font-size: 2.1rem; gap: 1.5rem; transition: background .11s;
+}
+.choice:hover:enabled { background: #ffffff19 }
+.choice .name { margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.choice img { height: 4.2rem; width: 4.2rem; border-radius: .7rem; object-fit: cover }
+.choice svg { width: 3.2rem; height: 2.5rem; color: var(--mist) }
+.bullet { width: .86rem; height: .86rem; border-radius: 50%; margin: 0 1.17rem; background: #cce0ff80 }
+.choice .value { color: var(--mist); font-size: 1.8rem; font-variant-numeric: tabular-nums }
+.choice .adjust::before { content: "‹"; margin-right: 1.3rem }
+.choice .adjust::after { content: "›"; margin-left: 1.3rem }
+.arrow { font: 600 2.5rem system-ui; opacity: .56 }
+.choice.danger { color: #ffaebf }
+.choice.danger .bullet { background: currentColor }
+.choice.current:enabled {
+  box-shadow: inset 0 0 0 .24rem var(--ice); background: linear-gradient(123deg, #2f4985, #1e3268);
+}
+.current:is([aria-pressed="true"],.choice:not(.danger)) .bullet { background: var(--ice) }
+.current :is(svg,.value), .choice[aria-pressed="true"] .value { color: var(--ice) }
+[data-panel="settings"] .choice { min-height: 5rem }
+[data-panel="settings"] .choices { gap: .5rem }
+[data-panel="controllers"] .choice { min-height: 4.2rem }
+[data-panel="details"] .choice { min-height: 5.3rem }
+
+.stats { width: 105rem }
+.statBody { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); gap: 3rem }
+.month { display: flex; gap: 2rem; align-items: center; justify-content: space-between; margin-bottom: 1.4rem }
+.month button { width: 4.8rem; height: 4.8rem; font-size: 3.2rem; line-height: 1; border-radius: 1.3rem; background: #fff2 }
+.days { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; gap: .7rem }
+.weekday { color: var(--mist); font-size: 1.75rem; padding-bottom: .7rem }
+.date { height: 7.1rem; flex-direction: column; font-weight: 700; border-radius: 1.3rem; background: #ffffff0e }
+.date.adjacent { color: #cce0ff86 }
+.date.today { color: var(--amber) }
+.date span { color: var(--ice); font-size: 1.42rem }
+.date:has(span) { background: #27bbf738 }
+.date.current { box-shadow: inset 0 0 0 .25rem var(--ice); background: #3764b5 }
+.totals { background: #060a254d; display: flex; flex-direction: column; padding: 2rem; gap: 1.25rem; border-radius: 2rem }
+.totals strong { font-size: 4.2rem; margin-top: 2rem; font-variant-numeric: tabular-nums }
+.statControl { background: #fff2; border-radius: 1.3rem; padding: 1.3rem; font-weight: 650 }
+.statControl:first-of-type { margin-top: auto }
+.date:hover, .statControl:hover, .month button:hover { background: #3f60ad }
+
+.shop, .skyArt, .shop::after { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover }
+.shop { background: var(--night) }
+.shop::after { content: ""; background: linear-gradient(165deg, #060a259e 15%, #060a254d 60%, #060a25b3) }
+.market {
+  position: absolute; inset: 0 max(6.4vw, (100vw - 126rem) / 2); z-index: 1; display: flex; flex-direction: column;
+  justify-content: center; text-shadow: 0 .25rem .5rem #0006;
+}
+.market .titleBar { margin-bottom: 4.5rem }
+.market .titleBar img { width: 6.5rem; height: 6.5rem; object-fit: contain }
+.pill { padding: 1.1rem 2.2rem; background: #ffffff20; border-radius: 4rem; font-weight: 620 }
+.shelves { display: flex; align-items: center; gap: 3.4rem; font-size: 2.3rem; margin-bottom: 2rem }
+.shelves button { padding-bottom: .8rem; border-bottom: .34rem solid transparent; font-weight: 670; text-shadow: inherit }
+.shelves [aria-current] { color: var(--ice); border-color: currentColor }
+.shelves h3 { color: var(--ice); margin-left: auto }
+.shopRow { display: flex; gap: 2.75rem; min-height: 31rem; padding: 1.5rem; margin-inline: -1.5rem; overflow-x: auto }
+.shopCard { position: relative; width: 22.8rem; flex: none; justify-content: start; align-items: start; flex-direction: column; gap: 1rem; text-shadow: inherit }
+.shopCard img { border-radius: 2.1rem; width: 100%; aspect-ratio: 1; object-fit: cover; box-shadow: 0 .6rem 1rem #0004 }
+.shopCard b { margin-top: .45rem; font-size: 2.05rem; line-height: 1.2; text-align: left }
+.shopCard.current b, .pill:hover, .shelves button:hover { color: var(--ice) }
+.shopCard.current img, .pill.current { outline: .36rem solid var(--ice); outline-offset: .52rem; box-shadow: 0 0 1.6rem #5acbffaa }
+.heart, .installed { position: absolute; border-radius: 3rem; background: #060a25ec; padding: .6rem 1.1rem }
+.heart { top: 1rem; right: 1rem; color: #ff94b0 }
+.installed { top: 18.6rem; left: 1rem; font-size: 1.55rem }
+.shopCopy { width: 78rem; margin-top: 1.5rem; height: 13.5rem }
+.shopCopy p { color: #eef4ff; line-height: 1.4; margin-top: .7rem; font-size: 2.15rem }
+.source { color: var(--mist); font-size: 1.7rem }
+.empty { align-self: center; width: 100%; text-align: center }

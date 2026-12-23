@@ -1,0 +1,67 @@
+'use strict'
+const fs = require('node:fs')
+const path = require('node:path')
+const { scheme, denyCapabilities, limitNavigation } = require('../host/isolation.cjs')
+const { respond } = require('../runtime/assets.cjs')
+
+const origin = scheme + '://home/'
+const entry = origin + 'index.html'
+const sources = ['index.html', 'home.css', 'panels.css', 'home.js', 'panels.js', 'sound.js']
+const direct = new Set(['ready', 'left', 'right', 'up', 'down', 'back', 'previous', 'next', 'select',
+  'gameDetails', 'details', 'controllers', 'mute', 'power', 'close'])
+const policy = [
+  "default-src 'none'", "script-src 'self'", "style-src 'self'", "img-src 'self'", "media-src 'self'",
+  "connect-src 'none'", "object-src 'none'", "frame-src 'none'", "worker-src 'none'",
+  "form-action 'none'", "frame-ancestors 'none'", "base-uri 'none'"
+].join('; ')
+
+function resources(media) {
+  const bytes = new Map()
+  for (const name of sources) bytes.set(origin + name, fs.readFileSync(path.join(__dirname, 'ui', name)))
+  for (const [name, data] of media) {
+    if (!/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.(?:png|jpe?g|webp|m4a|mp3)$/i.test(name)) {
+      throw new Error('Invalid Home media name')
+    }
+    bytes.set(origin + name, data)
+  }
+  function allow({ method, url, resourceType }) {
+    return (method === 'GET' || method === 'HEAD') && bytes.has(url) && resourceType !== 'subFrame' &&
+      (resourceType !== 'mainFrame' || url === entry)
+  }
+  function serve(request) {
+    if (!allow(request)) return new Response(null, { status: 403 })
+    const { method, url, headers } = request
+    const response = respond(method, url, bytes.get(url), headers.get('range'))
+    response.headers.set('Content-Security-Policy', policy)
+    response.headers.delete('Access-Control-Allow-Origin')
+    return response
+  }
+  return { allow, serve }
+}
+
+function install(partition, media) {
+  const assets = resources(media)
+  denyCapabilities(partition)
+  partition.webRequest.onBeforeRequest((details, done) => done({ cancel: !assets.allow(details) }))
+  partition.protocol.handle(scheme, assets.serve)
+}
+
+function action(contents, event, args) {
+  if (!contents || contents.isDestroyed() || args.length !== 1 || event.sender !== contents ||
+      !event.senderFrame || event.senderFrame !== contents.mainFrame || event.senderFrame.detached ||
+      event.senderFrame.url !== entry || contents.getURL() !== entry) return null
+  const [key] = args
+  if (typeof key !== 'string' || key.length > 48 || (!direct.has(key) &&
+      !/^(?:(?:click|hover)-[a-zA-Z][a-zA-Z0-9-]*|(?:day|shelf)-[0-9]{1,2})$/.test(key))) return null
+  return key
+}
+
+function listen(contents, callback) {
+  limitNavigation(contents)
+  contents.ipc.on('console:action', (event, ...args) => {
+    const key = action(contents, event, args)
+    if (key) callback(key)
+  })
+}
+
+module.exports = { entry, origin, resources, install, action, listen }

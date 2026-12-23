@@ -50,7 +50,9 @@ class ConsoleMenu {
     const { entryHash, ...game } = this.home.game
     const layer = this.layer
     const panel = layer ? { key: layer.key, ...describe(this, layer), focus: layer.focus } : null
+    const shopMusic = this.layers.some(item => item.key === 'shop') && this.home.shops[0]?.art.music
     return { phase: this.phase, card: this.card, focus: this.focus, game, suspended: this.suspended, full: this.full,
+      shopMusic: shopMusic || null,
       status: this.history.status(this.home.game), settings: this.settings, theme: this.home.media.has('Mark.png'),
       mac: this.mac, toast: this.toast, panel, pad: this.pad }
   }
@@ -297,6 +299,10 @@ class ConsoleMenu {
     if (command === 'close' && this.suspended) return this.show('confirmClose')
     if (command === 'mute') return this.volume(this.settings.music ? 0 : this.settings.previousVolume)
     if (command === 'power' && !pad && !this.full) return this.show('power')
+    if (command === 'gameDetails') {
+      this.point('game')
+      return this.show('details')
+    }
     if (command === 'details' && this.card === 'game') return this.show('details')
     if (command === 'log' && this.card === 'game' && this.home.game.hasLog) return 'log'
     if (['refresh', 'full'].includes(command) && !pad) return command
