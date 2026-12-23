@@ -8,6 +8,7 @@ const { barURL } = require('./window.cjs')
 const origin = scheme + '://home/'
 const entry = origin + 'index.html'
 const sources = ['index.html', 'home.css', 'panels.css', 'home.js', 'panels.js', 'sound.js', 'gallery.js', 'gallery.css',
+  'shops.js', 'shops.css',
   'notice.html', 'notice.css', 'notice.js', 'controllers.css', 'controllers.js', 'toolbar.html', 'toolbar.css']
 const direct = new Set(['ready', 'left', 'right', 'up', 'down', 'back', 'previous', 'next', 'select',
   'gameDetails', 'details', 'controllers', 'mute', 'power', 'close', 'sortBack', 'hideControls', 'refresh', 'motion'])
@@ -64,7 +65,7 @@ function action(contents, event, args) {
       event.senderFrame.url !== entry || contents.getURL() !== entry) return null
   const [key] = args
   if (typeof key !== 'string' || key.length > 48 || (!direct.has(key) &&
-      !/^(?:(?:click|hover)-[a-zA-Z][a-zA-Z0-9-]*|(?:day|shelf)-[0-9]{1,2})$/.test(key))) return null
+      !/^(?:(?:click|hover)-[a-zA-Z][a-zA-Z0-9-]*|day-[0-9]{1,2}|shelf-[0-9]{1,3})$/.test(key))) return null
   return key
 }
 

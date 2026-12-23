@@ -1,0 +1,206 @@
+'use strict'
+const { Discovery } = require('./discovery.cjs')
+
+const clamp = (i, length) => Math.max(0, Math.min(i, length - 1))
+const browsing = new Set(['shop', 'browseShop', 'shopWishes', 'shops'])
+const cursor = value => Number(value.slice(value.lastIndexOf('-') + 1))
+
+class ShopPages {
+  constructor(menu) {
+    this.menu = menu
+    this.data = new Discovery(menu.home, menu.storage)
+    this.positions = new Map()
+    this.index = this.stores.indexOf(this.data.selected)
+    this.wishCursor = 0
+  }
+
+  get stores() { return this.menu.home.shops }
+  get active() { return this.menu.layers.some(layer => browsing.has(layer.key)) }
+  get current() { return this.stores[this.index] || this.stores[0] }
+  get detail() { return this.menu.layers.find(layer => layer.key === 'listing') }
+  get selected() { return this.current?.items[this.detail?.id] }
+  get shelves() { return this.current ? this.data.shelves(this.current) : [] }
+  get matches() { return this.data.wishlist.matches(this.stores) }
+
+  get track() {
+    if (!this.active || ['shops', 'shopWishes', 'missingWish', 'shopReview'].includes(this.menu.layer?.key)) return
+    return this.current?.art.music
+  }
+
+  save(action) {
+    try {
+      action()
+      return true
+    } catch (error) {
+      this.menu.toast = error.message
+      return false
+    }
+  }
+
+  choose(index) {
+    if (this.stores[index]) {
+      this.index = index
+      this.menu.layer.focus = 'store-' + index
+    }
+  }
+
+  point(layer, key) {
+    if (layer.key === 'shop' && key.startsWith('store-')) this.choose(cursor(key))
+    if (key.startsWith('item-')) {
+      const index = cursor(key)
+      if (layer.key === 'shopWishes') this.wishCursor = index
+      if (layer.key === 'browseShop') {
+        layer.selection = index
+        const shelf = this.shelves[layer.shelf]
+        this.positions.get(this.current).choices.set(shelf.key, shelf.ids[index])
+      }
+    }
+  }
+
+  start(layer) {
+    if (layer.key === 'shop') {
+      if (this.current) this.choose(this.stores.indexOf(this.current))
+    } else if (layer.key === 'browseShop') {
+      if (!this.positions.has(this.current)) this.positions.set(this.current, { choices: new Map() })
+      const last = this.positions.get(this.current)
+      this.shelf(this.shelves.findIndex(s => s.key === last.key))
+    } else if (layer.key === 'shopWishes' && this.matches.length) {
+      this.menu.point('item-' + clamp(this.wishCursor, this.matches.length))
+    }
+  }
+
+  shelf(index) {
+    const shelves = this.shelves
+    const layer = this.menu.layer
+    layer.shelf = clamp(index, shelves.length)
+    const next = shelves[layer.shelf]
+    if (!next) return
+    const memory = this.positions.get(this.current)
+    memory.key = next.key
+    this.menu.point('item-' + Math.max(0, next.ids.indexOf(memory.choices.get(next.key))))
+  }
+
+  visit() {
+    if (this.current) this.save(() => this.data.visit(this.current))
+  }
+
+  leaving(layer) {
+    if (layer?.key === 'browseShop' || (layer?.key === 'listing' && layer.fromWishlist)) this.visit()
+    if (layer?.key === 'shopWishes') this.index = layer.origin
+  }
+
+  close() {
+    if (this.menu.layers.some(l => l.key === 'browseShop' || (l.key === 'listing' && l.fromWishlist))) this.visit()
+  }
+
+  browse(index) {
+    if (!this.stores[index]) return
+    this.index = index
+    this.menu.show('browseShop', { shelf: 0 })
+    this.save(() => this.data.enter(this.current))
+  }
+
+  wishes() {
+    if (this.menu.layer.key === 'browseShop') this.menu.back()
+    this.menu.show('shopWishes', { origin: this.index })
+  }
+
+  open(index) {
+    const { layer } = this.menu
+    if (layer.key === 'shopWishes') {
+      const match = this.matches[index]
+      if (!match) return
+      if (!match.listing) return this.menu.show('missingWish', { id: match.item.id, title: match.item.title })
+      this.index = this.stores.indexOf(match.shop)
+      this.menu.show('listing', { id: match.listing.id, photo: 0, fromWishlist: true })
+    } else {
+      const id = this.shelves[layer.shelf]?.ids[index]
+      if (id) this.menu.show('listing', { id, photo: 0 })
+    }
+  }
+
+  toggle() {
+    const { layer } = this.menu
+    const item = layer.key === 'listing' ? this.selected :
+      this.current.items[this.shelves[layer.shelf]?.ids[layer.selection]]
+    if (item && this.save(() => this.data.wish(this.current, item))) {
+      this.menu.toast = this.data.wishlist.contains(this.current, item) ? 'Added to Wishlist' : 'Removed from Wishlist'
+    }
+  }
+
+  remove(id) {
+    if (!id || !this.save(() => this.data.remove(id))) return
+    if (this.menu.layer.key === 'missingWish') this.menu.back()
+    const size = this.data.wishlist.size
+    this.menu.point(size ? 'item-' + clamp(this.wishCursor, size) : 'back')
+  }
+
+  photo(delta) {
+    const count = this.selected?.screenshots?.length
+    if (count) this.detail.photo = (this.detail.photo + delta + count) % count
+  }
+
+  move(action) {
+    const { layer, items } = this.menu
+    const forward = ['right', 'down', 'next'].includes(action)
+    const delta = forward ? 1 : -1
+    const horizontal = ['left', 'right'].includes(action)
+    const shoulder = ['previous', 'next'].includes(action)
+    switch (layer.key) {
+      case 'shop': {
+        if (!this.current) return false
+        const controls = items.map(item => item.key).filter(key => !key.startsWith('store-') &&
+          key !== 'enterShop' && key !== 'back')
+        const position = controls.indexOf(layer.focus)
+        if (shoulder) this.choose(clamp(this.index + delta, this.stores.length))
+        else if (position >= 0) {
+          const next = position + (['right', 'up'].includes(action) ? 1 : -1)
+          if (next < 0) this.choose(this.index)
+          else if (next < controls.length) this.menu.point(controls[next])
+        } else if (action === 'up' || (action === 'right' && this.index + 1 === this.stores.length)) {
+          this.menu.point(controls[0])
+        } else if (horizontal) this.choose(this.index + delta)
+        return true
+      }
+      case 'browseShop': {
+        if (!horizontal) this.shelf(layer.shelf + delta)
+        else {
+          const length = this.shelves[layer.shelf]?.ids.length || 0
+          const index = (layer.selection ?? 0) + delta
+          if (length) this.menu.point('item-' + clamp(index, length))
+        }
+        return true
+      }
+      case 'shopWishes': {
+        const length = this.data.wishlist.size
+        if (length) this.menu.point('item-' + clamp(this.wishCursor + delta * (shoulder ? 5 : 1), length))
+        return true
+      }
+      case 'listing':
+        if (!shoulder) return false
+        this.photo(delta)
+        return true
+      case 'shopPreview':
+        this.photo(delta)
+        return true
+      case 'shopAbout':
+        layer.page = clamp(layer.page + delta, layer.count)
+        return true
+      default: return false
+    }
+  }
+
+  shortcut(command) {
+    const { layer } = this.menu
+    if (command === 'previous' || command === 'next') return this.move(command)
+    if (command === 'details') {
+      if (layer.key === 'shop') this.wishes()
+      else if (['browseShop', 'listing'].includes(layer.key)) this.toggle()
+      else if (layer.key === 'shopWishes') this.remove(this.matches[this.wishCursor]?.item.id)
+      return true
+    }
+    return false
+  }
+}
+
+module.exports = { ShopPages }

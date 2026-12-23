@@ -1,0 +1,137 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { ConsoleMenu } = require('../src/console/menu.cjs')
+const { hash } = require('../src/console/wishlist.cjs')
+const vm = require('node:vm')
+const fs = require('node:fs')
+const path = require('node:path')
+
+function shop(name, count, music = null) {
+  const id = 'example.' + name
+  const items = Object.fromEntries(Array.from({ length: count }, (_, i) => {
+    const packageID = id + '.play' + i
+    return [packageID, { id: packageID, packageID, folder: 'One', entryID: 'game/folder/One' + i,
+      kind: 'game', label: 'Game ' + i, details: { network: 'offline', controls: 'Arrows', requirements: ['Keys'] },
+      screenshots: [{ src: 'a.png', caption: 'One' }, { src: 'b.png', caption: 'Two' }] }]
+  }))
+  const ids = Object.keys(items)
+  return { id, key: hash(id), items, name, publisher: 'Demo', description: 'Test', art: { music },
+    shelves: [{ name: 'New', ids }, { name: 'Some', ids: ids.slice(0, 3) }] }
+}
+const first = shop('first', 9, 'music/a.mp3')
+const second = shop('second', 1)
+const third = shop('third', 3, 'music/c.mp3')
+function make(stores = [first, second, third], values = {}) {
+  const game = { id: 'example.first.play0', title: 'First', hasLog: true }
+  return new ConsoleMenu({ game, media: new Map(), profiles: [], shops: stores }, { values, write() {} }, 'windows-x64')
+}
+function step(menu, ...keys) {
+  for (const key of keys) menu.action(key)
+  return menu.view().panel
+}
+
+test('SHOP-05 selector uses shoulders independently of the controls and skips absent music', () => {
+  const values = {}
+  const menu = make(undefined, values)
+  assert.equal(step(menu, 'shop').focus, 'store-0')
+  assert.equal(step(menu, 'up').focus, 'notifications')
+  assert.equal(step(menu, 'right', 'up').focus, 'shopMute')
+  assert.equal(step(menu, 'next').focus, 'store-1')
+  assert.equal(menu.view().shopMusic, null)
+  assert.equal(step(menu, 'up', 'up', 'up').focus, 'wishlist')
+  assert.equal(step(menu, 'up', 'up').focus, 'shops')
+  assert.equal(step(menu, 'next', 'right').focus, 'notifications')
+  assert.equal(step(menu, 'down').focus, 'store-2')
+  assert.equal(menu.view().shopMusic, third.art.music)
+  assert.equal(menu.action('close'), 'shopMusicOff')
+  assert.equal(menu.view().shopMusic, null)
+  step(menu, 'previous', 'previous')
+  assert.equal(menu.view().shopMusic, first.art.music)
+  assert.equal(step(menu, 'click-store-2').focus, 'item-0')
+  assert.equal(step(make(undefined, values), 'shop').focus, 'store-2')
+  assert.equal(step(menu, 'back', 'click-shops').key, 'shops')
+  assert.equal(menu.view().shopMusic, null)
+  assert.equal(step(menu, 'click-openStore-1', 'back').key, 'shops')
+  assert.equal(step(menu, 'back').focus, 'store-1')
+  step(menu, 'home', 'settings', 'click-shops', 'back')
+  assert.equal(menu.layer.focus, 'shops')
+  assert.equal(menu.browsing, false)
+})
+
+test('SHOP-05 shelf choices persist when moving, switching shops and reopening Discover, with five visible cards', () => {
+  const menu = make()
+  const start = step(menu, 'shop', 'select')
+  assert.equal(start.shop.total, 9)
+  assert.equal(start.shop.cards.length, 5)
+  assert.equal(step(menu, 'right', 'right', 'right', 'right').shop.cards[0].key, 'item-2')
+  assert.equal(step(menu, 'click-item-5').title, 'Game 5')
+  assert.equal(step(menu, 'back', 'down', 'right').focus, 'item-1')
+  assert.equal(step(menu, 'up').focus, 'item-5')
+  assert.equal(step(menu, 'shelf-1').focus, 'item-1')
+  assert.equal(step(menu, 'shelf-0', 'shelf-900').focus, 'item-5')
+  assert.equal(step(menu, 'back', 'right', 'select').focus, 'item-0')
+  assert.equal(step(menu, 'back', 'left', 'select').focus, 'item-5')
+  assert.equal(step(menu, 'home', 'shop', 'select').focus, 'item-5')
+  assert.equal(step(menu, 'hover-shopMute', 'details').shop.cards.find(c => c.key === 'item-5').saved, true)
+  assert.equal(step(menu, 'right').focus, 'item-6')
+  const end = step(menu, 'right', 'right', 'right')
+  assert.equal(end.focus, 'item-8')
+  assert.equal(end.shop.start, 4)
+  assert.equal(step(menu, 'click-item-999').focus, 'item-8')
+})
+
+test('SHOP-06 reminders outlive the selector but visiting the shop clears the Home notice', () => {
+  const menu = make()
+  step(menu, 'shop', 'click-notifications', 'click-markShop', 'back')
+  assert.equal(menu.view().shopNotice, 'Shop marked as unread')
+  const next = make(undefined, menu.storage.values)
+  assert.equal(step(next, 'shop').selector.unread, true)
+  assert.equal(next.shops.data.state(first).quiet, true)
+  step(next, 'select', 'select', 'home')
+  assert.equal(next.view().shopNotice, null)
+})
+
+test('SHOP-07 expose details, wrap previews, leave restricted actions out and return to the original page', () => {
+  const menu = make()
+  assert.equal(step(menu, 'shop', 'select', 'select').focus, 'play')
+  assert.equal(menu.action('click-log'), 'log')
+  const other = step(menu, 'back', 'right', 'select')
+  assert.equal(other.focus, 'shopAbout')
+  assert.equal(menu.action('click-play'), undefined)
+  assert.equal(menu.action('click-install'), undefined)
+  const about = step(menu, 'select', 'previous')
+  assert.match(about.page.lines.join('\n'), /Arrows\nRequires  ·  Keys\nPlays offline/)
+  assert.equal(step(menu, 'select', 'previous', 'click-shopPreview').frame.caption, 'Two')
+  assert.equal(step(menu, 'next').frame.caption, 'One')
+  assert.equal(step(menu, 'left').frame.caption, 'Two')
+  assert.equal(step(menu, 'select').focus, 'shopPreview')
+  assert.equal(step(menu, 'back').focus, 'item-1')
+})
+
+test('SHOP-09 return to Wishlist across sources and allow removal while the original shop is gone', () => {
+  const menu = make()
+  const saved = step(menu, 'shop', 'select', 'right', 'details', 'back', 'next', 'details')
+  assert.equal(saved.shop.cards.length, 1)
+  assert.equal(saved.shop.cards[0].label, 'Game 1')
+  assert.equal(menu.view().shopMusic, null)
+  assert.equal(step(menu, 'select').title, 'Game 1')
+  assert.equal(menu.view().shopMusic, first.art.music)
+  assert.equal(step(menu, 'back').focus, 'item-0')
+  assert.equal(step(menu, 'back').focus, 'store-1')
+  const without = make([], menu.storage.values)
+  const missing = step(without, 'shop', 'click-wishlist', 'select')
+  assert.equal(missing.key, 'missingWish')
+  assert.equal(missing.focus, 'back')
+  assert.equal(step(without, 'click-removeWish').shop.total, 0)
+  assert.equal(step(without, 'back').key, 'shop')
+})
+
+test('SHOP-08 lift dark text and accents against the scrim and preserve a bright authored color', () => {
+  const source = fs.readFileSync(path.resolve(__dirname, '../src/console/ui/shops.js'), 'utf8')
+  const color = vm.runInNewContext(source + '\nshopColor')
+  assert.equal(color('#FFC767', .62), 'rgb(255,199,103)')
+  assert.equal(color('#000000', .62), 'rgb(217,217,217)')
+  assert.equal(color('#000000', .8), 'rgb(242,242,242)')
+  assert.equal(color('#ffffff', .82), 'rgb(255,255,255)')
+})

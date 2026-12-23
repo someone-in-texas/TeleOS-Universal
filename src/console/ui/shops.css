@@ -1,0 +1,80 @@
+.shop, .skyArt, .shop::after { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover }
+.shop { background: var(--night); color: var(--shopText) }
+.shop::after { content: ""; background: linear-gradient(165deg, #060a25b8 15%, #060a2570 60%, #060a25d9) }
+.market {
+  position: absolute; inset: 0 max(6.4vw, (100vw - 126rem) / 2); z-index: 1; display: flex; flex-direction: column;
+  justify-content: center; text-shadow: 0 .25rem .5rem #0006;
+}
+.market .titleBar { margin-bottom: 3.5rem }
+.market .titleBar img { width: 6.5rem; height: 6.5rem; object-fit: contain }
+.pill { padding: 1.1rem 2.2rem; background: #ffffff20; border-radius: 4rem; font-weight: 620 }
+.pill svg { width: 2.45rem; height: 2.45rem }
+.shelfNavigation { display: flex; align-items: center; gap: 1.4rem; margin-bottom: 2rem }
+.shelfNavigation .pill { width: 4.2rem; height: 4.2rem; padding: 0; flex: none; font-size: 3rem }
+.shelves { display: flex; flex: 1; align-items: center; gap: 3.4rem; font-size: 2.3rem; overflow: auto hidden; scrollbar-width: none }
+.shelves.paged { mask-image: linear-gradient(to right, black calc(100% - 5rem), transparent); scroll-padding-right: 5rem; padding-right: 5rem }
+.shelves button { flex: none; white-space: nowrap; padding-bottom: .8rem; border-bottom: .34rem solid transparent; font-weight: 670; text-shadow: inherit }
+.shelves [aria-current] { color: var(--ice); border-color: currentColor }
+.shelves h3 { color: var(--ice); margin-left: auto }
+.shopRow { display: flex; gap: 2.75rem; min-height: 31rem; padding: 1.5rem; margin-inline: -1.5rem; overflow-x: auto }
+.shopCard { position: relative; width: 22.8rem; flex: none; justify-content: start; align-items: start; flex-direction: column; gap: 1rem; text-shadow: inherit }
+.shopCard img { border-radius: 2.1rem; width: 100%; aspect-ratio: 1; object-fit: cover; box-shadow: 0 .6rem 1rem #0004 }
+.shopCard b { margin-top: .45rem; font-size: 2.05rem; line-height: 1.2; text-align: left }
+.shopCard.current b, .pill:hover, .shelves button:hover { color: var(--ice) }
+.shopCard.current img, .shopCard.current .missingCover, .pill.current, .storeCard.current {
+  outline: .36rem solid var(--ice); outline-offset: .52rem; box-shadow: 0 0 1.6rem #5acbff66
+}
+.missingCover {
+  width: 100%; aspect-ratio: 1; display: grid; place-items: center; border-radius: 2.1rem;
+  background: linear-gradient(145deg, #29578a, #16133e); padding: 2.4rem; overflow-wrap: anywhere;
+}
+.heart, .installed { position: absolute; border-radius: 3rem; background: #060a25ec; padding: .6rem 1.1rem }
+.heart { top: 1rem; right: 1rem; color: #ff94b0 }
+.installed { top: 18.6rem; left: 1rem; font-size: 1.55rem }
+.shopCopy { width: min(91rem, 90%); margin-top: 1rem; height: 14rem }
+.shopCopy p { line-height: 1.4; margin-top: .7rem; font-size: 2.15rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden }
+.source { color: var(--mist); font-size: 1.7rem }
+.empty { align-self: center; width: 100%; text-align: center }
+.shopMeta, .storeControls, .storeHeader, .publisher, .storeList { display: flex; align-items: center; gap: 1.9rem }
+.shopMeta { margin-top: 1rem; font-size: 1.85rem; min-height: 4.7rem }
+.shopMeta > :first-child, .storeControls .count, .storeHeader h3 { margin-right: auto }
+.storefront::after { background: linear-gradient(92deg, #060a25de, #060a2588 60%, #060a2530), linear-gradient(0deg, #060a25cd, transparent 55%) }
+.storefront .titleBar > svg { color: var(--ice); width: 4rem; height: 4rem }
+.storefront .titleBar { margin-bottom: 5rem }
+.introduction { width: min(75%,82rem) }
+.publisher { height: 6rem; font-size: 2.25rem; font-weight: 650; color: var(--mist) }
+.publisher img { width: 6rem; height: 6rem; object-fit: contain }
+.introduction h3 { font-size: 6rem; font-weight: 740; margin-block: .6rem 1.1rem; letter-spacing: -.14rem }
+.introduction p { line-height: 1.42; font-size: 2.45rem; min-height: 9.6rem }
+.storeControls { font-size: 1.95rem }
+.storeControls .count { color: var(--mist) }
+.storeControls [data-id="enterShop"] { font-size: 2.3rem; padding: 1.6rem 3rem; color: var(--night); background-color: var(--ice) }
+.storeHeader { margin-block: 5.6rem 2.2rem }
+.storeHeader h3 { font-size: 2.7rem; letter-spacing: -.05rem }
+.storeList { gap: 2.8rem }
+.storeCard {
+  isolation: isolate; overflow: hidden; border-radius: 2.4rem; position: relative; width: calc((100% - 5.6rem) / 3);
+  height: 14rem; gap: 1.8rem; padding: 2.3rem; text-align: left; justify-content: start;
+  background: var(--night); border: .15rem solid #ffffff42;
+}
+.tileLogo { width: 6.8rem; height: 6.8rem; object-fit: contain }
+.tileBackdrop { inset: 0; position: absolute; width: 100%; height: 100%; object-fit: cover; opacity: .24; z-index: -1 }
+.storeCard.current .tileBackdrop { opacity: .44 }
+.storeCard b { font-size: 2.35rem; line-height: 1.14; letter-spacing: -.045rem }
+.storeCard p { margin-top: .9rem; font-size: 1.7rem; color: var(--mist) }
+.storeCard span { margin-left: auto }
+.tools .hasNotice span { position: relative }
+.tools .hasNotice span::after {
+  content: ""; position: absolute; right: .1rem; top: .1rem; width: 1.6rem; height: 1.6rem;
+  border-radius: 50%; background: var(--amber); border: .35rem solid var(--night);
+}
+.sheet.shopMedia { width: 101rem; max-width: 94%; padding: 2.6rem 3rem }
+.shopMedia > img { max-height: 55vh; object-fit: contain; border-radius: 1.3rem }
+.caption { text-align: center; font-size: 2.05rem; text-wrap: balance }
+.shopText { white-space: pre-line; overflow-wrap: anywhere; font-size: 1.93rem; line-height: 1.58; min-height: 34rem }
+@media (prefers-contrast: more) {
+  .shop::after { background: #060a25ed }
+  .shop .source, .shop .count, .shop .publisher { color: var(--shopText) }
+  .shop .pill { border: .25rem solid currentColor }
+  .tileBackdrop { display: none }
+}

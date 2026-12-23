@@ -13,6 +13,7 @@ const play = args.includes('--play')
 const storage = args.includes('--storage')
 const consoleMode = args.includes('--console')
 const theme = args.includes('--theme')
+const orbit = args.includes('--orbit')
 const padFlag = smoke ? '--virtual-controllers' : '--controllers'
 let controllerBuild
 if (consoleMode && args.includes(padFlag)) {
@@ -32,10 +33,10 @@ if ((play || storage || consoleMode) && args.includes('--bundle')) {
 const targets = args.filter(s => !s.startsWith('--'))
 const [requested] = targets
 if (targets.length > 1 || new Set(args).size !== args.length ||
-    args.some(a => a !== requested && !['--smoke', '--snapshot', '--built', '--play', '--storage', '--console', '--theme'].includes(a)) ||
-    (snapshot && !smoke) || (theme && !consoleMode) || (storage && (!smoke || snapshot)) ||
+    args.some(a => a !== requested && !['--smoke', '--snapshot', '--built', '--play', '--storage', '--console', '--theme', '--orbit'].includes(a)) ||
+    (snapshot && !smoke) || ((theme || orbit) && !consoleMode) || (storage && (!smoke || snapshot)) ||
     [storage, play, consoleMode].filter(Boolean).length > 1) {
-  throw new Error('Usage: node tools/run.cjs [--smoke] [--snapshot] [--built] [--play | --storage | --console [--theme] [' +
+  throw new Error('Usage: node tools/run.cjs [--smoke] [--snapshot] [--built] [--play | --storage | --console [--theme] [--orbit] [' +
     padFlag + ' BUILD_ID]] [--bundle label] [target]')
 }
 verifyDependencies()
@@ -54,7 +55,7 @@ for (const key of Object.keys(process.env)) {
 }
 process.env.electron_config_cache = cache
 process.env.TMPDIR = process.env.TEMP = process.env.TMP = temp
-const appFolder = built ? require('./build.cjs').build(target, bundle, theme) : root
+const appFolder = built ? require('./build.cjs').build(target, bundle, theme, orbit) : root
 const electron = require('electron')
 const profile = fs.mkdtempSync(path.join(temp, 'universal-'))
 const env = { TELEOS_PROBE_HOME: profile }
@@ -82,6 +83,7 @@ function accepted(line, phase) {
   if (consoleMode) return result.temporaryRoot && result.isolated && result.home && result.navigation &&
     result.resume && result.confirm && result.reader && result.stats && result.theme === theme && result.layout && result.photos &&
     result.syntheticPower && result.toolbar && result.profiles && result.virtualControllers === !!controllerBuild &&
+    result.orbit === orbit && (!result.catalog || result.shopPreviews) &&
     (!theme || result.music) && (result.id === 'example.bench' || (result.id === 'teleos.comet-run' && result.liveFlight))
   if (result.persistent !== false) return false
   if (!play) return result.replies === 2
@@ -131,11 +133,12 @@ function preview() {
   const dest = fs.mkdtempSync(path.join(local, 'preview-'))
   const files = consoleMode ? ['home.png', 'details.png', 'stats.png', 'shop.png', 'paused.png', 'settings.png',
     'album.png', 'filter.png', 'battery.png', 'keys.png', 'edge.png', 'reader.png', 'types.png', 'import.png',
+    'selector.png', 'shopPreview.png', 'shopAbout.png', ...(orbit ? ['orbit.png'] : []),
     ...(controllerBuild ? ['controllers.png', 'order.png', 'tester.png'] : [])]
     : play ? ['game.png', 'log.png', 'race.png'] : ['probe.png']
   for (const file of files) {
     const source = path.join(profile, file)
-    if (file === 'race.png' && !fs.existsSync(source)) continue
+    if (['race.png', 'selector.png', 'shopPreview.png', 'shopAbout.png'].includes(file) && !fs.existsSync(source)) continue
     const stat = fs.lstatSync(source)
     if (fs.realpathSync(source) !== source || !stat.isFile() || stat.nlink !== 1) {
       throw new Error('Invalid diagnostic preview file')

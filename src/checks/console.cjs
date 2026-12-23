@@ -360,33 +360,7 @@ async function verifyConsole(desktop) {
       document.getAnimations().every(animation => animation.playState !== 'running')
   })
   await desktop.dispatch('back')
-  await desktop.dispatch('shop')
-  assert.equal(await desktop.dispatch('capture'), undefined)
-  const catalog = !!menu.home.shops.length
-  if (catalog) {
-    await until(contents, function shelfLoaded() { return document.querySelectorAll('.shopCard').length === 5 })
-    assert.match(menu.view().shopMusic, /^music\/[0-9a-f]{64}\.mp3$/)
-    keys(contents, 'M')
-    await until(contents, function shopMuted() {
-      return document.querySelector('[data-id="shopMute"]')?.getAttribute('aria-pressed') === 'false'
-    })
-    assert.equal(menu.view().shopMusic, null)
-    keys(contents, 'M')
-    await changed(function restored() { return !!menu.view().shopMusic })
-    desktop.toast('')
-    desktop.present()
-    await paint(contents, 'shop')
-    await desktop.dispatch('select')
-    await desktop.dispatch('click-wish')
-    await desktop.dispatch('back')
-    await desktop.dispatch('details')
-    assert.equal(menu.view().panel.shop.cards.length, 1)
-    assert.equal(menu.view().panel.shop.cards[0].saved, true)
-  } else {
-    await until(contents, function emptyShop() { return document.querySelector('#panelTitle')?.textContent === 'Discover' })
-    await paint(contents, 'shop')
-  }
-  await desktop.dispatch('home')
+  const shops = await require('./shops.cjs').verifyShops(desktop, { keys, paint, changed })
   assert.equal(await desktop.dispatch('capture'), undefined)
   await until(contents, function returned() { return document.activeElement.dataset.id === 'game' })
 
@@ -526,7 +500,7 @@ async function verifyConsole(desktop) {
   assert.equal(desktop.live, null)
   await require('./profiles.cjs').verifyProfiles(desktop)
   return { temporaryRoot: true, isolated: true, home: true, layout: true, navigation: true, resume: true, profiles: true,
-    confirm: true, reader: true, toolbar: true, stats: true, theme: themed, catalog, edition: storage.values.edition || 'native',
+    confirm: true, reader: true, toolbar: true, stats: true, theme: themed, ...shops, edition: storage.values.edition || 'native',
     id: menu.home.game.id, images, music, liveFlight: comet, photos: true, syntheticPower: true, powerAPI }
 }
 module.exports = { verifyConsole }

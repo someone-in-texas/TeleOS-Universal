@@ -2,6 +2,7 @@
 const { actions, label } = require('./shortcuts.cjs')
 const { duration, summary, orders, calendar, dateKey, noon } = require('./history.cjs')
 const { controllerPanel } = require('./controller-panels.cjs')
+const { shopPanel } = require('./shop-panels.cjs')
 const row = (key, label, value = '', disabled = false) => ({ key, label, value, disabled })
 const onOff = flag => flag ? 'On' : 'Off'
 const periodNames = ['Day', 'Month', 'All time']
@@ -27,22 +28,6 @@ function stats(menu, layer) {
       month: noon(cursor).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) },
     rows: [row('period', periodNames[period]), row('filter', 'Filter'), row('today', 'Today')]
   }
-}
-
-function shop(menu, layer) {
-  const catalog = menu.home.shops[0]
-  if (!catalog) return { title: 'Discover', detail: 'This bundle includes no shops.',
-    text: 'Choose a reviewed build with an offline catalog to browse its shelves.', rows: [row('back', 'Done')] }
-  const { name, art, shelves, items } = catalog
-  const ids = layer.wishlist ? menu.wishlist.filter(id => items[id]) : shelves[layer.shelf].ids
-  const cards = ids.map(id => ({ ...items[id], saved: menu.wishlist.includes(id), installed: menu.home.game.id === id }))
-  return { title: name, detail: catalog.publisher, shop: {
-    art, cards, shelves: shelves.map(item => item.name), shelf: layer.shelf,
-    music: menu.shopTrack ? !menu.mutedShops.has(catalog.id) : null,
-    wishlist: layer.wishlist, wishCount: menu.wishlist.length, version: catalog.version
-  }, rows: [...cards.map((item, i) => row('item-' + i, item.label || item.id)),
-    ...(menu.shopTrack ? [row('shopMute', 'Shop music')] : []),
-    row('wishlist', layer.wishlist ? 'All shelves' : 'Wishlist'), row('back', 'Back')] }
 }
 
 function describe(menu, layer) {
@@ -126,8 +111,13 @@ function describe(menu, layer) {
         text: 'This checkout uses a pinned runtime and a reviewed catalog. Automatic updates are off.',
         rows: [row('about', 'About TeleOS Universal'), done] }
     case 'shops':
-      return { title: 'Manage Shops', detail: 'Included with this build',
-        rows: [...home.shops.map(item => row('shop', item.name, 'v' + item.version)), done] }
+    case 'shop':
+    case 'listing':
+    case 'browseShop':
+    case 'shopWishes':
+    case 'missingWish':
+    case 'shopPreview':
+    case 'shopAbout': return shopPanel(menu, layer)
     case 'controllers':
     case 'player':
     case 'test':
@@ -172,14 +162,7 @@ function describe(menu, layer) {
         fullDate(result.first) + '\nLast played  ' + fullDate(result.last),
       rows: [row('peak', 'Most played', fullDate(result.peak), !result.peak), row('gameCalendar', 'Calendar'), done] }
     }
-    case 'shop': return shop(menu, layer)
-    case 'listing': {
-      const item = home.shops[0].items[layer.id]
-      const installed = item.id === game.id
-      return { title: item.label, detail: [item.genre, installed ? 'In your library' : 'Offline catalog'].filter(Boolean).join('  ·  '),
-        text: item.description, cover: item.cover, rows: [
-          ...(installed ? [play, log] : []), row('wish', menu.wishlist.includes(item.id) ? 'Remove from Wishlist' : 'Add to Wishlist'), done] }
-    }
+
     case 'gallery':
       return { title: 'Gallery', detail: 'No photos yet', text: 'Your console photos will appear here.', rows: [done] }
     case 'problem':

@@ -20,11 +20,21 @@ From a checkout with the [native dependencies](../README.md), run `npm run conso
 | Check the reviewed bundle | Ctrl+R on Home |
 | Power menu | P on bare, windowed Home |
 
-On Mac use ⌘ in place of Ctrl for the ordinary shortcuts. Escape stays with the game. On Home, Right reaches Add Game and Down enters the shortcuts. Down again reaches All Games. Move left and right through shop cards, up and down through shelves and press I to toggle the local wishlist. The catalog is an offline snapshot. Only the staged game can play. Catalog entries never trigger downloads. Power closes TeleOS alone.
+On Mac use ⌘ in place of Ctrl for the ordinary shortcuts. Escape stays with the game. On Home, Right reaches Add Game and Down enters the shortcuts. Down again reaches All Games. Power closes TeleOS alone.
 
-In a shop with music, press M or use its speaker control to mute that catalog. Each shop remembers its own choice. The wishlist is quiet. Home volume applies to all music. Sound effects have their own switch.
+### Discover
 
-In Play Stats use arrows for days and weeks, brackets for months, T for today, Enter to cycle periods and I to change the filter. The calendar uses local days. Time includes a foreground game’s menus and excludes loading, Home, logs, inactive windows and suspension. Time checkpoints run about every 20 seconds and on transitions.
+After [preparing the optional Orbit Arcade export](resources.md#optional-offline-shop-example), use `npm run console -- --orbit` with the fixture or `npm run console -- --bundle official --theme --orbit` for both shops. The official Gallery lists five games. This build never contacts their repositories or opens their websites. Repository-hosted previews stay unchecked. Local images and tracks are checked before playback.
+
+- Move left and right to choose a shop. Up moves through notification, reminder, music, Wishlist and management controls. Press Return to enter. Brackets or shoulder buttons always switch shops on the selector.
+- Move left and right through listings. Up, Down and the shoulder buttons change shelves. Each shelf remembers its own selection. The console adds relevant categories after the curated shelves. Only newly added sources count as arrivals. Changing the order or a pin does not create one. The offline build has no online refresh or update offers.
+- Press I or X on the selector to open Wishlist, on a listing to toggle a bookmark and within Wishlist to remove one. Bookmarks remain locally available across catalog changes. Matching uses opaque keys and never authorizes installation. A saved item with missing or conflicting identity appears unavailable.
+- Open About to read listing details and package source. Use the arrows or brackets to page through long descriptions and cycle local Previews. Return closes the page. Escape returns to the previous selection.
+- Press M or use the speaker control to mute one catalog. Each remembers its choice. Wishlist and Manage Shops are quiet. Home volume applies to all music. Sound effects have their own switch. Automatic alerts and manual unread reminders are independent.
+
+### Play Stats
+
+Use arrows for days and weeks, brackets for months, T for today, Enter to cycle periods and I to change the filter. The calendar uses local days. Time includes a foreground game’s menus and excludes loading, Home, logs, inactive windows and suspension. Time checkpoints run about every 20 seconds and on transitions.
 
 ### Desktop menus
 
@@ -76,13 +86,14 @@ The standalone fallback uses a drawn landscape and no Home audio. The optional p
 
 ## Verification
 
-Run the following on each [native target](targets.md) with its actual target ID. The last two require the approved exports.
+Run the following on each [native target](targets.md) with its actual target ID. The last three require the approved exports.
 
 ```sh
 npm run console:smoke -- TARGET
 npm run storage:smoke -- TARGET
 npm run console:smoke -- --bundle official --theme --snapshot TARGET
 npm run storage:smoke -- --bundle official TARGET
+npm run console:smoke -- --bundle official --theme --orbit --snapshot TARGET
 ```
 
 The hidden console test checks the live renderer, Home frame boundary, keyboard and pointer navigation, modal focus, four window shapes, menu state, first launch on Mac, cancellation, background loading, controller requests, statistics, a separate developer log, suspend, resume and confirmation before close or quit. It captures six test frames, checks origin labels, verifies preview isolation, compares an effect and saves a copy. With the official selection the game enters a real flight, writes a checkpoint on suspension and returns to the existing document after Home. The theme check decodes the Home track with Electron output muted. The storage test reopens a synthetic record after a process restart.

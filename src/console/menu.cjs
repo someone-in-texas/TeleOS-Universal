@@ -2,6 +2,9 @@
 const { History, dateKey, summary, orders, shift } = require('./history.cjs')
 const { describe, periodNames } = require('./panels.cjs')
 const { Shortcuts, chordFor } = require('./shortcuts.cjs')
+const { ShopPages } = require('./shop-pages.cjs')
+const { about } = require('./shop-panels.cjs')
+const { shopKey } = require('./wishlist.cjs')
 
 const cards = ['game', 'add']
 const tools = ['controllers', 'gallery', 'stats', 'shop', 'settings', 'full']
@@ -24,7 +27,7 @@ function preferences(data) {
 
 class ConsoleMenu {
   constructor(home, storage, target) {
-    this.home = home
+    this.home = home.shops ? home : { ...home, shops: [] }
     this.storage = storage
     this.history = new History(storage)
     this.target = target
@@ -33,8 +36,7 @@ class ConsoleMenu {
     this.shortcuts = new Shortcuts(this.mac, storage.values.keyboardShortcuts)
     this.mutedShops = new Set(Array.isArray(storage.values.mutedShops) ?
       storage.values.mutedShops.filter(id => typeof id === 'string') : [])
-    this.wishlist = Array.isArray(storage.values.wishlist)
-      ? storage.values.wishlist.filter(key => typeof key === 'string') : []
+    this.shops = new ShopPages(this)
     this.card = this.focus = 'game'
     this.lastTool = tools[0]
     this.full = false
@@ -51,12 +53,10 @@ class ConsoleMenu {
 
   get layer() { return this.layers.at(-1) }
   get onTool() { return tools.includes(this.focus) }
-  get browsing() { return this.layers.find(item => item.key === 'shop') }
-  get shop() { return this.home.shops[0] }
-  get shopTrack() {
-    if (!this.browsing || (this.layer?.key === 'shop' && this.browsing.wishlist)) return
-    return this.shop?.art.music
-  }
+  get browsing() { return this.shops.active }
+  get shop() { return this.shops.current }
+  get shopTrack() { return this.shops.track }
+  get shopMuted() { return this.mutedShops.has(shopKey(this.shop)) || this.mutedShops.has(this.shop.id) }
   get recording() { return this.layer?.key === 'keys' && this.layer.recording }
   get items() { return this.layer ? describe(this, this.layer).rows.filter(row => !row.disabled) : [] }
 
@@ -64,18 +64,17 @@ class ConsoleMenu {
     const { entryHash, ...game } = this.home.game
     const layer = this.layer
     const panel = layer ? { key: layer.key, ...describe(this, layer), focus: layer.focus } : null
-    const shopMusic = this.shopTrack && !this.mutedShops.has(this.shop.id) && this.shopTrack
+    const shopMusic = this.shopTrack && !this.shopMuted && this.shopTrack
     const shortcuts = Object.fromEntries(Object.keys(this.shortcuts.values).map(name =>
       [name, this.shortcuts.values[name] ? this.shortcuts.hint(name) : null]))
     return { phase: this.phase, card: this.card, focus: this.focus, game, suspended: this.suspended, full: this.full,
-      browsing: !!this.browsing, shopMusic: shopMusic || null, shortcuts,
+      browsing: this.browsing, shopMusic: shopMusic || null, shopNotice: this.shops.data.notice, shortcuts,
       status: this.history.status(this.home.game), settings: this.settings, theme: this.home.media.has('Mark.png'),
       mac: this.mac, toast: this.toast, panel, pad: this.pad, players: this.players }
   }
 
   save() {
     this.storage.values.settings = this.settings
-    this.storage.values.wishlist = this.wishlist
     this.storage.write()
   }
 
@@ -85,7 +84,6 @@ class ConsoleMenu {
     const parent = this.layers.findIndex(layer => layer.key === key)
     if (parent >= 0) this.layers.length = parent
     const layer = { key, ...fields }
-    if (key === 'shop') Object.assign(layer, { shelf: 0, wishlist: false })
     if (key === 'stats') {
       const cursor = fields.cursor || dateKey(new Date())
       const filter = fields.filter || null
@@ -93,6 +91,7 @@ class ConsoleMenu {
     }
     this.layers.push(layer)
     layer.focus = key === 'welcome' ? 'continue' : key === 'library' ? 'libraryGame' : this.items[0]?.key
+    this.shops.start(layer)
   }
 
   problem(title, text) {
@@ -101,6 +100,7 @@ class ConsoleMenu {
   }
 
   shelf() {
+    this.shops.close()
     this.layers = []
     this.card = this.focus = 'game'
     this.phase = 'home'
@@ -112,7 +112,9 @@ class ConsoleMenu {
       return this.showOrder(this.layer.source)
     }
     if (this.layer?.key === 'welcome') this.chooseEdition('universal')
+    this.shops.leaving(this.layer)
     this.layers.pop()
+    if (['shopWishes', 'shop'].includes(this.layer?.key)) this.shops.start(this.layer)
     if (this.layer && !this.items.some(item => item.key === this.layer.focus)) this.layer.focus = this.items[0]?.key
   }
 
@@ -141,6 +143,7 @@ class ConsoleMenu {
     if (this.layer) {
       if (!this.items.some(item => item.key === key)) return false
       this.layer.focus = key
+      this.shops.point(this.layer, key)
     } else {
       if (cards.includes(key)) this.card = key
       else if (tools.includes(key)) this.lastTool = key
@@ -186,14 +189,7 @@ class ConsoleMenu {
       layer.cursor = shift(layer.cursor, delta * (horizontal ? 1 : 7))
       return
     }
-    if (layer.key === 'shop' && this.home.shops.length) {
-      const shelves = this.home.shops[0].shelves
-      if (!horizontal && !layer.wishlist) {
-        layer.shelf = clamp(layer.shelf + delta, shelves.length - 1)
-        layer.focus = this.items[0].key
-        return
-      }
-    }
+    if (this.browsing && this.shops.move(action)) return
     if (horizontal && layer.focus === 'music') {
       this.volume(clamp(this.settings.music + delta, 5))
       return
@@ -215,9 +211,10 @@ class ConsoleMenu {
   toggleShopMusic() {
     if (!this.shopTrack) return
     if (!this.settings.music) return 'mutedHome'
-    const { id } = this.shop
-    const muted = this.mutedShops.delete(id)
-    if (!muted) this.mutedShops.add(id)
+    const muted = this.shopMuted
+    this.mutedShops.delete(this.shop.id)
+    if (muted) this.mutedShops.delete(shopKey(this.shop))
+    else this.mutedShops.add(shopKey(this.shop))
     this.storage.values.mutedShops = [...this.mutedShops].sort()
     this.storage.write()
     return muted ? 'shopMusicOn' : 'shopMusicOff'
@@ -283,10 +280,9 @@ class ConsoleMenu {
       this.point('seat-' + (index === 0 ? 1 : 0))
       return
     }
-    if (key.startsWith('item-')) {
-      const { shop } = describe(this, layer)
-      return this.show('listing', { id: shop.cards[Number(key.slice(5))].id })
-    }
+    if (key.startsWith('item-')) return this.shops.open(Number(key.slice(5)))
+    if (key.startsWith('store-')) return this.shops.browse(Number(key.slice(6)))
+    if (key.startsWith('openStore-')) return this.shops.browse(Number(key.slice(10)))
     switch (key) {
       case 'getMac':
         if (!this.mac) return
@@ -337,15 +333,20 @@ class ConsoleMenu {
       case 'today':
         layer.cursor = dateKey(new Date())
         return
-      case 'wishlist':
-        layer.wishlist = !layer.wishlist
-        layer.focus = this.items[0].key
+      case 'enterShop': return this.shops.browse(this.shops.index)
+      case 'notifications':
+        this.shops.save(() => this.shops.data.notifications(this.shop))
         return
-      case 'wish':
-        this.wishlist = this.wishlist.includes(layer.id)
-          ? this.wishlist.filter(id => id !== layer.id) : [...this.wishlist, layer.id]
-        this.save()
+      case 'markShop':
+        this.shops.save(() => this.shops.data.mark(this.shop))
         return
+      case 'wishlist': return this.shops.wishes()
+      case 'removeWish': return this.shops.remove(layer.id)
+      case 'wish': return this.shops.toggle()
+      case 'shopAbout': {
+        const pages = about(this)
+        return this.show('shopAbout', { page: 0, count: pages.length, pages })
+      }
       case 'add': return this.show(this.pad ? 'shop' : 'add')
       default: return this.show(key)
     }
@@ -371,13 +372,9 @@ class ConsoleMenu {
       if (day) layer.cursor = day.key
       return
     }
-    if (layer?.key === 'shop' && /^shelf-\d{1,2}$/.test(command)) {
+    if (layer?.key === 'browseShop' && /^shelf-\d{1,3}$/.test(command)) {
       const index = Number(command.slice(6))
-      if (this.home.shops[0]?.shelves[index]) {
-        layer.shelf = index
-        layer.wishlist = false
-        layer.focus = this.items[0].key
-      }
+      if (this.shops.shelves[index]) this.shops.shelf(index)
       return
     }
     if (command.startsWith('hover-')) {
@@ -404,7 +401,9 @@ class ConsoleMenu {
       return
     }
     if (layer?.key === 'welcome') return
-    if (command === 'shopMute') return this.toggleShopMusic()
+    if (command === 'shopMute' || (command === 'close' && ['shop', 'listing'].includes(layer?.key))) {
+      return this.toggleShopMusic()
+    }
     if (command === 'home') {
       if (!layer && this.suspended) return 'play'
       return this.shelf()
@@ -417,7 +416,7 @@ class ConsoleMenu {
       }
       return
     }
-    if (layer?.key === 'shop' && command === 'details') return this.activate('wishlist')
+    if (this.browsing && this.shops.shortcut(command)) return
     if (layer) return
     if (command === 'close' && this.suspended) return this.show('confirmClose')
     if (command === 'mute') return this.volume(this.settings.music ? 0 : this.settings.previousVolume)

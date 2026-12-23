@@ -207,7 +207,7 @@ test('MENU-04 M toggles only the selected shop, never overrides a global mute or
   go(reopened, 'details')
   assert.equal(reopened.view().shopMusic, null)
   assert.equal(reopened.action('shopMute'), undefined)
-  go(reopened, 'details')
+  go(reopened, 'back')
   reopened.volume(0)
   assert.equal(reopened.action('shopMute'), 'mutedHome')
   assert.deepEqual(values.mutedShops, [])
@@ -216,7 +216,7 @@ test('MENU-04 M toggles only the selected shop, never overrides a global mute or
 test('SHOP-05 repeated listings, local wishes, empty states and no unbundled launches', () => {
   const values = {}
   const menu = build('windows-x64', values)
-  go(menu, 'shop', 'right', 'select')
+  go(menu, 'shop', 'select', 'right', 'select')
   assert.equal(menu.layer.id, 'second')
   assert.equal(menu.action('click-play'), undefined)
   go(menu, 'click-wish', 'back', 'down')
@@ -226,7 +226,7 @@ test('SHOP-05 repeated listings, local wishes, empty states and no unbundled lau
   assert.equal(next.view().panel.shop.cards.length, 1)
   go(next, 'select', 'click-wish', 'back')
   assert.equal(next.view().panel.shop.cards.length, 0)
-  go(next, 'details', 'select')
+  go(next, 'back', 'select', 'select')
   assert.equal(next.action('click-play'), 'play')
   next.home.shops = []
   next.shelf()

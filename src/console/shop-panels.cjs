@@ -1,0 +1,152 @@
+'use strict'
+const { installed } = require('./discovery.cjs')
+
+const row = (key, label, value = '', disabled = false) => ({ key, label, value, disabled })
+const done = row('back', 'Done')
+const onOff = value => value ? 'On' : 'Off'
+const detail = parts => parts.filter(Boolean).join('  ·  ')
+
+function selector(menu) {
+  const pages = menu.shops, store = pages.current
+  const { data, index, stores } = pages
+  const wishlist = row('wishlist', 'Wishlist', String(data.wishlist.size))
+  const manage = row('shops', 'Manage Shops')
+  if (!store) return { title: 'Discover', detail: 'No shops yet',
+    text: 'Choose a reviewed build with an offline catalog to browse its shelves.',
+    rows: [done, wishlist, manage] }
+  const count = Object.keys(store.items).length
+  return { title: store.name, detail: store.publisher, text: store.description, selector: {
+    index, count, unread: data.unread(store), art: store.art, reminders: data.arrivals(store).length,
+    readOnly: data.readOnly, stores: stores.map(s => ({ name: s.name, version: s.version,
+      channel: s.channel, unread: data.unread(s), logo: s.art.logo, background: s.art.background }))
+  }, rows: [...stores.map((shop, i) => row('store-' + i, shop.name)), row('enterShop', 'Enter shop'),
+    row('notifications', 'Get notified about updates', onOff(!data.state(store).quiet), data.readOnly),
+    row('markShop', data.unread(store) ? 'Mark as read' : 'Mark as unread', '', data.readOnly),
+    ...(menu.shopTrack ? [row('shopMute', 'Shop music', onOff(!menu.shopMuted))] : []),
+    wishlist, manage, done] }
+}
+
+function card(menu, store, item, index) {
+  const { id, kind, label, description, genre, cover } = item
+  const saved = menu.shops.data.wishlist.contains(store, item)
+  return { key: 'item-' + index, id, label, description, genre: genre || (kind === 'controller' ? 'Controller' : ''),
+    saved, installed: !!installed(menu.home, item), cover }
+}
+
+function browse(menu, layer) {
+  const { current, data, shelves, wishCursor } = menu.shops
+  const wishlist = layer.key === 'shopWishes'
+  const shelf = layer.shelf ?? 0
+  const selected = wishlist ? wishCursor : layer.selection ?? 0
+  const matches = wishlist ? menu.shops.matches : null
+  const ids = shelves[shelf]?.ids ?? []
+  const total = wishlist ? matches.length : ids.length
+  const start = Math.max(0, Math.min(total - 5, selected - 2))
+  const cards = []
+  for (let i = start; i < Math.min(total, start + 5); i++) {
+    if (wishlist) {
+      const { shop, listing, item } = matches[i]
+      cards.push(listing ? card(menu, shop, listing, i) : { id: item.id, key: 'item-' + i,
+        label: item.title, saved: true, description: 'This listing is unavailable. Your bookmark is still saved.' })
+    } else cards.push(card(menu, current, current.items[ids[i]], i))
+  }
+  const music = menu.shopTrack ? !menu.shopMuted : null
+  return { title: wishlist ? 'Wishlist' : current.name, detail: wishlist ? 'Saved in this library' : current.publisher,
+    shop: { art: wishlist ? {} : current.art, cards, music, total, selected, start, shelf,
+      shelves: wishlist ? [] : shelves.map(item => item.name), wishlist, wishCount: data.wishlist.size,
+      version: wishlist ? null : current.version },
+    rows: [...Array.from({ length: total }, (_, i) => row('item-' + i, 'Listing ' + (i + 1))),
+      ...(music !== null ? [row('shopMute', 'Shop music')] : []),
+      ...(!wishlist ? [row('wishlist', 'Wishlist')] : []), row('back', 'Back')] }
+}
+
+function summary(item) {
+  const info = item.details
+  const players = info?.maxPlayers && (info.maxPlayers === 1 ? '1 player' :
+    (info.minPlayers === info.maxPlayers ? info.maxPlayers : info.minPlayers + '–' + info.maxPlayers) + ' players')
+  return detail([item.genre, players, item.kind === 'controller' && 'Controller profile',
+    info?.age !== undefined && 'Ages ' + info.age + '+'])
+}
+
+function listing(menu, layer) {
+  const { current, selected: item, data } = menu.shops
+  const saved = data.wishlist.contains(current, item)
+  const local = installed(menu.home, item)
+  const game = local && item.kind !== 'controller'
+  const count = item.screenshots?.length || 0
+  const state = local ? 'In your library' : item.repository ? 'Unchecked repository' : 'Local package'
+  return { title: item.label, detail: detail([summary(item), state]), text: item.description, cover: item.cover,
+    controls: item.note && item.description !== item.note ? item.note : undefined,
+    rows: [
+      ...(game ? [row('play', menu.suspended ? 'Resume' : 'Play')] : []),
+      ...(!local && item.access ? [row('site', 'Developer site', 'Offline', true)] : []),
+      row('shopAbout', 'About'), ...(count ? [row('shopPreview', 'Previews', (layer.photo + 1) + ' / ' + count)] : []),
+      ...(game && local.hasLog ? [row('log', 'Developer Log')] : []),
+      row('wish', saved ? 'Remove from Wishlist' : 'Add to Wishlist', '', data.readOnly), done] }
+}
+
+// Paginate by Unicode code point so all details, including long source
+// addresses, remain reachable with the same controls used to browse.
+function about(menu) {
+  const item = menu.shops.selected, info = item.details
+  const local = installed(menu.home, item)
+  const lines = [info?.developer && 'By ' + info.developer, item.description, summary(item)]
+  if (info) {
+    if (info.version) lines.push('Version ' + info.version)
+    if (info.minimum) lines.push('Requires TeleOS ' + info.minimum + ' or later')
+    lines.push(info.controls)
+    for (const value of info.requirements ?? []) lines.push('Requires  ·  ' + value)
+    for (const field of info.fields ?? []) lines.push(detail([field.name, field.value]))
+    if (item.kind === 'game') lines.push(info.network === 'offline' ? 'Plays offline' : 'Requests HTTPS access')
+    if (info.driver) lines.push('Input mapping  ·  ' + info.driver)
+  }
+  if (item.access) lines.push('Developer site  ·  ' + item.access.url)
+  if (item.packageID) lines.push('Package  ·  ' + item.packageID)
+  if (item.repository) {
+    lines.push(item.repository)
+    if (item.subdirectory) lines.push('Package folder  ·  ' + item.subdirectory)
+    if (item.commit) lines.push('Commit  ·  ' + item.commit)
+    lines.push('Repository unchecked. Online installs and updates are unavailable.')
+  } else lines.push('Shop folder  ·  ' + item.folder, 'Installs an independent local copy.')
+  if (local) lines.push(detail(['Installed', local.version, 'Managed separately']))
+  const wrapped = []
+  for (const text of lines.filter(Boolean)) {
+    const chars = [...text]
+    while (chars.length) {
+      const last = chars.length > 75 ? chars.slice(0, 75).lastIndexOf(' ') : -1
+      wrapped.push(chars.splice(0, last > 0 ? last : 75).join(''))
+      while (chars[0] === ' ') chars.shift()
+    }
+  }
+  const pages = []
+  while (wrapped.length) pages.push(wrapped.splice(0, 11))
+  return pages
+}
+
+function shopPanel(menu, layer) {
+  const pages = menu.shops
+  switch (layer.key) {
+    case 'shop': return selector(menu)
+    case 'shopWishes':
+    case 'browseShop': return browse(menu, layer)
+    case 'listing': return listing(menu, layer)
+    case 'missingWish':
+      return { title: layer.title, detail: 'Listing unavailable', text: 'The saved shop or package identity could not be matched.',
+        rows: [done, row('removeWish', 'Remove from Wishlist', '', pages.data.readOnly)] }
+    case 'shopPreview': {
+      const { photo } = pages.detail
+      const item = pages.selected
+      return { title: item.label, frame: { ...item.screenshots[photo], index: photo, total: item.screenshots.length },
+        rows: [done] }
+    }
+    case 'shopAbout': return { title: pages.selected.label, page: {
+      index: layer.page, total: layer.count, lines: layer.pages[layer.page] }, rows: [done] }
+    case 'shops': return { title: 'Manage Shops', detail: 'Offline catalogs',
+      text: 'These shops are part of this build. Check their local files or choose a shop to browse.',
+      rows: [...pages.stores.map((shop, i) => row('openStore-' + i, shop.name, 'v' + shop.version)),
+        row('refresh', 'Check Offline Catalog', '', !pages.stores.length), done] }
+    default: throw new Error('Unknown shop page')
+  }
+}
+
+module.exports = { shopPanel, about }

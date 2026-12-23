@@ -171,51 +171,6 @@ function statPanel(panel) {
   return view
 }
 
-function shopPanel(panel) {
-  const { shop } = panel
-  const page = element('div', 'shop')
-  if (shop.art.background) page.append(picture(shop.art.background, 'skyArt'))
-  const view = element('div', 'market')
-  const bar = titleBar(panel.title, false)
-  if (shop.art.logo) bar.prepend(picture(shop.art.logo))
-  if (shop.music !== null) {
-    const music = button('shopMute', '', 'pill')
-    music.append(icon(shop.music ? 'volume' : 'muted'))
-    music.title = (shop.music ? 'Mute' : 'Unmute') + ' shop music  ·  M'
-    music.setAttribute('aria-label', 'Shop music')
-    music.setAttribute('aria-pressed', shop.music)
-    bar.append(music)
-  }
-  bar.append(button('wishlist', shop.wishlist ? 'All shelves' : '♡  Wishlist  ' + shop.wishCount, 'pill'),
-    button('back', 'Back', 'pill'))
-  view.append(bar)
-  const shelves = element('div', 'shelves')
-  for (const [i, label] of shop.shelves.entries()) {
-    const shelf = button('shelf-' + i, label, '', true)
-    if (!shop.wishlist && shop.shelf === i) shelf.setAttribute('aria-current', 'true')
-    shelves.append(shelf)
-  }
-  if (shop.wishlist) shelves.append(element('h3', '', 'Wishlist'))
-  view.append(shelves)
-  const cards = element('div', 'shopRow')
-  for (const [i, item] of shop.cards.entries()) {
-    const card = button('item-' + i, '', 'shopCard')
-    if (item.cover) card.append(picture(item.cover))
-    if (item.saved) card.append(element('span', 'heart', '♥'))
-    card.append(element('b', '', item.label || item.id))
-    if (item.installed) card.append(element('span', 'installed', 'In your library'))
-    cards.append(card)
-  }
-  if (!shop.cards.length) cards.append(element('h3', 'empty', 'Your wishlist is empty.'))
-  view.append(cards)
-  const copy = element('div', 'shopCopy')
-  const label = shop.wishlist ? 'Wishlist' : shop.shelves[shop.shelf]
-  copy.append(element('b', 'byline', label), element('p'))
-  copy.setAttribute('aria-live', 'polite')
-  view.append(copy, element('p', 'source', 'Offline catalog  ·  ' + panel.detail + '  ·  v' + shop.version))
-  page.append(view)
-  return page
-}
 
 // Keep the underlying nodes for ordinary movement. Replacing a hovered button
 // during a click can discard its mouseup or reset the scroll position.
@@ -229,23 +184,29 @@ function panelRenderer(layer) {
       return
     }
     const { focus, ...body } = panel
-    const signature = JSON.stringify(body)
+    const signature = JSON.stringify(body, (key, value) => key === 'selected' && panel.shop ? undefined : value)
     if (previous !== signature) {
       const top = layer.dataset.panel === panel.key && layer.querySelector('.choices')?.scrollTop
       const view = panel.tester ? testerPanel(panel) : panel.gallery ? photoPanel(panel) : panel.calendar ? statPanel(panel)
-        : panel.shop ? shopPanel(panel) : basicPanel(panel, game)
+        : panel.selector ? shopSelector(panel) : panel.shop ? shopPanel(panel)
+          : panel.frame || panel.page ? shopMedia(panel) : basicPanel(panel, game)
       layer.dataset.panel = panel.key
       layer.replaceChildren(view)
       if (top) layer.querySelector('.choices').scrollTop = top
+      if (panel.shop) layer.querySelector('.shelves [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
       previous = signature
     }
     if (panel.gallery) return layer.querySelector('.album .current') || layer.querySelector('.album button:enabled')
     if (panel.calendar) return layer.querySelector('.date.current')
     if (panel.shop) {
-      const item = panel.shop.cards.find((_, i) => focus === 'item-' + i)
+      const item = panel.shop.cards.find(item => item.key === 'item-' + panel.shop.selected)
       layer.querySelector('.shopCopy p').textContent = item?.description || ''
       layer.querySelector('.shopCopy b').textContent = item?.genre || (panel.shop.wishlist
-        ? 'Wishlist' : panel.shop.shelves[panel.shop.shelf])
+        ? 'Wishlist' : panel.shop.shelves[panel.shop.shelf] || '')
+      const counter = layer.querySelector('.shopMeta span:nth-child(3)')
+      if (counter) counter.textContent = (panel.shop.selected + 1) + ' / ' + panel.shop.total
+      const action = layer.querySelector('.shopMeta [data-action="details"]')
+      if (action && !panel.shop.wishlist) action.textContent = item?.saved ? '♥  Remove from Wishlist' : '♡  Add to Wishlist'
     }
     return markSelection(layer, focus)
   }

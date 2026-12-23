@@ -490,7 +490,9 @@ class Desktop {
       menu.show(key)
       return this.present('select')
     }
+    const previousToast = menu.toast
     const effect = command && key === 'refresh' ? 'refresh' : menu.action(key, pad)
+    if (menu.toast && previousToast !== menu.toast) this.toast(menu.toast)
     if (effect?.type === 'reorder') this.controllers.reorder(effect.from, effect.to)
     if (pad && key === 'down' && !previous) this.controllers.hub.release()
     if (pad && previous?.key === 'order' && menu.layer !== previous) this.controllers.hub.release()
