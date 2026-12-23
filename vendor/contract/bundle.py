@@ -8,7 +8,7 @@ import shutil
 import tempfile
 
 from . import manifests, schema
-from .safety import (Invalid, allowed_file, check, check_content, checked_files, key,
+from .safety import (Invalid, allowed_file, check, check_content, checked_files, export_directory, key,
                      read_json, real_directory, regular_file, safe, sha)
 
 BASE = Path(__file__).resolve().parent
@@ -32,10 +32,11 @@ def roots(args, project=BASE.parent):
         check(sep and value and re.fullmatch("[a-z][a-z0-9-]{0,63}", label)
               and label not in result, "use distinct NAME=PATH roots")
         path = Path(value).expanduser().absolute()
-        real_directory(path)
+        export_directory(path)
         check(not any(key(p) in {"mycartridges", "mycontrollers", "myshops", "myphotos", "subscriptions",
                                   "captures", ".git", "settings", "credentials", "receipts", "saves",
-                                  "node_modules", "caches", ".cache"} for p in path.parts),
+                                  "node_modules", "cache", "caches", ".cache", "dist", "build", "out"}
+                      for p in path.parts),
               "private or cache root")
         # External inputs must be exports. This also excludes subdirectories of
         # personal checkouts and nested draft repositories.
@@ -46,19 +47,20 @@ def roots(args, project=BASE.parent):
         check(not any(directory == path or directory in path.parents for directory in
                       (project / ".local/work", project / ".local/refs", project / "out")),
               "do not stage drafts, references or generated output")
-        check(not (path / ".git").exists() and not any((path / folder).exists() for folder in
-              ("MyCartridges", "MyControllers", "MyShops", "MyPhotos")), "use a clean export")
         result[label] = path
     return result
 
 
 def selected(root, path):
     """Traverse exact spellings even on a case-insensitive host."""
-    real_directory(root)
     for part in safe(path).split("/"):
+        check(key(part) != "dist", "use an explicit package export, not a build directory")
+        export_directory(root)
         check(part in os.listdir(root), "missing or wrong-case input")
         root = root / part
         check(not root.is_symlink(), "linked source path")
+    if root.is_dir():
+        export_directory(root)
     return root
 
 
@@ -206,6 +208,7 @@ def run(args, document, inputs, project):
         check(re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}", label) and safe(label), "unsafe output name")
         output = project / "out" / label
         check(output.parent.resolve() == output.parent, "output parent is aliased")
+        check(not os.path.lexists(output.parent / ".git"), "unexpected repository in output directory")
         check(not any(p in output.parents for p in selection.sources), "output overlaps source")
         output.parent.mkdir(exist_ok=True)
         stage(selection, output)

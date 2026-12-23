@@ -32,11 +32,13 @@ def parse(data, kind):
         raise Invalid("malformed XML") from exc
     check(root.tag == kind and root.get("format" if kind == "shop" else "schema") == "1",
           "unexpected manifest root or version")
-    stack, count = [(root, 1)], 0
+    stack, count = [(root, 1)], text.count("<!--")
     while stack:
         node, depth = stack.pop()
         count += 1
         check(count <= 4096 and depth <= 16, "manifest structure exceeds budget")
+        check(len(node.attrib) <= 32 and all(len(k.encode()) <= 64 for k in (node.tag, *node.attrib)),
+              "manifest names or attributes exceed budget")
         stack.extend((child, depth + 1) for child in node)
     return root
 
@@ -100,7 +102,7 @@ def number(node, name, low, high, default=None):
     return n
 
 
-def cartridge(root, files):
+def cartridge(root, files, shop_listing=False):
     shape(root, "schema id", "title version developer updated genre description controls players runtime "
           "developerLog icon input updatePolicy repository minimumTeleOSVersion")
     identity = identifier(root.get("id"))
@@ -147,10 +149,14 @@ def cartridge(root, files):
     icon = root.find("icon")
     if icon is not None:
         shape(icon, "src")
-        image = files.get(safe(icon.get("src", "")), b"")
-        check(0 < len(image) <= 5 * 1024**2 and
-              (image.startswith((b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff")) or
-               image.startswith(b"RIFF") and image[8:12] == b"WEBP"), "invalid local icon")
+        path = safe(icon.get("src", ""))
+        image = files.get(path, b"")
+        limit = 4 if shop_listing else 5
+        check(0 < len(image) <= limit * 1024**2 and
+              ((path.lower().endswith(".png") and image.startswith(b"\x89PNG\r\n\x1a\n")) or
+               (path.lower().endswith((".jpg", ".jpeg")) and image.startswith(b"\xff\xd8\xff")) or
+               (path.lower().endswith(".webp") and image.startswith(b"RIFF") and image[8:12] == b"WEBP")),
+              "invalid local icon")
     return identity, version
 
 
@@ -264,7 +270,8 @@ def shop(root, files):
     policy(root, version, field(root, "updatePolicy", 16))
     groups = root.findall("collection")
     check(1 <= len(groups) <= 32, "invalid collection count")
-    sources, labels, count = {}, set(), 0
+    sources, folders, labels = {}, {}, set()
+    count = xml_bytes = 0
     for group in groups:
         shape(group, "name", "cartridge controller", "cartridge controller")
         label = group.get("name", "").casefold()
@@ -278,17 +285,25 @@ def shop(root, files):
             check(count <= 512 and child_id != identity and
                   sources.setdefault(child_id, (folder, listing.tag)) == (folder, listing.tag)
                   and len(sources) <= 128, "conflicting or excessive listings")
+            if folder in folders:
+                check(folders[folder] == child_id, "conflicting folder identity")
+                continue
+            folders[folder] = child_id
             package = {k[len(folder) + 1:]: v for k, v in files.items() if k.startswith(folder + "/")}
-            actual, _ = validate(listing.tag, package)
+            check(set(MANIFEST.values()) & package.keys() == {MANIFEST[listing.tag]},
+                  "expected one unambiguous package per folder")
+            xml_bytes += len(package[MANIFEST[listing.tag]])
+            check(xml_bytes <= 16 * 1024**2, "shop manifest budget exceeded")
+            actual, _ = validate(listing.tag, package, shop_listing=True)
             check(actual == child_id and actual not in BUILTINS, "wrong shop package identity")
     return identity, version
 
 
-def validate(kind, files, identities=None):
+def validate(kind, files, identities=None, shop_listing=False):
     check(kind in MANIFEST and MANIFEST[kind] in files, "missing manifest with exact spelling")
     root = parse(files[MANIFEST[kind]], kind)
     if kind == "cartridge":
-        return cartridge(root, files)
+        return cartridge(root, files, shop_listing)
     if kind == "controller":
         return controller(root, files, identities if identities is not None else set())
     return shop(root, files)

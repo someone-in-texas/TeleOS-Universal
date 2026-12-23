@@ -42,7 +42,7 @@ PRIVATE = {"mycartridges", "mycontrollers", "myshops", "myphotos", "subscription
            "receipts", "profiles", "userdata", "user data", "saves", "captures", "credentials",
            "localcartridges.txt", "repository.json", "settings", "sessions", "cookies", "history",
            "local storage", "indexeddb", "cache", "caches", "node_modules", "__pycache__",
-           "build", "dist", "out", "temp", "tmp", "logs", "secrets", "private", "thumbs.db"}
+           "build", "out", "temp", "tmp", "logs", "secrets", "private", "thumbs.db"}
 SENSITIVE = re.compile(r"(?:^|[._ -])(?:api[ _-]?key|credentials?|secrets?|passwords?|tokens?|"
                        r"id_rsa|id_ed25519|session|savegame|save|receipt|cache|private|backup|"
                        r"workspace\.local|contributor\.local|website\.local)(?:[._ -]|$)", re.I)
@@ -61,9 +61,10 @@ def safe(path):
     check(len(parts) <= 32, "too many directory levels")
     for part in parts:
         name = key(part)
-        check(name and len(name.encode("utf-8")) <= 240 and not name.startswith((".", " "))
-              and not name.endswith((".", " ")) and not any(c in name for c in '<>:"/\\|?*')
+        check(name and not name.startswith((".", " ", "~"))
+              and not name.endswith((".", " ")) and not any(c in name for c in '<>:"/\\|?*%#')
               and not any(unicodedata.category(c).startswith("C") for c in name)
+              and len(name.encode("utf-8")) <= 240
               and not RESERVED.fullmatch(name) and name not in PRIVATE and not SENSITIVE.search(name),
               "unsafe, reserved or private path component")
     return path
@@ -98,6 +99,20 @@ def real_directory(path):
         check(not link_or_reparse(part.lstat()), "linked directory")
 
 
+def export_directory(path):
+    # Check at each level, including ancestors between a supplied root and a
+    # selected package or notice. A repository may use a .git file or folder.
+    real_directory(path)
+    check(not any(os.path.lexists(path / marker) for marker in
+                  (".git", "MyCartridges", "MyControllers", "MyShops", "MyPhotos")),
+          "expected a clean export outside working checkouts")
+    folded = [key(part) for part in path.parts]
+    for i, part in enumerate(folded):
+        if part == ".local" and i + 1 < len(folded):
+            check(folded[i + 1] not in {"work", "refs", "planning", "cache", "audit"},
+                  "cannot stage drafts, references or private storage")
+
+
 def regular_file(path, limit=128 * 1024**2, unique_link=True):
     info = path.lstat()
     check(stat.S_ISREG(info.st_mode) and not link_or_reparse(info) and info.st_size <= limit
@@ -120,6 +135,7 @@ def checked_files(root, approved):
 
     def walk(folder, prefix):
         nonlocal total
+        export_directory(folder)
         for child in folder.iterdir():
             name = safe(prefix + child.name)
             info = child.lstat()
