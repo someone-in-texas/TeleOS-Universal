@@ -503,4 +503,8 @@ async function verifyConsole(desktop) {
     confirm: true, reader: true, toolbar: true, stats: true, theme: themed, ...shops, edition: storage.values.edition || 'native',
     id: menu.home.game.id, images, music, liveFlight: comet, photos: true, syntheticPower: true, powerAPI }
 }
-module.exports = { verifyConsole }
+function verifyInstall(desktop) {
+  return require('./install.cjs').verifyInstall(desktop, { keys, paint, changed })
+}
+
+module.exports = { verifyConsole, verifyInstall }

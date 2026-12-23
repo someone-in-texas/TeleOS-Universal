@@ -177,7 +177,8 @@ document.addEventListener('pointermove', event => {
   const node = event.target.closest('button[data-id]:enabled')
   if (hovering === node) return
   resetHover()
-  if (!node || node.classList.contains('current') || node.classList.contains('danger')) return
+  if (!node || node.classList.contains('current') || node.classList.contains('danger') ||
+      node.dataset.id.startsWith('install')) return
   hovering = node
   hover = setTimeout(() => {
     if (hovering === node && node.matches(':hover') && !node.closest('[inert]')) press('hover-' + node.dataset.id)

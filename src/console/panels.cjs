@@ -143,6 +143,7 @@ function describe(menu, layer) {
     case 'shopWishes':
     case 'missingWish':
     case 'shopPreview':
+    case 'shopReview':
     case 'shopAbout': return shopPanel(menu, layer)
     case 'controllers':
     case 'player':

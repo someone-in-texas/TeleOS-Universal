@@ -1,5 +1,6 @@
 'use strict'
 const { ProfileCatalog } = require('../input/catalog.cjs')
+const { unused } = require('../runtime/library.cjs')
 
 function pickerOptions(platform) {
   const properties = ['openFile']
@@ -60,7 +61,8 @@ class ProfileManager {
     this.busy = true
     try {
       if (effect === 'installProfile' && layer?.key === 'importReview') {
-        const result = this.catalog.install(layer.profile, () => this.available(layer))
+        const result = this.catalog.install(layer.profile, () =>
+          this.available(layer) && unused(storage, menu.home, layer.profile.id))
         this.refresh(result)
         menu.show('types')
         menu.point('profile-' + result.profiles.findIndex(item => item.id === layer.profile.id))
@@ -72,6 +74,7 @@ class ProfileManager {
         const result = await this.choose(pickerOptions(process.platform))
         if (!this.available(layer) || result.canceled || result.filePaths.length !== 1) return
         const profile = this.catalog.preview(result.filePaths[0])
+        if (!unused(storage, menu.home, profile.id)) throw new Error('The package ID is in use')
         menu.show('importReview', { profile })
       }
     } catch {

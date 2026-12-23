@@ -38,6 +38,14 @@ After [preparing the optional Orbit Arcade export](resources.md#optional-offline
 - Open About to read listing details and package source. Use the arrows or brackets to page through long descriptions and cycle local Previews. Return closes the page. Escape returns to the previous selection.
 - Press M or use the speaker control to mute one catalog. Each remembers its choice. Wishlist and Manage Shops are quiet. Home volume applies to all music. Sound effects have their own switch. Automatic alerts and manual unread reminders are independent.
 
+### Installing the offline examples
+
+In a normal window with no game open, choose Orbit Arcade and open Orbit Relay or the Orbit Pad listing on the Controllers shelf. Choose **Review Installation…** with the keyboard or mouse. Check the title, publisher, version and ID. Cancel has focus first. Losing focus, changing display mode or using a pad ends that review.
+
+Orbit Relay gets its own copy under `.local/console-v1/MyCartridges/`, with its notices. Orbit Pad copies only the validated `Controller.xml` under `MyControllers/`. It describes a fictional example device. Restart the optional controller service by reopening the console after adding a mapping. Both packages remain available when you omit `--orbit` on a later run. These operations never modify the shop, replace an existing game or profile, or modify another console.
+
+Only the two exact offline example packages have this option. Installing through a filesystem without hard links is unsupported. A failed copy or interruption can leave an inactive folder. Preserve any files in it and inspect a private backup before attempting recovery. Refresh reports unrecognized or incomplete game folders. Controller Types lists skipped mappings.
+
 ### Play Stats
 
 Use arrows for days and weeks, brackets for months, T for today, Enter to cycle periods and I to change the filter. The calendar uses local days. Time includes a foreground game’s menus and excludes loading, Home, logs, inactive windows and suspension. Time checkpoints run about every 20 seconds and on transitions.
@@ -103,5 +111,7 @@ npm run console:smoke -- --bundle official --theme --orbit --snapshot TARGET
 ```
 
 The hidden console test checks the live renderer, Home frame boundary, keyboard and pointer navigation, modal focus, four window shapes, menu state, first launch on Mac, cancellation, background loading, controller requests, statistics, a separate developer log, suspend, resume and confirmation before close or quit. It captures six test frames, checks origin labels, verifies preview isolation, compares an effect and saves a copy. With the official selection the game enters a real flight, writes a checkpoint on suspension and returns to the existing document after Home. The theme check decodes the Home track with Electron output muted. The storage test reopens a synthetic record after a process restart.
+
+With `--orbit` the same test installs both examples in the disposable library, checks the independent files, cancels stale approvals, handles a folder conflict and backs out of a switch from Discover. It also rejects a changed game while the previous one stays suspended. It solves Orbit Relay in six turns using keyboard events, opens the other game's log and switches back to check storage isolation.
 
 Inspect optional previews in a new ignored `.local/preview-*/` directory. Keep them private. The smoke checks never open an external link. They simulate background and display changes in a hidden window. Also verify visible window behavior, high DPI, audio, keyboard layouts, accessibility, sleep, display transitions and controller hardware before making a target claim. No native results transfer across targets.

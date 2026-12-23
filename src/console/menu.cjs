@@ -125,6 +125,15 @@ class ConsoleMenu {
     this.show('problem', { title, text })
   }
 
+  realign(id) {
+    const cards = this.cards
+    if (this.card === 'add') return
+    const index = Math.max(0, this.games.findIndex(game => game.id === id))
+    this.home.game = this.games[index]
+    this.card = cards[index]
+    if (this.focus !== 'library' && !this.onTool) this.focus = this.card
+  }
+
   shelf(id = this.home.game.id) {
     this.shops.close()
     this.layers = []
@@ -314,6 +323,7 @@ class ConsoleMenu {
     if (key.startsWith('item-')) return this.shops.open(Number(key.slice(5)))
     if (key.startsWith('store-')) return this.shops.browse(Number(key.slice(6)))
     if (key.startsWith('openStore-')) return this.shops.browse(Number(key.slice(10)))
+    if (layer?.key === 'shopReview' && key === layer.review.key) return 'installShop'
     if (layer?.key === 'library' && key.startsWith('libraryGame') && this.contextGame) {
       return this.show('libraryGame', { gameID: this.contextGame.id })
     }
@@ -340,6 +350,7 @@ class ConsoleMenu {
       case 'back': return this.back()
       case 'refresh': return 'refresh'
       case 'refreshTypes':
+      case 'reviewShop':
       case 'importProfile':
       case 'installProfile':
       case 'openProfiles': return key
@@ -392,7 +403,7 @@ class ConsoleMenu {
       return
     }
     this.pad = pad
-    if (pad && this.layer?.key === 'importReview') return this.back()
+    if (pad && ['importReview', 'shopReview'].includes(this.layer?.key)) return this.back()
     if (this.phase !== 'home') {
       if (this.phase === 'loading' && ['home', 'back'].includes(command)) return 'cancel'
       return

@@ -23,6 +23,19 @@ function setup(t) {
   return { host, menu, manager, result, root: storage.controllerFolder() }
 }
 
+test('PAD-02 manual imports cannot reuse a game ID before or after preview', async t => {
+  const { manager, menu, root } = setup(t)
+  await manager.action('importProfile')
+  assert.equal(menu.layer.key, 'importReview')
+  menu.home.game.id = menu.layer.profile.id
+  await manager.action('installProfile')
+  assert.equal(menu.layer.key, 'problem')
+  menu.back()
+  await manager.action('importProfile')
+  assert.equal(menu.layer.key, 'problem')
+  assert.deepEqual(fs.readdirSync(root), ['owner'])
+})
+
 test('PAD-02 native picker options allow a single XML without enabling directory-only dialogs on Windows or Linux', () => {
   assert.deepEqual(pickerOptions('win32').properties, ['openFile', 'dontAddToRecent'])
   assert.deepEqual(pickerOptions('linux').properties, ['openFile'])

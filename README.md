@@ -29,7 +29,7 @@ These run a hidden check and an interactive development console with Signal Benc
 
 After [staging the official selection and optional presentation assets](docs/resources.md), use `npm run console -- --bundle official --theme` to play the unchanged Comet Run, open its log and browse the offline shop. Omit `--theme` to use the built-in landscape.
 
-Add `--orbit` after preparing the [local shop example](docs/resources.md#optional-offline-shop-example) for a second catalog with local packages. [Offline validation](docs/resources.md#offline-shop-validation) also works on the included fixtures without Electron.
+Add `--orbit` after preparing the [local shop example](docs/resources.md#optional-offline-shop-example) to [review and install](docs/console.md#installing-the-offline-examples) Orbit Relay or the Orbit Pad mapping in Universal. [Offline validation](docs/resources.md#offline-shop-validation) also works on the included fixtures without Electron.
 
 For [optional controller testing](docs/controllers.md), build the pinned SDL helper on the matching OS and CPU. Virtual tests run without physical controllers. Real gamepad access requires an explicit opt-in.
 

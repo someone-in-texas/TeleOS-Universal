@@ -10,6 +10,15 @@ const hash = data => createHash('sha256').update(data).digest('hex')
 const orbitRoot = 'Shops/Orbit Arcade/'
 const orbitID = 'local.orbit-arcade'
 
+function localOffer(shop, item) {
+  if (!item || shop?.channel !== 'example' || shop.id !== orbitID || item.repository || item.access ||
+      item.id !== item.packageID || item.details?.minimum || item.details?.network !== 'offline') return false
+  const game = item.kind === 'game' && item.id === orbitID + '.relay' && item.folder === 'packages/Orbit Relay'
+  const pad = item.kind === 'controller' && item.id === orbitID + '.pad' && item.folder === 'packages/Orbit Pad'
+  return (game || pad) && item.details.manifest ===
+    orbit.files[orbitRoot + item.folder + (game ? '/cartridge.xml' : '/Controller.xml')]
+}
+
 function orbitSource(appDir) {
   return readLocked(path.join(path.dirname(appDir), 'orbit'), orbit.files)
 }
@@ -59,4 +68,4 @@ function presentShop(files, media, channel = 'included') {
       accent: art.accentColor, text: art.textColor } }
 }
 
-module.exports = { presentShop, orbitShop, orbitSource, orbitID, orbitRoot }
+module.exports = { presentShop, orbitShop, orbitSource, orbitID, orbitRoot, localOffer }

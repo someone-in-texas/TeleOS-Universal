@@ -17,6 +17,7 @@ const { Capture, origin } = require('../photos/capture.cjs')
 const { Notice } = require('./notice.cjs')
 const { Controllers } = require('./controllers.cjs')
 const { ProfileManager } = require('./profile-manager.cjs')
+const { ShopManager } = require('./shop-manager.cjs')
 const { Power } = require('./power.cjs')
 const { initialSize, layout } = require('./window.cjs')
 const { Toolbar } = require('./toolbar.cjs')
@@ -61,6 +62,7 @@ class Desktop {
     this.notice = new Notice(this.window, this.contents.session, smoke)
     this.profiles = new ProfileManager(this, smoke ? null : options => dialog.showOpenDialog(this.window, options),
       smoke ? null : folder => shell.openPath(folder))
+    this.shopManager = new ShopManager(this)
     this.controllers = new Controllers(this)
     this.power = new Power(this)
     this.live = null
@@ -186,6 +188,7 @@ class Desktop {
     if (!this.ready || this.ending) return
     this.serial++
     this.profiles.sync()
+    this.shopManager.sync()
     this.controllers.sync()
     const leavingShop = this.capture.shop && !menu.browsing
     this.capture.browsing(!!menu.browsing)
@@ -272,6 +275,7 @@ class Desktop {
     this.menu.cancelRecording()
     this.transitioning = true
     this.profiles.sync()
+    this.shopManager.sync()
     this.controllers.sync()
     this.toolbar.sync()
     this.menus.sync()
@@ -534,6 +538,10 @@ class Desktop {
       case 'quit': return this.quit()
       case 'full': return this.toggleFull()
       case 'log': return this.openLog()
+      case 'reviewShop':
+      case 'installShop':
+        this.shopManager.action(effect)
+        break
       case 'importProfile':
       case 'installProfile':
       case 'openProfiles':
@@ -614,12 +622,14 @@ async function runConsole(target, storage, smoke, fail) {
   const desktop = new Desktop(target, storage, smoke, fail)
   await desktop.open()
   if (!smoke) return
-  const result = await require('../checks/console.cjs').verifyConsole(desktop)
+  const checks = require('../checks/console.cjs')
+  const result = await checks.verifyConsole(desktop)
   result.virtualControllers = false
   if (desktop.controllers.mode === 'virtual') {
     await require('../checks/controllers.cjs').verifyControllers(desktop)
     result.virtualControllers = true
   }
+  if (result.orbit) Object.assign(result, await checks.verifyInstall(desktop))
   console.log('TELEOS_CONSOLE ' + JSON.stringify({ ...result, target: target.id }))
   await desktop.quit()
 }

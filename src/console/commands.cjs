@@ -6,7 +6,8 @@ function controlsAvailable(host) {
   const { menu } = host
   return host.ready && !host.ending && !host.transitioning && !menu.recording &&
     ['home', 'playing'].includes(menu.phase) &&
-    !['welcome', 'quit', 'power', 'confirmClose', 'confirmSwitch', 'problem', 'importReview'].includes(menu.layer?.key)
+    !['welcome', 'quit', 'power', 'confirmClose', 'confirmSwitch', 'problem', 'importReview', 'shopReview']
+      .includes(menu.layer?.key)
 }
 
 // Checked both when drawing a menu and when a command arrives. Editing

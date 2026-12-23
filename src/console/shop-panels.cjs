@@ -1,5 +1,6 @@
 'use strict'
 const { installed } = require('./discovery.cjs')
+const { localOffer } = require('../runtime/shops.cjs')
 
 const row = (key, label, value = '', disabled = false) => ({ key, label, value, disabled })
 const done = row('back', 'Done')
@@ -73,12 +74,15 @@ function listing(menu, layer) {
   const saved = data.wishlist.contains(current, item)
   const local = installed(menu.home, item)
   const game = local && item.kind !== 'controller'
+  const available = !local && localOffer(current, item)
+  const reason = menu.suspended ? 'Close the game first' : menu.pad || menu.full ? 'Windowed desktop only' : ''
   const count = item.screenshots?.length || 0
   const state = local ? 'In your library' : item.repository ? 'Unchecked repository' : 'Local package'
   return { title: item.label, detail: detail([summary(item), state]), text: item.description, cover: item.cover,
     controls: item.note && item.description !== item.note ? item.note : undefined,
     rows: [
       ...(game ? [row('play', local.id === menu.suspendedID ? 'Resume' : 'Play')] : []),
+      ...(available ? [row('reviewShop', 'Review Installation…', reason, !!reason)] : []),
       ...(!local && item.access ? [row('site', 'Developer site', 'Offline', true)] : []),
       row('shopAbout', 'About'), ...(count ? [row('shopPreview', 'Previews', (layer.photo + 1) + ' / ' + count)] : []),
       ...(game && local.hasLog ? [row('log', 'Developer Log')] : []),
@@ -130,6 +134,14 @@ function shopPanel(menu, layer) {
     case 'shopWishes':
     case 'browseShop': return browse(menu, layer)
     case 'listing': return listing(menu, layer)
+    case 'shopReview': {
+      const { label, version, id, shop, publisher, cover, mapping } = layer.review
+      return { title: 'Install ' + label + '?', detail: detail([shop, publisher, 'v' + version]), cover,
+        text: mapping ? 'Copy only Controller.xml into MyControllers. This profile changes how matching controllers are read.' :
+          'Copy the offline game and its notices into MyCartridges. It will stay playable without the shop.',
+        controls: id, rows: [row('back', 'Cancel'), row(layer.review.key, mapping ? 'Install Controller' : 'Install Game',
+          '', menu.pad || menu.full || menu.suspended)] }
+    }
     case 'missingWish':
       return { title: layer.title, detail: 'Listing unavailable', text: 'The saved shop or package identity could not be matched.',
         rows: [done, row('removeWish', 'Remove from Wishlist', '', pages.data.readOnly)] }
