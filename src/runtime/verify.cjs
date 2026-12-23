@@ -25,6 +25,7 @@ async function verify(game, players, desktop) {
   await checks.lifecycle(game)
   const media = await require('../checks/media.cjs').media(game)
   const log = await require('../checks/reader.cjs').verifyReader(game, desktop)
-  return { ...info, players, log, ...media, offline: true, lifecycle: true, mode: true }
+  const documents = await require('../checks/documents.cjs').documents(desktop)
+  return { ...info, players, log, ...documents, ...media, offline: true, lifecycle: true, mode: true }
 }
 module.exports = { verify }

@@ -1,0 +1,110 @@
+'use strict'
+const assert = require('node:assert/strict')
+const { once } = require('node:events')
+const { read, until } = require('./renderer.cjs')
+const { grant } = require('../runtime/assets.cjs')
+const { createView } = require('../runtime/view.cjs')
+const { GameSession, deadline } = require('../runtime/session.cjs')
+
+// This fixture lives only inside the native smoke test. Its first bytes
+// inspect the API before any defer scripts, modules or author listeners.
+function fixture(id, version, broken = false) {
+  const metadata = { id, version, entry: 'index.html', maxPlayers: 4, managed: false,
+    windowedOnly: '[data-native]', panel: '#picker', rawHoripad: true }
+  const html = `<!doctype html><script>
+    window.early = [document.readyState, TeleOS.version, TeleOS.id, TeleOS.playerCount, TeleOS.maxPlayers]
+    window.loadedMarker = localStorage.getItem("marker")
+    window.stopped = localStorage.getItem("close-events")
+    const events = []
+    for (const name of ['teleos:close', 'pagehide']) addEventListener(name, e => {
+      events.push([name, !!e.persisted])
+      if (events.length <= 2) localStorage.setItem('close-events', JSON.stringify(events))
+    })
+    ${broken ? 'throw Error("expected startup failure")' : ''}
+  </script><script type="module" src="start.mjs"></script>
+  <aside hidden id="picker"><button>Browser picker</button></aside>
+  <button id="keep" data-native>Keep this binding</button>`
+  const assets = new Map([
+    [metadata.entry, Buffer.from(html)],
+    ['start.mjs', Buffer.from("import { check } from './probe.mjs'; window.moduleReady = check()")],
+    ['probe.mjs', Buffer.from('export function check() { return TeleOS.id }')]
+  ])
+  return { metadata, access: grant(metadata, assets) }
+}
+
+function open(window, cartridge) {
+  const view = createView(cartridge)
+  window.contentView.addChildView(view)
+  view.setBounds({ x: 0, y: 0, width: 800, height: 450 })
+  const contents = view.webContents
+  const requests = []
+  const game = new GameSession(contents, cartridge, { home: flag => requests.push(flag) })
+  async function close() {
+    const done = once(contents, 'destroyed')
+    window.contentView.removeChildView(view)
+    await game.close()
+    await deadline(done, 3000, 'Game did not retire')
+  }
+  return { game, contents, requests, close }
+}
+
+async function documents({ window }) {
+  const id = 'example.lifecycle'
+  const cartridge = fixture(id, '1')
+  const first = open(window, cartridge)
+  const { game, contents } = first
+  const partition = contents.session
+  assert.throws(() => createView(cartridge), /already open/)
+  await game.load('opening')
+  assert.deepEqual(await read(contents, function early() {
+    localStorage.setItem('marker', 'test')
+    return [window.early, window.moduleReady, window.loadedMarker, location.hash, TeleOS.suspended]
+  }), [['loading', 1, id, 4, 4], id, null, '#opening', false])
+  await until(contents, function panel() { return !!document.querySelector('[data-teleos-controller]') })
+  await read(contents, function requests() {
+    document.getElementById('picker').hidden = true
+    document.querySelector('[data-teleos-controller]').click()
+    TeleOS.home()
+  })
+  assert.deepEqual(await read(contents, function panelState() {
+    return [document.querySelectorAll('[data-teleos-controller]').length,
+      document.getElementById('picker').hidden, document.getElementById('keep').textContent]
+  }), [1, false, 'Keep this binding'])
+  assert.deepEqual(first.requests, [true, false])
+  await game.displayMode(true)
+  assert.equal(await read(contents, function disabled() { return document.getElementById('keep').disabled }), true)
+  await game.displayMode(false)
+  assert.equal(await read(contents, function restored() { return document.getElementById('keep').disabled }), false)
+  await game.suspend()
+  const clock = await read(contents, function started() {
+    window.timerRan = false
+    setTimeout(() => { window.timerRan = true }, 50)
+    TeleOS.showControllers()
+    TeleOS.home()
+    return performance.now()
+  })
+  await until(contents, function cooperativeTimer() { return window.timerRan && TeleOS.suspended })
+  assert.ok(await read(contents, function elapsed() { return performance.now() }) > clock)
+  assert.deepEqual(first.requests, [true, false])
+  await first.close()
+  const next = open(window, fixture(id, '2'))
+  assert.equal(next.contents.session, partition)
+  await next.game.load()
+  assert.deepEqual(await read(next.contents, function saved() {
+    return [window.loadedMarker, JSON.parse(window.stopped), TeleOS.suspended]
+  }), ['test', [['teleos:close', false], ['pagehide', false]], false])
+  await next.close()
+  const other = open(window, fixture('example.separate', '2'))
+  assert.notEqual(other.contents.session, partition)
+  await other.game.load()
+  assert.deepEqual(await read(other.contents, function separate() {
+    return [window.loadedMarker, window.stopped]
+  }), [null, null])
+  await other.close()
+  const broken = open(window, fixture('example.broken', '1', true))
+  await assert.rejects(broken.game.load(), /startup script failed/)
+  await broken.close()
+  return { documentStart: true, cooperative: true, idIsolation: true, closeOrder: true }
+}
+
+module.exports = { documents, fixture, open }
