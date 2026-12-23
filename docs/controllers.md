@@ -35,6 +35,10 @@ Only a match number, positional values, power indicators, process-local connecti
 
 Run `node --test tests/reports.test.cjs` for the portable vectors. In a separate Apple Silicon comparison, the pinned Mac CartridgeKit and Universal decoded 20,000 generated reports across the Test Pad, mixed-width, signed and unsigned endian, and calibrated axis cases. A second pass applied the Keys button and axis mapping to each result. All 880,000 values agreed within 0.0000001, including exact agreement on zero versus active. This exercises synthetic inputs.
 
+The [manifest reader](../src/input/manifest.cjs) accepts a bounded subset of XML 1.0. It supports UTF-8, comments, predefined and numeric character references, and the optional package source, minimum version, update policy and shop listing. It rejects namespaces, DTDs, CDATA and processing instructions. XML structure is limited to 16 levels, 4096 elements and comments, and 32 attributes per element. Unknown fields fail validation. String limits count Unicode code points and may be stricter than Mac for combined characters.
+
+Run `node --test tests/manifest.test.cjs tests/xml.test.cjs tests/identity.test.cjs`. A local comparison against the pinned CartridgeKit used Arcade Stick, Cloud Pad, Orbit Pad, Keys, Test Pad and three generated profiles. Both readers made the same 4,208 admission decisions across these examples and attribute mutations. The 627 accepted inputs also matched on ID, name, version, gamepad ID and driver. Separately, 18,000 generated version pairs and 6,000 repository samples agreed on parsing, ordering or canonical form. These finite checks leave additional inputs and native device behavior to verify.
+
 ## Evidence
 
 Native macOS Apple Silicon development, CMake 4.5.1 and SDL 3.4.22 produced both helper modes. Only the virtual binary was run. Its linked driver table was checked separately. Repeat on all [native targets](targets.md) and report the OS, CPU, controller, transport and driver for hardware checks. No real controller, input latency, battery, Bluetooth, sleep, rumble motor, Windows, Linux or Intel Mac result is implied.
