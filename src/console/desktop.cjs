@@ -57,6 +57,7 @@ class Desktop {
     this.ending = false
     this.ready = false
     this.transitioning = false
+    this.held = new Map()
     this.bindWindow()
   }
 
@@ -64,9 +65,23 @@ class Desktop {
     Promise.resolve().then(operation).catch(this.fail)
   }
 
+  bindKeys(contents, area, current) {
+    const { menu, held } = this
+    const scope = () => this.active && !this.ending && !this.transitioning && current() ? area : null
+    const record = input => {
+      try {
+        menu.record(input)
+        this.present()
+      } catch (error) { this.fail(error) }
+    }
+    routeKeys(contents, menu.mac, scope, (key, command) => this.run(() => {
+      if (scope()) return this.dispatch(key, false, command)
+    }), { menu, held, record })
+  }
+
   bindWindow() {
     const { window, contents, menu, smoke } = this
-    routeKeys(contents, menu.mac, () => 'home', key => this.run(() => this.dispatch(key)))
+    this.bindKeys(contents, 'home', () => menu.phase !== 'playing' && !this.log)
     for (const name of ['preload-error', 'render-process-gone']) contents.on(name, () => {
       if (!this.ending) this.fail(new Error('Home renderer unavailable'))
     })
@@ -206,6 +221,8 @@ class Desktop {
   async background() {
     if (this.ending) return
     this.notice.hide()
+    this.menu.cancelRecording()
+    this.held.clear()
     this.active = false
     if (this.menu.phase === 'playing') await this.home()
     else this.present()
@@ -213,6 +230,7 @@ class Desktop {
 
   toggleFull() {
     if (this.smoke || this.transitioning || this.ending) return
+    this.menu.cancelRecording()
     this.transitioning = true
     this.controllers.sync()
     this.displayTimer = setTimeout(() => this.run(() => this.display(this.window.isFullScreen())), 2500)
@@ -225,6 +243,7 @@ class Desktop {
     this.transitioning = false
     const menu = this.menu
     menu.full = full
+    menu.cancelRecording()
     if (menu.layer?.key === 'power') menu.back()
     this.resize()
     this.present()
@@ -264,9 +283,8 @@ class Desktop {
       game.contents.setAudioMuted(true)
       view.setVisible(false)
       this.window.contentView.addChildView(view)
-      routeKeys(view.webContents, menu.mac, () => game.editing ? null : 'game', key => this.run(() => {
-        if (this.live === live && menu.phase === 'playing') return this.dispatch(key)
-      }))
+      this.bindKeys(view.webContents, 'game', () =>
+        this.live === live && menu.phase === 'playing' && !game.editing && !game.closing)
       this.resize()
       await game.displayMode(menu.full)
       if (this.live !== live || game.closing) return
@@ -362,6 +380,8 @@ class Desktop {
     }
     try {
       this.log = new LogOverlay(this.window, this.live?.cartridge || this.cartridge(), {
+        bindKeys: reader => this.bindKeys(reader.contents, 'reader', () =>
+          this.log?.reader === reader && !reader.closed && !reader.editing),
         play: fragment => {
           restored()
           return this.play(fragment)
@@ -370,18 +390,17 @@ class Desktop {
         failure: failed
       })
       this.present()
-      const log = this.log
-      const opening = log.open()
-      if (log.view) routeKeys(log.view.webContents, menu.mac, () => log.reader?.editing ? null : 'reader', key => {
-        if (this.log === log && ['capture', 'quit'].includes(key)) this.run(() => this.dispatch(key))
-      })
-      await opening
+      await this.log.open()
     } catch { failed() }
   }
 
-  async dispatch(key, pad = false) {
+  async dispatch(key, pad = false, command = false) {
     const { menu } = this
     if (!this.active || this.ending || this.transitioning) return
+    if (menu.recording) {
+      menu.action(key, pad)
+      return this.present()
+    }
     if (!pad) {
       const motion = key === 'motion' || key.startsWith('hover-')
       this.controllers.hub.desktop(motion)
@@ -394,25 +413,38 @@ class Desktop {
     }
     if (key === 'quit') return this.requestQuit()
     if (key === 'capture') return this.capture.take()
-    if (key === 'hide' && !pad && !this.smoke) return this.window.minimize()
-    if (this.log) {
-      if (key === 'log') key = 'home'
-      return this.log.reader?.handle(key)
+    if (['hide', 'minimize'].includes(key) && !pad && !this.smoke) {
+      if (key === 'hide' && menu.mac) return app.hide()
+      return this.window.minimize()
     }
     if (key === 'full' && !pad && ['home', 'playing'].includes(menu.phase)) return this.toggleFull()
-    if (this.gallery.active && key !== 'home') {
+    if (this.log) {
+      if (key === 'log') key = 'home'
+      if (!command || key === 'home') return this.log.reader?.handle(key)
+      if (key === 'refresh') return this.log.reader?.handle('details')
+      this.log.close()
+      this.log = null
+    }
+    if (command && ['welcome', 'confirmClose', 'quit', 'power', 'problem'].includes(menu.layer?.key)) return
+    if (command && ['controllers', 'gallery', 'stats', 'shop', 'settings', 'add', 'help', 'close', 'log'].includes(key)
+        && menu.layer) menu.shelf()
+    if (this.gallery.active && menu.layer?.key === 'gallery' && key !== 'home') {
       menu.pad = pad
       if (await this.gallery.command(key) === 'exit') menu.back()
       this.present(key === 'back' ? 'back' : key === 'select' ? 'select' : undefined)
       return
     }
     if (menu.phase === 'playing') {
-      if (!['home', 'log', 'close', 'controllers', 'gallery', 'stats', 'shop', 'settings', 'add'].includes(key)) return
+      if (!['home', 'log', 'close', 'controllers', 'gallery', 'stats', 'shop', 'settings', 'add', 'help'].includes(key)) return
       await this.home()
       if (key === 'home') return
     }
     const before = menu.layer?.focus || menu.focus
     const previous = menu.layer
+    if (key === 'help' && command) {
+      menu.show('help')
+      return this.present('select')
+    }
     const effect = menu.action(key, pad)
     if (effect?.type === 'reorder') this.controllers.reorder(effect.from, effect.to)
     if (pad && key === 'down' && !previous) this.controllers.hub.release()

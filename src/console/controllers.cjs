@@ -134,6 +134,7 @@ class Controllers {
     const { desktop, hub } = this
     const { menu } = desktop
     if (desktop.ending || !desktop.active || desktop.transitioning || hub.players[index]?.token !== token) return
+    if (menu.recording && !['back', 'home'].includes(key)) return
     const feedback = !desktop.log && menu.phase === 'home' && menu.layer?.key !== 'test'
     const before = position(desktop)
     if (key !== 'capture') menu.pad = true

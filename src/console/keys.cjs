@@ -1,45 +1,77 @@
 'use strict'
+const { Shortcuts } = require('./shortcuts.cjs')
+const { logKey } = require('../runtime/reader.cjs')
 
 const keys = new Map(Object.entries({
   ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
   Enter: 'select', NumpadEnter: 'select', Space: 'select', Escape: 'back',
-  Backspace: 'close', Delete: 'close', Home: 'home', KeyI: 'details', KeyP: 'power',
+  Backspace: 'close', Delete: 'close', KeyI: 'details', KeyP: 'power',
   KeyG: 'library', KeyV: 'gallery', KeyS: 'stats', KeyL: 'log', KeyC: 'controllers',
   KeyT: 'today', KeyH: 'hideControls', BracketLeft: 'previous', BracketRight: 'next'
 }))
-const chords = new Map(Object.entries({
-  KeyH: 'home', Enter: 'home', NumpadEnter: 'home', KeyK: 'controllers', KeyB: 'shop',
-  Comma: 'settings', KeyL: 'log', KeyY: 'stats', KeyR: 'refresh', KeyO: 'add', KeyQ: 'quit',
-  'shift-KeyS': 'capture', 'shift-KeyG': 'gallery', 'shift-KeyW': 'close', 'shift-KeyH': 'hide'
-}))
+const defaults = [new Shortcuts(false), new Shortcuts(true)]
+const repeatable = new Set(['left', 'right', 'up', 'down'])
 
-function shortcut(input, area, mac) {
-  const { code, alt, shift, meta, control } = input
-  if (!area || alt || input.isComposing) return
-  if (mac && meta && control && !shift && code === 'KeyF') return 'full'
-  if (!mac && !meta && !control && !shift && code === 'F11') return 'full'
-  if (mac ? meta && !control : control && !meta) return chords.get((shift ? 'shift-' : '') + code)
-  if (meta || control || area !== 'home') return
-  if (code === 'Tab') return shift ? 'previous' : 'next'
-  if (!shift) return keys.get(code)
+function plain(input, area, mac, menu) {
+  const { code, alt, meta, control } = input
+  if (meta || control || alt) return
+  if (area === 'reader') return logKey(input, mac)
+  if (code === 'Home') return 'home'
+  if (area !== 'home') return
+  if (code === 'Tab') return menu?.onTool ? 'up' : 'down'
+  const panel = menu?.layer?.key
+  if (panel === 'gallery') {
+    if (code === 'PageUp') return 'previous'
+    if (code === 'PageDown') return 'next'
+  }
+  if (panel && ['KeyP', 'KeyV', 'KeyS', 'KeyG', 'KeyL', 'KeyC'].includes(code)) return
+  if (code === 'KeyT' && panel !== 'stats') return
+  if (code === 'KeyH' && panel !== 'gallery') return
+  return keys.get(code)
 }
 
-function routeKeys(contents, mac, area, run) {
-  const held = new Set()
+function shortcut(input, area, mac, menu) {
+  if (!area || input.isComposing) return
+  const bindings = menu?.shortcuts || defaults[Number(mac)]
+  return bindings.command(input) || plain(input, area, mac, menu)
+}
+
+// Share consumed keys across all views of the same window. A key that
+// opened or closed a view may repeat or be released in the next one.
+function routeKeys(contents, mac, area, run, { menu, held = new Map(), record } = {}) {
+  const owner = Symbol()
   contents.on('before-input-event', (event, input) => {
-    if (input.type === 'keyUp') {
-      if (held.delete(input.code)) event.preventDefault()
+    const { code, type, isAutoRepeat } = input
+    if (type === 'keyUp') {
+      if (held.delete(code)) event.preventDefault()
       return
     }
-    if (input.type !== 'keyDown') return
-    const action = shortcut(input, area(), mac)
+    if (type !== 'keyDown') return
+    if (!isAutoRepeat) held.delete(code) // Some OS combinations omit release.
+    else if (held.has(code)) {
+      event.preventDefault()
+      const prior = held.get(code)
+      if (prior.owner === owner && repeatable.has(prior.action) && !menu?.recording &&
+          shortcut(input, area(), mac, menu) === prior.action) run(prior.action, false)
+      return
+    }
+    const current = area()
+    if (!current) return
+    if (current === 'home' && menu?.recording && record) {
+      event.preventDefault()
+      held.set(code, { owner })
+      if (!isAutoRepeat) record(input)
+      return
+    }
+    if (input.isComposing) return
+    const bindings = menu?.shortcuts || defaults[Number(mac)]
+    const command = bindings.command(input)
+    const action = command || plain(input, current, mac, menu)
     if (!action) return
     event.preventDefault()
-    held.add(input.code)
-    if (input.isAutoRepeat && !['left', 'right', 'up', 'down'].includes(action)) return
-    run(action)
+    held.set(code, { owner, action })
+    if (!isAutoRepeat || repeatable.has(action)) run(action, Boolean(command))
   })
-  contents.on('blur', () => held.clear())
 }
 
 module.exports = { shortcut, routeKeys }

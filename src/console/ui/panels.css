@@ -46,6 +46,20 @@ h2 { flex: 1; font-size: 3.4rem; font-weight: 700; line-height: 1.16; letter-spa
 [data-panel="controllers"] .choice { min-height: 4.2rem }
 [data-panel="details"] .choice { min-height: 5.3rem }
 
+.shortcuts { width: 83rem }
+.shortcuts p { min-height: 2.6rem }
+.conflict { color: var(--amber) }
+.binding { display: flex; gap: .8rem }
+.binding .choice { min-height: 6.35rem }
+.binding kbd {
+  font: 650 1.95rem ui-rounded, system-ui, sans-serif; background: #08133694; border-radius: 1rem;
+  padding: .8rem 1.3rem; min-width: 11rem; text-align: center; color: var(--mist);
+}
+.binding button.recording kbd { background: var(--ice) }
+.binding .auxiliary { width: 9.7rem; flex: none; font-size: 1.9rem; color: var(--mist) }
+.binding button.current kbd, .binding .auxiliary.current { color: var(--ice) }
+.binding button.recording.current kbd { color: var(--night) }
+
 .stats { width: 105rem }
 .statBody { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); gap: 3rem }
 .month { display: flex; gap: 2rem; align-items: center; justify-content: space-between; margin-bottom: 1.4rem }

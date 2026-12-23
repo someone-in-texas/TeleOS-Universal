@@ -65,6 +65,45 @@ async function verifyPower({ contents, power }) {
   await until(contents, function desktop() { return document.querySelector('.charge').hidden })
 }
 
+async function verifyShortcuts(desktop, command) {
+  const { menu, contents, storage } = desktop
+  await desktop.dispatch('click-keys')
+  await until(contents, function editing() { return document.activeElement.dataset.id === 'bind-home' })
+  keys(contents, 'Return')
+  await changed(function recording() { return menu.recording === 'home' })
+  keys(contents, 'Q', command)
+  await until(contents, function reserved() {
+    return document.querySelector('.conflict')?.textContent.includes('reserved for Quit')
+  })
+  keys(contents, 'Escape')
+  await changed(function cancel() { return !menu.recording && menu.layer.key === 'keys' })
+  keys(contents, 'Return')
+  await changed(function recording() { return menu.recording === 'home' })
+  keys(contents, 'Backspace')
+  await changed(function cleared() { return storage.values.keyboardShortcuts?.home === null })
+  await desktop.dispatch('click-bind-controllers')
+  keys(contents, 'H', command)
+  await until(contents, function reassigned() {
+    return document.querySelector('[data-id="controllers"]').title.endsWith('H')
+  })
+  await paint(contents, 'keys')
+  assert.equal(await read(contents, function keyContrast() {
+    const key = document.querySelector('[data-id="bind-settings"] kbd')
+    return getComputedStyle(key).color === getComputedStyle(document.querySelector('.auxiliary')).color
+  }), true)
+  keys(contents, 'H', command)
+  await changed(function newCommand() { return menu.layer.key === 'controllers' })
+  await desktop.dispatch('back')
+  await desktop.dispatch('settings')
+  await desktop.dispatch('click-keys')
+  await desktop.dispatch('click-restoreShortcuts')
+  assert.equal(storage.values.keyboardShortcuts, undefined)
+  await until(contents, function defaultHints() {
+    return document.querySelector('[data-id="controllers"]').title.endsWith('K')
+  })
+  await desktop.dispatch('back')
+}
+
 async function homeAtSizes(desktop) {
   const { window, contents } = desktop
   for (const [width, height] of [[850, 510], [910, 940], [1530, 590], [1152, 648]]) {
@@ -206,6 +245,7 @@ async function verifyConsole(desktop) {
   await paint(contents, 'settings')
   keys(contents, 'Left')
   await changed(function volume() { return storage.values.settings?.music === 1 })
+  await verifyShortcuts(desktop, command)
   await desktop.dispatch('click-reduced')
   await until(contents, function still() {
     return document.body.classList.contains('reduced') &&

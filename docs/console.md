@@ -10,6 +10,9 @@ From a checkout with the [native dependencies](../README.md), run `npm run conso
 | Open the selected game’s details or log | I or L on Home |
 | Library, Controllers, Gallery, Play Stats | G, C, V, S on Home |
 | Suspend and return Home | Ctrl+Enter or Ctrl+H |
+| Hide or minimize | Ctrl+Shift+H or Ctrl+M |
+| Add Game, Help | Ctrl+O or Ctrl+Shift+/ |
+| Close Game, Quit | Ctrl+Shift+W, Ctrl+Q or Ctrl+W |
 | Log, Controllers, Discover, Settings, Play Stats | Ctrl+L, Ctrl+K, Ctrl+B, Ctrl+Comma, Ctrl+Y |
 | Screenshot, Gallery | Ctrl+Shift+S, Ctrl+Shift+G |
 | Full screen | F11 on Windows and Linux or ⌃⌘F on Mac |
@@ -20,6 +23,12 @@ From a checkout with the [native dependencies](../README.md), run `npm run conso
 On Mac use ⌘ in place of Ctrl for the ordinary shortcuts. Escape stays with the game. On Home, Right reaches Add Game and Down enters the shortcuts. Down again reaches All Games. Move left and right through shop cards, up and down through shelves and press I to toggle the local wishlist. The catalog is an offline snapshot. Only the staged game can play. Catalog entries never trigger downloads. Power closes TeleOS alone.
 
 In Play Stats use arrows for days and weeks, brackets for months, T for today, Enter to cycle periods and I to change the filter. The calendar uses local days. Time includes a foreground game’s menus and excludes loading, Home, logs, inactive windows and suspension. Time checkpoints run about every 20 seconds and on transitions.
+
+### Keyboard & Mouse
+
+Open Settings → Keyboard & Mouse. Select any of the six actions and hold Ctrl (⌘ on Mac) with a letter, number, symbol or punctuation key. Escape cancels. Delete or Backspace clears. Left and right reach Clear and Reset. Up and down change rows. Restore All Defaults removes all overrides. Ctrl+Enter (⌘↩ on Mac) remains available for Home even after clearing its shortcut. Home also works from a game. Tab switches between cards and tools.
+
+Editing and common system commands are reserved. Conflicts leave assignments intact. Keyboard input passes through while editing in a game or log. Shortcut preferences are local to the Universal checkout. The host prefers the logical character reported by Electron and normalizes recognized shifted punctuation. Check accessibility, remapped and international keyboard layouts, IMEs and OS-level interception on each real desktop.
 
 ## Gallery
 

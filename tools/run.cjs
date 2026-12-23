@@ -124,7 +124,8 @@ function launch(phase) {
 function preview() {
   const dest = fs.mkdtempSync(path.join(local, 'preview-'))
   const files = consoleMode ? ['home.png', 'details.png', 'stats.png', 'shop.png', 'paused.png', 'settings.png',
-    'album.png', 'filter.png', 'battery.png', ...(controllerBuild ? ['controllers.png', 'order.png', 'tester.png'] : [])]
+    'album.png', 'filter.png', 'battery.png', 'keys.png',
+    ...(controllerBuild ? ['controllers.png', 'order.png', 'tester.png'] : [])]
     : play ? ['game.png', 'log.png', 'race.png'] : ['probe.png']
   for (const file of files) {
     const source = path.join(profile, file)

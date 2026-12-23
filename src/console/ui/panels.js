@@ -78,7 +78,41 @@ function panelRows(panel, game) {
   return list
 }
 
+function shortcutPanel(panel) {
+  const view = element('div', 'sheet shortcuts')
+  view.append(titleBar(panel.title))
+  const hint = element('p', panel.error ? 'conflict' : 'byline', panel.error || panel.detail)
+  hint.setAttribute('role', panel.error ? 'alert' : 'status')
+  view.append(hint)
+  const choices = element('div', 'choices')
+  let group
+  for (const row of panel.rows) {
+    const node = button(row.key, '', 'choice')
+    node.disabled = row.disabled
+    if (row.auxiliary) {
+      node.classList.add('auxiliary')
+      node.textContent = row.label
+      node.title = row.label + ' ' + row.value
+      node.setAttribute('aria-label', node.title)
+    } else {
+      group = element('div', 'binding')
+      choices.append(group)
+      node.append(element('span', 'name', row.label))
+      if (row.key === 'restoreShortcuts') {
+        if (row.value) node.append(element('span', 'value', row.value))
+      } else {
+        node.append(element('kbd', '', row.value))
+        if (panel.recording && !node.disabled) node.classList.add('recording')
+      }
+    }
+    group.append(node)
+  }
+  view.append(choices)
+  return view
+}
+
 function basicPanel(panel, game) {
+  if (panel.key === 'keys') return shortcutPanel(panel)
   const view = element('div', 'sheet')
   view.append(titleBar(panel.title))
   if (panel.detail || panel.text || panel.controls || panel.cover) {

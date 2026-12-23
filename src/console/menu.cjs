@@ -1,6 +1,7 @@
 'use strict'
 const { History, dateKey, summary, orders, shift } = require('./history.cjs')
 const { describe, periodNames } = require('./panels.cjs')
+const { Shortcuts, chordFor } = require('./shortcuts.cjs')
 
 const cards = ['game', 'add']
 const tools = ['controllers', 'gallery', 'stats', 'shop', 'settings', 'full']
@@ -29,6 +30,7 @@ class ConsoleMenu {
     this.target = target
     this.mac = target.startsWith('macos-')
     this.settings = preferences(storage.values.settings)
+    this.shortcuts = new Shortcuts(this.mac, storage.values.keyboardShortcuts)
     this.wishlist = Array.isArray(storage.values.wishlist)
       ? storage.values.wishlist.filter(key => typeof key === 'string') : []
     this.card = this.focus = 'game'
@@ -46,15 +48,20 @@ class ConsoleMenu {
   }
 
   get layer() { return this.layers.at(-1) }
+  get onTool() { return tools.includes(this.focus) }
+  get browsing() { return this.layers.find(item => item.key === 'shop') }
+  get recording() { return this.layer?.key === 'keys' && this.layer.recording }
   get items() { return this.layer ? describe(this, this.layer).rows.filter(row => !row.disabled) : [] }
 
   view() {
     const { entryHash, ...game } = this.home.game
     const layer = this.layer
     const panel = layer ? { key: layer.key, ...describe(this, layer), focus: layer.focus } : null
-    const shopMusic = this.layers.some(item => item.key === 'shop') && this.home.shops[0]?.art.music
+    const shopMusic = this.browsing && this.home.shops[0]?.art.music
+    const shortcuts = Object.fromEntries(Object.keys(this.shortcuts.values).map(name =>
+      [name, this.shortcuts.values[name] ? this.shortcuts.hint(name) : null]))
     return { phase: this.phase, card: this.card, focus: this.focus, game, suspended: this.suspended, full: this.full,
-      shopMusic: shopMusic || null,
+      shopMusic: shopMusic || null, shortcuts,
       status: this.history.status(this.home.game), settings: this.settings, theme: this.home.media.has('Mark.png'),
       mac: this.mac, toast: this.toast, panel, pad: this.pad, players: this.players }
   }
@@ -66,6 +73,7 @@ class ConsoleMenu {
   }
 
   show(key, fields = {}) {
+    this.cancelRecording()
     this.toast = ''
     const parent = this.layers.findIndex(layer => layer.key === key)
     if (parent >= 0) this.layers.length = parent
@@ -92,6 +100,7 @@ class ConsoleMenu {
   }
 
   back() {
+    if (this.recording) return this.cancelRecording()
     if (this.layer?.key === 'order' && Number.isInteger(this.layer.source)) {
       return this.showOrder(this.layer.source)
     }
@@ -157,6 +166,15 @@ class ConsoleMenu {
     const layer = this.layer
     const delta = ['left', 'up'].includes(action) ? -1 : 1
     const horizontal = ['left', 'right'].includes(action)
+    if (layer.key === 'keys') {
+      const rows = this.items.filter(row => !row.auxiliary)
+      const active = this.items.find(row => row.key === layer.focus)
+      const key = active?.auxiliary || layer.focus
+      const choices = horizontal ? this.items.filter(row => row.key === key || row.auxiliary === key) : rows
+      const index = choices.findIndex(row => row.key === (horizontal ? layer.focus : key))
+      layer.focus = choices[clamp(index + delta, choices.length - 1)].key
+      return
+    }
     if (layer.key === 'stats') {
       layer.cursor = shift(layer.cursor, delta * (horizontal ? 1 : 7))
       return
@@ -187,9 +205,52 @@ class ConsoleMenu {
     this.save()
   }
 
+  cancelRecording() {
+    if (this.layer?.key !== 'keys') return
+    delete this.layer.recording
+    delete this.layer.error
+  }
+
+  updateShortcut(action, error) {
+    this.layer.focus = 'bind-' + action
+    if (error) {
+      this.layer.recording = action
+      this.layer.error = error
+      return
+    }
+    this.cancelRecording()
+    const overrides = this.shortcuts.overrides()
+    if (Object.keys(overrides).length) this.storage.values.keyboardShortcuts = overrides
+    else delete this.storage.values.keyboardShortcuts
+    this.storage.write()
+  }
+
+  record(input) {
+    const action = this.recording
+    if (!action || input.isAutoRepeat || /^(Meta|Control|Alt|Shift)(Left|Right)$/.test(input.code)) return
+    if (input.code === 'Escape') return this.cancelRecording()
+    const clear = ['Backspace', 'Delete'].includes(input.code) &&
+      !input.meta && !input.control && !input.alt && !input.shift
+    this.updateShortcut(action, this.shortcuts.assign(action, clear ? null : chordFor(input, this.mac)))
+  }
+
   activate(key) {
     const layer = this.layer
     if (layer && !this.items.some(item => item.key === key)) return
+    if (layer?.key === 'keys') {
+      if (key === 'restoreShortcuts') {
+        this.shortcuts.resetAll()
+        return this.updateShortcut('home')
+      }
+      const [op, name] = key.split('-')
+      if (op === 'bind') {
+        this.cancelRecording()
+        layer.recording = name
+        return
+      }
+      if (op === 'clear') return this.updateShortcut(name, this.shortcuts.assign(name, null))
+      if (op === 'reset') return this.updateShortcut(name, this.shortcuts.restore(name))
+    }
     if (toggles.includes(key)) {
       this.settings[key] = !this.settings[key]
       this.save()
@@ -267,6 +328,10 @@ class ConsoleMenu {
   }
 
   action(command, pad = false) {
+    if (this.recording) {
+      if (['back', 'home', 'click-bind-' + this.recording].includes(command)) this.cancelRecording()
+      return
+    }
     this.pad = pad
     if (this.phase !== 'home') {
       if (this.phase === 'loading' && ['home', 'back'].includes(command)) return 'cancel'

@@ -99,6 +99,12 @@ function renderShelf(view) {
   $('[data-id=full]').lastChild.textContent = full ? 'Windowed' : 'Full Screen'
   $('[data-id=full] use').setAttribute('href', full ? '#shrink' : '#expand')
   $('[data-id=full]').disabled = pad
+  for (const [id, name] of [['full', 'fullScreen'], ['controllers', 'controllers'], ['shop', 'shops'],
+    ['settings', 'settings']]) {
+    const node = home.querySelector('[data-id=' + id + ']')
+    const shortcut = view.shortcuts[name]
+    node.title = node.textContent + (shortcut ? '  ·  ' + shortcut : '')
+  }
   $('[data-action=details]').hidden = adding
   $('[data-action=details] kbd').textContent = pad ? 'X' : 'I'
   $('[data-action=close]').hidden = !suspended

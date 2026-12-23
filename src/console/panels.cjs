@@ -1,4 +1,5 @@
 'use strict'
+const { actions, label } = require('./shortcuts.cjs')
 const { duration, summary, orders, calendar, dateKey, noon } = require('./history.cjs')
 const { controllerPanel } = require('./controller-panels.cjs')
 const row = (key, label, value = '', disabled = false) => ({ key, label, value, disabled })
@@ -93,12 +94,23 @@ function describe(menu, layer) {
         row('keys', 'Keyboard & Mouse'), row('shops', 'Manage Shops'), row('updates', 'Updates'),
         row('help', 'Controls & Display'), row('about', 'TeleOS Developer Log')
       ] }
-    case 'keys':
-      return { title: 'Keyboard & Mouse', detail: 'Arrow keys move. Enter selects. Escape goes back.',
-        rows: [row('home', 'Home', modifier + 'H'), row('controllers', 'Controllers', modifier + 'K'),
-          row('shop', 'Discover', modifier + 'B'), row('library', 'All Games', 'G'),
-          row('details', 'Details', 'I'), log, row('stats', 'Play Stats', modifier + 'Y'),
-          row('full', menu.full ? 'Windowed' : 'Full Screen', mac ? '⌃⌘F' : 'F11'), done] }
+    case 'keys': {
+      const { shortcuts, recording } = menu
+      const rows = []
+      for (const [name, title] of Object.entries(actions)) {
+        const auxiliary = 'bind-' + name
+        const other = Boolean(recording && recording !== name)
+        rows.push(row(auxiliary, title, recording === name ? 'Cancel' : shortcuts.hint(name), other),
+          { ...row('clear-' + name, 'Clear', title, !!recording || !shortcuts.values[name]), auxiliary },
+          { ...row('reset-' + name, 'Reset', title + ' to ' + label(shortcuts.defaultFor(name), mac),
+            !!recording || !shortcuts.changed(name)), auxiliary })
+      }
+      const changed = Object.keys(shortcuts.overrides()).length > 0
+      rows.push(row('restoreShortcuts', 'Restore All Defaults', changed ? '' : 'Defaults in use', !!recording || !changed))
+      const record = 'Hold ' + (mac ? '⌘' : 'Ctrl') + ' and press a key. Delete clears. Escape cancels.'
+      const hint = 'Select an action to change its shortcut. ' + (mac ? '⌘↩' : 'Ctrl+Enter') + ' always goes Home.'
+      return { title: 'Keyboard & Mouse', detail: recording ? record : hint, error: layer.error, recording, rows }
+    }
     case 'help':
       return { title: 'Controls & Display', text: 'Use the arrows and Enter, or select with a mouse. Press ' +
         modifier + 'Return to go Home from a game. Escape stays with the game. Use a window when choosing desktop options.',
