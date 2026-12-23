@@ -50,10 +50,20 @@ function verifyTree(directory) {
   direct(directory)
   for (const name of fs.readdirSync(directory)) {
     const file = path.join(directory, name)
-    const entry = fs.lstatSync(file)
-    if (entry.isDirectory()) verifyTree(file)
-    else requireSafe(entry.isFile() && entry.nlink === 1 && fs.realpathSync(file) === file)
+    // Chromium can retire a SQLite journal while its session stays open
+    // between game launches. Only ignore confirmed missing descendants.
+    const entry = fileInfo(file)
+    if (!entry) continue
+    if (entry.isDirectory()) {
+      verifyTree(file)
+      continue
+    }
+    requireSafe(entry.isFile() && entry.nlink === 1)
+    try { requireSafe(fs.realpathSync(file) === file) } catch (error) {
+      if (error.code !== 'ENOENT' || fileInfo(file)) throw error
+    }
   }
+  direct(directory)
 }
 
 // Use only the launcher's own developer checkout. Never search a platform

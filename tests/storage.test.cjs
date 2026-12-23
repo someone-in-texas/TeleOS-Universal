@@ -24,6 +24,28 @@ test('developer storage stays in the approved workspace, smoke profiles stay sep
   assert.throws(() => storageBase(path.join(base, 'other'), home, true))
 })
 
+test('a retired browser journal cannot block a relaunch or conceal a linked file', t => {
+  const base = fixture(t)
+  const storage = openStorage(base)
+  const folder = storage.gameFolder('example.temporary')
+  const transient = path.join(folder, 'DIPS-journal')
+  fs.writeFileSync(transient, 'disposable')
+  const list = fs.readdirSync
+  t.mock.method(fs, 'readdirSync', (dir, options) => {
+    const names = list(dir, options)
+    if (dir === folder && names.includes('DIPS-journal')) fs.unlinkSync(transient)
+    return names
+  })
+  assert.equal(storage.gameFolder('example.temporary'), folder)
+  const keep = path.join(base, 'keep')
+  fs.writeFileSync(keep, 'original')
+  fs.linkSync(keep, path.join(folder, 'unsafe'))
+  fs.writeFileSync(transient, 'disposable')
+  assert.throws(() => storage.gameFolder('example.temporary'))
+  assert.equal(fs.readFileSync(keep, 'utf8'), 'original')
+  storage.close()
+})
+
 test('per-ID state survives reopen with a single writer and no cross-game access', t => {
   const base = fixture(t)
   const store = openStorage(base)
