@@ -42,7 +42,7 @@ async function record() {
   } finally { track.stop() }
 }
 
-async function seek() {
+async function playThrough() {
   const partial = await fetch('test.mp4', { headers: { Range: 'bytes=4-7' } })
   if (partial.status !== 206 || partial.headers.get('Content-Type') !== 'video/mp4' ||
       await partial.text() !== 'ftyp') throw Error('Video range unavailable')
@@ -65,19 +65,69 @@ async function seek() {
       video.videoWidth !== 160 || video.videoHeight !== 96 || !video.seekable.length) {
     throw Error('The video track is unavailable or has no seekable timeline')
   }
-  const channels = []
-  for (const fraction of [.83, .5, .17]) {
-    const finished = ready('seeked')
-    video.currentTime = video.duration * fraction
-    await finished
+  function sample() {
     painter.clearRect(0, 0, 160, 96)
     painter.drawImage(video, 0, 0)
-    const [r, g, b, alpha] = painter.getImageData(80, 48, 1, 1).data
-    if (alpha !== 255) throw Error('No decoded pixels after video seek')
-    channels.push([r, g, b])
+    return [...painter.getImageData(80, 48, 1, 1).data]
+  }
+  window.movie = video
+  window.sample = sample
+  const frames = []
+  const ended = ready('ended')
+  let token
+  function presented(_now, { mediaTime }) {
+    frames.push({ time: mediaTime, rgba: sample() })
+    token = video.requestVideoFrameCallback(presented)
+  }
+  token = video.requestVideoFrameCallback(presented)
+  try {
+    await video.play()
+    await ended
+  } finally { video.cancelVideoFrameCallback(token) }
+  return { duration: video.duration, frames }
+}
+
+function color(rgba) {
+  const rgb = rgba.slice(0, 3)
+  if (rgba.length !== 4 || rgba[3] !== 255) return -1
+  return rgb.findIndex((channel, i) => channel > 200 && rgb.every((other, j) => i === j || other < 55))
+}
+
+// MediaRecorder timestamps follow the capture clock. If one frame is
+// delayed, thirds of the duration need not land in three different colors.
+function seekPoints({ frames, duration }) {
+  assert.ok(Number.isFinite(duration) && duration > 0 && frames.length)
+  const phases = []
+  let previous = -1
+  for (const { time, rgba } of frames) {
+    assert.ok(Number.isFinite(time) && time >= 0 && time > previous && time < duration,
+      'Unexpected decoded video timestamp')
+    const channel = color(rgba)
+    assert.ok(channel >= 0 && (channel === phases.length || channel === phases.length - 1),
+      'Expected solid red, green and blue frames in sequence')
+    if (channel === phases.length) phases.push({ first: time })
+    phases[channel].last = time
+    previous = time
+  }
+  assert.equal(phases.length, 3, 'Incomplete video color sequence')
+  // Stay between known frames of one color. A lone sample gets a small
+  // offset to avoid rounding onto the previous frame at a boundary.
+  return phases.map(({ first, last }, i) => first < last ? (first + last) / 2 :
+    first + Math.min(.001, ((phases[i + 1]?.first ?? duration) - first) / 2))
+}
+
+async function seek(times) {
+  const video = window.movie
+  const channels = []
+  for (const time of times) {
+    await new Promise((resolve, reject) => {
+      video.addEventListener('seeked', resolve, { once: true })
+      video.onerror = () => reject(Error('Cannot seek in the test video'))
+      video.currentTime = time
+    })
+    channels.push(window.sample())
   }
   video.loop = true
-  window.movie = video
   await video.play()
   return channels
 }
@@ -99,9 +149,11 @@ async function video(window, open, bytes) {
   const { contents, game, close } = open(window, { metadata, access })
   try {
     await game.load()
-    const pixels = await read(contents, seek)
+    const points = seekPoints(await read(contents, playThrough))
+    const order = [0, 2, 1]
+    const pixels = await read(contents, seek, order.map(i => points[i]))
     assert.equal(pixels.length, 3)
-    pixels.forEach((rgb, index) => assert.ok(rgb.every((value, i) => i === 2 - index ? value > 200 : value < 55),
+    pixels.forEach((rgba, index) => assert.equal(color(rgba), order[index],
       'Unexpected decoded frame after seek ' + (index + 1)))
     assert.equal(requests.shift(), 206)
     assert.ok(requests.length && requests.every(code => code === 200 || code === 206))
@@ -113,4 +165,4 @@ async function video(window, open, bytes) {
   } finally { await close() }
 }
 
-module.exports = { record, video }
+module.exports = { record, video, seekPoints }
