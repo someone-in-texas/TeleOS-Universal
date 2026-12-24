@@ -86,7 +86,7 @@ class ConsoleMenu {
   get shopTrack() { return this.shops.track }
   get shopMuted() {
     return this.mutedShops.has(shopKey(this.shop)) ||
-      (this.shop.channel !== 'local' && this.mutedShops.has(this.shop.id))
+      (!['local', 'public'].includes(this.shop.channel) && this.mutedShops.has(this.shop.id))
   }
   get recording() { return this.layer?.key === 'keys' && this.layer.recording }
   get items() {
@@ -280,7 +280,7 @@ class ConsoleMenu {
     if (!this.shopTrack) return
     if (!this.settings.music) return 'mutedHome'
     const muted = this.shopMuted
-    if (this.shop.channel !== 'local') this.mutedShops.delete(this.shop.id)
+    if (!['local', 'public'].includes(this.shop.channel)) this.mutedShops.delete(this.shop.id)
     if (muted) this.mutedShops.delete(shopKey(this.shop))
     else this.mutedShops.add(shopKey(this.shop))
     this.storage.values.mutedShops = [...this.mutedShops].sort()
@@ -321,6 +321,7 @@ class ConsoleMenu {
     const layer = this.layer
     if (layer && !this.items.some(item => item.key === key)) return
     if ((layer?.key === 'manual' && key === 'githubGame') ||
+        (layer?.key === 'shops' && key === 'githubShop') ||
         (layer?.key === 'profileSource' && key === 'githubProfile') ||
         (layer?.key === 'repositoryReview' && key.startsWith('repo'))) return { type: 'repository', key }
     if (['shops', 'packageReview', 'listing'].includes(layer?.key) && key.startsWith('pkg')) {
@@ -376,6 +377,11 @@ class ConsoleMenu {
     if (key.startsWith('item-')) return this.shops.open(Number(key.slice(5)))
     if (key.startsWith('store-')) return this.shops.browse(Number(key.slice(6)))
     if (key.startsWith('openStore-')) return this.shops.browse(Number(key.slice(10)))
+    if (key.startsWith('managePublic-') && layer?.key === 'shops') {
+      const entry = this.home.publicShops.descriptors[Number(key.slice(13))]
+      if (entry) this.show('publicShop', { source: entry.key })
+      return
+    }
     if (key.startsWith('manageLocal-') && layer?.key === 'shops') {
       const entry = this.home.localShops.descriptors[Number(key.slice(12))]
       if (entry) this.show('localShop', { source: entry.key })
@@ -425,6 +431,7 @@ class ConsoleMenu {
       case 'addLocalShop':
       case 'refreshLocalShop':
       case 'removeLocalShop':
+      case 'removePublicShop':
       case 'gameTrust':
       case 'installProfile':
       case 'openProfiles': return key

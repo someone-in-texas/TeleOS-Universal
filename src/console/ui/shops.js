@@ -74,7 +74,8 @@ function shopSelector(panel) {
     if (item.logo) tile.append(picture(item.logo, 'tileLogo'))
     const body = element('div')
     const origin = item.verified ? 'Verified Gallery' : item.channel === 'example' ? 'Local example' :
-      item.channel === 'local' ? item.saved ? 'Saved catalog' : 'Local project' : 'Included catalog'
+      item.channel === 'public' ? 'Public GitHub shop' :
+        item.channel === 'local' ? item.saved ? 'Saved catalog' : 'Local project' : 'Included catalog'
     body.append(element('b', '', item.name), element('p', '', origin + '  ·  v' + item.version))
     tile.append(body)
     if (item.unread) {

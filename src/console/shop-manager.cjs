@@ -4,7 +4,7 @@ const { isDeepStrictEqual } = require('node:util')
 const { directory, info } = require('../packages/files.cjs')
 const { installGame } = require('../packages/install.cjs')
 const { check } = require('../packages/xml.cjs')
-const { orbitRoot, orbitSource, presentShop, localOffer, gallerySeed } = require('../runtime/shops.cjs')
+const { orbitRoot, orbitSource, presentShop, localOffer, shopRevision } = require('../runtime/shops.cjs')
 const { unused, gameLock, relayID, relayPrefix } = require('../runtime/library.cjs')
 const { PersonalInstall } = require('./personal-install.cjs')
 
@@ -58,34 +58,36 @@ class ShopManager {
 
   canTrust() {
     const { menu } = this.host
-    const { gallery, trust } = menu.shops
-    return !!this.#trust && gallery === this.#trust.gallery && this.available(this.#trust.layer) &&
-      menu.layer.action === this.#trust.action && !trust.readOnly && !trust.trusted(gallery)
+    const { managed, trust } = menu.shops
+    return !!this.#trust && managed === this.#trust.shop && this.available(this.#trust.layer) &&
+      menu.layer.action === this.#trust.action && !trust.blocked(managed) && !trust.trusted(managed)
   }
 
   changeTrust() {
     const { menu, profiles } = this.host
-    const { gallery, trust } = menu.shops
+    const { managed: shop, trust } = menu.shops
     const layer = menu.layer
-    if (!gallery || trust.readOnly || layer?.key !== 'shops' || !profiles.available(layer)) return
-    if (trust.trusted(gallery)) {
-      trust.save(gallery, false)
-      this.host.toast('Review each Gallery game')
+    if (!shop || trust.blocked(shop) || !['shops', 'publicShop'].includes(layer?.key) ||
+        !profiles.available(layer) || layer.focus !== 'gameTrust') return
+    if (trust.trusted(shop)) {
+      trust.save(shop, false)
+      this.host.toast('Review each game before installing')
     } else if (this.available(layer)) {
       const action = 'confirmTrust-' + (++this.#sequence)
-      menu.show('trustReview', { name: gallery.name, origin: gallerySeed(gallery).source, action })
-      this.#trust = { layer: menu.layer, gallery, action }
+      menu.show('trustReview', { name: shop.name, origin: shopRevision(shop).source, action })
+      this.#trust = { layer: menu.layer, shop, action }
     }
   }
 
   confirmTrust() {
     if (!this.canTrust()) return
     const { menu } = this.host
-    const { gallery } = this.#trust
+    const { shop } = this.#trust
     this.#trust = null
-    menu.shops.trust.save(gallery, true)
+    if (shop.channel === 'public') this.host.management.library.public.store(shop.key).check(shop)
+    menu.shops.trust.save(shop, true)
     menu.back()
-    this.host.toast('Gallery trusted for games')
+    this.host.toast('Shop trusted for games')
   }
 
   verify(request) {

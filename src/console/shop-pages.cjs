@@ -19,6 +19,11 @@ class ShopPages {
 
   get stores() { return this.menu.home.shops }
   get gallery() { return this.stores.find(gallerySeed) }
+  get managed() {
+    const layer = this.menu.layers.findLast(l => l.key === 'publicShop' || l.key === 'shops')
+    return layer?.key === 'publicShop' ? this.stores.find(shop =>
+      shop.channel === 'public' && shop.key === layer.source) : this.gallery
+  }
   get active() { return this.menu.layers.some(layer => browsing.has(layer.key)) }
   get current() { return this.stores[this.index] || this.stores[0] }
   get detail() { return this.menu.layers.find(layer => layer.key === 'listing') }
@@ -42,7 +47,8 @@ class ShopPages {
   }
 
   get track() {
-    if (!this.active || ['shops', 'localShop', 'shopWishes', 'missingWish', 'shopReview', 'trustReview',
+    if (!this.active || ['shops', 'localShop', 'publicShop', 'repository', 'repositoryReview',
+      'shopWishes', 'missingWish', 'shopReview', 'trustReview',
       'catalogChecks', 'catalogReview', 'packageReview', 'packagePad']
       .includes(this.menu.layer?.key)) return
     return this.current?.art.music
@@ -53,7 +59,7 @@ class ShopPages {
       if (!this.stores.includes(store)) this.positions.delete(store)
     }
     const { menu } = this
-    while (['localShop', 'shops'].includes(menu.layer?.key)) menu.back()
+    while (['localShop', 'publicShop', 'shops'].includes(menu.layer?.key)) menu.back()
     this.index = Math.max(0, this.stores.findIndex(shop => shop.key === key))
     menu.show('shop')
     return this.save(() => this.data.subscription(kind, key, this.current))

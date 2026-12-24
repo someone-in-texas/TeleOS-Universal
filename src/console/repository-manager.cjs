@@ -6,7 +6,7 @@ const { receipts, receiptKey } = require('../updates/receipts.cjs')
 const { activateExport, destination } = require('../runtime/public-install.cjs')
 const { verifiedCopy } = require('../runtime/verified-copy.cjs')
 const { replaceExport } = require('../runtime/replace-export.cjs')
-const { repositorySource, repositoryDetails, working } = require('./package-panels.cjs')
+const { repositorySource, repositoryDetails, shopSource, shopDetails, working } = require('./package-panels.cjs')
 const { version } = require('../../package.json')
 
 function check(value) {
@@ -22,36 +22,41 @@ class RepositoryManager {
   #closed = false
   #work = new Set()
 
-  constructor(host, reader) {
+  constructor(host, reader, subscriptions) {
     this.host = host
     this.reader = reader
+    this.subscriptions = subscriptions
   }
 
   get busy() { return !!this.#work.size }
 
-  get blocked() {
+  #blocked(kind) {
     const { library, menu, live, photos, capture, gallery } = this.host
-    if (!library.channels?.mark) return 'Needs channel helper'
-    if (this.#closed || !this.reader) return 'Unavailable'
+    const shop = kind === 'shop'
+    if (!shop && !library.channels?.mark) return 'Needs channel helper'
+    if (this.#closed || !(shop ? this.subscriptions?.reader : this.reader)) return 'Unavailable'
+    if (shop && !menu.home.publicShops?.canAdd) return 'Check saved shops'
     if (menu.desktopBlocked) return 'Windowed desktop only'
     if (live || menu.suspended) return 'Close the game first'
     if (photos.writes?.size || capture.pending.size || gallery.saving) return 'Saving photo'
     if (menu.software?.busy || menu.catalogChecks?.busy || menu.packages?.busy) return 'Check in progress'
-    if (!menu.software?.data) return 'Check update records'
+    if (!shop && !menu.software?.data) return 'Check update records'
     return ''
   }
 
-  get reason() { return this.busy ? 'Finishing request' : this.blocked }
+  get reason() { return this.busy ? 'Finishing request' : this.#blocked() }
+  get shopReason() { return this.busy ? 'Finishing request' : this.#blocked('shop') }
 
-  #allowed(layer) {
+  #allowed(layer, kind) {
     const { profiles, updates, gamesManager, sheetOpen, menu } = this.host
-    return !this.blocked && !sheetOpen && !profiles.busy && !gamesManager.busy &&
+    return !this.#blocked(kind) && !sheetOpen && !profiles.busy && !gamesManager.busy &&
       menu.layer === layer && profiles.available(layer) && updates.allowed()
   }
 
   #live(request) {
-    return !!request && request === this.#request && this.reader === request.reader &&
-      this.#allowed(request.layer) && this.host.library.channels === request.channels
+    return !!request && request === this.#request && this.#allowed(request.layer, request.kind) &&
+      (request.kind === 'shop' ? this.subscriptions.reader === request.reader :
+        this.reader === request.reader && this.host.library.channels === request.channels)
   }
 
   #dismiss(request, message) {
@@ -59,6 +64,7 @@ class RepositoryManager {
     const { menu } = this.host
     this.#request = undefined
     request.stop?.abort()
+    if (request.kind === 'shop') this.subscriptions.cancel()
     if (menu.layer === request.layer) {
       menu.back()
       if (message && !this.#closed) menu.problem('GitHub Repository', message)
@@ -72,7 +78,7 @@ class RepositoryManager {
     const request = this.#request
     if (request && !this.#live(request)) this.#dismiss(request)
     const { menu } = this.host
-    if (['profileSource', 'manual'].includes(menu.layer?.key) &&
+    if (['profileSource', 'manual', 'shops'].includes(menu.layer?.key) &&
         !menu.items.some(row => row.key === menu.layer.focus)) menu.layer.focus = menu.items[0]?.key
   }
 
@@ -94,10 +100,11 @@ class RepositoryManager {
 
   #begin(kind) {
     const { menu, library } = this.host
-    if (this.busy || this.#request || !this.#allowed(menu.layer)) return
+    if (this.busy || this.#request || !this.#allowed(menu.layer, kind)) return
     const editor = ++this.#serial
     menu.show('repository', { kind, editor })
-    this.#request = { kind, editor, layer: menu.layer, step: 'editing', reader: this.reader, channels: library.channels }
+    const reader = kind === 'shop' ? this.subscriptions.reader : this.reader
+    this.#request = { kind, editor, layer: menu.layer, step: 'editing', reader, channels: library.channels }
   }
 
   submit(editor, source) {
@@ -113,7 +120,7 @@ class RepositoryManager {
     }
     request.item = Object.freeze({ source, kind: request.kind })
     menu.back()
-    this.#model(request, repositorySource(request.item), 'source')
+    this.#model(request, request.kind === 'shop' ? shopSource(source) : repositorySource(request.item), 'source')
     this.host.present()
   }
 
@@ -150,16 +157,18 @@ class RepositoryManager {
     if (this.busy || !layer || layer.focus !== key || !menu.items.some(row => row.key === key)) return
     if (layer.key === 'manual' && key === 'githubGame') return this.#begin('game')
     if (layer.key === 'profileSource' && key === 'githubProfile') return this.#begin('controller')
+    if (layer.key === 'shops' && key === 'githubShop') return this.#begin('shop')
     const request = this.#request
     if (!this.#live(request) || layer.key !== 'repositoryReview') return
-    if (request.step === 'review' && key === layer.toggle) {
+    if (request.step === 'review' && layer.model.check && key === layer.toggle) {
       layer.checked = !layer.checked
       layer.action = 'repoAccept-' + ++this.#serial
       return
     }
-    if (key !== layer.action || !(request.step === 'source' || (request.step === 'review' && layer.checked))) return
+    const shop = request.kind === 'shop'
+    if (key !== layer.action || !(request.step === 'source' || (request.step === 'review' && (shop || layer.checked)))) return
     const checking = request.step === 'source'
-    this.#model(request, working(checking ? 'Checking the source…' : 'Verifying and installing…',
+    this.#model(request, working(checking ? 'Checking the source…' : shop ? 'Verifying the catalog…' : 'Verifying and installing…',
       { label: request.item.source }), 'working')
     request.stop = new AbortController()
     const signal = AbortSignal.any([request.stop.signal, AbortSignal.timeout(120000)])
@@ -167,7 +176,9 @@ class RepositoryManager {
     const work = this.#run(request, { reader: request.reader, signal, active }, checking).catch(error => {
       if (!this.#live(request)) return this.#dismiss(request)
       this.#dismiss(request, error instanceof PackageRequirement ? error.hint :
-        signal.aborted ? 'The check timed out. Try again later.' : request.installed ?
+        signal.aborted ? 'The check timed out. Try again later.' : shop ?
+          'Check the public shop URL, TeleOS-Shop.xml and saved subscriptions. Each repository can be added only once.' :
+          request.installed ?
           'Couldn’t update. Check the version, installed files and recovery folder.' :
           'Check the public URL, root declaration and library for an existing copy. Only offline packages are supported.')
     }).finally(() => {
@@ -181,6 +192,17 @@ class RepositoryManager {
   async #run(request, options, checking) {
     const { library, profiles, menu } = this.host
     const { installed, pending, item } = request
+    if (request.kind === 'shop') {
+      if (checking) {
+        request.review = await this.subscriptions.prepare(item.source, options)
+        check(options.active())
+        return this.#model(request, shopDetails(request.review, menu.home.shops), 'review')
+      }
+      const store = await this.subscriptions.approve(request.review, options)
+      this.#dismiss(request)
+      if (menu.shops.changed('add', store.key)) this.host.toast('Shop added. Review each game before installing.')
+      return
+    }
     this.#registered(request)
     if (installed) {
       if (checking) request.target = await verifiedCopy(library, installed, options.signal)

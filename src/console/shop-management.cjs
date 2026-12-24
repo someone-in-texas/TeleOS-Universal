@@ -44,7 +44,8 @@ class ShopManagement {
   current(job) {
     const { profiles, navigation, menu } = this.host
     return this.#work === job && profiles.available(job.layer) && !profiles.busy &&
-      navigation === job.navigation && job.layer.focus === job.focus && !menu.home.localShops.blocked
+      navigation === job.navigation && job.layer.focus === job.focus &&
+      !(job.remote ? menu.home.publicShops?.blocked : menu.home.localShops.blocked)
   }
 
   sync() {
@@ -88,13 +89,15 @@ class ShopManagement {
         layer.focus !== 'site' || !profiles.available(layer) || !menu.items.some(row => row.key === 'site')) return
     const { current: shop, selected: item } = shops
     const site = developerSite(item)
-    if (!site || !['local', 'included', 'example'].includes(shop?.channel)) return
-    const job = this.#work = { layer, focus: 'site', navigation, controller: new AbortController() }
+    if (!site || !['local', 'included', 'example', 'public'].includes(shop?.channel)) return
+    const job = this.#work = { layer, focus: 'site', navigation, controller: new AbortController(),
+      remote: shop.channel === 'public' }
     const active = () => this.current(job) && !host.sheetOpen && shops.current === shop &&
       shops.selected === item && shops.detail === layer && site.url === item.access?.url &&
       site.type === item.access?.type && menu.items.some(row => row.key === 'site')
     const verify = async () => {
       if (shop.channel === 'local') await this.library.check(shop, job.controller.signal)
+      else if (job.remote) this.library.public.store(shop.key).check(shop)
     }
     try {
       if (!active()) return
@@ -120,8 +123,39 @@ class ShopManagement {
     }
   }
 
+  async removePublic() {
+    const { host, library } = this
+    const { menu, navigation, profiles } = host
+    const { layer } = menu
+    if (this.#work || !this.confirm || host.sheetOpen || layer?.key !== 'publicShop' ||
+        layer.focus !== 'removePublicShop' || !profiles.available(layer) ||
+        !menu.items.some(row => row.key === 'removePublicShop')) return
+    const store = library.public.store(layer.source)
+    if (!store?.revision || store.working) return
+    const revision = store.revision
+    const job = this.#work = { layer, navigation, focus: layer.focus, remote: true }
+    const active = () => this.current(job) && !host.sheetOpen && !store.working && store.revision === revision
+    try {
+      if (!active()) return
+      const answer = await this.confirm({ type: 'question', message: 'Remove this shop?',
+        detail: [revision.name, revision.source, revision.id, '',
+          'Trust, pad approvals and automatic checks will be cleared. Installed games and controllers stay in ' +
+          'your library with their saves. Updates from this shop pause.'].join('\n'),
+        buttons: ['Cancel', 'Remove Shop'], defaultId: 0, cancelId: 0, noLink: true })
+      if (!active() || answer?.response !== 1) return
+      library.public.remove(store)
+      this.#work = undefined
+      if (menu.shops.changed('remove', store.key)) host.toast('Shop removed. Installed packages are unchanged.')
+    } catch {
+      if (active()) menu.problem('Couldn’t remove the shop', 'Check the saved subscriptions and try again.')
+    } finally {
+      if (this.#work === job) this.cancel()
+    }
+  }
+
   async action(effect) {
     if (effect === 'site') return this.visit()
+    if (effect === 'removePublicShop') return this.removePublic()
     const kind = actions.get(effect)
     const { host } = this
     const { menu, navigation, profiles } = host

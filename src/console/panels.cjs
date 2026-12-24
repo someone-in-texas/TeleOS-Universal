@@ -144,7 +144,8 @@ function describe(menu, layer) {
       return { title: 'Import Controller', text: 'Choose a trusted source. Only the mapping in Controller.xml is copied.',
         rows: [row('chooseProfile', 'Choose Local…', '', menu.desktopBlocked), github('githubProfile'), cancel] }
     case 'repository':
-      return { title: layer.kind === 'game' ? 'Add Game from GitHub' : 'Import Controller from GitHub',
+      return { title: layer.kind === 'shop' ? 'Add Shop from GitHub' :
+        layer.kind === 'game' ? 'Add Game from GitHub' : 'Import Controller from GitHub',
         editor: layer.editor, invalid: !!layer.invalid,
         text: layer.invalid ? 'Enter the public repository URL without a branch, token, query or fragment.' :
           'Use the project URL without a branch or file path. You can review the address before contacting GitHub.',
@@ -213,6 +214,7 @@ function describe(menu, layer) {
     case 'catalogChecks':
     case 'catalogReview':
     case 'localShop':
+    case 'publicShop':
     case 'shop':
     case 'listing':
     case 'browseShop':

@@ -79,6 +79,25 @@ function packageDetails(shop, plan, approving, trusted, installed, view) {
     button: approving ? 'Approve for Controller' : game ? 'Install Game' : 'Import Controller' }
 }
 
+function shopSource(source) {
+  return { title: 'Check this shop?', detail: 'One source check',
+    text: 'GitHub receives this repository name. Universal checks TeleOS-Shop.xml, the file list, ' +
+      'artwork, music and any package descriptions in this shop. Linked repositories stay offline.',
+    fields: [field('Public GitHub repository', source)], button: 'Check Source' }
+}
+
+function shopDetails({ revision, publisher, listings }, shops) {
+  const { source, name, id, version, policy, branch, commit, tag } = revision
+  const duplicate = shops.some(shop => shop.id === id)
+  const fields = [field(publisher, source), field(identity(revision), branch + '  ·  ' + commit),
+    field(id, listings + (listings === 1 ? ' listing' : ' listings') + '  ·  ' + policy + ' policy' +
+      (tag ? '  ·  ' + tag.name : ''))]
+  return { title: 'Add this shop?', detail: name + '  ·  v' + version,
+    text: (duplicate ? 'Another shop uses this ID. The sources stay separate. ' : '') +
+      'Save this catalog for offline browsing. Automatic checks, game trust and controller installs start off.',
+    fields, button: 'Add Shop' }
+}
+
 function repositorySource(item, installed) {
   const name = item.kind === 'game' ? 'cartridge.xml' : 'Controller.xml'
   const fields = [field('Public GitHub repository', item.source)]
@@ -133,4 +152,5 @@ function packagePanel(menu, layer, row) {
   return { title, detail, text, controls, fields, rows }
 }
 
-module.exports = { sources, enable, packageDetails, working, packagePanel, repositorySource, repositoryDetails }
+module.exports = { sources, enable, packageDetails, working, packagePanel, repositorySource, repositoryDetails,
+  shopSource, shopDetails }

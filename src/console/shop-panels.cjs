@@ -14,7 +14,7 @@ function selector(menu) {
   const wishlist = row('wishlist', 'Wishlist', String(data.wishlist.size))
   const manage = row('shops', 'Manage Shops')
   if (!store) return { title: 'Discover', detail: 'No shops yet',
-    text: 'Use Manage Shops to add a local shop or choose a build with an offline catalog.',
+    text: 'Use Manage Shops to add a public GitHub shop or a local project.',
     rows: [done, wishlist, manage] }
   const count = Object.keys(store.items).length
   return { title: store.name, detail: store.publisher, text: store.description, selector: {
@@ -123,7 +123,7 @@ function listing(menu, layer) {
   const checks = menu.catalogChecks
   const online = galleryEntry(current, selected) && checks
   const state = local ? 'In your library' : item.preview ? 'v' + item.details.version + '  ·  Saved preview'
-    : item.repository ? 'Unchecked repository' : 'Local package'
+    : item.repository ? 'Unchecked repository' : current.channel === 'public' ? 'Shop folder' : 'Local package'
   const status = online && menu.packages?.status(selected)
   const limit = status?.limit && local ? 'The update ' + status.limit.replace(/^Requires /, 'requires ') +
     '. Version ' + local.version + ' is installed.' : status?.limit
@@ -222,7 +222,7 @@ function shopPanel(menu, layer) {
     case 'trustReview': return { title: 'Trust this shop for games?', detail: layer.name,
       text: 'Anyone with a controller could install games and updates from this shop, including future listings, ' +
         'without a separate source review. Games run code and may use the internet.',
-      controls: layer.origin + '\nGallery checks are separate. You can turn trust off in Manage Shops.',
+      controls: layer.origin + '\nCatalog checks are separate. You can turn trust off in Manage Shops.',
       rows: [row('back', 'Cancel'), row(layer.action, 'Trust Shop', '', menu.desktopBlocked)] }
     case 'catalogChecks': {
       const checks = menu.catalogChecks
@@ -248,6 +248,25 @@ function shopPanel(menu, layer) {
         'without signing in or installing software.', sources: layer.sources,
       rows: [row('back', 'Cancel'), row(layer.action, layer.daily ? 'Enable Daily Checks' : 'Check Now', '',
         menu.desktopBlocked)] }
+    case 'publicShop': {
+      const entry = menu.home.publicShops.descriptors.find(item => item.key === layer.source)
+      if (!entry) return { title: 'Shop unavailable', rows: [done] }
+      const index = pages.stores.findIndex(shop => shop.key === entry.key)
+      const shop = pages.stores[index]
+      const { trust } = pages
+      const trusted = trust.trusted(shop)
+      const reason = menu.desktopBlocked ? 'Windowed desktop only' : trust.blocked(shop) ? 'Check preferences' :
+        !trusted && menu.suspended ? 'Close the game first' : ''
+      const status = entry.available ? entry.id + '  ·  ' + entry.branch + '  ·  ' + entry.policy + ' policy' :
+        entry.repairable ? 'The saved catalog is unavailable. Check the source to recover it.' :
+          'Check the saved listing history. Automatic checks and installs are paused.'
+      return { title: entry.name, detail: 'Public GitHub shop  ·  v' + entry.version, text: entry.source,
+        controls: status, rows: [
+          ...(shop ? [row('openStore-' + index, 'Browse Shop'),
+            { ...row('gameTrust', trusted ? 'Turn Off Game Trust' : 'Trust for Games…',
+              reason || (trusted ? 'Trusted' : 'Review each game'), !!reason), checked: trusted }] : []),
+          row('removePublicShop', 'Remove Shop…', '', menu.desktopBlocked), done] }
+    }
     case 'localShop': {
       const entry = menu.home.localShops.descriptors.find(item => item.key === layer.source)
       if (!entry) return { title: 'Shop unavailable', rows: [done] }
@@ -267,22 +286,29 @@ function shopPanel(menu, layer) {
       const trusted = trust.trusted(gallery)
       const local = menu.home.localShops
       const capacity = local && (local.count + ' / ' + local.limit)
-      const hint = local?.blocked ? 'Check saved shops' : menu.desktopBlocked ? 'Windowed desktop only' :
+      const remote = menu.home.publicShops
+      const hint = local?.blocked || remote?.blocked ? 'Check saved shops' : menu.desktopBlocked ? 'Windowed desktop only' :
         local?.canAdd ? '' : 'Limit reached'
+      const github = hint || menu.repositories?.shopReason
       const reason = trust.readOnly ? 'Check preferences' : menu.desktopBlocked ? 'Windowed desktop only' :
         !trusted && menu.suspended ? 'Close the game first' : ''
       return { title: 'Manage Shops', detail: 'Catalogs and permissions',
-      text: local?.blocked ? 'Your saved subscriptions could not be read. The original file is unchanged.' :
-        'Browse included catalogs or choose a local project to review its files.',
+      text: local?.blocked || remote?.blocked ? 'Check the saved subscriptions. Unreadable records are unchanged.' :
+        'Browse saved catalogs or add a shop from GitHub or a local folder.',
       rows: [...(local ? [row('addLocalShop', 'Add Local Shop…', hint || capacity, !!hint)] : []),
+        ...(remote && menu.repositories ? [row('githubShop', 'Add Shop from GitHub…', github || capacity, !!github)] : []),
         ...(local?.descriptors || []).map((item, i) => row('manageLocal-' + i, item.name,
           !item.available ? 'Check files' : item.saved ? 'Saved catalog' : 'Local  ·  v' + item.version)),
-        ...pages.stores.flatMap((shop, i) => shop.channel === 'local' ? [] : [row('openStore-' + i, shop.name, 'v' + shop.version)]),
+        ...(remote?.descriptors || []).map((item, i) => row('managePublic-' + i, item.name,
+          !item.available ? 'Check files' : 'Public  ·  v' + item.version)),
+        ...pages.stores.flatMap((shop, i) => ['local', 'public'].includes(shop.channel) ? [] :
+          [row('openStore-' + i, shop.name, 'v' + shop.version)]),
         ...(gallery ? [row('gameTrust', trusted ? 'Turn Off Gallery Trust' : 'Trust Gallery for Games…',
           reason || (trusted ? 'Trusted' : 'Review each game'), !!reason)] : []),
         ...(menu.catalogChecks ? [row('catalogChecks', 'Gallery Checks…', menu.catalogChecks.status)] : []),
         ...permissions(menu),
-        row('refresh', 'Check Included Files', '', !pages.stores.some(shop => shop.channel !== 'local')), done] }
+        row('refresh', 'Check Included Files', '', !pages.stores.some(shop =>
+          !['local', 'public'].includes(shop.channel))), done] }
     }
     default: throw new Error('Unknown shop page')
   }

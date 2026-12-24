@@ -33,7 +33,7 @@ const { UpdateManager } = require('./update-manager.cjs')
 const { CatalogChecks } = require('./catalog-checks.cjs')
 const { PublicManager } = require('./public-manager.cjs')
 const { RepositoryManager } = require('./repository-manager.cjs')
-const { publicRepository, publicSnapshot, repositorySnapshot } = require('../updates/github.cjs')
+const { publicRepository, publicSnapshot, repositorySnapshot, shopSnapshot } = require('../updates/github.cjs')
 const { Power } = require('./power.cjs')
 const { initialSize, layout, DisplayRequests } = require('./window.cjs')
 const { watchDisplays } = require('./displays.cjs')
@@ -98,7 +98,8 @@ class Desktop {
     }
     home.game = this.menu.games[0]
     this.gamesManager = new GameManager(this, choose, smoke ? null : file => shell.showItemInFolder(file))
-    this.menu.repositories = new RepositoryManager(this, smoke ? null : repositorySnapshot)
+    subscriptions.public.reader = smoke ? null : shopSnapshot
+    this.menu.repositories = new RepositoryManager(this, smoke ? null : repositorySnapshot, subscriptions.public)
     this.shopManager = new ShopManager(this)
     this.management = new ShopManagement(this, subscriptions, choose,
       smoke ? null : options => this.withSheet(() => dialog.showMessageBox(this.window, options)),
@@ -694,6 +695,7 @@ class Desktop {
       case 'addLocalShop':
       case 'refreshLocalShop':
       case 'removeLocalShop':
+      case 'removePublicShop':
       case 'site':
         await this.management.action(effect)
         break
