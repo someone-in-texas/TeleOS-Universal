@@ -28,11 +28,14 @@ function sample(target = 'linux-x64', official = false) {
     shutdown: true, manualControllers: 0, displayRecovery: 'repositioned', tvScaling: true, syntheticPower: true,
     localReview: true, localResume: true, localSearch: true, localRemoval: true, personalGames: true,
     localShop: true, shopReopen: true, shopRemoval: true, independentCopy: true, localMapping: true,
+    publicShop: true, publicRemoval: true, freshTrust: true, publicRefresh: true, publicPreview: true,
+    identityPreview: true, developerLinks: 3, orbit: false, catalog: official, catalogRefresh: official, shopPreviews: official,
     resume: true, accessibilityTree: true, longShelf: true, virtualControllers: false, nativePower: 'off', name: 'Private user' }
   const phases = ['write', 'read', 'reopen'].map(phase => ({
     target, id, phase, temporaryRoot: true, indexedDB: true, domStorage: true
   }))
   if (official) {
+    Object.assign(home, { galleryTrust: true, featuredPreviews: 4, listingPreview: true })
     game.mp3Decoded = true
     game.comet = { players: 4, pointer: true, resize: true, canvas: true, resourcesIntact: true,
       campaign: true, replay: true, courses: 14, stars: 42, upgrades: 12, ghosts: 14, ...expectedTour,
@@ -54,7 +57,7 @@ test('native observation format covers all development targets and never creates
       assert.equal(data.os, { win32: 'Windows', darwin: 'macOS', linux: 'Linux' }[platform] + ' 6.12.9')
       assert.equal(data.date, '2026-12-01')
       assert.equal(data.execution, 'native')
-      assert.equal(data.observations.length, official ? 38 : 36)
+      assert.equal(data.observations.length, official ? 48 : 44)
       assert.equal(new Set(data.observations.map(item => item.id)).size, data.observations.length)
       assert.ok(data.observations.every(item => item.status === 'partial' && item.method.includes('--native ' + id)))
       assert.doesNotMatch(JSON.stringify(data), /private|teleos:\/\/|"device"|"location"/i)
@@ -71,7 +74,7 @@ for (const mode of ['virtualized', 'emulated']) {
         const request = plan(['--' + mode, id, ...(official ? ['--bundle', 'official'] : [])])
         const data = collect(request, step => inputs[step.key], () => host.revision, host.release)
         assert.equal(data.execution, mode)
-        assert.equal(data.observations.length, official ? 38 : 36)
+        assert.equal(data.observations.length, official ? 48 : 44)
         assert.ok(data.observations.every(item => item.status === mode &&
           item.method.includes('--' + mode + ' ' + id)))
         assert.doesNotMatch(JSON.stringify(data), /private|--native|partial|teleos:\/\//i)
@@ -92,7 +95,7 @@ test('keep each unavailable rendering check blocked in native and guest reports'
     if (missing === 'video') data.game.rendering.video = { mp4: 'unavailable' }
     const result = report({ ...host, execution }, data)
     for (const item of result.observations) assert.equal(item.status, item.id === 'WEB-09' ? 'blocked' : status)
-    assert.equal(summary(result), '36 observations (35 ' + status + ', 1 blocked)')
+    assert.equal(summary(result), '44 observations (43 ' + status + ', 1 blocked)')
   }
 })
 
@@ -164,6 +167,30 @@ test('a desktop report requires the console observations it describes', () => {
     const [host, data] = sample()
     Object.assign(data.home, fields)
     assert.throws(() => report(host, data), /Incomplete/)
+  }
+})
+
+test('desktop observations distinguish the empty selector from the included Gallery', () => {
+  for (const official of [false, true]) {
+    const [host, data] = sample('linux-arm64', official)
+    const rows = report(host, data).observations.filter(row => row.id.startsWith('SHOP-'))
+    assert.equal(rows.length, official ? 11 : 9)
+    const text = id => rows.find(row => row.id === id)?.observed
+    assert.match(text('SHOP-05'), official ? /five cards/ : /empty selector/)
+    assert.equal(!!text('SHOP-07'), official)
+    assert.equal(!!text('SHOP-08'), official)
+    assert.match(text('SHOP-16'), official ? /four featured/ : /single listing/)
+    for (const key of ['publicShop', 'publicRemoval', 'freshTrust', 'publicRefresh', 'publicPreview',
+      'identityPreview', 'developerLinks', 'orbit', 'catalog', 'catalogRefresh', 'shopPreviews',
+      'galleryTrust', 'featuredPreviews', 'listingPreview']) {
+      const home = { ...data.home }
+      if (Object.hasOwn(home, key)) delete home[key]
+      else home[key] = true
+      assert.throws(() => report(host, { ...data, home }), /Incomplete/, key)
+    }
+    for (const fields of [{ developerLinks: 2 }, { catalog: !official }, { orbit: true }, { featuredPreviews: 3 }]) {
+      assert.throws(() => report(host, { ...data, home: { ...data.home, ...fields } }), /Incomplete/)
+    }
   }
 })
 

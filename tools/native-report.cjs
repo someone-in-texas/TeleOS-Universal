@@ -65,11 +65,39 @@ function race(game, phases) {
     w + ' x ' + h + ' image returned to 3840 x 2160 on pause. Physical display and controllers remain open.'
 }
 
-function consoleChecks(home, add) {
+function shopChecks(home, add, official) {
+  const required = ['localShop', 'shopReopen', 'shopRemoval', 'independentCopy', 'localMapping',
+    'publicShop', 'publicRemoval', 'freshTrust', 'publicRefresh', 'publicPreview', 'identityPreview']
+  check(required.every(key => home[key] === true) && home.developerLinks === 3)
+  check(home.orbit === false && home.catalog === official && home.shopPreviews === official &&
+    home.catalogRefresh === official)
+  if (official) check(home.galleryTrust === true && home.featuredPreviews === 4 && home.listingPreview === true)
+  else check(home.galleryTrust === undefined && home.featuredPreviews === undefined && home.listingPreview === undefined)
+
+  add('SHOP-04', 'A simulated preview changed its branch. The console rejected it and kept the accepted shop and listing. A separate mapping preview retained the expected numeric repository ID. No live host was contacted.')
+  add('SHOP-05', official
+    ? 'The Gallery showed five cards. Synthetic wheel input selected the second card and moved to another shelf. Returning restored the second card. The final shelf scrolled into view.'
+    : 'The starter opened Discover without a bundled shop. The empty selector displayed its heading. Check multi-shop navigation with the optional example.')
+  add('SHOP-06', 'A simulated catalog refresh added one arrival. Looking up the identity of an existing source in another shop added none. Check alerts and manual reminders on a visible desktop.')
+  if (official) {
+    add('SHOP-07', 'About showed a repository for the fifth game. Previews wrapped to the fourth picture and back to the first. Leaving Wishlist restored the original shop.')
+    add('SHOP-08', 'The Gallery music track decoded. Muting the shop cleared its music selection and unmuting restored it. Management and Wishlist had no track selected. Listen on a real output separately.')
+  }
+  add('SHOP-09', 'A bookmark still identified its listing after a simulated preview resolved a package ID. Removing a local shop left a saved item without a current listing.')
+  add('SHOP-10', 'A failed local refresh kept version 2 available on reopen. A later refresh accepted version 3. Removing the shop preserved the original manifest. All choices used disposable files.')
+  add('SHOP-11', (official ? 'The included Gallery began trusted. A copy of its record did not. ' : '') +
+    'A simulated independent shop began untrusted. Trust required confirmation and removal revoked it.')
+  add('SHOP-14', 'Three developer pages displayed plain HTTPS addresses. A controller could not open the confirmation. Cancel was the default. Synthetic copy and open handlers kept all addresses local.')
+  add('SHOP-15', 'A disposable local shop reopened and installed a controller with only its XML file. An installed game still ran after the shop was removed. Check interruption and stale approvals separately.')
+  add('SHOP-16', official
+    ? 'After returning Home, four featured listings each supplied a manifest and cover. A separate request loaded a screenshot and log. A failed refresh preserved the cached preview. All responses were simulated.'
+    : 'After review, a single listing preview loaded a log from a simulated source without downloading game code. Check background refresh with the official selection.')
+}
+
+function consoleChecks(home, add, official) {
   const required = ['layout', 'navigation', 'longShelf', 'accessibilityTree', 'resume', 'reader', 'toolbar',
     'confirm', 'coverMenu', 'stats', 'rankedStats', 'photos', 'shutdown', 'tvScaling', 'syntheticPower',
-    'localReview', 'localSearch', 'personalGames', 'localResume', 'localRemoval',
-    'localShop', 'shopReopen', 'shopRemoval', 'independentCopy', 'localMapping']
+    'localReview', 'localSearch', 'personalGames', 'localResume', 'localRemoval']
   check(required.every(key => home[key] === true) && home.sortOrders === 8 && home.manualControllers === 0)
   check(['repositioned', 'compositor'].includes(home.displayRecovery))
   add('HOME-01', 'The test navigated Home and a long shelf, checked layout and resumed a game. Compare visible layout and artwork with the reference host.')
@@ -96,7 +124,7 @@ function consoleChecks(home, add) {
   add('PHOTO-02', 'An interrupted Home capture left the album empty. A saved image produced a bounded thumbnail and an accessible receipt that cleared on dismissal. File sheets and display transitions blocked capture. Check physical pointer input and audio separately.')
   add('PHOTO-04', 'Six images filled the grid. The viewer showed dimensions and hid controls. A saved copy created a second page. Test a larger library and sorting separately.')
   add('PHOTO-05', 'The gallery displayed eight filter previews. The test compared the original and saved a Twilight copy with its original ID. Compare colors with the reference host.')
-  add('SHOP-15', 'A disposable local shop reopened and installed a controller with only its XML file. An installed game still ran after the shop was removed. Check interruption and stale approvals separately.')
+  shopChecks(home, add, official)
 }
 
 // Never spread child records into the result. They can contain paths,
@@ -128,7 +156,7 @@ function report({ target, revision, release, date, official, execution }, { prob
     '. Electron ' + electron + ', Chromium ' + probe.engine + ', hidden views and synthetic data.'
   const observations = []
   const add = (id, observed, state = status) => observations.push({ id, status: state, method, observed })
-  consoleChecks(home, add)
+  consoleChecks(home, add, official)
   add('PAD-13', 'Synthetic sparse inputs, connection edges and frozen snapshots reached the game API. No physical device was used.')
   add('CART-06', 'The disposable probe denied popups and location requests and exposed no Node globals. The game used an isolated view and simulated network requests. No live endpoint was tested.')
   add('WEB-01', 'The first script observed the version 1 page API. Launch and reload saw the current display and gated seat state. Compare with the reference host.')
