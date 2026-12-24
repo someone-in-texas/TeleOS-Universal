@@ -90,7 +90,7 @@ The console smoke check uses a simulated selection. It verifies default cancella
 
 ## USB input
 
-The optional USB reader is experimental. The physical reader has only been compiled on Apple Silicon. For ordinary play leave it off. To try your own USB controller, first install or bundle a trusted HID profile, close the console and inspect its `Controller.xml`. Confirm its device identity, inputs and match rules. Run the following only on the matching development desktop with permission to access that controller.
+The optional USB reader is experimental. It still needs tests with physical controllers on every target. For ordinary play leave it off. To try your own USB controller, first install or bundle a trusted HID profile, close the console and inspect its `Controller.xml`. Confirm its device identity, inputs and match rules. Run the following only on the matching development desktop with permission to access that controller.
 
 ```sh
 npm run controller:check -- "PATH_TO_CONTROLLER_XML"
@@ -150,4 +150,8 @@ Run `node tests/mac-switch.cjs` with the same sources to [compare Switch reports
 
 ## Evidence
 
-Native macOS Apple Silicon development, CMake 4.5.1 and SDL 3.4.22 produced both helper modes. Only the virtual binary was run. Its linked driver table was checked separately. Repeat on all [native targets](targets.md) and report the OS, CPU, controller, transport and driver for hardware checks. No real controller, input latency, battery, Bluetooth, sleep, rumble motor, Windows, Linux or Intel Mac result is implied.
+Both SDL 3.4.22 helper modes compiled on Apple Silicon macOS, in a Debian ARM64 virtual machine and in a Debian x64 user space under CPU translation. Only virtual helpers ran. The driver tables were checked separately.
+
+An experimental cross-build with CMake 4.5.1 and Zig's C compiler produced Windows x64 and ARM64 binaries in both modes. Each virtual joystick table referenced only the virtual driver. The Windows x64 Node 24.24.0 executable started the virtual helper under Wine 10 on translated Linux. A synchronous pipe returned the ready line, attachment, two state reports and removal. The full helper check encountered a translation fault. This setup cannot verify Windows driver behavior, installation, or controller support.
+
+Repeat the checks on all [native targets](targets.md) and report the OS, CPU, controller, transport and driver. Physical input, latency, battery, Bluetooth, sleep and rumble need hardware checks.
