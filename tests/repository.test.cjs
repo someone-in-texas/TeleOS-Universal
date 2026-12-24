@@ -265,3 +265,27 @@ test('SHOP-11 only offer direct updates for the installed channel, branch, ident
   }
   assert.deepEqual(api.transfers, [])
 })
+
+test('UPD-04 bind Internet access changes to the exact selected repository, including recovery', async () => {
+  const featured = Buffer.from(game('1.1').toString().replace('type="web"', 'type="web" network="https"'))
+  const installed = await receipt()
+  const api = repository({ installed, manifest: featured })
+  await assert.rejects(api.inspect(), /network/)
+  api.settings.reviewNetwork = true
+  const plan = await api.inspect()
+  const event = api.event(plan)
+  assert.equal(event.release.network, 'https')
+  const result = exportReceipt(event, content, installed)
+  assert.equal(result.network, 'https')
+  assert.ok(follows(installed, result))
+  assert.notEqual(receiptKey(result), receiptKey({ ...result, network: 'offline' }))
+  assert.throws(() => receiptKey({ ...result, network: 'http' }))
+  const changed = repository({ installed, manifest: game('1.1') })
+  await assert.rejects(receiveRepository(api.item, plan, { ...changed.settings, reviewNetwork: true }))
+  assert.deepEqual(changed.transfers, [])
+  assert.deepEqual((await receiveRepository(api.item, plan, api.settings)).files.get(api.name), featured)
+  const later = repository({ installed: result, manifest: game('1.2'), revision: { commit: '5'.repeat(40) } })
+  const restored = exportReceipt(later.event(await later.inspect()), content, result)
+  assert.equal(restored.network, 'offline')
+  assert.ok(follows(result, restored))
+})

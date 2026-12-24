@@ -106,3 +106,19 @@ test('SHOP-12 only an original received snapshot can be claimed for staging once
   assert.equal(claimExport(result), result)
   assert.throws(() => claimExport(result))
 })
+
+test('SHOP-12 only a caller reviewing the network declaration can transfer a pinned HTTPS game', async () => {
+  const api = source({ manifest: change(game(), 'type="web"', 'type="web" network="https"') })
+  await assert.rejects(inspectPackage(item, api), /network/)
+  const options = { ...api, reviewNetwork: true }
+  const plan = await inspectPackage(item, options)
+  assert.equal(plan.release.network, 'https')
+  await assert.rejects(receivePackage(item, plan, api), /network/)
+  const replaced = source()
+  await assert.rejects(receivePackage(item, plan, { ...replaced, reviewNetwork: true }))
+  assert.deepEqual(replaced.transfers, [])
+  assert.deepEqual(api.transfers, [])
+  const result = await receivePackage(item, plan, options)
+  assert.equal(result.plan, plan)
+  assert.deepEqual(result.files.get('cartridge.xml'), api.bytes)
+})

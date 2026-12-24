@@ -1,6 +1,6 @@
 'use strict'
 const { createHash } = require('node:crypto')
-const { githubSource } = require('../packages/identity.cjs')
+const { githubSource, validNetwork } = require('../packages/identity.cjs')
 const { manifestFor, limitFor, releaseInfo } = require('./manifest.cjs')
 const { identity, packageInfo, compatible } = require('./check.cjs')
 const { validCommit } = require('./history.cjs')
@@ -33,7 +33,7 @@ function sharedSelection(item, { origin, observed }, pending) {
   check(!item.pin && !item.direct && !item.expectsPin && !item.commit && !item.xmlOnly &&
     ['game', 'controller'].includes(kind) && item.upstream === source && origin &&
     typeof binding === 'string' && /^[0-9a-f]{64}$/.test(binding) &&
-    pending?.network === 'offline' && validCommit(pending.commit))
+    validNetwork(kind, pending?.network) && validCommit(pending.commit))
   const { owner, repository, branch } = origin
   identity({ source, owner, repository, branch, commit: pending.commit })
   if (observed) {
@@ -125,7 +125,7 @@ function reviewRepository(event, installed) {
   const current = prior(installed, shared)
   verifyRelease(source, kind, release, current, shared)
   const { id, owner, repository, branch, commit, head, tag, policy, minimum, version, network, digest, payload } = release
-  check(compatible(hostVersion, minimum) && network === 'offline' && typeof payload === 'string' &&
+  check(compatible(hostVersion, minimum) && typeof payload === 'string' &&
     /^[0-9a-f]{64}$/.test(payload))
   const fingerprint = createHash('sha256').update(JSON.stringify([
     'repository', source, kind, id, owner, repository, branch, commit, head, tag?.name,

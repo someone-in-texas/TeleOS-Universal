@@ -35,7 +35,7 @@ async function ownedCopy(library, scan, item, shared, signal) {
   const { channels } = library
   check(shared.binding === item.binding && portable(folder) &&
     shared.current.id === id && shared.current.kind === kind && shared.current.source === source &&
-    shared.current.digest === digest && source === item.upstream && network === 'offline' &&
+    shared.current.digest === digest && source === item.upstream && shared.current.network === network &&
     channels?.adopt && channels.undoAdoption &&
     (game ? folder === id && original?.manifest === digest && !original.pin && !original.direct : !original))
   const local = Object.freeze({ id, kind, source, folder, network, version: version ?? null,

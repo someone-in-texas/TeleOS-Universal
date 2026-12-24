@@ -72,7 +72,11 @@ async function inspect(item, options, listing) {
   const pin = await listing(item, { reader, signal, previous, installed: upgrade?.installed, shared })
   allowed(options)
   const { snapshot, release, bytes, prefix } = pin
-  if (!compatible(version, release.minimum) || release.network !== 'offline') throw new PackageRequirement(release)
+  // Older callers cannot approve a network declaration they never display.
+  // The review carries no permission to connect when starting the game.
+  if (!compatible(version, release.minimum) ||
+      (release.network !== 'offline' && !(options.reviewNetwork === true &&
+        item.kind === 'game' && release.network === 'https'))) throw new PackageRequirement(release)
   const manifest = manifestFor(item.kind)
   const tree = await snapshot.index()
   tree.verify(prefix + manifest, bytes)

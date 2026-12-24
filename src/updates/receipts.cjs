@@ -39,7 +39,7 @@ function validate(row) {
   check(Object.keys(row).length === keys.length && keys.every(key => Object.hasOwn(row, key) && row[key] !== undefined))
   identity(row)
   packageInfo({ ...row, version: row.version ?? undefined, policy: row.policy ?? undefined, minimum: row.minimum ?? undefined })
-  check(portable(row.folder) && row.network === 'offline' && digest(row.payload) && digest(row.content))
+  check(portable(row.folder) && digest(row.payload) && digest(row.content))
   check(row.xmlOnly === (row.kind === 'controller') && (row.xmlOnly ?
     row.payload === row.digest && row.content === row.digest : row.kind === 'game' && row.folder === row.id))
   if (direct) {
@@ -71,6 +71,7 @@ function reviewExport(event, installed) {
 function exportReceipt(event, content, installed, local) {
   const review = reviewExport(event, installed)
   if (local) check(event.shared && !installed && local.digest === event.shared.current.digest &&
+    local.network === event.shared.current.network &&
     local.observed === (event.shared.current.commit ?? null))
   const { id, kind, xmlOnly } = review
   const { source, owner, repository, branch, commit, version, network, digest, title, payload,
@@ -102,7 +103,7 @@ function localKey(row, record) {
   validate(record)
   check(record.channel === 'repository' && Object.keys(row).length === keys.length &&
     keys.every(key => Object.hasOwn(row, key) && row[key] !== undefined) &&
-    ['id', 'kind', 'folder', 'source', 'network'].every(key => row[key] === record[key]) &&
+    ['id', 'kind', 'folder', 'source'].every(key => row[key] === record[key]) &&
     row.policy === record.selection && (row.observed === null ||
       row.policy === 'commit' && validCommit(row.observed)) && digest(row.content) &&
     (!record.xmlOnly || row.content === row.digest))
