@@ -6,6 +6,7 @@ const { relative, grant } = require('./assets.cjs')
 const { Profiles } = require('../input/profiles.cjs')
 const { artInfo } = require('../packages/art.cjs')
 const { presentShop, orbitShop } = require('./shops.cjs')
+const { track } = require('./game-files.cjs')
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 
@@ -130,10 +131,12 @@ function openHome(appDir, target) {
   })
   const extra = orbitShop(appDir, build, media)
   if (extra) shops.push(extra)
+  check(relative(game.directory) && relative(game.root) && relative(game.entry))
+  const selected = Object.freeze({ id, title, developer, description, controls, updated, genre, version, minPlayers,
+    maxPlayers, cover, hasLog: !!game.log, entryHash: game.assets[game.entry] })
   return {
     media, profiles, inputProfiles: new Profiles(profiles), shops,
-    game: Object.freeze({ id, title, developer, description, controls, updated, genre, version, minPlayers,
-      maxPlayers, cover, hasLog: !!game.log, entryHash: game.assets[game.entry] })
+    game: track(selected, path.join(root, game.directory, 'cartridge.xml'), path.join(root, game.root, game.entry))
   }
 }
 

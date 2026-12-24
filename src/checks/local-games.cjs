@@ -77,12 +77,15 @@ async function verifyLocalGames(desktop, paint) {
   assert.deepEqual(await read(original, function started() {
     return [window.firstVisit, document.body.textContent, !window.process, !window.require]
   }), [true, selected.id, true, true])
+  const replacement = selected.html.replace('TeleOS.id;', 'TeleOS.id + " updated";')
+  fs.writeFileSync(selected.page, replacement)
   await desktop.home()
+  assert.equal(menu.home.missingGames[0]?.id, selected.id)
+  assert.equal(menu.contextGame.id, selected.id)
+  assert.ok(library.retained)
   await dispatch('details')
   assert.ok(!menu.items.some(item => item.key === 'forgetGame'))
   await dispatch('back')
-  const replacement = selected.html.replace('TeleOS.id;', 'TeleOS.id + " updated";')
-  fs.writeFileSync(selected.page, replacement)
   await dispatch('refresh')
   assert.equal(menu.layer.key, 'problem')
   await dispatch('back')

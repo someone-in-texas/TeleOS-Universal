@@ -6,6 +6,7 @@ const { readGame } = require('../packages/cartridge.cjs')
 const { reviewedGame } = require('./package.cjs')
 const { openCartridge, bundledManifest } = require('./cartridge.cjs')
 const { LocalGames } = require('./local-games.cjs')
+const { track, changed } = require('./game-files.cjs')
 const { orbitRoot, orbitID } = require('./shops.cjs')
 const orbit = require('../../reference/mac/orbit.json')
 
@@ -47,12 +48,13 @@ function gameBytes(root) {
   return readLocked(path.join(root, relayID), gameLock)
 }
 
-function installedInfo(files, media) {
-  const game = readGame(files)
+function installedInfo(root, media) {
+  const game = readGame(gameBytes(root))
   check(game.id === relayID && game.network === 'offline' && game.manifest === gameLock['cartridge.xml'])
   const cover = 'shop/' + gameLock[game.icon.src] + '.' + game.icon.format
   media.set(cover, game.icon.bytes)
-  return Object.freeze({ ...game.info, cover })
+  return track(Object.freeze({ ...game.info, cover }),
+    path.join(root, relayID, 'cartridge.xml'), path.join(root, relayID, game.prefix + game.entry))
 }
 
 // Use the reviewed local example, the selected build and then explicitly
@@ -79,7 +81,7 @@ class GameLibrary {
           continue
         }
         try {
-          games.push(installedInfo(gameBytes(root), this.home.media))
+          games.push(installedInfo(root, this.home.media))
         } catch {
           issues.push('Orbit Relay is incomplete or changed. The original folder was preserved.')
         }
@@ -96,6 +98,18 @@ class GameLibrary {
     this.home.games = games
     this.home.gameIssues = issues
     this.home.game = games.find(g => g.id === this.home.game.id) || this.bundled
+  }
+
+  checkForChanges(running) {
+    const changes = this.home.games.filter(changed)
+    if (!changes.length) return false
+    this.refresh(running)
+    if (changes.includes(this.bundled)) {
+      try { this.open(this.bundled.id) } catch {
+        this.home.gameIssues.unshift('The bundled game changed. Rebuild before playing.')
+      }
+    }
+    return true
   }
 
   manifest(id) {

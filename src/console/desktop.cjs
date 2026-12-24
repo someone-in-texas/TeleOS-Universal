@@ -119,12 +119,14 @@ class Desktop {
       window.on('minimize', () => this.run(() => this.background()))
       window.on('focus', () => {
         this.active = true
+        this.checkLibrary()
         this.present()
       })
       for (const name of ['suspend', 'lock-screen']) powerMonitor.on(name, () => this.run(() => this.background()))
       for (const name of ['resume', 'unlock-screen']) powerMonitor.on(name, () => {
         if (!this.ending) {
           this.active = window.isFocused() && !window.isMinimized()
+          this.checkLibrary()
           this.present()
         }
       })
@@ -425,6 +427,16 @@ class Desktop {
     if (resuming) await live.game.resume()
   }
 
+  checkLibrary() {
+    const { menu, live } = this
+    if (!this.ready || !this.active || this.ending || this.transitioning || this.sheetOpen || this.log ||
+        menu.phase !== 'home' || menu.layer || this.gamesManager.busy || this.profiles.busy) return
+    const keep = menu.home.game.id
+    if (!this.library.checkForChanges(live?.revision)) return
+    menu.realign(keep)
+    if (menu.home.gameIssues.length) this.toast('Library changed. Refresh All Games for details.')
+  }
+
   async home(panel) {
     const { menu, live } = this
     if (this.ending || !live) return
@@ -433,8 +445,9 @@ class Desktop {
     menu.history.pause()
     menu.shelf(live.revision.id)
     menu.suspended = true
-    if (panel) menu.show(panel)
     const paused = live.game.suspend()
+    this.checkLibrary()
+    if (panel) menu.show(panel)
     this.present('home')
     await paused
   }

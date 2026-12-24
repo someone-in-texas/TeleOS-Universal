@@ -28,7 +28,7 @@ In a normal window, use a keyboard or mouse to open **Add Game → Add Manually 
 
 The [local checker](resources.md#local-cartridge-validation) can inspect a project first. Only use offline projects you trust and keep private data out of the game tree. Review the title, ID, declared minimum version and size before you choose **Add to Library**. A game can change saves for its ID. Use a unique ID for independent projects. Cancel has focus first. Losing focus or switching to a controller or full screen ends review.
 
-The reference stays in this checkout's private console state. The game stays in its original folder. Refresh All Games to check for changes. Choose the affected title under Add Manually to review new files or remove a missing reference. An approved update takes effect on the next fresh launch. Resume keeps the previous document.
+The reference stays in this checkout's private console state. The game stays in its original folder. Returning to Home or reactivating the window on the shelf checks known manifests and entry pages. Modified times trigger a rescan. Identical bytes alone produce no update badge. Use Refresh All Games to check other assets and find restored folders. Choose the affected title under Add Manually to review new files or remove a missing reference. An approved update takes effect on the next fresh launch. Resume keeps the previous document.
 
 From Game Details in a normal window, reveal the selected manifest in your file manager. **Remove from Library…** is available for an external game once you close it. The original folder, saves and history remain intact. To move a project, remove its reference and choose the new file.
 

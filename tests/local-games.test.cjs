@@ -61,6 +61,33 @@ test('HOME-13 approve one exact source once and expose no path or package bytes 
   assert.throws(() => library.open(id))
 })
 
+test('CART-08 dates prompt a rescan for known entries and manifests only', t => {
+  const { id, home, library, register, folder, manifest, storage } = setup(t)
+  const { History } = require('../src/console/history.cjs')
+  const history = new History(storage)
+  register()
+  const initial = home.games[1]
+  const entry = path.join(folder, 'site/index.html')
+  history.start(initial)
+  history.pause()
+  assert.equal(library.checkForChanges(), false)
+  fs.writeFileSync(path.join(folder, 'outside.txt'), 'untouched')
+  assert.equal(library.checkForChanges(), false)
+  for (const file of [manifest, entry]) {
+    fs.utimesSync(file, 1500000000, 1500000000)
+    assert.equal(library.checkForChanges(), true)
+    assert.equal(library.checkForChanges(), false)
+    assert.equal(home.games[1].id, id)
+    assert.equal(history.status(home.games[1]).unread, false)
+  }
+  fs.appendFileSync(entry, ' ')
+  assert.equal(library.checkForChanges(initial), true)
+  assert.ok(library.retained)
+  assert.equal(home.missingGames[0].id, id)
+  assert.throws(() => library.open(id))
+  assert.ok(!JSON.stringify(home).includes(folder))
+})
+
 test('CART-08 stale files need another review while a suspended game can retain its old snapshot', t => {
   const { id, home, register, library, script, manifest, xml, storage } = setup(t)
   register()

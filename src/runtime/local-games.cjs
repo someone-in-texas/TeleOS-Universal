@@ -7,6 +7,7 @@ const { directory, readDirect } = require('../packages/files.cjs')
 const { project, projectFolder } = require('../packages/project.cjs')
 const { gameID } = require('../packages/cartridge.cjs')
 const { reviewedGame } = require('./package.cjs')
+const { track } = require('./game-files.cjs')
 
 // The same ID addresses the same save origin. A selected local copy
 // cannot impersonate a built-in game from another development profile.
@@ -63,14 +64,15 @@ function verified(record) {
   return snapshot
 }
 
-function details({ game }, media) {
+function details({ game, folder }, media) {
   let cover = null
   if (game.icon) {
     const id = createHash('sha256').update(game.icon.bytes).digest('hex')
     cover = 'game/' + id + '.' + game.icon.format
     media.set(cover, game.icon.bytes)
   }
-  return Object.freeze({ ...game.info, external: true, cover })
+  return track(Object.freeze({ ...game.info, external: true, cover }),
+    path.join(folder, 'cartridge.xml'), path.join(folder, game.prefix + game.entry))
 }
 
 // Paths and the pending approval stay exclusively in the main process.
