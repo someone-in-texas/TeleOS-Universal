@@ -1,4 +1,6 @@
 'use strict'
+const { setTimeout: wait } = require('node:timers/promises')
+const { activeX11 } = require('../host/linux-desktop.cjs')
 
 // Use Electron's desktop-independent units throughout. Keep monitor IDs,
 // names, physical pixels and scale factors out of saved preferences.
@@ -118,4 +120,26 @@ function watchDisplays(host, screen, power, { move = movable(), schedule = setTi
   }
 }
 
-module.exports = { constrain, movable, watchDisplays }
+// A restored BaseWindow can leave its children in the hidden page
+// lifecycle state. Republish visibility without changing which child is
+// shown. Keep the suspended game hidden and let the OS decide activation.
+async function restoreX11(host, active = activeX11, delay = wait) {
+  const { window, sheetRevision, log } = host
+  const visible = () => !host.ending && !window.isDestroyed() && window.isVisible() && !window.isMinimized()
+  if (!visible()) return
+  window.contentView.setVisible(false)
+  window.contentView.setVisible(true)
+
+  const contents = () => host.log ? host.log.reader?.contents : host.contents
+  const target = contents()
+  const current = () => visible() && !host.sheetOpen && !host.transitioning && !host.active &&
+    !window.isFocused() && host.menu.phase === 'home' && host.sheetRevision === sheetRevision &&
+    host.log === log && target && contents() === target && !target.isDestroyed()
+  if (!current()) return
+  // Let ordinary focus, blur and display notifications arrive first.
+  // A switch to another window while the query is pending cancels it.
+  await delay(75)
+  if (current() && await active(window.getNativeWindowHandle()) && current()) target.focus()
+}
+
+module.exports = { constrain, movable, watchDisplays, restoreX11 }

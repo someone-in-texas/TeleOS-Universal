@@ -211,6 +211,8 @@ On Mac the [Dock menu](https://www.electronjs.org/docs/latest/api/dock#docksetme
 
 ### Window and log controls
 
+Switching away or minimizing a game suspends it. After returning, use Resume to continue. On a local Linux X11 desktop the window manager may restore the window without delivering a focus event to Electron. Universal refreshes the visible views. If focus is still missing, it can ask the system copy of `/usr/bin/xprop` for the active window ID. It only requests focus for Home or the current log after a match. It discards the ID and ignores a stale response. This check never runs on Wayland or remote display addresses. If the utility is missing or the desktop cannot confirm focus, click the console or switch away and back.
+
 When the console requests full screen or windowed mode, it cancels pending reviews, dismisses Power and disables desktop controls. Even a suspended game sees full-screen restrictions during the switch. The host reconciles the result with the native window, including on refusal or after a 2.5-second timeout. Window-manager changes made outside the console take effect when the host receives the native event.
 
 In a game, move the pointer to the top 80 pixels to reveal Home for two seconds. The same button appears briefly at launch with desktop controls. Its label follows the Home shortcut. The game fills the usable area below the window controls. TV scaling uses that area and the cartridge viewport width, from 1× to 4×.

@@ -1,6 +1,6 @@
 'use strict'
 const { execFile, spawn } = require('node:child_process')
-const fs = require('node:fs')
+const { systemTool } = require('./linux-desktop.cjs')
 const { nativeHelper } = require('./native-helper.cjs')
 const { classic } = require('../input/paired.cjs')
 
@@ -99,17 +99,6 @@ function exchange(executable, scratch, run = execFile) {
 
 function nativeBluetooth(root, id, scratch) {
   return bridge(process.platform, exchange(prepare(root, id, scratch), scratch))
-}
-
-function systemTool(file) {
-  try {
-    for (const parent of ['/usr', '/usr/bin', file]) {
-      const entry = fs.lstatSync(parent)
-      if (entry.uid !== 0 || (entry.mode & 0o022) !== 0) return false
-      if (parent === file ? !entry.isFile() || !(entry.mode & 0o001) : !entry.isDirectory()) return false
-    }
-    return true
-  } catch { return false }
 }
 
 function linuxSettings(desktop, available) {
