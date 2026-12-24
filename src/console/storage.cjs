@@ -2,6 +2,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { randomUUID } = require('node:crypto')
+const { readDirect } = require('../packages/files.cjs')
 const { storeID } = require('../runtime/session.cjs')
 
 const marker = 'TeleOS Universal developer storage 1\n'
@@ -26,11 +27,45 @@ function child(parent, name) {
   return folder
 }
 
-function read(file) {
-  const info = fileInfo(file)
-  if (!info) return null
-  requireSafe(info.isFile() && info.nlink === 1 && info.size <= limit && fs.realpathSync(file) === file)
-  return fs.readFileSync(file, 'utf8')
+function read(file, maximum = limit) {
+  if (!fileInfo(file)) return null
+  const data = readDirect(file, maximum)
+  const value = data.toString('utf8')
+  requireSafe(data.equals(Buffer.from(value)))
+  return value
+}
+
+// Keep large subscriptions independent of settings. Both documents have
+// one owner and refuse to replace external changes. Callers check format.
+function document(file, maximum, active) {
+  active()
+  let original = read(file, maximum)
+  function current() {
+    active()
+    requireSafe(read(file, maximum) === original)
+    return original
+  }
+  function write(bytes) {
+    current()
+    requireSafe(typeof bytes === 'string' && bytes && Buffer.byteLength(bytes) <= maximum)
+    if (original === bytes) return
+    const temp = path.join(path.dirname(file), '.writing-' + randomUUID())
+    const fd = fs.openSync(temp, 'wx', 0o600)
+    try {
+      try {
+        fs.writeFileSync(fd, bytes)
+        fs.fsyncSync(fd)
+      } finally {
+        fs.closeSync(fd)
+      }
+      current()
+      fs.renameSync(temp, file)
+      original = bytes
+    } finally {
+      if (fileInfo(temp)) fs.unlinkSync(temp)
+    }
+  }
+  return Object.freeze({ current, write })
 }
 
 function claim(parent, name) {
@@ -99,7 +134,6 @@ function openStorage(base) {
   }
   fs.writeFileSync(lock, ownership, { flag: 'wx', mode: 0o600 })
   let closed = false
-  let original
   function active() {
     direct(root)
     requireSafe(!closed && read(lock) === ownership && read(path.join(root, 'owner')) === marker)
@@ -111,30 +145,13 @@ function openStorage(base) {
     closed = true
   }
   try {
-    original = read(state)
+    const settings = document(state, limit, active)
+    const original = settings.current()
     const values = original === null ? { format: 1 } : JSON.parse(original)
     requireSafe(values?.format === 1 && typeof values === 'object' && !Array.isArray(values))
     function write() {
-      active()
-      requireSafe(read(state) === original)
-      const bytes = JSON.stringify(values) + '\n'
-      requireSafe(values.format === 1 && Buffer.byteLength(bytes) <= limit)
-      if (original === bytes) return
-      const temp = path.join(root, '.writing-' + randomUUID())
-      const fd = fs.openSync(temp, 'wx', 0o600)
-      try {
-        try {
-          fs.writeFileSync(fd, bytes)
-          fs.fsyncSync(fd)
-        } finally {
-          fs.closeSync(fd)
-        }
-        requireSafe(read(state) === original)
-        fs.renameSync(temp, state)
-        original = bytes
-      } finally {
-        if (fileInfo(temp)) fs.unlinkSync(temp)
-      }
+      requireSafe(values.format === 1)
+      settings.write(JSON.stringify(values) + '\n')
     }
     function sessionRoot() {
       active()
@@ -161,7 +178,20 @@ function openStorage(base) {
       active()
       return claim(root, 'MyCartridges')
     }
-    return Object.freeze({ values, write, gameFolder, sessionRoot, photoFolder, controllerFolder, cartridgeFolder, close })
+    function shops() {
+      active()
+      const parent = claim(root, 'MyShops')
+      const folder = claim(parent, 'Subscriptions')
+      return document(path.join(folder, 'registrations.json'), 16 * 1024 ** 2, () => {
+        active()
+        for (const dir of [parent, folder]) {
+          direct(dir)
+          requireSafe(read(path.join(dir, 'owner')) === marker)
+        }
+      })
+    }
+    return Object.freeze({ values, write, gameFolder, sessionRoot, photoFolder, controllerFolder, cartridgeFolder,
+      shops, close })
   } catch (error) {
     close()
     throw error

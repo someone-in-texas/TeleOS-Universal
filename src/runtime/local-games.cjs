@@ -3,7 +3,7 @@ const path = require('node:path')
 const { createHash } = require('node:crypto')
 const { isDeepStrictEqual } = require('node:util')
 const { check, plain } = require('../packages/xml.cjs')
-const { directory, readDirect } = require('../packages/files.cjs')
+const { directory, readDirect, separateProject } = require('../packages/files.cjs')
 const { project, projectFolder } = require('../packages/project.cjs')
 const { gameID } = require('../packages/cartridge.cjs')
 const { reviewedGame } = require('./package.cjs')
@@ -20,15 +20,6 @@ const digest = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value
 const fold = value => value.normalize().toLowerCase()
 const maximum = 64
 
-function location(folder, library) {
-  check(typeof folder === 'string' && folder.length <= 4096 && path.isAbsolute(folder) &&
-    path.normalize(folder) === folder && !/[\p{Cc}\p{Cf}]/u.test(folder))
-  const name = fold(folder)
-  const root = fold(library)
-  check(name !== root && !name.startsWith(root + path.sep) && !root.startsWith(name + path.sep),
-    'Choose a game outside console storage')
-}
-
 function readRecords(storage, library) {
   const raw = storage.values.localGames
   if (raw === undefined) return []
@@ -38,7 +29,7 @@ function readRecords(storage, library) {
     check(entry && gameID(entry.id) && !ids.has(entry.id) && digest(entry.fingerprint) &&
       digest(entry.manifest) && Object.keys(entry).length === 5)
     plain(entry.title, 80)
-    location(entry.folder, library)
+    separateProject(entry.folder, library)
     check(!roots.has(fold(entry.folder)))
     ids.add(entry.id)
     roots.add(fold(entry.folder))
@@ -106,7 +97,7 @@ class LocalGames {
   preview(value) {
     this.cancel()
     const folder = projectFolder(value)
-    location(folder, this.library)
+    separateProject(folder, this.library)
     const identity = directory(folder)
     const snapshot = project(folder)
     const record = registration(snapshot)

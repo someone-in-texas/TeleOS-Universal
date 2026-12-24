@@ -41,6 +41,34 @@ function directory(folder, identity) {
   return stat
 }
 
+// A user-selected project can be a file or its containing directory. Only
+// resolve exact declared resources, never arbitrary paths from a document.
+function selection(file, filename, expected) {
+  const folder = local(file).isDirectory() ? file : path.dirname(file)
+  assertDirect(file === folder || path.basename(file) === filename)
+  const identity = directory(folder)
+  return {
+    folder,
+    get(name, max) {
+      const parts = name.split('/')
+      assertDirect(parts.every(portable))
+      directory(folder, identity)
+      const bytes = readDirect(path.join(folder, ...parts), max)
+      if (expected) assertDirect(expected[name] === createHash('sha256').update(bytes).digest('hex'))
+      directory(folder, identity)
+      return bytes
+    }
+  }
+}
+
+function separateProject(folder, library) {
+  assertDirect(typeof folder === 'string' && folder.length <= 4096 && path.isAbsolute(folder) &&
+    path.normalize(folder) === folder && path.dirname(folder) !== folder && !/[\p{Cc}\p{Cf}]/u.test(folder))
+  const name = path.resolve(folder).normalize().toLowerCase()
+  const root = path.resolve(library).normalize().toLowerCase()
+  assertDirect(name !== root && !name.startsWith(root + path.sep) && !root.startsWith(name + path.sep))
+}
+
 function folders(root, limit = 128) {
   directory(root)
   const names = []
@@ -168,4 +196,5 @@ function installManifest(root, name, filename, bytes, verify) {
   return file
 }
 
-module.exports = { portable, directory, folders, readDirect, readLocked, installManifest, info, local }
+module.exports = { portable, directory, folders, readDirect, readLocked, installManifest, info, local,
+  selection, separateProject }

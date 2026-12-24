@@ -1,7 +1,6 @@
 'use strict'
 const path = require('node:path')
-const { createHash } = require('node:crypto')
-const { directory, local, portable, readDirect } = require('../src/packages/files.cjs')
+const { selection: projectFiles } = require('../src/packages/files.cjs')
 const { check } = require('../src/packages/xml.cjs')
 const { readShop } = require('../src/packages/shop.cjs')
 const { project } = require('../src/packages/project.cjs')
@@ -13,21 +12,7 @@ const count = (n, label) => String(n) + ' ' + label + (n === 1 ? '' : 's')
 
 function selection(value, filename, expected) {
   check(value && !value.startsWith('-'))
-  const file = path.resolve(value)
-  const folder = local(file).isDirectory() ? file : path.dirname(file)
-  check(file === folder || path.basename(file) === filename)
-  const identity = directory(folder)
-  return {
-    get(name, max) {
-      const parts = name.split('/')
-      check(parts.every(portable))
-      directory(folder, identity)
-      const bytes = readDirect(path.join(folder, ...parts), max)
-      if (expected) check(expected[name] === createHash('sha256').update(bytes).digest('hex'))
-      directory(folder, identity)
-      return bytes
-    }
-  }
+  return projectFiles(path.resolve(value), filename, expected)
 }
 
 function shopSource(value) {
