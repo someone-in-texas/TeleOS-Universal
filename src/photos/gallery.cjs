@@ -2,9 +2,11 @@
 const { effects, orders, ordered, label } = require('./format.cjs')
 const filters = effects.slice(1)
 const pageSize = 6
+const tileSize = 768, stripSize = 240, previewSize = 4096
 const wrap = (value, count) => (value + count) % count
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' })
-const stamp = p => dateFormat.format(new Date(p.capturedAt + p.offset * 1000))
+const precise = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'UTC' })
+const stamp = (p, format) => format.format(new Date(p.capturedAt + p.offset * 1000))
 
 class Gallery {
   constructor(photos, repaint, feedback) {
@@ -30,12 +32,18 @@ class Gallery {
   get pages() { return Math.max(1, Math.ceil(this.items.length / pageSize)) }
   get visible() { return this.items.slice(this.page * pageSize, (this.page + 1) * pageSize) }
   get applied() { return this.mode === 'filters' && !this.comparing ? filters[this.effect] : 'Original' }
-  get large() { return this.selected && this.names.get(this.key(this.selected, this.applied, 4096)) }
-  get canSave() { return this.mode === 'filters' && !this.comparing && !this.saving && !!this.large && !this.indexing }
+  get large() { return this.names.get(this.shown) }
+  get canSave() {
+    return this.mode === 'filters' && !this.comparing && !this.saving && !this.rendering && !this.indexing &&
+      !!this.large && !!this.selected && this.shown === this.key(this.selected, this.applied, previewSize)
+  }
 
   grid() {
+    this.shown = undefined
+    this.rendering = false
     this.clean = false
     this.comparing = false
+    this.message = ''
     this.mode = 'grid'
   }
 
@@ -76,50 +84,63 @@ class Gallery {
     }
   }
 
-  arrange(items, id) {
+  arrange(items, id, keepPreview = false) {
     this.items = ordered(items, orders[this.order])
     this.cursor = this.items.findIndex(item => item.id === id)
     if (this.cursor < 0) {
       this.cursor = 0
       this.grid()
     }
-    this.prepare()
+    this.prepare(keepPreview)
   }
 
   include(meta, select = false) {
     if (!this.active) return
     const keep = select ? meta.id : this.selected?.id || meta.id
     const items = this.items.filter(item => item.id !== meta.id)
-    this.arrange([...items, meta], keep)
+    this.arrange([...items, meta], keep, true)
     if (this.indexing) this.refresh()
   }
 
   key(item, effect, limit) { return [item.id, effect, limit].join('/') }
 
-  // Keep only this page or one full preview and its filter strip. Replace
-  // pending requests on movement. Late work cannot replace a newer image.
-  prepare() {
+  // During a filter change keep one previous preview in place until its
+  // replacement is ready. A different photo must never inherit that image.
+  prepare(keepPreview = false) {
     const wanted = new Map()
     const add = (item, effect, limit) => {
       const key = this.key(item, effect, limit)
       wanted.set(key, { key, id: item.id, effect, limit, revision: this.revision })
+      return key
     }
+    let next
     if (this.mode === 'grid') {
-      for (const item of this.visible) add(item, 'Original', 600)
+      for (const item of this.visible) add(item, 'Original', tileSize)
     } else if (this.selected) {
-      add(this.selected, this.applied, 4096)
+      next = add(this.selected, this.applied, previewSize)
       if (this.mode === 'filters') {
-        for (const effect of filters) add(this.selected, effect, 224)
+        for (const effect of filters) add(this.selected, effect, stripSize)
       }
     }
+    this.rendering = !!next && !this.names.has(next)
+    if (!this.rendering || !keepPreview) this.shown = next
     for (const [key, name] of this.names) {
-      if (wanted.has(key)) continue
+      if (wanted.has(key) || key === this.shown) continue
       this.media.delete(name)
       this.names.delete(key)
     }
     this.wanted = wanted
     this.queue = Array.from(wanted.values()).filter(item => !this.names.has(item.key))
     if (!this.running) this.load()
+  }
+
+  finishPreview(key) {
+    if (this.shown !== key) {
+      this.media.delete(this.names.get(this.shown))
+      this.names.delete(this.shown)
+    }
+    this.shown = key
+    this.rendering = false
   }
 
   async load() {
@@ -135,8 +156,10 @@ class Gallery {
           const name = 'preview-' + ++this.serial + '.png'
           this.media.set(name, data)
           this.names.set(request.key, name)
+          if (request.limit === previewSize) this.finishPreview(request.key)
         } catch {
           if (!current()) continue
+          if (request.limit === previewSize) this.finishPreview(undefined)
           this.message = 'Couldn’t open this photo. Return to the grid and refresh.'
           this.clean = false
         }
@@ -146,18 +169,19 @@ class Gallery {
   }
 
   view() {
-    const describe = photo => ({
-      label: label(photo.origin), effect: photo.effect, date: stamp(photo),
+    const describe = (photo, format = dateFormat) => ({
+      label: label(photo.origin), effect: photo.effect, date: stamp(photo, format),
+      game: photo.origin.source === 'Game', originVersion: photo.origin.version,
       dimensions: photo.width + ' × ' + photo.height, version: photo.consoleVersion
     })
-    const large = this.selected ? { ...describe(this.selected), image: this.large } : null
+    const large = this.selected ? { ...describe(this.selected, precise), image: this.large } : null
     return { mode: this.mode, order: orders[this.order], total: this.items.length, page: this.page, pages: this.pages,
       selected: this.cursor, indexing: this.indexing, message: this.message, skipped: this.skipped,
-      saving: this.saving, canSave: this.canSave, clean: this.clean, comparing: this.comparing,
+      saving: this.saving, rendering: this.rendering, canSave: this.canSave, clean: this.clean, comparing: this.comparing,
       current: this.effect, large,
-      tiles: this.visible.map(item => ({ ...describe(item), image: this.names.get(this.key(item, 'Original', 600)) })),
+      tiles: this.visible.map(item => ({ ...describe(item), image: this.names.get(this.key(item, 'Original', tileSize)) })),
       filters: this.selected && this.mode === 'filters' ? filters.map(effect => ({
-        effect, image: this.names.get(this.key(this.selected, effect, 224))
+        effect, image: this.names.get(this.key(this.selected, effect, stripSize))
       })) : [] }
   }
 
@@ -171,16 +195,18 @@ class Gallery {
   async save() {
     if (!this.canSave) return
     this.saving = true
+    this.message = ''
     this.repaint()
     const id = this.selected.id
+    const revision = this.revision
     try {
       const photo = await this.photos.request('copy', { id, effect: this.applied })
-      const keep = this.active && this.mode === 'filters' && this.selected?.id === id
+      const keep = this.active && this.revision === revision && this.mode === 'filters' && this.selected?.id === id
       if (keep) this.mode = 'viewer'
       this.include(photo, keep)
       this.feedback('Copy saved', true)
     } catch {
-      if (this.active) this.message = 'Couldn’t save a copy. The original is unchanged.'
+      if (this.active && this.revision === revision) this.message = 'Couldn’t save a copy. The original is unchanged.'
       this.feedback('Couldn’t save copy', false)
     } finally {
       this.saving = false
@@ -229,8 +255,9 @@ class Gallery {
       if (key === 'select') this.mode = 'viewer'
     } else if (this.mode === 'viewer') {
       if (key === 'back') this.grid()
-      if (sideways) return this.focus(wrap(this.cursor + step, this.items.length))
-      if (key === 'select' && this.large) this.mode = 'filters'
+      else if (sideways) return this.focus(wrap(this.cursor + step, this.items.length))
+      else if (key === 'select' && this.large) this.mode = 'filters'
+      else return
     } else {
       if (key === 'back') {
         this.mode = 'viewer'
@@ -242,9 +269,10 @@ class Gallery {
       } else if (sideways || /^click-filter-[0-7]$/.test(key)) {
         this.effect = sideways ? wrap(this.effect + step, filters.length) : Number(key.at(-1))
         this.comparing = false
-      }
+      } else return
     }
-    this.prepare()
+    this.message = ''
+    this.prepare(true)
   }
 }
 

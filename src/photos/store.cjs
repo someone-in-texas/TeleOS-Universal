@@ -130,7 +130,7 @@ class PhotoStore {
     const digest = this.known.get(key(frame.metadata)).digest
     const hit = this.strip?.digest === digest && this.strip.limit === limit
     const image = hit ? this.strip.image : fit(decode(frame), limit)
-    if (limit <= 224) this.strip = { digest, limit, image }
+    if (limit <= 240) this.strip = { digest, limit, image }
     return encode(render(image, effect))
   }
 
