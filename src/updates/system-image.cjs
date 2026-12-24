@@ -123,9 +123,9 @@ function verifyImage(release, root) {
   requireRelease(release)
   check(!process.versions.electron)
   const original = directory(root)
-  const records = new Map([[root, identity(original)]])
+  const records = []
   const file = path.join(root, index)
-  records.set(file, identity(info(file)))
+  const files = [[file, info(file), release.inventory]]
   const manifest = record(readDirect(file, 2 * MiB), release.inventory)
   const { target, members } = manifest
   const platform = target.platform
@@ -139,14 +139,16 @@ function verifyImage(release, root) {
   let budget = 1024 * MiB
   const block = Buffer.allocUnsafe(MiB)
   const links = []
-  function walk(folder, prefix, depth) {
+  function walk(folder, prefix, depth, stat) {
     check(depth <= 48)
-    const names = new Set()
+    const names = new Set(), children = []
+    records.push([folder, identity(stat), children])
     const stream = fs.opendirSync(folder, { encoding: 'buffer' })
     try {
       for (let item; (item = stream.readSync());) {
         const leaf = item.name.toString()
         const name = prefix + leaf
+        children.push(leaf)
         if (name === index) continue
         const key = leaf.normalize().toLowerCase()
         check(Buffer.from(leaf).equals(item.name) && portable(leaf) && !names.has(key) &&
@@ -165,25 +167,29 @@ function verifyImage(release, root) {
           links.push([child, spec.to])
           continue
         }
-        records.set(child, identity(stat))
         check(!(stat.mode & 0o7000n))
         if (stat.isDirectory()) {
           check(spec.kind === 'directory')
-          walk(child, name + '/', depth + 1)
+          walk(child, name + '/', depth + 1, stat)
         } else {
           check(spec.kind === 'file' && typeof spec.executable === 'boolean' && Number.isSafeInteger(spec.size) &&
             spec.size > 0 && spec.size <= 512 * MiB && spec.size <= budget && stat.size === BigInt(spec.size) &&
             (platform === 'win32' || Boolean(stat.mode & 0o100n) === spec.executable))
           budget -= spec.size
           check(fileHash(child, stat, block, name === executable ? target : undefined) === spec.sha256)
+          files.push([child, stat, spec.sha256])
         }
       }
     } finally { stream.closeSync() }
   }
-  walk(root, '', 0)
+  walk(root, '', 0, original)
   check(remaining.size === 0)
   verifyMetadata(root, release, target, members)
   directory(root, original)
+  // A rapid edit can share the previous timestamp. Check the complete
+  // byte inventory again after parsing, including the signed index. Use
+  // plain Node file descriptors even for an Electron archive.
+  for (const [child, stat, hash] of files) check(fileHash(child, stat, block) === hash)
   recheck(records)
   for (const [child, to] of links) check(fs.readlinkSync(child) === to)
   return Object.freeze({ folder: root, entry: path.join(root, manifest.entry), binary: path.join(root, executable),

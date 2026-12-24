@@ -55,6 +55,34 @@ test('BUILD-04 a valid distribution signature cannot opt a player into developme
   }
 })
 
+test('BUILD-04 recheck the contents and membership after inspecting release metadata', t => {
+  require('./coarse-clock.cjs').coarseClock(t)
+  const base = home(t)
+  for (const edit of ['same size', 'extra', 'index']) {
+    const p = packageAt(base)
+    const open = fs.openSync
+    let opens = 0, changed = false
+    const hook = t.mock.method(fs, 'openSync', (file, ...args) => {
+      // The second open reads the app metadata after the image walk.
+      if (file === p.file('resources/app/package.json') && ++opens === 2) {
+        changed = true
+        if (edit === 'extra') fs.writeFileSync(p.file('resources/other'), 'Keep')
+        else {
+          const name = edit === 'index' ? 'teleos-preview.json' : 'resources/app/LICENSE'
+          const data = fs.readFileSync(p.file(name))
+          data[0] ^= 1
+          fs.writeFileSync(p.file(name), data)
+        }
+      }
+      return open(file, ...args)
+    })
+    try {
+      assert.throws(() => verifyImage(p.release, p.root), undefined, edit)
+      assert.ok(changed)
+    } finally { hook.mock.restore() }
+  }
+})
+
 test('UPD-12 refuse changes to any package file, modes, links, extra or missing entries and hard links', t => {
   const base = home(t)
   const p = packageAt(base)
