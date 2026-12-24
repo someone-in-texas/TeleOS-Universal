@@ -247,6 +247,11 @@ async function installLinked(desktop, { api, send, click, paint, changed, previe
   await preview(address, true)
   assert.equal(menu.layer.focus, 'shopAbout')
   assert.equal(packages.update(shops.selected)?.commit, '4'.repeat(40), menu.layer.previewMessage)
+  const beforeAbout = api.requests.length
+  await click('shopAbout')
+  assert.ok(menu.layer.pages.flat().includes('Updates follow your developer channel.'))
+  await send('back')
+  assert.equal(api.requests.length, beforeAbout)
   assert.ok(menu.items.some(row => row.key === 'pkgUpdate'))
   assert.deepEqual(shops.shelves.find(shelf => shelf.key === 'filter/updates')?.ids, [game])
   if (virtual) await require('./package-pad.cjs').linkedUpdate(desktop, changed, paint)

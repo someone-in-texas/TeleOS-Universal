@@ -4,6 +4,7 @@ const { localOffer, personalOffer, shopEntry, folderEntry, lookupEntry, rollingE
 const { developerSite } = require('./developer-site.cjs')
 const { versionChange } = require('./package-panels.cjs')
 const { version } = require('../../package.json')
+const { compatible } = require('../updates/check.cjs')
 
 const row = (key, label, value = '', disabled = false) => ({ key, label, value, disabled })
 const done = row('back', 'Done')
@@ -176,8 +177,51 @@ function listing(menu, layer) {
       ...buttons.filter(button => ['pkgApprove', 'pkgRevoke'].includes(button.key))] }
 }
 
-// Paginate by Unicode code point so all details, including long source
-// addresses, remain reachable with the same controls used to browse.
+// Use the installed update inventory. A catalog can list the same ID from
+// another publisher, and an unrelated shop must not change the route.
+function installation(menu, item, local) {
+  const current = menu.software?.items?.find(entry => entry.kind === item.kind && entry.id === local.id)
+  if (!item.repository || !current || !(current.pin || current.direct)) {
+    return [detail(['Installed', local.version, 'Managed separately'])]
+  }
+  const lines = []
+  const different = item.identity && current.owner && current.repository ?
+    item.identity.owner !== current.owner || item.identity.repository !== current.repository :
+    item.repository.toLowerCase() !== current.source.toLowerCase()
+  if (different) lines.push('Installed from a different source. Updates follow your copy.')
+  const source = current.privateSource ? 'Private repository' : current.source.replace(/^https:\/\/github\.com\//, '')
+  lines.push(detail(['Installed', current.version || current.commit?.slice(0, 7), source]),
+    current.pin ? 'Updates follow your original shop’s reviewed versions.' : 'Updates follow your developer channel.')
+  return lines
+}
+
+// Count the same visible characters as the Mac reader. Break at spaces
+// when possible and never split a combining mark or a joined emoji.
+const characters = new Intl.Segmenter('en', { granularity: 'grapheme' })
+
+function readingPages(lines) {
+  const wrapped = []
+  for (const text of lines.filter(Boolean)) {
+    for (const line of text.split(/\r\n?|\n/)) {
+      const chars = Array.from(characters.segment(line), part => part.segment)
+      if (!chars.length) wrapped.push('')
+      for (let start = 0; start < chars.length;) {
+        let end = Math.min(start + 75, chars.length)
+        if (end < chars.length) {
+          const last = chars.slice(start, end).lastIndexOf(' ')
+          if (last > 0) end = start + last
+        }
+        wrapped.push(chars.slice(start, end).join(''))
+        start = end
+        while (chars[start] === ' ') start++
+      }
+    }
+  }
+  const pages = []
+  for (let i = 0; i < wrapped.length; i += 11) pages.push(wrapped.slice(i, i + 11))
+  return pages
+}
+
 function about(menu) {
   const item = menu.shops.card, info = item.details
   const local = installed(menu.home, item)
@@ -185,14 +229,17 @@ function about(menu) {
     item.note !== item.description && item.note, summary(item)]
   if (info) {
     if (info.version) lines.push('Version ' + info.version)
-    if (info.minimum) lines.push('Requires TeleOS ' + info.minimum + ' or later')
+    if (info.minimum) {
+      lines.push('Requires TeleOS ' + info.minimum + ' or later. Installed TeleOS Universal ' + version + '.')
+      if (!compatible(version, info.minimum)) lines.push('Check Settings → Updates before installing.')
+    }
     lines.push(info.controls)
     for (const value of info.requirements ?? []) lines.push('Requires  ·  ' + value)
     for (const field of info.fields ?? []) lines.push(detail([field.name, field.value]))
     if (item.kind === 'game') lines.push(info.network === 'offline' ? 'Plays offline' : 'Requests HTTPS access')
     if (info.driver) lines.push('Input mapping  ·  ' + info.driver)
   }
-  if (item.access) lines.push('Developer site  ·  ' + item.access.url)
+  if (item.access) lines.push(detail([developerSite(item)?.title || 'Developer site', item.access.url]))
   if (item.packageID) lines.push('Package  ·  ' + item.packageID)
   if (item.repository) {
     lines.push(item.repository)
@@ -208,19 +255,10 @@ function about(menu) {
       if (item.preview.log) lines.push('Developer Log', item.preview.log)
     } else lines.push('Repository unchecked. Review the source before installing.')
   } else lines.push('Shop folder  ·  ' + item.folder, 'Installs an independent local copy.')
-  if (local) lines.push(detail(['Installed', local.version, 'Managed separately']))
-  const wrapped = []
-  for (const text of lines.filter(Boolean)) {
-    const chars = [...text]
-    while (chars.length) {
-      const last = chars.length > 75 ? chars.slice(0, 75).lastIndexOf(' ') : -1
-      wrapped.push(chars.splice(0, last > 0 ? last : 75).join(''))
-      while (chars[0] === ' ') chars.shift()
-    }
-  }
-  const pages = []
-  while (wrapped.length) pages.push(wrapped.splice(0, 11))
-  return pages
+  if (local) lines.push(...installation(menu, item, local))
+  else if (shopEntry(menu.shops.current, menu.shops.selected)) lines.push('Updates follow this shop’s reviewed pins.')
+  else if (rollingEntry(menu.shops.current, menu.shops.selected)) lines.push('Updates follow the developer’s channel.')
+  return readingPages(lines)
 }
 
 function shopPanel(menu, layer) {

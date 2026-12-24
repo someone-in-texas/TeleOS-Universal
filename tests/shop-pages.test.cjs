@@ -206,6 +206,58 @@ test('SHOP-07 vertical moves prefer the adjacent column to a locked or absent ce
   assert.equal(step(menu, 'select').listing.index, 0)
 })
 
+test('SHOP-07 About wraps by grapheme, retains hard breaks and makes every page reachable', () => {
+  const demo = shop('long', 1)
+  const item = Object.values(demo.items)[0]
+  const full = 'e\u0301'.repeat(75)
+  const joined = '👩‍🚀'.repeat(75)
+  item.description = full + joined + '  tail'
+  item.details.controls = 'Start\r\n\r\nMove\nStop'
+  item.details.minimum = '9.9'
+  item.details.fields = [{ name: 'Timing', value: 'At your pace' }]
+  const menu = make([demo])
+  const first = step(menu, 'shop', 'select', 'select', 'click-shopAbout')
+  assert.equal(first.page.total, 2)
+  assert.equal(first.page.lines.length, 11)
+  assert.deepEqual(first.page.lines.slice(0, 3), [full, joined, 'tail'])
+  assert.deepEqual(first.page.lines.slice(5, 9), ['Start', '', 'Move', 'Stop'])
+  assert.match(first.page.lines[3], /^Requires TeleOS 9\.9.+Installed TeleOS Universal/)
+  assert.match(first.page.lines[4], /Settings → Updates/)
+  const last = step(menu, 'down', 'next').page
+  assert.equal(last.index, 1)
+  assert.ok(last.lines.includes('Installs an independent local copy.'))
+  assert.equal(step(menu, 'previous', 'up').page.index, 0)
+  assert.equal(step(menu, 'select').focus, 'shopAbout')
+})
+
+test('SHOP-07 About follows the installed source without disclosing a private repository', () => {
+  const demo = shop('first', 1)
+  const item = Object.values(demo.items)[0]
+  delete item.folder
+  item.repository = 'https://github.com/example/shop-game'
+  item.identity = { owner: 11, repository: 12 }
+  const menu = make([demo])
+  step(menu, 'shop', 'select', 'select')
+  const copy = { kind: 'game', id: item.id, source: 'https://github.com/other/installed-copy',
+    owner: 15, repository: 23, version: '1.0', privateSource: true, direct: true }
+  menu.software = { items: [copy] }
+  function report() {
+    step(menu, 'click-shopAbout')
+    const text = menu.layer.pages.flat().join('\n')
+    step(menu, 'back')
+    return text
+  }
+  const privateCopy = report()
+  assert.match(privateCopy, /different source.+\nInstalled.+Private repository\nUpdates follow your developer channel/)
+  assert.doesNotMatch(privateCopy, /other|installed-copy/)
+  Object.assign(copy, { direct: false, pin: {}, privateSource: false })
+  assert.match(report(), /other\/installed-copy\nUpdates follow your original shop/)
+  Object.assign(copy, item.identity)
+  assert.doesNotMatch(report(), /different source/)
+  menu.software.items = []
+  assert.match(report(), /Managed separately/)
+})
+
 test('SHOP-09 return to Wishlist across sources and allow removal while the original shop is gone', () => {
   const menu = make()
   const saved = step(menu, 'shop', 'select', 'right', 'details', 'back', 'next', 'details')
