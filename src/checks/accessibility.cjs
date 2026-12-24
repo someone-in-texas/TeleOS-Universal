@@ -69,17 +69,26 @@ async function accessibleHome(contents, state, title) {
     const buttons = nodes.filter(n => n.role.value === 'button')
     const focused = buttons.filter(n => has(n, 'focused', true))
     const available = nodes.some(n => n.role.value === 'main' && n.name?.value === 'Home')
+    const controls = nodes.filter(n => n.role.value === 'toolbar' && n.name?.value === 'Game controls')
     const dialogs = nodes.filter(n => n.role.value === 'dialog')
     assert.ok(buttons.every(n => n.name?.value.trim()), 'Unnamed control on ' + state)
     assert.equal(focused.length, 1, 'Expected one focused button on ' + state)
     const name = focused[0].name.value
     if (['details', 'settings'].includes(state)) {
       assert.ok(!available && dialogs.length === 1 && has(dialogs[0], 'modal', true), 'Panel must own the page')
+      assert.equal(controls.length, 0, 'Home shortcuts still visible behind the panel')
       assert.ok(!buttons.some(n => n.name.value.startsWith('Add Game')), 'Shelf still available behind panel')
       assert.equal(dialogs[0].name.value, title)
       assert.ok(name.startsWith(state === 'details' ? 'Play' : 'Home music'), 'Check initial panel action')
     } else {
       assert.ok(available && !dialogs.length)
+      // Desktop readers use the toolbar ancestor to pass Home shortcuts
+      // through to TeleOS. A focusable button on its own stays in browse mode.
+      assert.equal(controls.length, 1, 'Expected one Home toolbar')
+      const groups = nodes.filter(n => n.parentId === controls[0].nodeId && n.role.value === 'group')
+      const games = groups.find(n => n.name?.value === 'Games')
+      assert.ok(games && games.childIds.includes(focused[0].nodeId), 'Selected game outside the toolbar')
+      assert.ok(groups.some(n => n.name?.value === 'Console shortcuts'))
       assert.ok(nodes.some(n => n.role.value === 'heading' && n.name?.value === title))
       assert.ok(nodes.some(n => n.role.value === 'status' && has(n, 'live', 'polite') && has(n, 'atomic', true)))
       assert.ok(buttons.some(n => n.name.value === 'Add Game'))
