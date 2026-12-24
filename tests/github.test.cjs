@@ -305,3 +305,36 @@ test('SHOP-16 reuse only the exact verified blob and isolate optional branch art
   await reader.recheck()
   assert.equal(data.requests.length, 10)
 })
+
+test('SHOP-12 verified export uses the immutable pin, literal tree path and only one public raw origin', async () => {
+  const { createHash } = require('node:crypto')
+  const name = 'Space + Café.png'
+  const length = 7 + Buffer.byteLength(name) + 1 + 20
+  const id = createHash('sha1').update(Buffer.concat([Buffer.from('tree ' + length + '\0' + '100644 ' + name + '\0'),
+    Buffer.from(blob, 'hex')])).digest('hex')
+  const body = Buffer.from('<shop/>')
+  const spec = { ...shop, kind: 'game', pin: published, previous: undefined }
+  const setup = [json(repository), json(ref), json(compare(tip, published)),
+    json({ sha: published, tree: { sha: id } }), json({ ...tree, sha: id, tree: [{ ...tree.tree[0], path: name }] })]
+  const { send, requests } = transport([...setup, { value: body }])
+  const reader = await publicSnapshot(spec, undefined, send)
+  for (const value of ['../' + name, name.toLowerCase(), 'Space%20%2b%20Caf%C3%A9.png']) {
+    await assert.rejects(reader.gameFile(value))
+  }
+  assert.deepEqual(await reader.gameFile(name), body)
+  assert.equal(requests.length, 6)
+  const request = requests.at(-1)
+  assert.equal(request.path, '/example/one/' + published + '/Space%20%2B%20Caf%C3%A9.png')
+  assert.equal(request.hostname, 'raw.githubusercontent.com')
+  assert.equal(request.method, 'GET')
+  assert.equal(request.agent, false)
+  assert.deepEqual(request.headers, { 'User-Agent': 'TeleOS-Universal', 'Accept-Encoding': 'identity', Accept: '*/*' })
+  for (const last of [{ value: Buffer.from('<shop>!') }, { value: body, statusCode: 307 },
+    { value: body, headers: { 'content-range': 'bytes 0-6/7' } }, { value: Buffer.from('Too long') }]) {
+    const data = transport([...setup, last])
+    const attempt = await publicSnapshot(spec, undefined, data.send)
+    await assert.rejects(attempt.gameFile(name))
+  }
+  const controller = await publicSnapshot({ ...spec, kind: 'controller' }, undefined, transport(setup).send)
+  await assert.rejects(controller.gameFile(name))
+})

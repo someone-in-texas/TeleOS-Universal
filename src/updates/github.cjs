@@ -23,16 +23,16 @@ function decode(bytes) {
   })
 }
 
-async function receive(send, path, raw, limit, signal) {
+async function receive(send, path, raw, limit, signal, asset = false) {
   const timeout = AbortSignal.timeout(12000)
   const options = {
-    protocol: 'https:', hostname: 'api.github.com', port: 443, method: 'GET', path,
+    protocol: 'https:', hostname: asset ? 'raw.githubusercontent.com' : 'api.github.com', port: 443, method: 'GET', path,
     agent: false, rejectUnauthorized: true, maxHeaderSize: 16384,
     signal: AbortSignal.any([signal, timeout]),
     headers: {
-      'User-Agent': 'TeleOS-Universal', 'X-GitHub-Api-Version': '2026-03-10',
+      'User-Agent': 'TeleOS-Universal', ...(!asset && { 'X-GitHub-Api-Version': '2026-03-10' }),
       'Accept-Encoding': 'identity',
-      Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json'
+      Accept: asset ? '*/*' : raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json'
     }
   }
   const response = await new Promise((resolve, reject) => {
@@ -207,6 +207,7 @@ async function publicSnapshot(spec, cancellation, send = https.request) {
   const revision = Object.freeze({ ...head, commit })
   const blobs = new Map()
   let loading, artwork, releases, tag
+  let remaining = 48 * MiB, files = 0
 
   async function load(commit) {
     const detail = await api.read('/git/commits/' + commit)
@@ -239,6 +240,20 @@ async function publicSnapshot(spec, cancellation, send = https.request) {
   return Object.freeze({ revision, head, index,
     async file(name, maximum, cached) {
       return blob(await index(), name, maximum, cached)
+    },
+
+    // Only the installer reads game assets. Build the address from the
+    // checked slug, immutable pin and exact path in the selected Git tree.
+    // Each file must also match the blob ID, independent of its origin.
+    async gameFile(name) {
+      check(kind === 'game' && pin === commit && bound)
+      const tree = await index()
+      const { size } = tree.file(name)
+      check(++files <= 256 && size <= remaining)
+      remaining -= size
+      const path = '/' + githubSource(source).slug + '/' + commit + '/' + name.split('/').map(encodeURIComponent).join('/')
+      const data = await receive(send, path, true, size, api.signal, true)
+      return tree.verify(name, data)
     },
 
     // The optional rolling cover shares the pin's transfer budget. Never

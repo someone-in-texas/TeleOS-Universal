@@ -77,3 +77,9 @@ The [preview store](../src/runtime/preview-store.cjs) retains up to 32 records t
 ```sh
 node --test tests/preview-log.test.cjs tests/shop-preview.test.cjs tests/preview-store.test.cjs tests/preview-shelf.test.cjs
 ```
+
+## Game export transport
+
+The [snapshot reader](../src/updates/github.cjs) also has a separate file operation for games with a known public numeric identity and a reviewed commit. It combines the repository slug, the exact commit and an encoded file path from the checked Git tree. The fixed host is `raw.githubusercontent.com`. See GitHub's [repository contents response](https://docs.github.com/en/rest/repos/contents#get-repository-content) and [permanent links](https://docs.github.com/en/repositories/working-with-files/using-files/getting-permanent-links-to-files). The reader never follows a returned URL.
+
+Each response must match the expected size and Git blob ID. This operation has a separate budget of 256 requests and 48 MiB in total within the snapshot lifetime. The tree reader's 12 MiB single-file limit still applies. Metadata checks, controller reviews and preview refreshes never request a game export.
