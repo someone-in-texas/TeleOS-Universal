@@ -1,0 +1,117 @@
+'use strict'
+const fs = require('node:fs')
+const path = require('node:path')
+const { createHash } = require('node:crypto')
+const { check } = require('./xml.cjs')
+const { directory, info, local, portable } = require('./files.cjs')
+
+const MiB = 1024 ** 2
+const flags = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0) | (fs.constants.O_NONBLOCK || 0)
+const invalid = 'Check the package for links, nonportable names or conflicting files.'
+const changed = 'Package changed during review.'
+const oversized = 'Use up to 30,000 entries, 512 MiB per file and 2 GiB per package.'
+
+function identity(stat) {
+  check(stat && !stat.isSymbolicLink(), invalid)
+  return [stat.dev, stat.ino, stat.mode, stat.size, stat.nlink, stat.ctimeNs, stat.mtimeNs].join(':')
+}
+
+function recheck(records) {
+  for (const [file, stamp] of records) check(identity(info(file)) === stamp, changed)
+}
+
+// Pinned Mac LocalShopInstall.PackageTree hashes type, normalized path,
+// size and actual bytes in sorted depth-first order. Empty files and
+// directories matter. Hidden working files never enter a staged copy.
+function tree(folder, { strict = false, copy, manifest, canceled } = {}) {
+  const hash = createHash('sha256')
+  const records = []
+  const block = Buffer.allocUnsafe(MiB)
+  let remaining = 30000, size = 0, count = 0
+  function poll() { check(!canceled?.(), 'Package check canceled') }
+
+  function names(dir, prefix) {
+    const list = [], seen = new Set()
+    const stamp = identity(directory(dir))
+    records.push([dir, stamp])
+    const stream = fs.opendirSync(dir, { encoding: 'buffer' })
+    function add(leaf, file) {
+      poll()
+      check(--remaining >= 0, oversized)
+      if (leaf.startsWith('.')) {
+        check(!strict, invalid)
+        return
+      }
+      const name = leaf.normalize()
+      const key = name.toLowerCase()
+      const relative = prefix + name
+      check(portable(name) && !seen.has(key) && Buffer.byteLength(relative) <= 1024 &&
+        relative.split('/').length <= 64, invalid)
+      seen.add(key)
+      list.push({ name, relative, file, order: Buffer.from(name) })
+    }
+    try {
+      for (let entry; (entry = stream.readSync());) {
+        const leaf = entry.name.toString('utf8')
+        check(Buffer.from(leaf).equals(entry.name), invalid)
+        add(leaf, path.join(dir, leaf))
+      }
+      // The manifest stays outside the inactive game directory until the
+      // final no-overwrite link. Verify the exact tree it would complete.
+      if (!prefix && manifest) add('cartridge.xml', manifest)
+    } finally { stream.closeSync() }
+    check(stamp === identity(directory(dir)), changed)
+    return list.sort((a, b) => Buffer.compare(a.order, b.order))
+  }
+
+  function read(file, relative, stat) {
+    check(stat.isFile() && stat.nlink === 1n, invalid)
+    check(stat.size >= 0n && stat.size <= 512n * 1024n ** 2n && size + Number(stat.size) <= 2048 * MiB, oversized)
+    const stamp = identity(stat)
+    records.push([file, stamp])
+    size += Number(stat.size)
+    count++
+    hash.update('F' + stat.size + '\0' + relative + '\0')
+    const fd = fs.openSync(file, flags)
+    let target
+    try {
+      check(identity(fs.fstatSync(fd, { bigint: true })) === stamp, changed)
+      target = copy?.open(relative)
+      let left = Number(stat.size)
+      while (left) {
+        poll()
+        const n = fs.readSync(fd, block, 0, Math.min(left, MiB), null)
+        check(n > 0, changed)
+        const bytes = block.subarray(0, n)
+        hash.update(bytes)
+        target?.write(bytes)
+        left -= n
+      }
+      check(fs.readSync(fd, block, 0, 1, null) === 0 &&
+        identity(fs.fstatSync(fd, { bigint: true })) === stamp, changed)
+    } finally {
+      try { fs.closeSync(fd) } finally { target?.close() }
+    }
+    check(identity(info(file)) === stamp, changed)
+  }
+
+  function visit(dir, prefix) {
+    poll()
+    for (const { file, relative } of names(dir, prefix)) {
+      poll()
+      const stat = local(file)
+      if (stat.isDirectory()) {
+        hash.update('D\0' + relative + '\0')
+        copy?.mkdir(relative)
+        visit(file, relative + '/')
+      } else read(file, relative, stat)
+    }
+  }
+  visit(folder, '')
+  directory(folder)
+  recheck(records)
+  poll()
+  return { digest: hash.digest('hex'), count, size, records }
+}
+
+module.exports = { tree, identity, recheck }

@@ -103,6 +103,12 @@ The [project worker](../src/runtime/shop-project.cjs) rereads every required loc
 
 The [local library](../src/runtime/local-shops.cjs) stages each operation in memory, rechecks the exact files when approved and commits a private registration before publishing to Home. The optional Orbit Arcade sample occupies no subscription slot. A damaged record disables changes. Removing a subscription retires its unused media without touching project files or installed software.
 
+### Local package digests
+
+The [tree reader](../src/packages/tree.cjs) streams local package files in blocks up to 1 MiB. It hashes normalized names, entry types, byte counts, empty directories and contents in the order used by Mac [LocalShopInstall](https://github.com/someone-in-texas/TeleOS-for-Mac/blob/fc3e814f16f52e65c06a2c87944fab8f150630aa/Sources/CartridgeKit/LocalShopInstall.swift). The limits are 30,000 entries, 512 MiB per file and 2 GiB per tree. Stricter runtime, manifest and portable name limits still apply. Dot files are omitted from sources and disallowed in staging. Keep private files outside the package. A platform's hidden-file flags alone cannot guarantee exclusion.
+
+The Swift library and the JavaScript reader agreed on both unchanged fixture packages, both Orbit packages and 170 generated trees on Apple Silicon. The synthetic cases included decomposed Unicode, non-Latin names, empty files and folders, dot files and files spanning multiple blocks. This comparison covers tree digests only.
+
 ## Preview checks
 
 For reviewed offline catalogs the host limits shop artwork to 4 MiB per image, at most 4096 pixels on each side and 8,294,400 pixels total per image. The budget across distinct catalog assets is 80 million pixels and 32 MiB including music. The host preflights [PNG chunks](https://www.w3.org/TR/png-3/), [JPEG frame and scan headers](https://www.w3.org/Graphics/JPEG/itu-t81.pdf) and [WebP containers](https://developers.google.com/speed/webp/docs/riff_container), including [VP8](https://www.rfc-editor.org/rfc/rfc6386#section-9.1) and [lossless dimensions](https://developers.google.com/speed/webp/docs/webp_lossless_bitstream_specification). Local cartridge covers have their own 5 MiB limit. These checks require pinned input bytes and cannot verify arbitrary compressed streams. The native console smoke test decodes all staged game and shop images in Chromium and compares the resulting dimensions. Repository-hosted previews remain offline.
