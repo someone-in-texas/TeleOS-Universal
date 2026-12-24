@@ -40,7 +40,7 @@ node "UNIVERSAL/tools/create.cjs" shop "WORKSPACE/MyShops/Projects/Workshop Game
 
 The [creator](../tools/create.cjs) checks sibling names without opening their manifests, generates a random lowercase ID, writes the definition last and validates its work. It never refreshes an existing project. Preserve the new ID across edits and releases. Inspect any incomplete folder after an error. Do not retry on top of it. The tool does not initialize Git, make subscriptions, install mappings or start the game.
 
-- **Game** creates the offline starter below with its own cover. Use **Add Game → Add Manually → Choose Local** in the windowed console and select its folder. Inspect the title, identity and access before accepting. Review changes again after editing. Keep tests in a separate profile.
+- **Game** creates the offline starter below with its own cover. In a window, choose **Add Game → Add Manually → Choose Local** and select the project's `cartridge.xml`. Use the picker's Open or Review button. Check the title, ID and access, then choose **Add to Library**. Review changes again after editing. Keep tests in a separate profile.
 - **Controller** creates a schema 1 mapping with a fictional vendor match. Replace that match with the verified name for your device. Compare the physical button positions and test the mapping in isolation. Importing copies the XML. Editing your project leaves the installed copy alone.
 - **Shop** creates an empty format 1 catalog. Replace the sample publisher and description, add a named collection and include only reviewed content. For example, copy your own mapping into `Pad/Controller.xml` **inside the shop**, keep its notices and add the following collection immediately before `</shop>`. Use the actual ID from your mapping.
 

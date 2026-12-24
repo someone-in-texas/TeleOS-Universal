@@ -43,7 +43,9 @@ Paste this into Codex or Claude Code in your Universal checkout.
 
 > Read docs/authoring.md and player/AGENTS.md.in. Ask me about my idea, players and controls. Help me make a first playable round in a new MyCartridges project outside this checkout. Let me play and give feedback, then help me test Home and resume. Keep changes in that project.
 
-Prefer to build by hand? [Create a game](docs/authoring.md#create-one-project) and try **Harbor Lights**. Rotate tiles to guide a beam to the lighthouse. Open the new project's `site/index.html` in a browser to try it, then use **Add Game → Add Manually → Choose Local** in a window to [open it in Universal](docs/console.md#add-a-local-game). Keep its cartridge ID when you edit it so it can find its saves.
+Prefer to build by hand? [Create a game](docs/authoring.md#create-one-project) and try **Harbor Lights**. Rotate tiles to guide a beam to the lighthouse. Open the new project's `site/index.html` in a browser to try it, then [open it in Universal](docs/console.md#add-a-local-game).
+
+In a window, choose **Add Game → Add Manually → Choose Local**. Select the project's `cartridge.xml` and click **Open** or **Review**. Check the name, ID and requested access, then choose **Add to Library**. Keep the cartridge ID when you edit the game so it can find its saves.
 
 ## Updates
 
