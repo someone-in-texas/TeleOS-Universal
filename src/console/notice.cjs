@@ -18,8 +18,11 @@ class Notice {
     this.inline = wayland()
     this.kind = kind
     this.generation = 0
-    this.parent.on('move', () => this.place())
-    this.parent.on('resize', () => this.place())
+    this.container = this.parent.contentView
+    this.reposition = () => this.place()
+    this.parent.on('move', this.reposition)
+    this.parent.on('resize', this.reposition)
+    this.container.on('bounds-changed', this.reposition)
   }
 
   get contents() {
@@ -119,6 +122,9 @@ class Notice {
 
   close() {
     this.closed = true
+    this.parent.off('move', this.reposition)
+    this.parent.off('resize', this.reposition)
+    this.container.off('bounds-changed', this.reposition)
     this.hide()
     if (!this.surface) return
     if (this.inline) {

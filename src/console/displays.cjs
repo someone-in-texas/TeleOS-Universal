@@ -103,9 +103,17 @@ function watchDisplays(host, screen, power, { move = movable(), schedule = setTi
     [window, ['restore', 'unmaximize', 'leave-full-screen']]
   ]
   for (const [source, names] of events) for (const event of names) source.on(event, update)
+  // On X11 the native menu changes height after the outer resize. Only
+  // the content view sees the second change, including on the way back.
+  const view = window.contentView
+  function reflow() {
+    if (live()) host.resize()
+  }
+  view.on('bounds-changed', reflow)
   function close() {
     closed = true
     clearTimeout(timer)
+    view.off('bounds-changed', reflow)
     for (const [source, names] of events) for (const event of names) source.off(event, update)
   }
   return {

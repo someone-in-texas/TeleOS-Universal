@@ -50,6 +50,7 @@ function fixture(t, move = true) {
   })
   const power = new EventEmitter()
   const window = Object.assign(new EventEmitter(), {
+    contentView: new EventEmitter(),
     isDestroyed: () => window.destroyed, isMinimized: () => window.minimized,
     isMaximized: () => window.maximized, isFullScreen: () => window.full,
     getBounds: () => bounds,
@@ -138,6 +139,25 @@ test('HOST-03 let Wayland manage placement while maintaining display refresh and
   assert.deepEqual(events, ['resize', 'present'])
   assert.deepEqual(moves, [])
   assert.deepEqual(records, [])
+})
+
+test('HOST-03 follow late menu resizing in both directions without changing window placement', t => {
+  const { host, window, watcher, moves, timers } = fixture(t)
+  const heights = []
+  let height = 792
+  host.resize = () => heights.push(height)
+  for (const [full, initial, final] of [[true, 973, 1000], [false, 819, 792]]) {
+    window.full = full
+    height = initial
+    window.contentView.emit('bounds-changed')
+    height = final
+    window.contentView.emit('bounds-changed')
+  }
+  watcher.close()
+  assert.equal(window.contentView.listenerCount('bounds-changed'), 0)
+  assert.deepEqual(heights, [973, 1000, 819, 792])
+  assert.deepEqual(moves, [])
+  assert.deepEqual(timers, [])
 })
 
 test('HOST-03 repeated launches restore the saved frame including any native menu', t => {
