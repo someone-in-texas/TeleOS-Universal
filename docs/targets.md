@@ -20,6 +20,23 @@ These floors are hypotheses. [Electron's release README](https://github.com/elec
 3. Run the matching build and smoke commands above. Allow the first [runtime download](https://www.electronjs.org/docs/latest/tutorial/installation), then repeat offline. The smoke process has a 30-second limit. Report the structured result and any blocked permission or sandbox. Visually check `npm start`, the second status request, keyboard navigation, resize and exit. Check that scratch directories are removed. Record native, emulated, cross-build and manual results separately. No CI workflow starts billed jobs.
 4. For dual-boot ARM hardware run the full procedure after booting each OS natively, including independent dependency installation. Never reuse node_modules across OS or CPU. Check real GPU, audio, sleep, storage, controllers and packaging explicitly as those features land. No emulated result counts toward either native target.
 
+## Collect a local desktop report
+
+Use a clean Git checkout at a known revision and a matching native desktop. Run the dependency and test steps above first. The ordinary smoke commands remain available while editing. The collector uses a committed revision so that another person can repeat the measurements.
+
+```sh
+npm run desktop:check -- --plan windows-arm64
+npm run desktop:check -- --native windows-arm64
+```
+
+Replace `windows-arm64` with the matching ID from the table. Use `--plan` on any host to display the four commands without starting Electron. Use `--native` only after checking the machine and process yourself. The launcher compares [the machine type](https://nodejs.org/api/os.html#osmachine) with the Node and Electron targets. It also checks for [ARM translation](https://www.electronjs.org/docs/latest/api/app#apprunningunderarm64translation-readonly-macos-windows) where Electron exposes that information. No software check here proves that a system is physical. Use the individual commands and a separate execution label in a VM or emulator.
+
+Run on Windows and Linux independently on a dual-boot laptop. Use a separate checkout, native dependencies and cache on each OS. The first launch may download the pinned Electron runtime. Each run uses a hidden probe, game checks, three game storage processes and the console in temporary profiles. No controller or power helper is enabled. The starter uses Signal Bench. To add Comet Run, [stage the approved assets](resources.md) and repeat with `--bundle official` at the end.
+
+After all steps succeed the command writes a fresh `.local/desktop-*/result.json`. It includes the exact revision, UTC date, numeric OS version (kernel version on Linux), CPU architecture, runtime versions and partial observations for the Platform inventory. It omits machine names, paths, raw logs, device strings and screenshots. Review it before sharing. A failed command or changed checkout produces no completed result. Keep failed checks in the record separately. A report can include unavailable WebGL or video results.
+
+To validate a copy in TeleOS Platform run `python3 teleos.py results FILE`, replacing `FILE` with the path to that JSON file. Neither collecting nor validating updates the dashboard. Record the hardware model, connection, visible and audible observations and reference comparison separately before any parity review.
+
 ## Reproducible build boundary
 
 `npm run build -- all` assembles the six content-addressed application directories and staged fixture sets without compiling or executing a foreign binary. It uses a reviewed file list, the locked Platform contract and a per-target build.json with runtime checksum and payload hashes. Reuse requires byte equality. A changed directory is preserved and rejected. These outputs require the development launcher and a matching Electron runtime. They are **not distributable installers**.

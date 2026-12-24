@@ -1,0 +1,95 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const { scratch } = require('../tools/scratch.cjs')
+const { targets } = require('../targets.json')
+const { plan, matching, version, revision, records, collect, save } = require('../tools/native-check.cjs')
+
+test('desktop plans use exactly the requested native target with temporary profiles and no hardware helpers', () => {
+  for (const { id, arch } of targets) {
+    for (const args of [[], ['--bundle', 'official']]) {
+      const preview = plan(['--plan', id, ...args])
+      const run = plan(['--native', id, ...args])
+      assert.deepEqual(run.steps, preview.steps)
+      assert.equal(run.steps.length, 4)
+      for (const [i, flag] of ['--built', '--play', '--storage', '--console'].entries()) {
+        assert.deepEqual(run.steps[i].args, ['tools/run.cjs', '--smoke', flag, ...(i ? args : []), id])
+      }
+    }
+    const arm = arch === 'arm64'
+    for (const machine of arm ? ['arm64', 'aarch64'] : ['AMD64', 'x86_64']) matching(id, id, machine)
+    assert.throws(() => matching(id, id, arm ? 'AMD64' : 'aarch64'))
+    assert.throws(() => matching(id, 'unsupported', arm ? 'arm64' : 'x86_64'))
+  }
+})
+
+test('only named target, mode and official bundle choices are accepted', () => {
+  for (const args of [[], ['windows-x64'], ['--native', 'windows-ia32'], ['--submit', 'windows-x64'],
+    ['--plan', 'macos-arm64', '--bundle', 'custom'], ['--native', 'macos-x64', '--snapshot'],
+    ['--native', 'linux-x64', '--controllers', 'devices'], ['--plan', 'linux-x64', 'linux-arm64']]) {
+    assert.throws(() => plan(args))
+  }
+  assert.equal(version('6.11.0-custom.private'), '6.11.0')
+  assert.equal(version('10.0.26100'), '10.0.26100')
+  assert.equal(version('27.2.1'), '27.2.1')
+  assert.throws(() => version('host123'))
+})
+
+test('native reports require clean primary files before and after the measurement', () => {
+  const directory = fs.realpathSync(__dirname)
+  const answers = {
+    'rev-parse --show-toplevel': directory, 'status --porcelain --untracked-files=normal': '',
+    'ls-files -v': 'H tracked', 'ls-files -- .local': '', 'check-ignore -- .local/': '.local/',
+    'rev-parse --verify HEAD^{commit}': 'a'.repeat(40)
+  }
+  const git = (command, args, options) => {
+    assert.equal(command, 'git')
+    assert.equal(options.env.GIT_OPTIONAL_LOCKS, '0')
+    assert.equal(options.env.GIT_ALLOW_PROTOCOL, '')
+    const key = args.slice(args.lastIndexOf('-c') + 2).join(' ')
+    assert.ok(Object.hasOwn(answers, key))
+    return { status: 0, stdout: answers[key] + '\n' }
+  }
+  assert.equal(revision(directory, git), 'a'.repeat(40))
+  for (const [key, value] of [['ls-files -v', 'S sparse'], ['ls-files -v', 'h hidden'],
+    ['ls-files -- .local', '.local/one'], ['status --porcelain --untracked-files=normal', '?? draft'],
+    ['check-ignore -- .local/', ''], ['rev-parse --verify HEAD^{commit}', 'HEAD']]) {
+    const previous = answers[key]
+    answers[key] = value
+    assert.throws(() => revision(directory, git))
+    answers[key] = previous
+  }
+  let before = true
+  const head = () => {
+    const result = before ? 'a' : 'b'
+    before = false
+    return result.repeat(40)
+  }
+  assert.throws(() => collect(plan(['--native', 'linux-arm64']), () => ({}), head, '6.10.4'), /changed/)
+})
+
+test('failed or duplicate child reports are rejected even if a success line was printed', () => {
+  const [step, , store] = plan(['--plan', 'macos-arm64']).steps
+  const line = 'TELEOS_SMOKE {"complete":true}\r\n'
+  assert.deepEqual(records(step, { status: 0, stdout: 'local message\n' + line }), { complete: true })
+  for (const result of [{ status: 1 }, { signal: 'SIGTERM' }, { error: new Error() },
+    { stdout: '' }, { stdout: line + line }, { stdout: 'TELEOS_GAME {}' }, { stdout: 'TELEOS_SMOKE {broken' }]) {
+    assert.throws(() => records(step, { status: 0, stdout: line, ...result }))
+  }
+  assert.throws(() => records(store, { status: 0, stdout: 'TELEOS_STORAGE {}\n'.repeat(2) }))
+  assert.equal(records(store, { status: 0, stdout: 'TELEOS_STORAGE {}\n'.repeat(3) }).length, 3)
+})
+
+test('each report has independent ignored storage and refuses a nested project', t => {
+  const dir = fs.mkdtempSync(path.join(scratch().temp, 'results-'))
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const first = save({ example: 1 }, dir)
+  const second = save({ example: 2 }, dir)
+  assert.notEqual(first, second)
+  assert.equal(first.split(path.sep)[0], '.local')
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, first), 'utf8')), { example: 1 })
+  fs.mkdirSync(path.join(dir, '.local', '.git'))
+  assert.throws(() => save({}, dir))
+})
