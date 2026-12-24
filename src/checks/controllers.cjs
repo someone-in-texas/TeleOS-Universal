@@ -194,6 +194,8 @@ async function verifyControllers(desktop) {
   }
   for (let i = 1; i <= 5; i++) service.simulate('attach', i, { switchLayout: i === 2 })
   await changed(() => hub.devices.size === 5 && hub.seats.waiting.length === 1, 'waiting player')
+  const waiting = menu.toast
+  assert.match(waiting, /All four seats are full/)
   await until(contents, function fourLights() {
     return document.querySelectorAll('.players b.connected').length === 4
   })
@@ -264,7 +266,11 @@ async function verifyControllers(desktop) {
       document.activeElement.dataset.id, document.querySelector('.testDone').getBoundingClientRect().bottom < innerHeight]
   }), [16, true, 'back', true])
   await shot('tester')
-  assert.equal((await desktop.capture.take())?.origin.screen, 'Test Controls')
+  assert.equal(menu.toast, '')
+  const pending = desktop.capture.take()
+  // Expire the earlier controller message while the renderer is painting.
+  desktop.expireToast(waiting)
+  assert.equal((await pending)?.origin.screen, 'Test Controls')
   set(2)
   set(2, 1)
   await changed(() => !!controllers.hold, 'hold to exit')

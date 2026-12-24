@@ -380,10 +380,15 @@ class Desktop {
   toast(text) {
     clearTimeout(this.toastTimer)
     this.menu.toast = text
-    if (text) this.toastTimer = setTimeout(() => {
-      this.menu.toast = ''
-      this.present()
-    }, 2700)
+    if (text) this.toastTimer = setTimeout(() => this.expireToast(text), 2700)
+  }
+
+  expireToast(text) {
+    // Opening a panel clears the message. An old timer must not repaint
+    // that panel and invalidate a screenshot already in flight.
+    if (this.ending || this.menu.toast !== text) return
+    this.menu.toast = ''
+    this.present()
   }
 
   async withSheet(show) {
