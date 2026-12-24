@@ -25,6 +25,14 @@ function ramp(from, to) {
 
 const teal = ramp([.004, .01, .04], [.23, 1, .88])
 const sunset = ramp([.055, .018, .2], [1, .65, .5])
+const paper = ramp([.02, .024, .08], [1, .89, .68])
+
+// Smooth fits to a synthetic gray ramp. Estimate the tint in linear light
+// from the brightness, then keep 8% of the original channel as in PhotoStore.
+function sepia(input, t, a, b, c, d, e) {
+  const tone = t * (a + t * (b + t * (c + t * (d + t * e))))
+  return encode(.08 * light[input] + .92 * tone)
+}
 
 // Compare both diagonals of a 2×2 footprint in each color channel. Keep
 // values above 1 through the tint so the strongest edges turn white.
@@ -120,8 +128,8 @@ function render(image, effect) {
     pixelate(image, out, Math.max(3, Math.round(12 * scale)))
     return { width, height, rgba: out }
   }
-  const dot = Math.max(3, 7 * scale)
-  const cos = Math.cos(.53), sin = Math.sin(.53)
+  const frequency = 2 * Math.PI / Math.max(3, 7 * scale)
+  const cos = frequency * Math.cos(.53), sin = frequency * Math.sin(.53)
   const neon = effect === 'Neon Glow'
   const edge = neon ? edges(image, 3.2) : null
   const radius = Math.round(10 * scale)
@@ -132,11 +140,13 @@ function render(image, effect) {
     out[i + 3] = rgba[i + 3]
     let red, green, blue
     switch (effect) {
-      case 'Sepia':
-        red = r * .08 + .92 * (.393 * r + .769 * g + .189 * b)
-        green = g * .08 + .92 * (.349 * r + .686 * g + .168 * b)
-        blue = b * .08 + .92 * (.272 * r + .534 * g + .131 * b)
+      case 'Sepia': {
+        const t = luma(light[r], light[g], light[b]) ** (1 / 2.4)
+        red = sepia(r, t, -.00617, 1.44578, -1.19047, 1.25825, -.51110)
+        green = sepia(g, t, -.02914, .47260, .17041, .79608, -.42251)
+        blue = sepia(b, t, -.00821, .06636, -.19903, .57228, .49118)
         break
+      }
       case 'B&W':
         red = green = blue = encode(1.12 * luma(light[r], light[g], light[b]) - .06)
         break
@@ -159,16 +169,16 @@ function render(image, effect) {
         sunset(out, i, luma(light[r], light[g], light[b]))
         continue
       case 'Halftone': {
-        const u = i / 4 % width - width / 2
-        const v = Math.floor(i / 4 / width) - height / 2
-        const a = (u * cos - v * sin) / dot
-        const b = (u * sin + v * cos) / dot
-        const distance = Math.hypot(a - Math.round(a), b - Math.round(b))
-        const ink = Math.min(1, Math.max(0, (Math.sqrt(y / 255) * .65 - distance) * 8 + .28))
-        red = 5.1 + 249.9 * ink
-        green = 6.12 + 220.83 * ink
-        blue = 20.4 + 153 * ink
-        break
+        // Two perpendicular waves cross at the screen center (150, 150)
+        // in lower-left coordinates. Fit the modulation and transition
+        // width to flat gray patches at the Mac sharpness setting of .83.
+        const u = i / 4 % width + .5 - 150
+        const v = height - Math.floor(i / 4 / width) - .5 - 150
+        const waves = Math.sin(u * cos + v * sin) + Math.sin(v * cos - u * sin)
+        const threshold = .5 + .825 * waves / 4
+        const tone = .5 + (luma(light[r], light[g], light[b]) - threshold) / .17
+        paper(out, i, Math.min(1, Math.max(0, tone)))
+        continue
       }
       case 'Instant':
         red = .82 * r + .12 * y + 20

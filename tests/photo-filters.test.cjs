@@ -34,6 +34,11 @@ function compare(effect, expected, tolerance = 1) {
   })
 }
 
+test('PHOTO-05 Sepia retains a fraction of the original color at 92% intensity', () => {
+  compare('Sepia', [[0, 0, 0], [255, 254, 247], [161, 114, 59], [219, 220, 178],
+    [97, 65, 83], [148, 120, 71], [94, 66, 37]])
+})
+
 test('PHOTO-05 monochrome and two-color ramps use linear luminance', () => {
   compare('B&W', [0, 255, 117, 223, 40, 118, 32].map(y => [y, y, y]))
   compare('Twilight', [[14, 5, 51], [255, 166, 127], [128, 81, 76], [220, 142, 112],
@@ -64,6 +69,19 @@ test('PHOTO-05 Pixel centers the grid, inverts Y and averages half-pixel samples
   for (const [y, c] of [[84, 88], [85, 88], [105, 109], [112, 116], [119, 116]]) {
     assert.ok(Math.abs(pixel(odd, 0, y)[0] - c) <= 1)
   }
+})
+
+test('PHOTO-05 Halftone uses rotated dots at pixel centers and the Mac paper colors', () => {
+  const field = image(8, 5, () => [188, 188, 188, 255])
+  const dots = render(field, 'Halftone')
+  const first = [5, 208, 5, 195, 255, 255, 5, 5]
+  const last = [187, 5, 213, 255, 252, 5, 5, 255]
+  for (let x = 0; x < 8; x++) {
+    assert.ok(Math.abs(pixel(dots, x)[0] - first[x]) <= 2)
+    assert.ok(Math.abs(pixel(dots, x, 4)[0] - last[x]) <= 2)
+  }
+  assert.deepEqual(pixel(dots, 0), [5, 6, 20])
+  assert.deepEqual(pixel(dots, 6, 3), [255, 227, 173])
 })
 
 test('PHOTO-05 filters preserve every alpha byte on thin and translucent images', () => {
