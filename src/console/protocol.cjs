@@ -4,6 +4,7 @@ const path = require('node:path')
 const { scheme, denyCapabilities, limitNavigation } = require('../host/isolation.cjs')
 const { respond } = require('../runtime/assets.cjs')
 const { barURL } = require('./window.cjs')
+const { githubSource } = require('../packages/identity.cjs')
 
 const origin = scheme + '://home/'
 const entry = origin + 'index.html'
@@ -62,10 +63,14 @@ function install(partition, media, previews) {
   partition.protocol.handle(scheme, assets.serve)
 }
 
+function fromHome(contents, event) {
+  return !!contents && !contents.isDestroyed() && event.sender === contents && !!event.senderFrame &&
+    event.senderFrame === contents.mainFrame && !event.senderFrame.detached &&
+    event.senderFrame.url === entry && contents.getURL() === entry
+}
+
 function action(contents, event, args) {
-  if (!contents || contents.isDestroyed() || args.length !== 1 || event.sender !== contents ||
-      !event.senderFrame || event.senderFrame !== contents.mainFrame || event.senderFrame.detached ||
-      event.senderFrame.url !== entry || contents.getURL() !== entry) return null
+  if (!fromHome(contents, event) || args.length !== 1) return null
   const [key] = args
   if (typeof key !== 'string' || key.length > 48 || (!direct.has(key) &&
       !/^(?:(?:click|hover)-[a-zA-Z][a-zA-Z0-9-]*|shelf-[0-9]{1,3}|gameDetails-[1-9]\d{0,2})$/.test(key) &&
@@ -73,12 +78,29 @@ function action(contents, event, args) {
   return key
 }
 
-function listen(contents, callback) {
+// Only the privileged Home document can submit an address. Forward a
+// canonical public slug or an invalid result, never the raw input.
+function address(contents, event, args) {
+  if (!fromHome(contents, event) || args.length !== 2) return
+  const [id, input] = args
+  if (!Number.isSafeInteger(id) || id < 1 || typeof input !== 'string' || input.length > 240) return
+  let source
+  if (!/[\p{C}]|github_pat_|gh[pousr]_/iu.test(input)) {
+    try { source = githubSource(input).url } catch { /* Show a fixed format hint. */ }
+  }
+  return { id, source }
+}
+
+function listen(contents, callback, review) {
   limitNavigation(contents)
   contents.ipc.on('console:action', (event, ...args) => {
     const key = action(contents, event, args)
     if (key) callback(key)
   })
+  if (review) contents.ipc.on('console:repository', (event, ...args) => {
+    const result = address(contents, event, args)
+    if (result) review(result.id, result.source)
+  })
 }
 
-module.exports = { entry, origin, resources, install, action, listen }
+module.exports = { entry, origin, resources, install, action, address, listen }

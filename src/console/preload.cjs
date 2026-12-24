@@ -2,13 +2,14 @@
 const { contextBridge, ipcRenderer } = require('electron')
 
 if (process.sandboxed && process.contextIsolated && process.isMainFrame && location.href === 'teleos-lab://home/index.html') {
-  let started = false
+  let started = false, editor
   contextBridge.exposeInMainWorld('consoleMenu', {
     start(render, report) {
       if (started || typeof render !== 'function' || typeof report !== 'function') return
       started = true
       let waiting
       ipcRenderer.on('console:view', (_, state, cue) => {
+        editor = state.foreground && state.panel?.key === 'repository' && state.panel.editor
         render(state, cue)
         const id = state.foreground && state.panel?.key === 'packagePad' && state.panel.padReady
         if (waiting === id) return
@@ -21,6 +22,10 @@ if (process.sandboxed && process.contextIsolated && process.isMainFrame && locat
       })
       ipcRenderer.on('console:tester', (_, state) => report(state))
       ipcRenderer.send('console:action', 'ready')
+    },
+    reviewAddress(id, text) {
+      if (started && id === editor && Number.isSafeInteger(id) && id > 0 &&
+          typeof text === 'string' && text.length <= 240) ipcRenderer.send('console:repository', id, text)
     },
     press(key) {
       if (started && typeof key === 'string' && !key.startsWith('padReady-') &&

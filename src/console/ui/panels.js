@@ -198,7 +198,55 @@ function orderControl(label) {
   return order
 }
 
+function repositoryPanel(panel) {
+  const view = element('section', 'sheet repositoryEntry')
+  const label = element('label', 'byline', 'Public GitHub repository')
+  const input = element('input')
+  input.type = 'text'
+  input.id = label.htmlFor = 'repositoryURL'
+  input.placeholder = 'https://github.com/owner/project'
+  input.autocomplete = 'off'
+  input.autocapitalize = 'none'
+  input.spellcheck = false
+  input.maxLength = 240
+  input.dir = 'ltr'
+  input.setAttribute('autocorrect', 'off')
+  const hint = element('p', 'instructions', panel.text)
+  hint.id = 'repositoryHint'
+  input.setAttribute('aria-describedby', hint.id)
+  if (panel.invalid) {
+    input.setAttribute('aria-invalid', 'true')
+    hint.setAttribute('role', 'alert')
+  }
+  const actions = element('div', 'repositoryActions')
+  const cancel = button('back', 'Cancel', '', true)
+  const review = element('button', 'reviewAddress', 'Review Address')
+  const submit = () => window.consoleMenu.reviewAddress(panel.editor, input.value)
+  review.addEventListener('click', event => {
+    event.stopPropagation()
+    submit()
+  })
+  input.addEventListener('keydown', event => {
+    if (event.isComposing || event.repeat || event.altKey || event.metaKey || event.ctrlKey ||
+        event.key !== 'Enter') return
+    event.preventDefault()
+    submit()
+  })
+  // Preserve keyboard access inside this editor while the shelf is inert.
+  view.addEventListener('keydown', event => {
+    if (event.key !== 'Tab' || event.altKey || event.metaKey || event.ctrlKey) return
+    const nodes = [...view.querySelectorAll('button,input')]
+    const index = nodes.indexOf(document.activeElement)
+    event.preventDefault()
+    nodes[(index + (event.shiftKey ? -1 : 1) + nodes.length) % nodes.length].focus()
+  })
+  actions.append(cancel, review)
+  view.append(titleBar(panel.title), label, input, hint, actions)
+  return view
+}
+
 function basicPanel(panel) {
+  if (panel.editor) return repositoryPanel(panel)
   if (panel.guide || panel.releases) return guidePanel(panel)
   if (panel.record) return recordPanel(panel)
   if (panel.key === 'keys') return shortcutPanel(panel)
@@ -371,6 +419,7 @@ function panelRenderer(layer) {
       if (panel.shop) layer.querySelector('.shelves [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
       previous = signature
     }
+    if (panel.editor) return layer.contains(document.activeElement) ? document.activeElement : layer.querySelector('input')
     if (panel.gallery) return layer.querySelector('.album .current') || layer.querySelector('.album button:enabled')
     if (panel.calendar) return layer.querySelector('.date.current')
     if (panel.shop) {

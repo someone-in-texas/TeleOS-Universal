@@ -8,7 +8,8 @@ function controlsAvailable(host) {
   return host.ready && !host.ending && !host.transitioning && !host.sheetOpen && !menu.recording &&
     ['home', 'playing'].includes(menu.phase) &&
     !['welcome', 'quit', 'power', 'confirmClose', 'confirmSwitch', 'problem', 'importReview', 'shopReview', 'trustReview',
-      'localReview', 'forgetGame', 'updateReview', 'catalogReview', 'packageReview', 'packagePad']
+      'localReview', 'forgetGame', 'updateReview', 'catalogReview', 'packageReview', 'packagePad',
+      'repository', 'repositoryReview']
       .includes(menu.layer?.key)
 }
 
@@ -19,6 +20,7 @@ function enabled(host, key) {
       host.menu.recording || host.menu.phase === 'shutdown') return false
   if (key === 'quit' || key === 'closeWindow') return true
   if (key === 'home' && host.menu.phase === 'loading') return true
+  if (key === 'edit' && host.menu.layer?.key === 'repository' && host.menu.phase === 'home') return true
   if (!controlsAvailable(host)) return false
   const { menu, log, live } = host
   switch (key) {

@@ -32,8 +32,14 @@ function plain(input, area, mac, menu) {
   return keys.get(code)
 }
 
+// Leave typing, selection, Tab traversal and platform edit shortcuts to
+// the trusted Home field. Escape remains a host-owned cancel operation.
+function editing(input, area, menu) {
+  return area === 'home' && menu?.layer?.key === 'repository' && input.code !== 'Escape'
+}
+
 function shortcut(input, area, mac, menu) {
-  if (!area || input.isComposing) return
+  if (!area || input.isComposing || editing(input, area, menu)) return
   const bindings = menu?.shortcuts || defaults[Number(mac)]
   return bindings.command(input) || plain(input, area, mac, menu)
 }
@@ -73,7 +79,7 @@ function routeKeys(contents, mac, area, run, { menu, held = new Map(), record } 
       if (!isAutoRepeat) record(input)
       return
     }
-    if (input.isComposing) return
+    if (input.isComposing || editing(input, current, menu)) return
     const bindings = menu?.shortcuts || defaults[Number(mac)]
     const command = bindings.command(input)
     const action = command || plain(input, current, mac, menu)

@@ -2,7 +2,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { EventEmitter } = require('node:events')
-const { resources, action, entry, origin } = require('../src/console/protocol.cjs')
+const { resources, action, address, entry, origin } = require('../src/console/protocol.cjs')
 const { shortcut, routeKeys } = require('../src/console/keys.cjs')
 
 test('Home exposes a closed resource map with a strict policy and bounded media reads', async () => {
@@ -156,5 +156,51 @@ test('SHOP-13 a pad summary needs the exact title, declaration and offline acces
   assert.ok(pages.flat().every(line => [...line].length <= 48 && !/\p{Cs}/u.test(line)))
   for (const text of [item.commit, revision.commit, revision.source, item.repository, item.packageID]) {
     assert.ok(pages.flat().join('').includes(text))
+  }
+})
+
+test('UPD-04 only a bounded URL submission from the current Home document can reach review', () => {
+  const frame = { url: entry }
+  const contents = { mainFrame: frame, isDestroyed: () => false, getURL: () => entry }
+  const event = { sender: contents, senderFrame: frame }
+  const source = 'https://github.com/example/one'
+  const args = [2, ' ' + source + '.git/ ']
+  assert.deepEqual(address(contents, event, args), { id: 2, source })
+  for (const value of ['', source + '?access=value', source + '/tree/main', 'git@github.com:example/one',
+    'https://example.org', 'https://github.com/example/ghp_fixture', 'https://example:@github.com/example/one',
+    source + '\n', 'file:///test', source + '#page']) {
+    assert.deepEqual(address(contents, event, [1, value]), { id: 1, source: undefined })
+  }
+  for (const malformed of [[], [0, source], [-1, source], [1.5, source], ['1', source], [2, {}],
+    [2, 'x'.repeat(241)], [...args, 'extra']]) assert.equal(address(contents, event, malformed), undefined)
+  assert.equal(address(contents, { ...event, sender: {} }, args), undefined)
+  assert.equal(address(contents, { ...event, senderFrame: { ...frame } }, args), undefined)
+  frame.detached = true
+  assert.equal(address(contents, event, args), undefined)
+  frame.detached = false
+  frame.url = origin + 'notice.html'
+  assert.equal(address(contents, event, args), undefined)
+  assert.equal(action(contents, event, ['click-' + source]), null)
+})
+
+test('MENU-03 native editing in the repository field cannot dispatch console commands', () => {
+  const menu = { layer: { key: 'repository' } }
+  const keys = ['KeyI', 'KeyV', 'Delete', 'Space', 'Tab', 'Home', 'ArrowLeft', 'Enter', 'NumpadEnter', 'F11']
+  for (const mac of [true, false]) {
+    const host = new EventEmitter(), actions = []
+    routeKeys(host, mac, () => 'home', key => actions.push(key), { menu })
+    const send = input => {
+      let blocked = false
+      host.emit('before-input-event', { preventDefault() { blocked = true } }, { type: 'keyDown', ...input })
+      return blocked
+    }
+    for (const code of keys) {
+      assert.equal(shortcut({ code }, 'home', mac, menu), undefined)
+      assert.ok(!send({ code }))
+    }
+    assert.ok(!send({ code: 'KeyV', control: !mac, meta: mac }))
+    assert.ok(!send({ code: 'Escape', isComposing: true }))
+    assert.ok(send({ code: 'Escape' }))
+    assert.deepEqual(actions, ['back'])
   }
 })

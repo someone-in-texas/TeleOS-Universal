@@ -60,21 +60,38 @@ h2 { flex: 1; font-size: 3.4rem; font-weight: 700; line-height: 1.16; letter-spa
 .updateSources li { display: grid; gap: .3rem; padding: 1rem 0; border-top: .1rem solid #ffffff26 }
 .updateSources b { font-size: 2rem }
 .updateSources span { color: var(--mist); font-size: 1.8rem }
-[data-panel="packageReview"] .sheet { width: 80rem }
-[data-panel="packageReview"] .description { max-height: 46vh; scrollbar-width: thin }
-[data-panel="packageReview"] .description:is(.above,.below) {
+:is([data-panel="packageReview"], [data-panel="repositoryReview"]) .sheet { width: 80rem }
+:is([data-panel="packageReview"], [data-panel="repositoryReview"]) .description { max-height: 46vh; scrollbar-width: thin }
+:is([data-panel="packageReview"], [data-panel="repositoryReview"]) .description:is(.above,.below) {
   mask-image: linear-gradient(to bottom, transparent, black var(--start, 0), black calc(100% - var(--end, 0px)), transparent);
 }
-[data-panel="packageReview"] .description.above { --start: 1.75rem }
-[data-panel="packageReview"] .description.below { --end: 1.75rem }
-[data-panel="packageReview"] .description > div { width: 100%; min-width: 0 }
-[data-panel="packageReview"] .choices { flex-shrink: 0 }
-[data-panel="packageReview"] .choice { min-height: 5.15rem }
-[data-panel="packageReview"] .choice .name { white-space: normal; line-height: 1.25 }
+:is([data-panel="packageReview"], [data-panel="repositoryReview"]) .description.above { --start: 1.75rem }
+:is([data-panel="packageReview"], [data-panel="repositoryReview"]) .description.below { --end: 1.75rem }
+:is([data-panel="packageReview"], [data-panel="repositoryReview"]) .description > div { width: 100%; min-width: 0 }
+:is([data-panel="packageReview"], [data-panel="repositoryReview"]) .choices { flex-shrink: 0 }
+:is([data-panel="packageReview"], [data-panel="repositoryReview"]) .choice { min-height: 5.15rem }
+:is([data-panel="packageReview"], [data-panel="repositoryReview"]) .choice .name { white-space: normal; line-height: 1.25 }
 .sourceCheck {
   display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border: .2rem solid var(--mist);
   border-radius: .65rem; margin: 0 .3rem; font-size: 2rem; line-height: 1; flex: none;
 }
+.repositoryEntry { width: 73rem; gap: 1.6rem }
+.repositoryEntry label { margin-top: 1rem }
+.repositoryEntry input {
+  color: white; background: #081536; border: .2rem solid #ffffff50; outline: none; user-select: text;
+  padding: 1.55rem 1.8rem; border-radius: 1.3rem; font: 500 2.05rem/1.24 system-ui; width: 100%;
+}
+.repositoryEntry input::placeholder { color: #b1c9ebc9 }
+.repositoryEntry input:focus { border-color: var(--ice); box-shadow: 0 0 0 .35rem #73faff1c }
+.repositoryEntry [aria-invalid], .repositoryEntry input[aria-invalid]:focus { border-color: #ffacbf }
+.repositoryEntry [role="alert"] { color: #ffbdcd }
+.repositoryEntry .instructions { line-height: 1.42; min-height: 5.25rem }
+.repositoryActions { display: flex; justify-content: end; gap: 1.3rem; margin: .85rem 0 .3rem }
+.repositoryActions button {
+  padding: 1.2rem 2.3rem; background: #ffffff17; border-radius: 1.4rem; font-weight: 650
+}
+.repositoryActions .reviewAddress { color: #071d3b; background: var(--ice) }
+.repositoryActions button:hover { filter: brightness(1.2) }
 [data-panel="packagePad"] .sheet { width: 77.5rem }
 [data-panel="packagePad"] .choices { display: flex; gap: 1.5rem }
 [data-panel="packagePad"] .description { max-height: 52vh }
