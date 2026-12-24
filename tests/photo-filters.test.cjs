@@ -114,6 +114,11 @@ test('PHOTO-05 Halftone uses rotated dots at pixel centers and the Mac paper col
   assert.deepEqual(pixel(dots, 6, 3), [255, 227, 173])
 })
 
+test('PHOTO-05 Instant lifts black, warms midtones and keeps saturated primaries distinct', () => {
+  compare('Instant', [[31, 24, 48], [243, 252, 255], [209, 95, 102], [188, 223, 161],
+    [76, 74, 188], [190, 165, 160], [81, 103, 146]], 5)
+})
+
 test('PHOTO-05 filters preserve every alpha byte on thin and translucent images', () => {
   for (const [w, h] of [[1, 1], [7, 1], [1, 9], [9, 9]]) {
     const input = image(w, h, (x, y) => [16, 80, 240, x * 21 + y * 9])

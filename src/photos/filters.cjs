@@ -35,6 +35,40 @@ function sepia(input, t, a, b, c, d, e) {
   return encode(.08 * light[input] + .92 * tone)
 }
 
+// Approximate Instant with smooth color mixing and exposure curves. The
+// coefficients are a least-squares fit on synthetic RGB and shadow swatches
+// and a grayscale ramp. No image data or external lookup tables are needed.
+// Each row gives black, RGB, squares, cross terms, exposure and tone weights.
+const film = [
+  [31.5, -112.1, -59.6, 31.1, -19.9, 33.2, -36.3, 73.8, 26.2, 14.9,
+    97.5, 105, -94.2, -30.2, 77.9, 25, 57.1, 23.9, -9.8, -85.9, 100.6],
+  [24.1, 3.2, -17.7, 56.4, 29, 81.6, -26, 31, 11.4, 35.1,
+    -36.1, -40.1, 105, -59.4, 64.2, 15.7, 135.3, 87.8, -133.2, -104.7, -9.3],
+  [48, 17.3, 53.3, 105.8, 3.1, 88.5, -.4, 21, 5.9, -19,
+    1.7, -9.1, -50.1, -60.8, 61.7, -97.3, 99.6, 87.8, -31.1, -83.4, 9.1]
+]
+
+function response(value) {
+  const cube = value * value * value
+  return cube / (cube + .35 ** 3)
+}
+
+function instant(rgba, i, out) {
+  const r = rgba[i] / 255, g = rgba[i + 1] / 255, b = rgba[i + 2] / 255
+  const level = Math.sqrt(luma(light[rgba[i]], light[rgba[i + 1]], light[rgba[i + 2]]))
+  const tone = response(level), gray = response(luma(r, g, b))
+  for (let c = 0; c < 3; c++) {
+    const v = rgba[i + c] / 255, w = film[c]
+    const color = w[0] + w[1] * r + w[2] * g + w[3] * b +
+      w[4] * r * r + w[5] * g * g + w[6] * b * b +
+      w[7] * r * g + w[8] * r * b + w[9] * g * b
+    const exposure = response(.75 * v + .25 * level) * (w[10] + w[11] * r + w[12] * g + w[13] * b)
+    const adjustment = tone * (w[14] + w[18] * v) + gray * (w[15] + w[17] * v) +
+      response(v) * (w[16] + w[19] * level) + w[20] * level
+    out[i + c] = clamp(color + exposure + adjustment)
+  }
+}
+
 // Compare both diagonals of a 2×2 footprint in each color channel. Keep
 // values above 1 through the tint so the strongest edges turn white.
 function edgePower(rgba, i, right, down) {
@@ -129,30 +163,28 @@ function render(image, effect) {
   const cos = frequency * Math.cos(.53), sin = frequency * Math.sin(.53)
   for (let i = 0; i < rgba.length; i += 4) {
     const r = rgba[i], g = rgba[i + 1], b = rgba[i + 2]
-    const y = luma(r, g, b)
     out[i + 3] = rgba[i + 3]
-    let red, green, blue
     switch (effect) {
       case 'Sepia': {
         const t = luma(light[r], light[g], light[b]) ** (1 / 2.4)
-        red = sepia(r, t, -.00617, 1.44578, -1.19047, 1.25825, -.51110)
-        green = sepia(g, t, -.02914, .47260, .17041, .79608, -.42251)
-        blue = sepia(b, t, -.00821, .06636, -.19903, .57228, .49118)
+        out[i] = sepia(r, t, -.00617, 1.44578, -1.19047, 1.25825, -.51110)
+        out[i + 1] = sepia(g, t, -.02914, .47260, .17041, .79608, -.42251)
+        out[i + 2] = sepia(b, t, -.00821, .06636, -.19903, .57228, .49118)
         break
       }
       case 'B&W':
-        red = green = blue = encode(1.12 * luma(light[r], light[g], light[b]) - .06)
+        out[i] = out[i + 1] = out[i + 2] = encode(1.12 * luma(light[r], light[g], light[b]) - .06)
         break
       case 'Wireframe': {
         const right = i / 4 % width === width - 1 ? i : i + 4
         const down = i + width * 4 >= rgba.length ? 0 : width * 4
         teal(out, i, 5.5 * luma(edgePower(rgba, i, right, down),
           edgePower(rgba, i + 1, right + 1, down), edgePower(rgba, i + 2, right + 2, down)))
-        continue
+        break
       }
       case 'Twilight':
         sunset(out, i, luma(light[r], light[g], light[b]))
-        continue
+        break
       case 'Halftone': {
         // Two perpendicular waves cross at the screen center (150, 150)
         // in lower-left coordinates. Fit the modulation and transition
@@ -163,17 +195,12 @@ function render(image, effect) {
         const threshold = .5 + .825 * waves / 4
         const tone = .5 + (luma(light[r], light[g], light[b]) - threshold) / .17
         paper(out, i, Math.min(1, Math.max(0, tone)))
-        continue
+        break
       }
       case 'Instant':
-        red = .82 * r + .12 * y + 20
-        green = .8 * g + .11 * y + 14
-        blue = .69 * b + .07 * y + 28
+        instant(rgba, i, out)
         break
     }
-    out[i] = clamp(red)
-    out[i + 1] = clamp(green)
-    out[i + 2] = clamp(blue)
   }
   return { width, height, rgba: out }
 }
