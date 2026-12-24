@@ -3,6 +3,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { render } = require('../src/photos/filters.cjs')
 const { effects } = require('../src/photos/format.cjs')
+const { bloom } = require('../src/photos/bloom.cjs')
 
 function image(width, height, color) {
   const rgba = Buffer.alloc(width * height * 4)
@@ -55,6 +56,35 @@ test('PHOTO-05 Wireframe keeps high intensities and clamps at the last row and c
   const edges = render(dot, 'Wireframe')
   for (const [x, y] of [[1, 1], [1, 2], [2, 1], [2, 2]]) assert.deepEqual(pixel(edges, x, y), [9, 68, 61])
   assert.deepEqual(pixel(edges, 3, 3), [1, 3, 10])
+})
+
+test('PHOTO-05 Neon Glow spreads colored edges over a darkened background', () => {
+  compare('Neon Glow', [[255, 255, 255], [255, 255, 255], [0, 255, 255], [255, 234, 255],
+    [239, 255, 0], [167, 255, 255], [63, 255, 255]], 5)
+  const band = image(128, 80, (x, y) => {
+    const c = x >= 32 && x < 96 && y >= 8 && y < 72 ? 255 : 0
+    return [c, c, c, 255]
+  })
+  const result = render(band, 'Neon Glow')
+  const edge = [0, 72, 133, 181, 224, 255, 255, 255, 255, 255, 252, 248, 245, 243, 241, 240]
+  edge.forEach((c, i) => assert.ok(pixel(result, 24 + i, 50).every(v => Math.abs(c - v) <= 2)))
+})
+
+test('PHOTO-05 bloom preserves flat fields at every boundary, including thin photos', () => {
+  const source = [1.3, -3.9, 10.2]
+  const rgb = new Float64Array(3)
+  for (const [width, height] of [[1, 1], [1440, 1], [3, 4096], [16384, 13]]) {
+    const blur = bloom(width, height, Math.max(3, width / 144, height / 144), (x, y, values) => {
+      assert.ok(x >= 0 && x < width && y >= 0 && y < height)
+      values.set(source)
+    })
+    for (const x of [0, width >> 1, width - 1]) {
+      for (const y of [0, height >> 1, height - 1]) {
+        blur(x, y, rgb)
+        assert.ok(rgb.every((v, i) => Math.abs(v - source[i]) < .0001))
+      }
+    }
+  }
 })
 
 test('PHOTO-05 Pixel centers the grid, inverts Y and averages half-pixel samples', () => {

@@ -1,5 +1,6 @@
 'use strict'
 const { effects, check } = require('./format.cjs')
+const { bloom } = require('./bloom.cjs')
 
 const clamp = v => Math.min(255, Math.max(0, Math.round(v)))
 const luma = (r, g, b) => .2125 * r + .7154 * g + .0721 * b
@@ -79,41 +80,33 @@ function pixelate({ width, height, rgba }, out, block) {
   }
 }
 
-function edges({ width, height, rgba }, intensity) {
-  const edge = Buffer.alloc(width * height)
-  const pixel = (x, y) => {
-    const i = (between(y, height) * width + between(x, width)) * 4
-    return luma(rgba[i], rgba[i + 1], rgba[i + 2])
+function neon({ width, height, rgba }, out, sigma) {
+  const outline = (x, y, rgb) => {
+    const i = 4 * (x + y * width)
+    const right = x === width - 1 ? i : i + 4
+    const down = y === height - 1 ? 0 : 4 * width
+    for (let c = 0; c < 3; c++) rgb[c] = edgePower(rgba, i + c, right + c, down)
+    const value = luma(rgb[0], rgb[1], rgb[2])
+    for (let c = 0; c < 3; c++) rgb[c] = 3.2 * (1.9 * rgb[c] - .9 * value)
   }
+  const blurred = bloom(width, height, sigma, outline)
+  const edge = new Float64Array(3), halo = new Float64Array(3)
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      const dx = pixel(x + 1, y) - pixel(x - 1, y)
-      const dy = pixel(x, y + 1) - pixel(x, y - 1)
-      edge[y * width + x] = clamp(Math.sqrt(dx * dx + dy * dy) * intensity)
+      outline(x, y, edge)
+      blurred(x, y, halo)
+      const i = (y * width + x) * 4
+      const level = luma(light[rgba[i]], light[rgba[i + 1]], light[rgba[i + 2]])
+      for (let c = 0; c < 3; c++) {
+        // Mix only where the blur is brighter than the edge. Preserve
+        // out-of-gamut values through the final screen blend.
+        const glow = edge[c] + 1.5 * Math.max(0, halo[c] - edge[c])
+        const base = 1.55 * light[rgba[i + c]] - .55 * level - .13
+        out[i + c] = encode(base + (1 - base) * glow)
+      }
+      out[i + 3] = rgba[i + 3]
     }
   }
-  return edge
-}
-
-// Two sliding passes keep bloom cost independent of the display scale.
-function blur(buffer, lines, size, radius, across) {
-  const stride = across ? 1 : lines
-  const value = Buffer.allocUnsafe(buffer.length)
-  for (let line = 0; line < lines; line++) {
-    const base = across ? line * size : line
-    const sample = i => buffer[base + between(i, size) * stride]
-    let sum = 0
-    for (let i = -radius; i <= radius; i++) sum += sample(i)
-    for (let i = 0; i < size; i++) {
-      value[base + i * stride] = Math.round(sum / (2 * radius + 1))
-      sum += sample(i + radius + 1) - sample(i - radius)
-    }
-  }
-  return value
-}
-
-function screen(color, light) {
-  return 255 - (255 - clamp(color)) * (255 - clamp(light)) / 255
 }
 
 // Match names, colors and scale of PhotoStore. These portable sRGB effects
@@ -124,16 +117,16 @@ function render(image, effect) {
   const { width, height, rgba } = image
   const scale = Math.max(.3, Math.max(width, height) / 1440)
   const out = Buffer.allocUnsafe(rgba.length)
+  if (effect === 'Neon Glow') {
+    neon(image, out, 10 * scale)
+    return { width, height, rgba: out }
+  }
   if (effect === 'Pixel') {
     pixelate(image, out, Math.max(3, Math.round(12 * scale)))
     return { width, height, rgba: out }
   }
   const frequency = 2 * Math.PI / Math.max(3, 7 * scale)
   const cos = frequency * Math.cos(.53), sin = frequency * Math.sin(.53)
-  const neon = effect === 'Neon Glow'
-  const edge = neon ? edges(image, 3.2) : null
-  const radius = Math.round(10 * scale)
-  const bloom = neon ? blur(blur(edge, height, width, radius, true), width, height, radius, false) : null
   for (let i = 0; i < rgba.length; i += 4) {
     const r = rgba[i], g = rgba[i + 1], b = rgba[i + 2]
     const y = luma(r, g, b)
@@ -156,14 +149,6 @@ function render(image, effect) {
         teal(out, i, 5.5 * luma(edgePower(rgba, i, right, down),
           edgePower(rgba, i + 1, right + 1, down), edgePower(rgba, i + 2, right + 2, down)))
         continue
-      }
-      case 'Neon Glow': {
-        const light = edge[i / 4] * .78 + bloom[i / 4] * 1.5
-        const channel = n => screen(y + (n - y) * 1.55 - 33, light * (.55 + (n - y) / 180 + n / 510))
-        red = channel(r)
-        green = channel(g)
-        blue = channel(b)
-        break
       }
       case 'Twilight':
         sunset(out, i, luma(light[r], light[g], light[b]))
