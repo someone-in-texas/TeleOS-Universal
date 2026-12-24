@@ -136,8 +136,9 @@ class SoftwareUpdates {
     return !item?.privateSource || !!(item.direct && this.#login?.approval)
   }
 
-  #valid(items) {
-    return !!this.data && this.canCheck(items) && items.every(item => this.#accessible(item) && this.scan.current(item))
+  #valid(items, { display = false } = {}) {
+    if (!this.data || !this.canCheck(items) || !items.every(item => this.#accessible(item))) return false
+    return display ? this.scan.review(items) : items.every(item => this.scan.current(item))
   }
 
   canCheck(items) {
@@ -157,7 +158,7 @@ class SoftwareUpdates {
     this.cancel()
     if (this.busy || !this.allowed() || (automatic && only)) return
     const items = only ? [only] : this.items.filter(item => this.#accessible(item))
-    if (!this.#valid(items)) return
+    if (!this.#valid(items, { display: true })) return
     const approval = this.#approval(items)
     const request = Object.freeze({ automatic, authenticated: !!approval, omitted: only ? 0 : this.items.length - items.length,
       items: Object.freeze(items.slice()) })

@@ -19,8 +19,8 @@ function check(value) {
 
 // A checkout requires its own review. Check the directory's channel
 // separately even if there is no receipt in this library.
-function folderReady(folder) {
-  directory(folder)
+function folderReady(folder, expected) {
+  directory(folder, expected)
   return !info(path.join(folder, '.git'))
 }
 
@@ -155,26 +155,49 @@ function inventory(library, lookup) {
       items.push(value)
       if (route) listings.set(value, route.spec)
       if (managed) direct.set(value, receipt)
-      checks.set(value, () => {
+      function verify(group, expected) {
         registered(true)
-        return folderReady(folder) && library.channels?.read(folder) === channel &&
-          createHash('sha256').update(readDirect(file, limitFor(kind))).digest('hex') === manifest
-      })
+        if (!folderReady(folder, expected)) return false
+        const marker = group ? group.get(folder) : library.channels?.read(folder)
+        return marker === channel && createHash('sha256').update(readDirect(file, limitFor(kind))).digest('hex') === manifest
+      }
+      checks.set(value, { folder, verify })
     } catch {
       issues.push(name + ' · Check the original folder and refresh the library.')
     }
   }
 
-  // Group the display scan only. current() always inspects the folder
-  // again before trusting a choice made from this list.
+  // A scan is only for display. Never reuse its results between the
+  // update list and the review, or when acting on an approved source.
+  function scan(folders) {
+    if (folders.length < 2 || !library.channels?.scan) return
+    const markers = library.channels.scan(folders)
+    check(markers instanceof Map)
+    return markers
+  }
+
+  function current(item) {
+    try { return checks.get(item)?.verify() === true } catch { return false }
+  }
+
+  function review(selection) {
+    if (!selection.length) return false
+    if (selection.length === 1 || !library.channels?.scan) return selection.every(current)
+    try {
+      const rows = selection.map(item => checks.get(item))
+      const folders = rows.map(row => row.folder)
+      // Tie the helper reply to the same directory through the manifest
+      // check, even when it takes multiple batches to read all markers.
+      const identities = folders.map(folder => directory(folder))
+      const markers = scan(folders)
+      return rows.every((row, i) => row.verify(markers, identities[i])) &&
+        folders.every((folder, i) => folderReady(folder, identities[i]))
+    } catch { return false }
+  }
+
   const plans = [...home.games.map(game => plan(game, 'game')),
     ...home.profiles.map(profile => plan(profile, 'controller'))].filter(Boolean)
-  const folders = plans.filter(row => row.entry).map(row => row.entry.folder)
-  let markers
-  if (folders.length > 1 && library.channels.scan) {
-    markers = library.channels.scan(folders)
-    check(markers instanceof Map)
-  }
+  const markers = scan(plans.filter(row => row.entry).map(row => row.entry.folder))
   for (const row of plans) {
     if (row.issue) issues.push(row.issue)
     else include(row, markers)
@@ -182,9 +205,7 @@ function inventory(library, lookup) {
   items.sort((a, b) => a.kind === b.kind ? a.title.localeCompare(b.title, undefined, { numeric: true }) :
     a.kind === 'game' ? -1 : 1)
   check(new Set(items.map(item => item.key)).size === items.length)
-  return Object.freeze({ items: Object.freeze(items), issues: Object.freeze(issues), current(item) {
-    try { return checks.get(item)?.() === true } catch { return false }
-  }, project(item) {
+  return Object.freeze({ items: Object.freeze(items), issues: Object.freeze(issues), review, current, project(item) {
     return projects.has(item)
   }, owned(item) {
     return owned.has(item)

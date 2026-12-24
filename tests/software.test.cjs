@@ -2,6 +2,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
+const path = require('node:path')
 const { SoftwareUpdates } = require('../src/updates/software.cjs')
 const { GitHubAccess } = require('../src/host/github-cli.cjs')
 const { libraryFixture, source, padSource } = require('./update-fixture.cjs')
@@ -71,6 +72,76 @@ test('UPD-02 offline until exact one-use review, including when a different sour
   assert.equal(software.detail(software.items[1]).status, 'Update to 2')
   assert.ok(!JSON.stringify(storage.values.updates).includes(padSource))
   assert.equal(state.changes, 2)
+})
+
+test('UPD-02 group the review display only, then recheck each source before approval and lookup', async t => {
+  const { software, library, calls, folder, padFile } = session(t)
+  const pad = path.dirname(padFile)
+  const markers = new Map([[folder, 'direct'], [pad, 'direct']])
+  const groups = [], reads = []
+  library.channels.scan = folders => {
+    groups.push(folders)
+    return new Map(markers)
+  }
+  library.channels.read = name => {
+    reads.push(name)
+    return markers.get(name)
+  }
+  const request = software.review()
+  assert.deepEqual(groups, [[folder, pad]])
+  assert.deepEqual(reads, [])
+  markers.set(pad, 'pinned')
+  assert.equal(await software.approve(request), false)
+  assert.deepEqual(reads, [folder, pad])
+  assert.equal(calls.length, 0)
+  assert.equal(software.review(), undefined)
+  markers.set(pad, 'direct')
+  reads.length = 0
+  assert.ok(await software.approve(software.review()))
+  assert.equal(groups.length, 3)
+  assert.deepEqual(reads, [folder, pad, folder, pad, folder, pad])
+  assert.equal(calls.length, 2)
+  reads.length = 0
+  assert.equal(software.review(false, software.items[0]).items.length, 1)
+  assert.deepEqual(reads, [folder])
+  assert.equal(groups.length, 3)
+})
+
+test('UPD-08 an incomplete or stale review scan cannot authorize a check', async t => {
+  const { software, library, calls, folder, gameFile, padFile } = session(t)
+  const markers = new Map([[folder, 'direct'], [path.dirname(padFile), 'direct']])
+  const original = fs.readFileSync(gameFile)
+  let reads = 0
+  library.channels.read = () => { reads++; return 'direct' }
+  for (const result of [undefined, {}, new Map([[folder, 'direct']])]) {
+    library.channels.scan = () => result
+    assert.equal(software.review(), undefined)
+  }
+  library.channels.scan = () => { throw new Error('No helper') }
+  assert.equal(software.review(), undefined)
+  library.channels.scan = () => {
+    fs.appendFileSync(gameFile, '\n')
+    return markers
+  }
+  assert.equal(software.review(), undefined)
+  fs.writeFileSync(gameFile, original)
+  library.channels.scan = () => {
+    fs.mkdirSync(path.join(folder, '.git'))
+    return markers
+  }
+  assert.equal(software.review(), undefined)
+  fs.rmdirSync(path.join(folder, '.git'))
+  library.channels.scan = () => {
+    fs.renameSync(folder, folder + '-previous')
+    fs.mkdirSync(folder)
+    fs.writeFileSync(gameFile, original)
+    return markers
+  }
+  assert.equal(software.review(), undefined)
+  assert.equal(software.scan.review([]), false)
+  assert.equal(software.scan.review([{ ...software.items[0] }]), false)
+  assert.equal(reads, 0)
+  assert.equal(calls.length, 0)
 })
 
 test('UPD-02 select daily access separately, require Home and 24 hours, never add a new source silently', async t => {
