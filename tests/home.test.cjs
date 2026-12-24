@@ -92,6 +92,20 @@ test('refresh adds only reviewed image names from the Home media map', async () 
   assert.equal(assets.allow({ url: origin + file, method: 'GET', resourceType: 'mainFrame' }), false)
 })
 
+test('SHOP-10 music access follows the active catalog and accepts only canonical local audio keys', async () => {
+  const media = new Map()
+  const assets = resources(media)
+  const song = 'music/' + 'a'.repeat(64)
+  for (const extension of ['.mp3', '.wav', '.js', '.mp3?copy', '.m4a']) {
+    const key = song + extension
+    media.set(key, Buffer.from('music'))
+    const request = () => assets.serve(new Request(origin + key))
+    assert.equal(request().status, ['.mp3', '.wav'].includes(extension) ? 200 : 403)
+    media.delete(key)
+    assert.equal(request().status, 403)
+  }
+})
+
 test('game input passes through outside a host chord and repeated actions stay local', () => {
   for (const code of ['ArrowLeft', 'Space', 'Escape', 'KeyI', 'Tab', 'KeyP']) {
     assert.equal(shortcut({ code }, 'game', false), undefined)

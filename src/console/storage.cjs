@@ -182,13 +182,14 @@ function openStorage(base) {
       active()
       const parent = claim(root, 'MyShops')
       const folder = claim(parent, 'Subscriptions')
-      return document(path.join(folder, 'registrations.json'), 16 * 1024 ** 2, () => {
+      const book = document(path.join(folder, 'registrations.json'), 16 * 1024 ** 2, () => {
         active()
         for (const dir of [parent, folder]) {
           direct(dir)
           requireSafe(read(path.join(dir, 'owner')) === marker)
         }
       })
+      return Object.freeze({ ...book, library: root })
     }
     return Object.freeze({ values, write, gameFolder, sessionRoot, photoFolder, controllerFolder, cartridgeFolder,
       shops, close })

@@ -1,0 +1,138 @@
+'use strict'
+const { isDeepStrictEqual } = require('node:util')
+const { check } = require('../packages/xml.cjs')
+const { limit, registrations, serialize } = require('../packages/subscription.cjs')
+const { loadProject } = require('./shop-project.cjs')
+const fold = name => name.normalize().toLowerCase()
+
+// This object belongs to the host. The renderer receives only the public
+// descriptors it publishes, never paths, registration XML or handles.
+class LocalShops {
+  #entries = new Map()
+  #owned = new Set()
+  #pending
+  #book
+  #closed = false
+
+  constructor(home, storage, load = loadProject) {
+    this.home = home
+    this.storage = storage
+    this.load = load
+    this.included = home.shops.filter(s => s.channel !== 'example')
+    this.examples = home.shops.filter(s => s.channel === 'example')
+  }
+
+  async open() {
+    check(!this.#book && !this.#closed)
+    try {
+      this.#book = this.storage.shops()
+      const { library } = this.#book
+      for (const record of registrations(this.#book.current(), library)) {
+        let data
+        try {
+          data = await this.load({ library, value: record.folder, previous: record, reopen: true })
+        } catch { /* Keep the subscription available for repair or removal. */ }
+        if (this.#closed) return
+        this.#entries.set(record.key, { record, data })
+      }
+      this.#book.current()
+    } catch {
+      this.#entries.clear()
+      this.#book = null
+    }
+    this.#publish()
+  }
+
+  #publish() {
+    const stores = [], descriptors = [], owned = new Set()
+    const { home } = this
+    for (const { record, data } of this.#entries.values()) {
+      const { key, name, id, version } = record
+      descriptors.push({ key, name, id, version, available: !!data, saved: !!data?.shop.saved })
+      if (!data) continue
+      stores.push(data.shop)
+      for (const [key, bytes] of data.media) {
+        if (!home.media.has(key)) home.media.set(key, bytes)
+        else if (!this.#owned.has(key) && !owned.has(key)) continue
+        // Reuse identical media across personal shops.
+        owned.add(key)
+        data.media.set(key, home.media.get(key))
+      }
+    }
+    for (const key of this.#owned) if (!owned.has(key)) home.media.delete(key)
+    this.#owned = owned
+    const count = this.included.length + this.#entries.size
+    home.localShops = { descriptors, blocked: !this.#book, count, limit, canAdd: !!this.#book && count < limit }
+    home.shops = [...this.included, ...stores, ...this.examples]
+  }
+
+  cancel() {
+    this.#pending?.controller.abort()
+    this.#pending = undefined
+  }
+
+  close() {
+    this.cancel()
+    this.#closed = true
+  }
+
+  async prepare(kind, value) {
+    this.cancel()
+    check(!this.#closed && this.#book && ['add', 'refresh', 'remove'].includes(kind))
+    this.#book.current()
+    const previous = kind === 'add' ? undefined : this.#entries.get(value)?.record
+    check(kind === 'add' ? this.home.localShops.canAdd : !!previous)
+    const pending = this.#pending = { controller: new AbortController(), kind, previous }
+    try {
+      if (kind !== 'remove') {
+        const data = await this.load({ library: this.#book.library, value: previous?.folder ?? value, previous },
+          pending.controller.signal)
+        check(this.#pending === pending)
+        if (!previous) {
+          check(![...this.#entries.values()].some(row => fold(row.record.folder) === fold(data.record.folder)),
+            'Shop already registered')
+        }
+        pending.data = data
+      }
+      const record = pending.data?.record ?? previous
+      const { id, name, key, folder, policy, version } = record
+      const shop = pending.data?.shop
+      const duplicate = this.home.shops.some(item => item.id === id && item.key !== key) ||
+        this.home.localShops.descriptors.some(item => item.id === id && item.key !== key)
+      pending.review = Object.freeze({ kind, key, folder, id, name, policy, version, duplicate,
+        publisher: shop?.publisher, listings: shop && Object.keys(shop.items).length })
+      return pending.review
+    } catch (error) {
+      if (this.#pending === pending) this.cancel()
+      throw error
+    }
+  }
+
+  // Single-use review. A fresh worker checks all files before the registry
+  // changes. Only after durable publication may the displayed catalog change.
+  async approve(review, valid) {
+    const request = this.#pending
+    check(request && review && request.review === review && !request.used)
+    request.used = true
+    try {
+      check(valid())
+      const { kind, data, previous } = request
+      const next = new Map(this.#entries)
+      if (kind === 'remove') next.delete(previous.key)
+      else {
+        const fresh = await this.load({ library: this.#book.library, value: data.record.folder, previous },
+          request.controller.signal)
+        check(data.fingerprint === fresh.fingerprint && isDeepStrictEqual(data.record, fresh.record))
+        next.set(fresh.record.key, { record: fresh.record, data: fresh })
+      }
+      check(this.#pending === request && valid())
+      this.#book.write(serialize([...next.values()].map(row => row.record)))
+      this.#entries = next
+      this.#publish()
+    } finally {
+      if (this.#pending === request) this.cancel()
+    }
+  }
+}
+
+module.exports = { LocalShops }
