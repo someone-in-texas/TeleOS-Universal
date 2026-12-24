@@ -1,0 +1,80 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { render } = require('../src/photos/filters.cjs')
+const { effects } = require('../src/photos/format.cjs')
+
+function image(width, height, color) {
+  const rgba = Buffer.alloc(width * height * 4)
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) rgba.set(color(x, y), (y * width + x) * 4)
+  }
+  return { rgba, width, height }
+}
+
+function pixel({ rgba, width }, x, y = 0) {
+  const i = 4 * (y * width + x)
+  return [...rgba.subarray(i, i + 3)]
+}
+
+// Synthetic sRGB strip through PhotoStore.copy at the Mac 2.1.0 pin.
+// Compare 8-bit channels with room for one rounding step.
+const strip = image(7, 1, x => [
+  ...[[0, 0, 0], [255, 255, 255], [255, 0, 0], [0, 255, 0], [0, 0, 255],
+    [128, 128, 128], [39, 75, 112]][x], 255
+])
+
+function compare(effect, expected, tolerance = 1) {
+  const result = render(strip, effect)
+  assert.equal(expected.length, strip.width)
+  expected.forEach((color, x) => {
+    const actual = pixel(result, x)
+    assert.ok(color.every((c, i) => Math.abs(actual[i] - c) <= tolerance),
+      effect + ' sample ' + x + ' expected ' + color + ' and got ' + actual)
+  })
+}
+
+test('PHOTO-05 monochrome and two-color ramps use linear luminance', () => {
+  compare('B&W', [0, 255, 117, 223, 40, 118, 32].map(y => [y, y, y]))
+  compare('Twilight', [[14, 5, 51], [255, 166, 127], [128, 81, 76], [220, 142, 112],
+    [78, 47, 61], [129, 81, 76], [75, 45, 60]])
+})
+
+test('PHOTO-05 Wireframe keeps high intensities and clamps at the last row and column', () => {
+  compare('Wireframe', [[183, 255, 255], [164, 255, 255], [177, 255, 255], [164, 255, 255],
+    [58, 251, 221], [28, 139, 122], [1, 3, 10]])
+  const dot = image(4, 4, (x, y) => {
+    const c = x === 2 && y === 2 ? 90 : 0
+    return [c, c, c, 255]
+  })
+  const edges = render(dot, 'Wireframe')
+  for (const [x, y] of [[1, 1], [1, 2], [2, 1], [2, 2]]) assert.deepEqual(pixel(edges, x, y), [9, 68, 61])
+  assert.deepEqual(pixel(edges, 3, 3), [1, 3, 10])
+})
+
+test('PHOTO-05 Pixel centers the grid, inverts Y and averages half-pixel samples', () => {
+  function grid(n, step, columns, rows) {
+    const img = render(image(n, n, (x, y) => [step * x, step * y, 0, 255]), 'Pixel')
+    assert.deepEqual(columns.map((_, x) => pixel(img, x)[0]), columns)
+    assert.deepEqual(rows.map((_, y) => pixel(img, 0, y)[1]), rows)
+  }
+  grid(6, 50, [25, 25, 25, 225, 225, 225], [25, 25, 25, 225, 225, 225])
+  grid(7, 40, [40, 40, 40, 200, 200, 200, 200], [40, 40, 40, 40, 200, 200, 200])
+  const odd = render(image(780, 127, (_, y) => [y, y, y, 255]), 'Pixel')
+  for (const [y, c] of [[84, 88], [85, 88], [105, 109], [112, 116], [119, 116]]) {
+    assert.ok(Math.abs(pixel(odd, 0, y)[0] - c) <= 1)
+  }
+})
+
+test('PHOTO-05 filters preserve every alpha byte on thin and translucent images', () => {
+  for (const [w, h] of [[1, 1], [7, 1], [1, 9], [9, 9]]) {
+    const input = image(w, h, (x, y) => [16, 80, 240, x * 21 + y * 9])
+    const seed = Buffer.from(input.rgba)
+    for (const name of effects) {
+      const output = render(input, name)
+      assert.equal(output.rgba.length, seed.length)
+      for (let i = 3; i < seed.length; i += 4) assert.equal(output.rgba[i], seed[i])
+      assert.deepEqual(input.rgba, seed)
+    }
+  }
+})

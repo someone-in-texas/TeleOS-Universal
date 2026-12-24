@@ -2,8 +2,74 @@
 const { effects, check } = require('./format.cjs')
 
 const clamp = v => Math.min(255, Math.max(0, Math.round(v)))
-const luma = (r, g, b) => .2126 * r + .7152 * g + .0722 * b
+const luma = (r, g, b) => .2125 * r + .7154 * g + .0721 * b
 const between = (n, length) => Math.max(0, Math.min(n, length - 1))
+
+// Evaluate color filters in linear light. Tabulate the sRGB transfer
+// functions once per worker rather than raising each channel to a power.
+const linear = x => x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4
+const light = Float64Array.from({ length: 256 }, (_, n) => linear(n / 255))
+const colors = Uint8Array.from({ length: 65536 }, (_, n) => {
+  const x = n / 65535
+  return clamp(255 * (x <= .0031308 ? x * 12.92 : 1.055 * x ** (1 / 2.4) - .055))
+})
+const encode = x => colors[Math.round(Math.min(1, Math.max(0, x)) * 65535)]
+
+function ramp(from, to) {
+  const low = from.map(linear)
+  const step = to.map((c, i) => linear(c) - low[i])
+  return (out, i, value) => {
+    for (let c = 0; c < 3; c++) out[i + c] = encode(low[c] + value * step[c])
+  }
+}
+
+const teal = ramp([.004, .01, .04], [.23, 1, .88])
+const sunset = ramp([.055, .018, .2], [1, .65, .5])
+
+// Compare both diagonals of a 2×2 footprint in each color channel. Keep
+// values above 1 through the tint so the strongest edges turn white.
+function edgePower(rgba, i, right, down) {
+  const a = light[rgba[i]] - light[rgba[right + down]]
+  const b = light[rgba[right]] - light[rgba[i + down]]
+  return a * a + b * b
+}
+
+function centers(size, block, inverted) {
+  const samples = new Uint32Array(2 * size)
+  // Match the single-precision grid transform, including exact boundaries
+  // on odd-sized images when 1 / block has a repeating binary expansion.
+  const inverse = Math.fround(1 / block)
+  for (let i = 0; i < size; i++) {
+    // The grid has a boundary at the image center. In the Mac coordinate
+    // system the positive Y axis runs from bottom to top.
+    const x = (inverted ? size - i : i + 1) - .5 - size / 2
+    const center = (Math.floor(Math.fround(x * inverse)) + .5) * block
+    const sample = (inverted ? -center : center) + (size - 1) / 2
+    samples[2 * i] = between(Math.floor(sample), size)
+    samples[2 * i + 1] = between(Math.ceil(sample), size)
+  }
+  return samples
+}
+
+function pixelate({ width, height, rgba }, out, block) {
+  const columns = centers(width, block, false)
+  const rows = centers(height, block, true)
+  for (let y = 0; y < height; y++) {
+    const top = rows[2 * y] * width
+    const bottom = rows[2 * y + 1] * width
+    for (let x = 0; x < width; x++) {
+      const i = 4 * (y * width + x)
+      const left = columns[2 * x], right = columns[2 * x + 1]
+      // Block centers land on pixels or halfway between. Average the
+      // neighboring samples in the encoded image before color conversion.
+      for (let c = 0; c < 3; c++) {
+        out[i + c] = Math.round((rgba[4 * (top + left) + c] + rgba[4 * (top + right) + c] +
+          rgba[4 * (bottom + left) + c] + rgba[4 * (bottom + right) + c]) / 4)
+      }
+      out[i + 3] = rgba[i + 3]
+    }
+  }
+}
 
 function edges({ width, height, rgba }, intensity) {
   const edge = Buffer.alloc(width * height)
@@ -50,18 +116,20 @@ function render(image, effect) {
   const { width, height, rgba } = image
   const scale = Math.max(.3, Math.max(width, height) / 1440)
   const out = Buffer.allocUnsafe(rgba.length)
-  const block = Math.max(3, Math.round(12 * scale))
+  if (effect === 'Pixel') {
+    pixelate(image, out, Math.max(3, Math.round(12 * scale)))
+    return { width, height, rgba: out }
+  }
   const dot = Math.max(3, 7 * scale)
   const cos = Math.cos(.53), sin = Math.sin(.53)
-  const wire = effect === 'Wireframe', neon = effect === 'Neon Glow'
-  const edge = wire || neon ? edges(image, wire ? 5.5 : 3.2) : null
+  const neon = effect === 'Neon Glow'
+  const edge = neon ? edges(image, 3.2) : null
   const radius = Math.round(10 * scale)
   const bloom = neon ? blur(blur(edge, height, width, radius, true), width, height, radius, false) : null
   for (let i = 0; i < rgba.length; i += 4) {
     const r = rgba[i], g = rgba[i + 1], b = rgba[i + 2]
     const y = luma(r, g, b)
-    const u = i / 4 % width - width / 2
-    const v = Math.floor(i / 4 / width) - height / 2
+    out[i + 3] = rgba[i + 3]
     let red, green, blue
     switch (effect) {
       case 'Sepia':
@@ -70,14 +138,14 @@ function render(image, effect) {
         blue = b * .08 + .92 * (.272 * r + .534 * g + .131 * b)
         break
       case 'B&W':
-        red = green = blue = 128 + 1.12 * (y - 128)
+        red = green = blue = encode(1.12 * luma(light[r], light[g], light[b]) - .06)
         break
       case 'Wireframe': {
-        const luminance = edge[i / 4]
-        red = 1 + .226 * luminance
-        green = 2.55 + .99 * luminance
-        blue = 10.2 + .84 * luminance
-        break
+        const right = i / 4 % width === width - 1 ? i : i + 4
+        const down = i + width * 4 >= rgba.length ? 0 : width * 4
+        teal(out, i, 5.5 * luma(edgePower(rgba, i, right, down),
+          edgePower(rgba, i + 1, right + 1, down), edgePower(rgba, i + 2, right + 2, down)))
+        continue
       }
       case 'Neon Glow': {
         const light = edge[i / 4] * .78 + bloom[i / 4] * 1.5
@@ -87,21 +155,12 @@ function render(image, effect) {
         blue = channel(b)
         break
       }
-      case 'Pixel': {
-        const px = between(Math.floor(Math.round(u / block) * block + width / 2), width)
-        const py = between(Math.floor(Math.round(v / block) * block + height / 2), height)
-        const src = (py * width + px) * 4
-        red = rgba[src]
-        green = rgba[src + 1]
-        blue = rgba[src + 2]
-        break
-      }
       case 'Twilight':
-        red = 14.025 + .945 * y
-        green = 4.59 + .632 * y
-        blue = 51 + .3 * y
-        break
+        sunset(out, i, luma(light[r], light[g], light[b]))
+        continue
       case 'Halftone': {
+        const u = i / 4 % width - width / 2
+        const v = Math.floor(i / 4 / width) - height / 2
         const a = (u * cos - v * sin) / dot
         const b = (u * sin + v * cos) / dot
         const distance = Math.hypot(a - Math.round(a), b - Math.round(b))
@@ -120,7 +179,6 @@ function render(image, effect) {
     out[i] = clamp(red)
     out[i + 1] = clamp(green)
     out[i + 2] = clamp(blue)
-    out[i + 3] = rgba[i + 3]
   }
   return { width, height, rgba: out }
 }
