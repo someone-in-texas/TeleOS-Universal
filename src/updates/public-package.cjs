@@ -11,6 +11,7 @@ const { pinnedListing } = require('./listing.cjs')
 const { version } = require('../../package.json')
 
 const plans = new WeakSet()
+const received = new WeakSet()
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 const maximum = 48 * 1024 ** 2
 
@@ -110,7 +111,16 @@ async function receivePackage(item, expected, options) {
   await snapshot.recheck()
   allowed(options)
   const hashes = Object.freeze(Object.fromEntries(Array.from(data, ([name, bytes]) => [name, hash(bytes)])))
-  return { files: data, hashes, plan: expected }
+  const receipt = Object.freeze({ files: data, hashes, plan: expected })
+  received.add(receipt)
+  return receipt
 }
 
-module.exports = { inspectPackage, receivePackage }
+// Buffers remain mutable. Staging must still match every actual byte
+// against these immutable hashes. A download can only be claimed once.
+function claimExport(result) {
+  check(received.delete(result))
+  return result
+}
+
+module.exports = { inspectPackage, receivePackage, claimExport }

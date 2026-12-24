@@ -96,3 +96,13 @@ test('SHOP-12 late edits, cancellation, invalid images and release drift cannot 
   const moved = source({ ...release, recheck() { throw new Error('Moved') } })
   await assert.rejects(receivePackage(item, initial, moved), /Moved/)
 })
+
+test('SHOP-12 only an original received snapshot can be claimed for staging once', async () => {
+  const { claimExport } = require('../src/updates/public-package.cjs')
+  const api = source()
+  const result = await receivePackage(item, await inspectPackage(item, api), api)
+  assert.throws(() => claimExport({ ...result }))
+  assert.throws(() => { result.hashes['NOTICE'] = '0'.repeat(64) })
+  assert.equal(claimExport(result), result)
+  assert.throws(() => claimExport(result))
+})

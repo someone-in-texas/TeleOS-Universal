@@ -11,12 +11,12 @@ const manifest = 'cartridge.xml'
 const node = ({ dev, ino }) => ({ dev, ino })
 const same = (a, b) => a && b && a.ino === b.ino && a.dev === b.dev
 
-function reserve(root, name, expected) {
+function reserve(root, name, expected, entryName = manifest) {
   check(portable(name))
   const parent = node(directory(root, expected))
   const target = path.join(root, name)
   check(!info(target), 'The game folder already exists')
-  const stage = { root, target, folders: new Map([[root, parent]]), owned: new Map(), published: false,
+  const stage = { root, target, entryName, folders: new Map([[root, parent]]), owned: new Map(), published: false,
     staged: path.join(root, '.manifest-' + randomUUID()) }
   make(stage, target)
   return stage
@@ -42,7 +42,7 @@ function writer(stage) {
   return {
     mkdir(name) { make(stage, destination(name)) },
     open(name) {
-      const file = name === manifest ? stage.staged : destination(name)
+      const file = name === stage.entryName ? stage.staged : destination(name)
       requireFolder(stage, path.dirname(file))
       const fd = fs.openSync(file, 'wx', 0o600)
       const hash = createHash('sha256')
@@ -147,7 +147,8 @@ function publish(stage, verify) {
     const entry = stage.owned.get(stage.staged)
     check(entry && digest(readDirect(stage.staged, 8 * 1024 ** 2)) === entry.digest, 'Staged manifest changed')
     requireFolder(stage, stage.target)
-    const target = path.join(stage.target, manifest)
+    check(stage.entryName === manifest || stage.entryName === 'Controller.xml')
+    const target = path.join(stage.target, stage.entryName)
     fs.linkSync(stage.staged, target)
     stage.published = true
     requireFolder(stage, stage.target)
@@ -159,22 +160,25 @@ function publish(stage, verify) {
   }
 }
 
-// The built-in example is already captured in memory against a public
-// lock. Share publication and cleanup with personal shop installations.
-function installGame(root, name, files, expected, verify) {
-  check(files.size === Object.keys(expected).length && files.size > 1 && files.has(manifest))
+// Only a new, empty private folder may be marked. Keep the manifest
+// separate until all files, the channel and the receipt are ready.
+function stageExport(root, name, entry, files, expected, mark) {
+  check(files.size === Object.keys(expected).length && files.has(entry) &&
+    (entry === manifest ? files.size > 1 : entry === 'Controller.xml' && files.size === 1))
   const pending = Object.create(null)
   let budget = 64 * 1024 ** 2
   for (const [key, bytes] of files) {
     check(key.split('/').every(portable) && Buffer.isBuffer(bytes) && bytes.length && bytes.length <= budget &&
       Object.hasOwn(expected, key) && digest(bytes) === expected[key], 'Incomplete package')
     budget -= bytes.length
-    if (key !== manifest) pending[key] = expected[key]
+    if (key !== entry) pending[key] = expected[key]
   }
-  check(verify() === true, 'Installation canceled')
-  const stage = reserve(root, name)
+  const stage = reserve(root, name, undefined, entry)
   const copy = writer(stage)
   try {
+    mark?.(stage.target)
+    requireFolder(stage, stage.target)
+    check(!fs.readdirSync(stage.target).length)
     for (const [key, bytes] of files) {
       let parent = stage.target
       for (const part of key.split('/').slice(0, -1)) {
@@ -184,14 +188,26 @@ function installGame(root, name, files, expected, verify) {
       const output = copy.open(key)
       try { output.write(bytes) } finally { output.close() }
     }
-    readLocked(stage.target, pending)
+    if (entry === manifest) readLocked(stage.target, pending)
+    else check(!fs.readdirSync(stage.target).length)
+    stage.pending = pending
+    stage.records = [...stage.folders.keys()].filter(key => key !== root)
+      .map(key => [key, identity(directory(key, stage.folders.get(key)))])
+    return stage
   } catch (error) {
     discard(stage)
     throw error
   }
+}
+
+// The built-in example is already captured in memory against a public
+// lock. Share publication and cleanup with personal shop installations.
+function installGame(root, name, files, expected, verify) {
+  check(verify() === true, 'Installation canceled')
+  const stage = stageExport(root, name, manifest, files, expected)
   const target = publish(stage, () => {
     check(verify() === true, 'Installation canceled')
-    readLocked(stage.target, pending)
+    readLocked(stage.target, stage.pending)
     check(stage.owned.get(stage.staged).digest === expected[manifest])
     return true
   })
@@ -199,4 +215,4 @@ function installGame(root, name, files, expected, verify) {
   return target
 }
 
-module.exports = { installGame, stageGame, publish, discard }
+module.exports = { installGame, stageGame, stageExport, publish, discard }
