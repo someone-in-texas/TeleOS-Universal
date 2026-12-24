@@ -1,6 +1,6 @@
 # Development console
 
-From a checkout with the [native dependencies](../README.md), run `npm run console`. The first launch needs the locked Electron archive. The included Signal Bench runs offline. After [preparing the pinned resources](resources.md), use `npm run console -- --bundle official --theme` for Comet Run 4.0.1 and the optional Mac presentation. Each build includes one reviewed offline cartridge. You can use either presentation with either selection.
+From a checkout with the [native dependencies](../README.md#how-to-install), run `npm run console`. The first launch needs the locked Electron archive. The included Signal Bench runs offline. After [preparing the pinned resources](resources.md), use `npm run console -- --bundle official --theme` for Comet Run 4.0.1 and the optional Mac presentation. Each build includes one reviewed offline cartridge. You can use either presentation with either selection.
 
 ## Playing
 

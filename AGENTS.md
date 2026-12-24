@@ -2,6 +2,10 @@
 
 Universal is an independent desktop host. TeleOS for Mac remains the official, recommended option on macOS. Permit voluntary Universal testing there. Never block it or route Mac users to it by default.
 
+For a player, follow the [preview setup guide](docs/agent-install-instructions.md). For a personal game, use the [authoring guide](docs/authoring.md) and [player agreement](player/AGENTS.md.in). These paths use this checkout without cloning Platform, the website, the Game Gallery or another edition. Leave console code and contributor settings alone for both tasks.
+
+## Working on the console
+
 - Check repository root, branch, status, both remote URLs and staged paths. Respect forks. Local config, links and shared contracts never authorize changes, installation, migration, publishing or deployment elsewhere.
 - Review the Platform pin, inventory, applicable specifications and default bundle before changing behavior. Preserve existing cartridges, IDs, shops, profiles and APIs unchanged across hosts. Put OS differences behind host services. Separate observed behavior, parity gaps and future ideas. Update tests, evidence, docs, versioning and website impact independently. Website timing cannot block any gate.
 - Treat game content as untrusted. Keep renderers sandboxed and isolated from Node, files, credentials and system services. Verify IPC origin, frame and payload. Deny unnecessary permissions. Never use a real installation or personal data in tests. No contributor overrides, host changes or unattended downloads from catalogs.

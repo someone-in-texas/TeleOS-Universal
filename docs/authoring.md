@@ -2,6 +2,8 @@
 
 Choose one project with its author. Read the [player agreement](../player/AGENTS.md.in) and any instructions in the chosen folder. A creative request leaves contributor settings, the console and other projects alone.
 
+For a first game, use only the Universal checkout and the chosen game folder. The starter and checker ship here. You can skip Platform, the website, the Game Gallery, other games and the Mac checkout. The specification links below are reading material.
+
 ## Start with the player
 
 Ask one or two questions at a time. What should the player do in the opening seconds? Who will play, how many people are at the same TV, and which keys or controllers will they use? Agree on a title, one short goal and an easy retry. Ask about reading level, movement, audio, and rights to any supplied artwork. Try a first playable round together before deciding what to add.
