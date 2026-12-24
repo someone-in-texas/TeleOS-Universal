@@ -4,6 +4,8 @@ const { app } = require('electron')
 const { prepare } = require('../../tools/pads.cjs')
 const { ControllerHub } = require('../input/hub.cjs')
 const { PadService } = require('../input/service.cjs')
+const { USBService, usbProfile } = require('../input/usb.cjs')
+const { InputSources } = require('../input/sources.cjs')
 const { Notice } = require('./notice.cjs')
 
 function position({ menu, gallery }) {
@@ -16,7 +18,10 @@ class Controllers {
   constructor(desktop) {
     this.desktop = desktop
     this.hub = new ControllerHub({
-      output: (...args) => this.service.rumble(...args),
+      output: (token, ...args) => {
+        const device = this.sources ? this.sources.outputToken(token) : token
+        return device ? this.service.rumble(device, ...args) : Promise.resolve(false)
+      },
       changed: (kind, index) => this.changed(kind, index),
       action: (...args) => this.action(...args).catch(desktop.fail),
       frames: frames => this.frames(frames),
@@ -32,8 +37,18 @@ class Controllers {
     this.mode = desktop.smoke ? 'virtual' : 'devices'
     const config = prepare(this.mode, value.slice(flag.length), app.getPath('temp'),
       path.resolve(desktop.root, '../../..'))
+    this.config = config
     this.overlay = new Notice(desktop.window, desktop.contents.session, desktop.smoke, 'player')
     config.profiles = desktop.menu.home.inputProfiles
+    const selection = process.argv.find(arg => arg.startsWith('--usb-profile='))
+    if (selection) {
+      if (desktop.smoke) throw new Error('Hardware input disabled during checks')
+      try { this.selectUSB(selection.slice('--usb-profile='.length)) } catch {
+        this.mode = null
+        desktop.toast('USB profile unavailable. Check the installed mapping and restart.')
+        return
+      }
+    }
     if (config.profiles.rules().length > 256) {
       this.mode = null
       desktop.toast('Controller input needs 256 or fewer profile matches.')
@@ -43,11 +58,36 @@ class Controllers {
     this.service = new PadService(config, event => {
       if (event.kind === 'motor') {
         if (desktop.smoke) this.lastOutput = event
-      } else this.hub.event(event)
+      } else if (this.sources) this.sources.system(event)
+      else this.hub.event(event)
     }, () => this.failed())
     if (!await this.service.started) return
+    if (this.sources) await this.openUSB()
+    if (!this.mode) return
     this.changed('ready')
-    this.repeat = setInterval(() => this.hub.tick(), 16)
+    this.repeat = setInterval(() => {
+      this.sources?.tick()
+      this.hub.tick()
+    }, 16)
+  }
+
+  selectUSB(digest) {
+    if (this.sources || this.hub.devices.size ||
+        this.config.mode !== (this.desktop.smoke ? 'virtual' : 'devices')) throw new Error('Invalid USB mode')
+    const home = this.desktop.menu.home
+    this.mapping = usbProfile(home, digest)
+    this.sources = new InputSources(home.inputProfiles, event => this.hub.event(event), undefined, this.mapping)
+  }
+
+  openUSB() {
+    if (!this.sources || this.reports || !this.mode) throw new Error('Invalid USB request')
+    this.reports = new USBService(this.config, this.mapping, this.sources, () => {
+      if (this.desktop.ending) return
+      if (this.desktop.smoke) return this.desktop.fail(new Error('Virtual USB reader stopped'))
+      this.desktop.toast('USB reader unavailable. Using standard gamepad input.')
+      this.desktop.present()
+    })
+    return this.reports.started
   }
 
   failed() {
@@ -56,6 +96,8 @@ class Controllers {
     clearInterval(this.repeat)
     this.mode = null
     this.hub.clear()
+    this.sources?.close()
+    this.reports?.close()
     desktop.menu.controllersChanged(this.hub.describe(), null)
     if (desktop.smoke) return desktop.fail(new Error('Controller service stopped'))
     desktop.toast('Controller input stopped. Keyboard and mouse are still available.')
@@ -177,7 +219,9 @@ class Controllers {
     this.cancelHold()
     this.overlay?.close()
     this.hub.clear()
-    if (this.service && !await this.service.close() && this.desktop.smoke) {
+    this.sources?.close()
+    const results = await Promise.all([this.reports?.close(), this.service?.close()])
+    if (results.includes(false) && this.desktop.smoke) {
       throw new Error('Controller service did not shut down cleanly')
     }
   }

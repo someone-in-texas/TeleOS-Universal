@@ -17,7 +17,7 @@ The console check also verifies five arrivals, a switch-layout player's promotio
 
 ## Device build and limits
 
-`python3 -I tools/pads.py devices` builds a separate helper with the OS backends and no virtual controls in its pipe interface. Building it never runs it. The C code uses SDL’s gamepad abstraction. Raw HID joystick drivers and libusb integration are disabled. No Bluetooth pairing, custom writes, sleep commands, LED control, automatic installation, global hooks or radio changes are included. Devices reported through an OS API may have incomplete mappings or limited output. Check each device on each OS. A gamepad category or button layout does not establish vendor-specific hardware identity.
+`python3 -I tools/pads.py devices` builds a separate helper with the OS backends and no virtual controls in its pipe interface. Building it never runs it. The ordinary controller service uses SDL’s gamepad abstraction. Automatic HID joystick drivers and libusb integration are disabled. A separate USB report reader requires [another explicit selection](#usb-input). No Bluetooth pairing, custom writes, sleep commands, LED control, automatic installation, global hooks or radio changes are included. Devices reported through an OS API may have incomplete mappings or limited output. Check each device on each OS. A gamepad category or button layout does not establish vendor-specific hardware identity.
 
 To opt in to real devices on a development desktop, use `npm run console -- --controllers BUILD_ID` with the **devices** build ID. This allows the helper to access connected gamepads, including ordinary SDL rumble. Check OS permission prompts yourself. The console remains usable with a keyboard if the service exits. Only the console supports this option. A hidden check rejects device mode. Interactive launches reject test mode. Omit the option to keep controller access off.
 
@@ -37,9 +37,28 @@ In a normal window, open **Controllers → Controller Types → Import Controlle
 
 Only the checked XML is copied to a new folder under `.local/console-v1/MyControllers/`. The reviewed file and current catalog are checked again before writing. No companions, program, Git metadata or repository downloads are included. Links, existing destinations, reserved names and conflicting profiles are rejected. The destination volume must support hard links for the final no-replacement write. The console keeps its own marker in this directory. Leave that file intact.
 
-Refresh reads visible immediate folders in name order and shows skipped profiles. The development catalog bounds the scan to 128 profile folders and 1024 total directory entries, with up to 256 match rules including bundled mappings. The active helper uses the mappings from startup. Restart the console after changes. OS input profiles can remap buttons and axes. A raw HID mapping can be validated and inspected, but the SDL helper can only use its OS match aliases and layout. It cannot read raw hardware reports.
+Refresh reads visible immediate folders in name order and shows skipped profiles. The development catalog bounds the scan to 128 profile folders and 1024 total directory entries, with up to 256 match rules including bundled mappings. The active helper uses the mappings from startup. Restart the console after changes. OS input profiles can remap buttons and axes. The ordinary SDL service uses only the aliases and layout for an HID mapping.
 
 The console smoke check uses a simulated selection. It verifies default cancellation, controller interruption, the saved file, details, refresh, rejected duplicate and visible skipped-profile result. Native file pickers and file manager handoff still need interactive checks on each desktop.
+
+## USB input
+
+The optional USB reader is experimental. The physical reader has only been compiled on Apple Silicon. For ordinary play leave it off. To try your own USB controller, first install or bundle a trusted HID profile, close the console and inspect its `Controller.xml`. Confirm its device identity, inputs and match rules. Run the following only on the matching development desktop with permission to access that controller.
+
+```sh
+npm run controller:check -- "PATH_TO_CONTROLLER_XML"
+npm run console -- --controllers BUILD_ID --usb-profile SHA256
+```
+
+Substitute the full **devices** build ID and the USB profile SHA-256 from the validator. This choice lasts for one launch. Only a matching installed XML can enable the reader. A change to the file requires another review. Keep the keyboard available. If the OS denies access, leave permissions alone. Stop the console and omit `--usb-profile` to revert to normal gamepad handling.
+
+The [reader](../native/pads/reports.c) runs in a separate process with one input filter. It uses [controller-only enumeration](https://wiki.libsdl.org/SDL3/SDL_HINT_HIDAPI_ENUMERATE_ONLY_CONTROLLERS), [nonzero vendor and product IDs](https://wiki.libsdl.org/SDL3/SDL_hid_enumerate), USB transport, exact product text and gamepad or joystick usage. It checks again [after opening](https://wiki.libsdl.org/SDL3/SDL_hid_get_device_info). It has no command to send output to a device. An OS driver may still require device access permissions to open a handle.
+
+The [descriptor check](../native/pads/report_filter.c) implements a restricted subset of [USB HID 1.11](https://www.usb.org/sites/default/files/hid1_11.pdf), sections 6.2.2 and 8. A supported [descriptor](https://wiki.libsdl.org/SDL3/SDL_hid_get_report_descriptor) has at most 4096 bytes and one joystick or gamepad application. The filter rejects keyboard and mouse applications, multiple applications, long items and unfamiliar input usages. The selected [input report](https://wiki.libsdl.org/SDL3/SDL_hid_read_timeout) must match a fixed 1–512 byte layout, including the leading ID byte when present. Platforms without usage, product text, bus information or a compatible descriptor keep ordinary OS input.
+
+Raw samples go from the reader to the host on a private pipe. The game receives only mapped controls. OS fallback aliases for the selected profile wait 350 ms. The first matching direct report replaces a duplicate fallback, preserving unrelated seats. Reconnected fallbacks require neutral controls and receive new output handles. Correct duplicate detection depends on matching OS aliases. Names can differ across drivers. No profile grants a native motor or direct output capability.
+
+The virtual helper runs the same descriptor and packet checks on synthetic reports. `node tools/check-pads.cjs BUILD_ID` with the **virtual** build exercises both processes, late arrival, removal, malformed inputs, minimum and maximum report sizes and reader exit while attached. Run `node --test tests/usb.test.cjs tests/sources.test.cjs` for selection, connection identity, stream limits and fallback checks.
 
 ## Input report checks
 

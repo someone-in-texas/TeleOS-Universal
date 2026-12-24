@@ -1,7 +1,15 @@
 'use strict'
 const assert = require('node:assert/strict')
 const { spawnSync } = require('node:child_process')
-const { environment } = require('../src/input/service.cjs')
+const { setTimeout: wait } = require('node:timers/promises')
+const { readFileSync } = require('node:fs')
+const { join } = require('node:path')
+const { environment, PadService } = require('../src/input/service.cjs')
+const { InputSources } = require('../src/input/sources.cjs')
+const { ControllerHub } = require('../src/input/hub.cjs')
+const { personalProfile } = require('../src/input/manifest.cjs')
+const { Profiles } = require('../src/input/profiles.cjs')
+const { USBService, usbProfile } = require('../src/input/usb.cjs')
 
 // Exercise the native descriptor and packet filters only in the virtual
 // binary selected and verified by check-pads. No hardware calls are linked.
@@ -66,4 +74,60 @@ function checkReports({ binary, version, mode }, profile) {
   }
 }
 
-module.exports = { checkReports }
+async function checkHandoff(config) {
+  assert.equal(config.mode, 'virtual')
+  const example = readFileSync(join(__dirname, '../vendor/contract/fixtures/Pad/Controller.xml'))
+  const pad = personalProfile(example)
+  const profiles = new Profiles([pad])
+  const mapping = usbProfile({ inputProfiles: profiles, profiles: [pad] }, pad.manifest)
+  // Only the simulated OS service needs a vendor alias for its test joystick.
+  const system = new Profiles([{ ...pad, matches: [{ vendor: 'TeleOS Test Controller' }] }])
+  let failed = false
+  const fail = () => { failed = true }
+  const events = []
+  const hub = new ControllerHub({ changed: kind => events.push(kind), output: () => assert.fail() })
+  const inputs = new InputSources(profiles, event => hub.event(event))
+  const os = new PadService({ ...config, profiles: system }, event => inputs.system(event), fail)
+  const reports = new USBService(config, mapping, inputs, fail)
+  hub.context({ active: true, playing: true, count: 1, panel: 'playing' })
+  async function until(check) {
+    for (let i = 0; i < 500 && !failed; i++) {
+      inputs.tick()
+      if (check(hub.players[0])) return
+      await wait(5)
+    }
+    assert.fail('Controller handoff failed')
+  }
+  try {
+    assert.ok(await reports.started && await os.started)
+    os.simulate('attach', 1)
+    await until(p => p?.id === 'TeleOS Test Controller')
+    const first = hub.players[0]
+    assert.ok(first.motor)
+    assert.equal(inputs.outputToken(first.token), 1)
+    reports.simulate('open', 1, Buffer.from('05010905a1018501050919012908750195088102050109397504950181428103093075088102c0', 'hex'))
+    reports.simulate('input', 1, Buffer.from([0, 1, 4, 255]))
+    reports.simulate('input', 1, Buffer.from([1, 0, 8, 128]))
+    await until(p => p?.id === 'f00d-1234-Test Pad')
+    assert.equal(inputs.outputToken(first.token), undefined)
+    assert.ok(!hub.players[0].motor && hub.devices.size === 1)
+    reports.simulate('input', 1, Buffer.from([1, 1, 7, 255]))
+    await until(p => p?.gate.state.buttons[0] === 1)
+    assert.deepEqual(hub.frames()[0].buttons.slice(12), [1, 0, 1, 0])
+    // Close the USB process with its endpoint still active.
+    assert.equal(await reports.close(), true)
+    await until(p => p?.id === first.id)
+    assert.notEqual(first.token, hub.players[0].token)
+    assert.equal(hub.devices.size, 1)
+    os.simulate('detach', 1)
+    await until(p => p === null)
+    assert.deepEqual(events.filter(k => k !== 'power'), ['add', 'drop', 'add', 'drop', 'add', 'drop'])
+    assert.equal(failed, false)
+  } finally {
+    await Promise.all([reports.close(), os.close()])
+    inputs.close()
+    hub.clear()
+  }
+}
+
+module.exports = { checkReports, checkHandoff }

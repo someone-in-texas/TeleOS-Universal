@@ -13,13 +13,11 @@ function environment(profile) {
   return env
 }
 
-class PadService {
-  constructor({ binary, mode, version, profiles }, onEvent, unavailable) {
-    this.stream = new Protocol(mode, version, profiles)
-    this.pending = new Map()
-    this.next = 0
+class HelperProcess {
+  constructor(binary, flag, stream, onEvent, unavailable) {
+    this.stream = stream
     const cwd = path.dirname(binary)
-    const child = this.child = spawn(binary, ['--' + mode], {
+    const child = this.child = spawn(binary, [flag], {
       cwd, stdio: ['pipe', 'pipe', 'ignore'], env: environment(cwd), windowsHide: true
     })
     const fail = () => {
@@ -44,15 +42,7 @@ class PadService {
           if (event.kind === 'ready') {
             clearTimeout(this.timeout)
             this.start(true)
-          } else if (event.kind === 'ack') {
-            const reply = this.pending.get(event.serial)
-            if (reply?.token === event.token) reply.finish(event.ok)
-          } else {
-            if (event.kind === 'drop') {
-              for (const reply of this.pending.values()) if (reply.token === event.token) reply.finish(false)
-            }
-            onEvent(event)
-          }
+          } else onEvent(event)
         })
       } catch { fail() }
     })
@@ -64,6 +54,37 @@ class PadService {
         this.child.stdin.writableLength >= 8192) return false
     this.child.stdin.write(line)
     return true
+  }
+
+  close() {
+    if (!this.closing) {
+      this.closing = true
+      clearTimeout(this.timeout)
+      this.start(false)
+      this.child.stdin.end()
+      this.kill = setTimeout(() => this.child.kill('SIGKILL'), 1000).unref()
+      this.stream.close?.()
+    }
+    return this.done
+  }
+}
+
+class PadService extends HelperProcess {
+  constructor({ binary, mode, version, profiles }, onEvent, unavailable) {
+    const pending = new Map()
+    super(binary, '--' + mode, new Protocol(mode, version, profiles), event => {
+      if (event.kind === 'ack') {
+        const reply = pending.get(event.serial)
+        if (reply?.token === event.token) reply.finish(event.ok)
+        return
+      }
+      if (event.kind === 'drop') {
+        for (const reply of pending.values()) if (reply.token === event.token) reply.finish(false)
+      }
+      onEvent(event)
+    }, unavailable)
+    this.pending = pending
+    this.next = 0
   }
 
   simulate(...args) {
@@ -99,16 +120,9 @@ class PadService {
   }
 
   close() {
-    if (!this.closing) {
-      this.closing = true
-      clearTimeout(this.timeout)
-      this.start(false)
-      for (const reply of this.pending.values()) reply.finish(false)
-      this.child.stdin.end()
-      this.kill = setTimeout(() => this.child.kill('SIGKILL'), 1000).unref()
-    }
-    return this.done
+    for (const reply of this.pending.values()) reply.finish(false)
+    return super.close()
   }
 }
 
-module.exports = { PadService, environment }
+module.exports = { HelperProcess, PadService, environment }

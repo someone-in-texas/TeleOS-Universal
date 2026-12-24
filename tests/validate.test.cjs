@@ -74,7 +74,9 @@ test('PAD-02 report validation reads only an XML mapping and synthetic hex bytes
   assert.match(capture[1], /^Buttons \[1,0/)
   assert.equal(capture[2], 'Axes [1,0,0,0]')
   assert.equal(capture[3], 'Home true · Capture true')
-  assert.deepEqual(validate(pad, [path.join(folder, 'Controller.xml')]), [capture[0]])
+  assert.match(capture[4], /^USB profile SHA-256 [0-9a-f]{64}$/)
+  assert.deepEqual(validate(pad, [path.join(folder, 'Controller.xml')]), [capture[0], capture[4]])
+  assert.equal(validate(pad, [path.join(fixtures, 'Keys')]).length, 1)
   for (const bad of ['00 00 00 00', '01', '01 02 03', '01020304ff', '01 07 08 zx', '01 +1 01 00']) {
     assert.throws(() => validate(pad, [folder, '--report', bad]))
   }

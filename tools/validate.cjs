@@ -6,6 +6,7 @@ const { readShop } = require('../src/packages/shop.cjs')
 const { project } = require('../src/packages/project.cjs')
 const { personalProfile } = require('../src/input/manifest.cjs')
 const { Profiles } = require('../src/input/profiles.cjs')
+const { supportsUSB } = require('../src/input/usb.cjs')
 
 const root = path.resolve(__dirname, '..')
 const count = (n, label) => String(n) + ' ' + label + (n === 1 ? '' : 's')
@@ -72,6 +73,7 @@ function profileSummary(args) {
     lines.push('Buttons ' + JSON.stringify(state.buttons), 'Axes ' + JSON.stringify(state.axes),
       'Home ' + state.home + ' · Capture ' + state.capture)
   }
+  if (supportsUSB(profile)) lines.push('USB profile SHA-256 ' + profile.manifest)
   return lines
 }
 

@@ -51,6 +51,7 @@ test('build all six payloads offline, check every selected byte and preserve alt
     assert.equal(home.profiles[0].device.vendorID, 0xf00d)
     assert.equal(home.profiles[0].report.id, 1)
     const testPad = home.inputProfiles.direct(home.profiles[0].device)
+    assert.equal(require('../src/input/usb.cjs').usbProfile(home, home.profiles[0].manifest), testPad)
     assert.equal(testPad.gamepadID, 'f00d-1234-Test Pad')
     const testInput = testPad.reader.decode(1, Buffer.from([1, 7, 7, 255]))
     assert.deepEqual(testInput.axes, [1, 0, 0, 0])

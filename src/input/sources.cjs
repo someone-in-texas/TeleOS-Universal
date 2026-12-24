@@ -15,9 +15,10 @@ class InputSources {
   #next = Infinity
   #closed = false
 
-  constructor(profiles, send, now = () => performance.now()) {
+  constructor(profiles, send, now = () => performance.now(), selected = null) {
     this.#profiles = profiles
-    this.#enabled = new Map(profiles.entries.filter(item => item.reader).map(item => [item.id, item]))
+    const enabled = profiles.entries.filter(item => item.reader && (!selected || selected === item))
+    this.#enabled = new Map(enabled.map(item => [item.id, item]))
     this.#send = send
     this.#now = now
   }

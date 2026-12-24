@@ -22,6 +22,13 @@ if (consoleMode && args.includes(padFlag)) {
   require('./pads.cjs').verify(smoke ? 'virtual' : 'devices', controllerBuild)
   args.splice(index, 2)
 }
+let usbProfile
+if (controllerBuild && !smoke && args.includes('--usb-profile')) {
+  const index = args.indexOf('--usb-profile')
+  usbProfile = args[index + 1]
+  if (!/^[a-f0-9]{64}$/.test(usbProfile)) throw new Error('Use the USB profile digest from controller:check')
+  args.splice(index, 2)
+}
 const built = args.includes('--built') || play || storage || consoleMode
 let bundle
 if ((play || storage || consoleMode) && args.includes('--bundle')) {
@@ -37,7 +44,7 @@ if (targets.length > 1 || new Set(args).size !== args.length ||
     (snapshot && !smoke) || ((theme || orbit) && !consoleMode) || (storage && (!smoke || snapshot)) ||
     [storage, play, consoleMode].filter(Boolean).length > 1) {
   throw new Error('Usage: node tools/run.cjs [--smoke] [--snapshot] [--built] [--play | --storage | --console [--theme] [--orbit] [' +
-    padFlag + ' BUILD_ID]] [--bundle label] [target]')
+    padFlag + ' BUILD_ID' + (smoke ? '' : ' [--usb-profile SHA256]') + ']] [--bundle label] [target]')
 }
 verifyDependencies()
 const target = requested ? select(requested) : host()
@@ -70,6 +77,7 @@ if (smoke) options.push('--smoke')
 if (play) options.push('--play')
 if (consoleMode) options.push('--console')
 if (controllerBuild) options.push(padFlag + '=' + controllerBuild)
+if (usbProfile) options.push('--usb-profile=' + usbProfile)
 if (snapshot) options.push('--snapshot')
 if (storage) options.push('--storage')
 
