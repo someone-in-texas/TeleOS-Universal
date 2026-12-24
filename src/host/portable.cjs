@@ -18,14 +18,22 @@ function check(value) {
   if (!value) throw new Error('Expected the complete Universal preview for this computer')
 }
 
+function macBundle(folder) {
+  const contents = path.dirname(folder)
+  const app = path.dirname(contents)
+  if (path.basename(folder) === 'Resources' && path.basename(contents) === 'Contents' &&
+      path.basename(app).endsWith('.app')) return app
+}
+
 function portableRoot(appDir) {
   const folder = path.dirname(appDir)
-  if (path.basename(folder) === 'resources' && path.basename(appDir) === 'app') return path.dirname(folder)
+  if (path.basename(appDir) !== 'app') return
+  return path.basename(folder) === 'resources' ? path.dirname(folder) : macBundle(folder)
 }
 
 function matchesBuild(folder, target, digest) {
   if (path.basename(folder) === target + '-' + digest.slice(0, 16)) return true
-  return path.basename(folder) === 'resources' &&
+  return (path.basename(folder) === 'resources' || target.startsWith('macos-') && !!macBundle(folder)) &&
     readDirect(path.join(folder, stamp), 65).equals(Buffer.from(digest + '\n'))
 }
 
@@ -35,17 +43,29 @@ function verifyPreview(appDir, target, binary, argv) {
   const root = portableRoot(appDir)
   if (!root) return
   directory(root)
-  check(path.join(root, executable[target.platform]) === binary)
-  check(!argv.some(arg => /^--(?:play|storage|read|snapshot|channels|power|bluetooth|controllers|virtual-controllers|usb-profile|no-sandbox|disable-web-security|remote-debugging-port|remote-debugging-pipe)(?:=|$)/i.test(arg)))
   const folder = path.dirname(appDir)
+  const mac = !!macBundle(folder)
+  if (mac) check(target.platform === 'darwin' &&
+    path.join(root, 'Contents', 'MacOS', 'TeleOS Universal Preview') === binary)
+  else check(path.join(root, executable[target.platform]) === binary)
+  check(!argv.some(arg => /^--(?:play|storage|read|snapshot|channels|power|bluetooth|controllers|virtual-controllers|usb-profile|no-sandbox|disable-web-security|remote-debugging-port|remote-debugging-pipe)(?:=|$)/i.test(arg)))
   const manifest = readDirect(path.join(folder, 'build.json'), 2 * 1024 ** 2)
   const digest = hash(manifest)
   check(matchesBuild(folder, target.id, digest))
   const build = JSON.parse(manifest)
   check(build.format === 1 && build.electron === electron && isDeepStrictEqual(build.target, target) &&
     build.files['app/src/main.cjs'] && build.files['resources/manifest.json'])
+  if (mac) {
+    // Electron's locale placeholders must exist and stay empty. Check
+    // these separately from the game and runtime notices beside them.
+    check(Array.isArray(build.locales) && build.locales.length > 0 && build.locales.length <= 128 &&
+      build.locales.every(name => typeof name === 'string' && /^[a-z]{2,3}(?:_[A-Z0-9]{2,3})?\.lproj$/.test(name)) &&
+      ['AGENTS.md', 'LICENSE', 'LICENSES.chromium.html', 'electron.icns', 'version'].every(key => build.files[key]) &&
+      build.files['Settings/Contributor.conf'] === hash('0\n') && build.files.version === hash(electron))
+  } else check(build.locales === undefined)
   // Check every application file, game and notice before creating state.
-  readLocked(folder, { ...build.files, 'build.json': digest, [stamp]: hash(digest + '\n') }, 512 * 1024 ** 2)
+  readLocked(folder, { ...build.files, 'build.json': digest, [stamp]: hash(digest + '\n') },
+    512 * 1024 ** 2, build.locales)
   return root
 }
 

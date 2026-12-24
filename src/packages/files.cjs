@@ -116,7 +116,7 @@ function readDirect(file, limit, allowEmpty = false, observed) {
 
 // A host-owned lock lists every file, including the notices. Reject extras
 // and aliases, and only return the very bytes that matched the lock.
-function readLocked(root, expected, max = 64 * 1024 ** 2) {
+function readLocked(root, expected, max = 64 * 1024 ** 2, emptyDirectories = []) {
   const children = new Map([['', new Set()]])
   const result = new Map()
   for (const [name, hash] of Object.entries(expected)) {
@@ -130,6 +130,11 @@ function readLocked(root, expected, max = 64 * 1024 ** 2) {
     }
   }
   assertDirect(children.get('').size > 0)
+  for (const name of emptyDirectories) {
+    assertDirect(portable(name) && !children.get('').has(name))
+    children.get('').add(name)
+    children.set(name + '/', new Set())
+  }
   const origin = directory(root)
   for (const [prefix, names] of children) {
     const parent = path.join(root, prefix.slice(0, -1))

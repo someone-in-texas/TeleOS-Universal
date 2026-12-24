@@ -120,6 +120,7 @@ test('build all six payloads offline, check every selected byte and preserve alt
     fs.unlinkSync(extra)
     fs.appendFileSync(path.join(portableApp, 'NOTICE'), 'unreviewed')
     assert.throws(() => check())
+    if (target.platform === 'darwin') verifyMacResources(dir, target, copy)
   }
   const target = validate()[0]
   assert.equal(build(target.id).status, 0)
@@ -169,3 +170,54 @@ test('build all six payloads offline, check every selected byte and preserve alt
   assert.equal(fs.readFileSync(changed, 'utf8'), 'preserve me')
   assert.notEqual(build('windows-ia32').status, 0)
 })
+
+// Exercise the packaged layout on every OS without executing or signing
+// a binary. Native verification belongs to the Mac development builder.
+function verifyMacResources(dir, target, copy) {
+  const root = path.join(copy, 'Relocated.app')
+  const binary = path.join(root, 'Contents/MacOS/TeleOS Universal Preview')
+  const folder = path.join(root, 'Contents/Resources')
+  const app = path.join(folder, 'app')
+  fs.cpSync(dir, folder, { recursive: true })
+  const manifest = path.join(folder, 'build.json')
+  const stamp = path.join(folder, 'teleos.sha256')
+  const data = JSON.parse(fs.readFileSync(manifest))
+  const hash = bytes => createHash('sha256').update(bytes).digest('hex')
+  const verify = () => verifyPreview(app, target, binary, ['--smoke'])
+  function seal() {
+    const content = JSON.stringify(data)
+    fs.writeFileSync(manifest, content)
+    fs.writeFileSync(stamp, hash(content) + '\n')
+  }
+  seal()
+  assert.throws(verify)
+  fs.mkdirSync(path.join(folder, 'Settings'))
+  for (const [name, text] of Object.entries({ LICENSE: 'runtime', 'LICENSES.chromium.html': 'terms',
+    'electron.icns': 'icon', version: data.electron, 'AGENTS.md': 'player', 'Settings/Contributor.conf': '0\n' })) {
+    fs.writeFileSync(path.join(folder, name), text)
+    data.files[name] = hash(text)
+  }
+  data.locales = ['en.lproj', 'pt_BR.lproj']
+  seal()
+  assert.throws(verify)
+  for (const name of data.locales) fs.mkdirSync(path.join(folder, name))
+  assert.equal(verify(), root)
+  assert.equal(openHome(app, target.id).game.id, 'example.bench')
+  assert.throws(() => verifyPreview(app, target, path.join(root, 'Contents/MacOS/Electron'), []))
+  assert.throws(() => verifyPreview(app, target, binary, ['--channels']))
+  const extra = path.join(folder, 'en.lproj', 'unapproved')
+  fs.writeFileSync(extra, 'extra')
+  assert.throws(verify)
+  fs.unlinkSync(extra)
+  for (const bad of ['en.lproj', '../test.lproj', 'fr.lproj/extra', 'Settings']) {
+    data.locales.push(bad)
+    seal()
+    assert.throws(verify)
+    data.locales.pop()
+  }
+  const name = 'Settings/Contributor.conf'
+  fs.writeFileSync(path.join(folder, name), '1\n')
+  data.files[name] = hash('1\n')
+  seal()
+  assert.throws(verify)
+}

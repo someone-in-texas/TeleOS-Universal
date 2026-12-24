@@ -25,8 +25,8 @@ def notice_index(files, plan, app_files, extras):
         "  app/LICENSE",
         "  app/NOTICE",
         "  See the corresponding resource notices for catalog entries and media.",
-        "  In a standalone preview, see LICENSE and LICENSES.chromium.html",
-        "  in the outer folder for Electron and Chromium.",
+        "  For Electron and Chromium see LICENSE and LICENSES.chromium.html",
+        "  in the outer preview folder or beside this file inside a Mac app.",
     ]
 
     def take(name, expected=None):
