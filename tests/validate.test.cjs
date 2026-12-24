@@ -49,6 +49,34 @@ test('SHOP-17 validate a local selection with spaces offline and return 64 for i
   assert.deepEqual(fs.readdirSync(folder).sort(), ['Bench', 'Pad', name])
 })
 
+test('SHOP-17 mark remote sources unchecked in a read-only process without network or subprocesses', t => {
+  const folder = demo(t)
+  const manifest = path.join(folder, name)
+  const pin = 'a'.repeat(40)
+  const entry = '<cartridge id="sample.remote"><repository>https://github.com/example/remote.git</repository>' +
+    '<commit>' + pin + '</commit><access type="purchase" url="https://shop.example.org/order"/></cartridge>'
+  const controller = '<controller><repository>https://github.com/example/keys</repository></controller>'
+  const xml = fs.readFileSync(manifest, 'utf8').replace('</shop>', '<collection name="Extra">' + entry + controller +
+    '</collection><collection name="Again">' + entry + '</collection></shop>')
+  fs.writeFileSync(manifest, xml)
+  fs.writeFileSync(path.join(folder, 'index.js'), 'throw Error("shop code must stay inert")')
+  fs.writeFileSync(path.join(folder, 'package.json'), '{"scripts":{"install":"node index.js"}}')
+  const testArgs = [process.allowedNodeEnvironmentFlags.has('--permission') ? '--permission' : '--experimental-permission',
+    '--allow-fs-read=*', '--require', path.join(__dirname, 'offline-check.cjs')]
+  const check = spawnSync(process.execPath, [...testArgs, path.resolve(__dirname, '../tools/validate.cjs'), shop, '.'],
+    { cwd: folder, encoding: 'utf8', timeout: 5000, env: { NODE_DISABLE_COMPILE_CACHE: '1',
+      ...(process.platform === 'win32' ? { SystemRoot: process.env.SystemRoot } : {}) } })
+  assert.equal(check.status, 0, check.stderr)
+  assert.match(check.stdout, /5 collections · 4 distinct sources/)
+  assert.ok(check.stdout.includes('Unchecked game · https://github.com/example/remote · ' + pin))
+  assert.ok(check.stdout.includes('Unchecked controller · https://github.com/example/keys · unpinned'))
+  assert.match(check.stdout, /offline · 2 GitHub sources unchecked/)
+  assert.doesNotMatch(check.stdout, /purchase|shop\.example/)
+  assert.equal((check.stdout.match(/Unchecked /g) || []).length, 2)
+  assert.deepEqual(fs.readdirSync(folder).sort(), ['Bench', 'Pad', name, 'index.js', 'package.json'])
+  assert.equal(fs.readFileSync(manifest, 'utf8'), xml)
+})
+
 test('SHOP-17 reject case aliases, links and hidden local resources without reading unrelated directories', t => {
   const folder = demo(t)
   const manifest = path.join(folder, name)
