@@ -56,24 +56,26 @@ test('native observation format covers all development targets and never creates
   }
 })
 
-test('a virtualized desktop collects only guest observations for both selections', () => {
-  const { collect, plan } = require('../tools/native-check.cjs')
-  for (const { id } of targets) {
-    for (const official of [false, true]) {
-      const [host, inputs] = sample(id, official)
-      const request = plan(['--virtualized', id, ...(official ? ['--bundle', 'official'] : [])])
-      const data = collect(request, step => inputs[step.key], () => host.revision, host.release)
-      assert.equal(data.execution, 'virtualized')
-      assert.equal(data.observations.length, official ? 13 : 11)
-      assert.ok(data.observations.every(item => item.status === 'virtualized' &&
-        item.method.includes('--virtualized ' + id)))
-      assert.doesNotMatch(JSON.stringify(data), /private|--native|partial|teleos:\/\//i)
-      for (const execution of [undefined, 'unknown', 'emulated']) {
-        assert.throws(() => report({ ...host, execution }, inputs), /execution mode/)
+for (const mode of ['virtualized', 'emulated']) {
+  test(mode + ' desktop collects only guest observations for both selections', () => {
+    const { collect, plan } = require('../tools/native-check.cjs')
+    for (const { id } of targets) {
+      for (const official of [false, true]) {
+        const [host, inputs] = sample(id, official)
+        const request = plan(['--' + mode, id, ...(official ? ['--bundle', 'official'] : [])])
+        const data = collect(request, step => inputs[step.key], () => host.revision, host.release)
+        assert.equal(data.execution, mode)
+        assert.equal(data.observations.length, official ? 13 : 11)
+        assert.ok(data.observations.every(item => item.status === mode &&
+          item.method.includes('--' + mode + ' ' + id)))
+        assert.doesNotMatch(JSON.stringify(data), /private|--native|partial|teleos:\/\//i)
+        for (const execution of [undefined, 'unknown', 'translated', 'partial']) {
+          assert.throws(() => report({ ...host, execution }, inputs), /execution mode/)
+        }
       }
     }
-  }
-})
+  })
+}
 
 test('unavailable shaders and video remain visible, including a missing final write', () => {
   const [host, data] = sample()

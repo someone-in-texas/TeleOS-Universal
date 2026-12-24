@@ -8,12 +8,13 @@ const { scratch } = require('./scratch.cjs')
 const { report } = require('./native-report.cjs')
 
 const root = path.resolve(__dirname, '..')
-const usage = 'Use node tools/native-check.cjs --plan|--native|--virtualized TARGET [--bundle official]'
+const modes = ['--native', '--virtualized', '--emulated']
+const usage = 'Use node tools/native-check.cjs --plan|--native|--virtualized|--emulated TARGET [--bundle official]'
 
 function plan(args) {
   const [mode, target] = args
   const official = args.length === 4 && args[2] === '--bundle' && args[3] === 'official'
-  if ((!official && args.length !== 2) || !['--native', '--virtualized', '--plan'].includes(mode)) throw new Error(usage)
+  if ((!official && args.length !== 2) || (mode !== '--plan' && !modes.includes(mode))) throw new Error(usage)
   select(target)
   const flags = official ? ['--bundle', 'official'] : []
   const steps = [
@@ -28,7 +29,7 @@ function plan(args) {
 function matching(id, processTarget, machine) {
   const arch = { amd64: 'x64', x86_64: 'x64', arm64: 'arm64', aarch64: 'arm64' }[machine.toLowerCase()]
   if (id !== processTarget || select(id).arch !== arch) {
-    throw new Error('Use matching native Node, OS and CPU. Do not record translated or emulated results here.')
+    throw new Error('The target must match Node and the machine type reported by the operating system.')
   }
 }
 
@@ -95,7 +96,7 @@ function run(step) {
 }
 
 function collect(request, measure, commit, release) {
-  if (!['--native', '--virtualized'].includes(request.mode)) throw new Error(usage)
+  if (!modes.includes(request.mode)) throw new Error(usage)
   const before = commit()
   const inputs = {}
   for (const step of request.steps) inputs[step.key] = measure(step)

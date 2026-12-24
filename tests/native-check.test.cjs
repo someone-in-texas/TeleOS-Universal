@@ -14,6 +14,7 @@ test('desktop plans use exactly the requested native target with temporary profi
       const run = plan(['--native', id, ...args])
       assert.deepEqual(run.steps, preview.steps)
       assert.deepEqual(plan(['--virtualized', id, ...args]).steps, preview.steps)
+      assert.deepEqual(plan(['--emulated', id, ...args]).steps, preview.steps)
       assert.equal(run.steps.length, 4)
       for (const [i, flag] of ['--built', '--play', '--storage', '--console'].entries()) {
         assert.deepEqual(run.steps[i].args, ['tools/run.cjs', '--smoke', flag, ...(i ? args : []), id])
@@ -29,7 +30,8 @@ test('desktop plans use exactly the requested native target with temporary profi
 test('only named target, mode and official bundle choices are accepted', () => {
   for (const args of [[], ['windows-x64'], ['--native', 'windows-ia32'], ['--submit', 'windows-x64'],
     ['--plan', 'macos-arm64', '--bundle', 'custom'], ['--native', 'macos-x64', '--snapshot'],
-    ['--native', 'linux-x64', '--controllers', 'devices'], ['--plan', 'linux-x64', 'linux-arm64']]) {
+    ['--native', 'linux-x64', '--controllers', 'devices'], ['--plan', 'linux-x64', 'linux-arm64'],
+    ['--emulated', '--native', 'linux-x64'], ['--emulated', 'linux-x64', '--virtualized']]) {
     assert.throws(() => plan(args))
   }
   assert.throws(() => collect(plan(['--plan', 'linux-arm64'])), /Use node/)

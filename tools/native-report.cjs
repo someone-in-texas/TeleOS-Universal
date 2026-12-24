@@ -12,7 +12,7 @@ const version = /^\d{1,6}(?:\.\d{1,6}){1,3}$/
 const sha = /^[0-9a-f]{40}$/
 
 function identity(targetID, revision, release, date, execution) {
-  check(['native', 'virtualized'].includes(execution), 'Specify the desktop execution mode')
+  check(['native', 'virtualized', 'emulated'].includes(execution), 'Specify the desktop execution mode')
   const { id, arch, platform } = select(targetID)
   check(typeof revision === 'string' && sha.test(revision) && !/^0+$/.test(revision), 'Missing tested revision')
   check(sha.test(baseline))
@@ -88,7 +88,7 @@ function report({ target, revision, release, date, official, execution }, { prob
     home.home === true && home.layout === true && home.navigation === true && home.resume === true &&
     home.accessibilityTree === true &&
     home.longShelf === true && home.virtualControllers === false && home.nativePower === 'off')
-  const status = execution === 'native' ? 'partial' : 'virtualized'
+  const status = execution === 'native' ? 'partial' : execution
   const method = 'node tools/native-check.cjs --' + execution + ' ' + target + (official ? ' --bundle official' : '') +
     '. Electron ' + electron + ', Chromium ' + probe.engine + ', hidden views and synthetic data.'
   const observations = []
