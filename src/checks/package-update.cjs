@@ -166,6 +166,7 @@ async function verifyUpdates(desktop, { changed, listing, choose, paint, virtual
   await desktop.dispatch('shelf-' + index)
   await until(contents, function filtered() {
     return document.querySelector('.shelfNavigation h3')?.textContent === 'Updates' &&
+      !document.querySelector('.galleryLights') &&
       document.querySelector('.shelfFacts b')?.textContent === 'Update to 1.3' &&
       document.querySelector('.shopCard')?.getAttribute('aria-label').includes('Update to 1.3') &&
       document.querySelector('.shopCard img')?.naturalWidth > 0 &&

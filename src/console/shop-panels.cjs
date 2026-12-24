@@ -1,6 +1,7 @@
 'use strict'
 const { installed } = require('./discovery.cjs')
-const { localOffer, personalOffer, shopEntry, folderEntry, lookupEntry, rollingEntry } = require('../runtime/shops.cjs')
+const { localOffer, personalOffer, shopEntry, folderEntry, lookupEntry, rollingEntry, gallerySeed } = require('../runtime/shops.cjs')
+const { seed } = require('../packages/gallery.cjs')
 const { developerSite } = require('./developer-site.cjs')
 const { versionChange } = require('./package-panels.cjs')
 const { version } = require('../../package.json')
@@ -25,7 +26,7 @@ function selector(menu) {
   const reminders = data.arrivals(store).length
   const unread = !!reminders || data.state(store).reminder
   return { title: store.name, detail: store.publisher, text: store.description, selector: {
-    ...selector, start, index, count, unread, art: store.art, reminders,
+    ...selector, start, index, count, unread, art: store.art, reminders, lights: gallerySeed(store)?.commit === seed.commit,
     stores: stores.slice(start, start + 3).map(s => ({ name: s.name, version: s.version,
       channel: s.channel, saved: s.saved, official: s === pages.gallery, unread: s === store ? unread : data.unread(s),
       logo: s.art.logo, background: s.art.background }))
@@ -81,7 +82,8 @@ function browse(menu, layer, choosing = false) {
   return { title: wishlist ? 'Wishlist' : current.name, detail: wishlist ? 'Saved in this library' : current.publisher,
     shop: { cards, total, selected, start, shelf, pad: menu.pad, readOnly: data.readOnly, wishlist, choosing,
       ...(!wishlist && { ...shopHeader(menu), shelves: shelves.map(item => item.name),
-        version: current.version, channel: current.channel, saved: current.saved, refresh }) },
+        version: current.version, channel: current.channel, saved: current.saved, refresh,
+        lights: gallerySeed(current)?.commit === seed.commit }) },
     rows: choosing ? shelves.map(({ name }, i) => row('collection-' + i, name)) :
       [...Array.from({ length: total }, (_, i) => row('item-' + i, 'Listing ' + (i + 1))),
         ...(!total && refresh ? [row('checkShop', 'Refresh…')] : []), row('back', 'Back')] }

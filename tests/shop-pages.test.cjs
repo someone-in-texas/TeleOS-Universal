@@ -110,6 +110,19 @@ test('SHOP-05 selector uses shoulders independently of the controls and skips ab
   assert.equal(menu.browsing, false)
 })
 
+test('SHOP-08 only the reviewed Gallery painting can request its highlights', () => {
+  const { seed } = require('../src/packages/gallery.cjs')
+  const demo = { ...shop('imitation', 3), id: seed.id, channel: 'included', commit: seed.commit,
+    art: { background: 'demo.png' }, official: true, lights: true }
+  const menu = make([demo])
+  const { selector } = step(menu, 'shop')
+  assert.equal(selector.stores[0].official, false)
+  assert.equal(selector.lights, false)
+  const shelf = step(menu, 'select').shop
+  assert.equal(shelf.official, false)
+  assert.equal(shelf.lights, false)
+})
+
 test('SHOP-05 the three visible shops keep their original indices as the selector scrolls', () => {
   const shops = [first, second, third, shop('fourth', 4), shop('fifth', 2)]
   const menu = make(shops)

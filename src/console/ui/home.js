@@ -222,6 +222,7 @@ function render(view, cue) {
   document.body.classList.toggle('themed', view.theme)
   document.body.classList.toggle('reduced', view.settings.reduced)
   document.body.classList.toggle('paused', !view.foreground || !!view.panel || view.phase !== 'home')
+  document.body.classList.toggle('inactive', !view.foreground)
   const shutdown = view.phase === 'shutdown'
   home.hidden = shutdown
   $('#shutdown').hidden = !shutdown

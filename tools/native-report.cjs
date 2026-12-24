@@ -81,7 +81,7 @@ function shopChecks(home, add, official) {
   add('SHOP-06', 'A simulated catalog refresh added one arrival. Looking up the identity of an existing source in another shop added none. Check alerts and manual reminders on a visible desktop.')
   if (official) {
     add('SHOP-07', 'About showed a repository for the fifth game. Previews wrapped to the fourth picture and back to the first. Leaving Wishlist restored the original shop.')
-    add('SHOP-08', 'The Gallery music track decoded. Muting the shop cleared its music selection and unmuting restored it. Management and Wishlist had no track selected. Listen on a real output separately.')
+    add('SHOP-08', 'The Gallery music track decoded. Muting the shop cleared its music selection and unmuting restored it. Management and Wishlist had no track selected. The original backdrop ran 33 animations. App and system reduced motion and high contrast each hid them. Check a real display and speakers separately.')
   }
   add('SHOP-09', 'A bookmark still identified its listing after a simulated preview resolved a package ID. Removing a local shop left a saved item without a current listing.')
   add('SHOP-10', 'A failed local refresh kept version 2 available on reopen. A later refresh accepted version 3. Removing the shop preserved the original manifest. All choices used disposable files.')

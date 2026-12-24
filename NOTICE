@@ -8,7 +8,8 @@ A fork must not imply official approval or endorsement.
 
 The game bridge includes Resources/Bridge.js from TeleOS for Mac.
 The Switch input protocol and tests adapt its CartridgeKit Gamepad,
-PadBattery and SwitchPad code. Copyright (c) 2026 someone-in-texas.
+PadBattery and SwitchPad code. Gallery lighting adapts the layout and
+timings in its ShopTheme.swift. Copyright (c) 2026 someone-in-texas.
 See LICENSE for the MIT terms.
 
 The optional controller helper uses Simple DirectMedia Layer (SDL),

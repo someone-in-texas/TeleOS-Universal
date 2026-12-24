@@ -12,12 +12,50 @@ function shopColor(hex, minimum) {
   }
 }
 
-function market(art, title) {
+// The highlights line up with the verified Gallery painting only. Keep
+// their phases across changes of focus, using the compositor clock.
+function galleryLights() {
+  const scene = element('div', 'galleryLights')
+  scene.setAttribute('aria-hidden', 'true')
+  const elapsed = document.timeline.currentTime / 1000
+  const light = (x, y, width, height, color, seconds, peak, angle = 0, drift = 0) => {
+    const glow = element('i')
+    const { style } = glow
+    style.left = (x - width / 2) / 1672 * 100 + '%'
+    style.top = (y - height / 2) / 941 * 100 + '%'
+    style.width = width / 1672 * 100 + '%'
+    style.height = height / 941 * 100 + '%'
+    style.color = color
+    style.rotate = -angle + 'rad'
+    style.setProperty('--peak', peak)
+    style.animationName = drift ? 'shopGlow, shopDrift' : 'shopGlow'
+    style.animationDuration = seconds + 's, ' + seconds * 1.65 + 's'
+    style.animationDelay = -(elapsed + x % 17) + 's, ' + -(elapsed + y % 13) + 's'
+    if (drift) style.setProperty('--drift', drift / width * 100 + '%')
+    scene.append(glow)
+  }
+  const gold = '#ffc991', sea = '#3bffe8'
+  light(1195, 220, 88, 88, gold, 6.2, .21)
+  light(1188, 378, 142, 18, gold, 4.7, .34, .20, 34)
+  light(1430, 307, 136, 11, '#dbc9ff', 6.5, .23, .36, 42)
+  light(990, 663, 310, 54, sea, 8.1, .17, .41, 30)
+  light(1206, 594, 292, 38, sea, 6.9, .21, .27, 26)
+  light(1421, 533, 300, 54, sea, 9.3, .25, .30, 35)
+  light(1576, 502, 230, 28, sea, 5.9, .18, .20, 18)
+  const stars = [[695, 73], [1649, 107], [318, 151], [822, 206], [240, 64], [932, 203], [765, 503],
+    [613, 210], [1116, 33], [902, 120], [441, 182], [831, 75], [308, 462], [62, 51],
+    [496, 590], [61, 261], [347, 296], [1010, 106], [450, 40], [804, 413]]
+  stars.forEach(([x, y], i) => light(x, y, i % 3 === 1 ? 8 : 5, 5, 'white', 2.8 + i % 7 * .56, .65))
+  return scene
+}
+
+function market(art, title, lights = false) {
   const page = element('div', 'shop')
   const high = matchMedia('(prefers-contrast: more)').matches
   page.style.setProperty('--ice', shopColor(art.accent || '#70F5DE', high ? .8 : .62))
   page.style.setProperty('--shopText', shopColor((!high && art.text) || '#F6FAFF', .82))
   if (art.background) page.append(picture(art.background, 'skyArt'))
+  if (art.background && lights) page.append(galleryLights())
   const view = element('div', 'market')
   const bar = titleBar(title, false)
   view.append(bar)
@@ -60,7 +98,7 @@ function shopTile(item, index) {
 function shopSelector(panel) {
   const { selector } = panel
   const { art, index, count, stores, unread, readOnly, start, total, pad } = selector
-  const { page, view, bar } = market(art || {}, 'Discover')
+  const { page, view, bar } = market(art || {}, 'Discover', selector.lights)
   page.classList.add('shopStory', 'storefront')
   const row = key => panel.rows.find(item => item.key === key)
   bar.firstChild.prepend(icon('compass'))
@@ -164,6 +202,7 @@ function shelfCard(item) {
   line.append(element('b', '', item.label))
   card.append(line)
   card.setAttribute('aria-label', [item.label, item.status, item.saved && 'In Wishlist'].filter(Boolean).join(', '))
+  card.title = card.getAttribute('aria-label')
   return card
 }
 
@@ -199,7 +238,7 @@ function shopPanel(panel) {
   const { shop } = panel
   if (shop.wishlist) return wishPanel(panel)
   const { total, shelves, shelf, pad, readOnly } = shop
-  const { page, view, bar } = market(shop.art, panel.title)
+  const { page, view, bar } = market(shop.art, panel.title, shop.lights)
   page.classList.add('shopStory', 'browsePage')
   page.classList.toggle('customArt', !shop.official && shop.channel !== 'example')
   const heading = bar.firstChild

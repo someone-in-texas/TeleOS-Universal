@@ -1,7 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
 const { read, until, wheel } = require('./renderer.cjs')
-const { contrast } = require('./accessibility.cjs')
+const { contrast, galleryMotion } = require('./accessibility.cjs')
 const { orbitID, gallerySeed } = require('../runtime/shops.cjs')
 const { ShopTrust } = require('../console/shop-trust.cjs')
 
@@ -168,6 +168,7 @@ async function verifyShops(desktop, { keys, paint, changed, pointer }) {
   await until(contents, function selector() { return document.activeElement.dataset.id === 'store-0' })
   assert.equal(await read(contents, function choices() { return document.querySelectorAll('.storeCard').length }), stores.length)
   await paint(contents, 'selector')
+  if (gallerySeed(stores[0])) await galleryMotion(desktop)
   assert.deepEqual(await read(contents, function shopOptions() {
     const box = selector => document.querySelector(selector).getBoundingClientRect()
     const intro = box('.introduction'), bar = box('.titleBar'), controls = box('.storeControls')
@@ -231,9 +232,9 @@ async function verifyShops(desktop, { keys, paint, changed, pointer }) {
     }), [example ? 1 : 5, !!gallerySeed(shop), true, true, true])
     if (!i) await paint(contents, 'shop')
     if (example) await paint(contents, 'orbit')
-    assert.equal(await read(contents, function canCheck() {
-      return !!document.querySelector('[data-action="click-checkShop"]')
-    }), !example)
+    assert.deepEqual(await read(contents, function shopTheme() {
+      return [!!document.querySelector('[data-action="click-checkShop"]'), !!document.querySelector('.galleryLights')]
+    }), [!example, !!gallerySeed(shop)])
     if (!example) {
       await click('[data-action="click-checkShop"]')
       await until(contents, function galleryChecks() {

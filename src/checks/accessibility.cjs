@@ -79,6 +79,49 @@ async function contrast(contents, screen) {
   })
 }
 
+async function galleryMotion(desktop) {
+  const { contents, menu } = desktop
+  const reduced = menu.settings.reduced
+  await withClient(contents, async client => {
+    const media = features => client.sendCommand('Emulation.setEmulatedMedia', { features })
+    const inspect = async count => {
+      await until(contents, function checkLights() {
+        return !!document.querySelector('.galleryLights')
+      })
+      const actual = await read(contents, async function motions() {
+        await new Promise(requestAnimationFrame)
+        await new Promise(requestAnimationFrame)
+        const lights = document.querySelector('.galleryLights')
+        const animations = lights.getAnimations({ subtree: true })
+        const bounds = lights.getBoundingClientRect()
+        return [lights.childElementCount, lights.getAttribute('aria-hidden'), animations.length,
+          bounds.width >= innerWidth - 1 && bounds.height >= innerHeight - 1,
+          animations.every(a => a.playState === 'running' && a.effect.getTiming().direction === 'alternate')]
+      })
+      assert.deepEqual(actual, [27, 'true', count, count > 0, true])
+    }
+    const normal = [{ name: 'prefers-reduced-motion', value: 'no-preference' },
+      { name: 'prefers-contrast', value: 'no-preference' }, { name: 'forced-colors', value: 'none' }]
+    try {
+      await media(normal)
+      assert.equal(reduced, true)
+      await inspect(0)
+      // Temporarily enable the normal presentation without writing a setting.
+      menu.settings.reduced = false
+      desktop.present()
+      await inspect(33)
+      await media([{ name: 'prefers-reduced-motion', value: 'reduce' }, ...normal.slice(1)])
+      await inspect(0)
+      await media([normal[0], { name: 'prefers-contrast', value: 'more' }, normal[2]])
+      await inspect(0)
+    } finally {
+      menu.settings.reduced = reduced
+      desktop.present()
+      await media([])
+    }
+  })
+}
+
 async function accessibleHome(contents, state, title) {
   await inspect(contents, nodes => {
     const buttons = nodes.filter(n => n.role.value === 'button')
@@ -234,4 +277,4 @@ async function focusControl(contents, selector) {
   })
 }
 
-module.exports = { accessibleHome, panelControls, quietHeader, contrast, homeReceipts, focusControl }
+module.exports = { accessibleHome, panelControls, quietHeader, contrast, homeReceipts, focusControl, galleryMotion }

@@ -107,7 +107,8 @@ async function verifyPublicShop(desktop, { paint, keys, changed }) {
   await until(contents, function publicCard() {
     const banner = document.getElementById('message')
     const list = document.querySelector('.storeList')
-    return list && (banner.hidden || banner.getBoundingClientRect().top > list.getBoundingClientRect().bottom) &&
+    return list && !document.querySelector('.galleryLights') &&
+      (banner.hidden || banner.getBoundingClientRect().top > list.getBoundingClientRect().bottom) &&
       [...document.querySelectorAll('.storeCard')].some(el =>
       el.textContent.includes('Coastline') && el.textContent.includes('Public GitHub shop'))
   })
