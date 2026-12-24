@@ -95,7 +95,7 @@ class PersonalInstall {
     }
     const review = Object.freeze({ label: item.label, id: item.id, mapping, version: item.details.version,
       publisher: shop.publisher, shop: shop.name, cover: item.cover, key: this.manager.nextKey(),
-      files: checked.count, bytes: checked.size })
+      files: checked.count, bytes: checked.size, network: item.details.network })
     menu.show('shopReview', { review })
     Object.assign(request, { checked, review, layer: menu.layer })
   }

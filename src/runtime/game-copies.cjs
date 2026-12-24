@@ -3,6 +3,7 @@ const path = require('node:path')
 const { createHash } = require('node:crypto')
 const { check } = require('../packages/xml.cjs')
 const { gameID } = require('../packages/cartridge.cjs')
+const { validNetwork } = require('../packages/identity.cjs')
 const { directory, portable, readDirect } = require('../packages/files.cjs')
 const { project } = require('../packages/project.cjs')
 const { reviewedGame } = require('./package.cjs')
@@ -49,7 +50,7 @@ function records(storage) {
 function receipt(shop, item, digest, runtime) {
   check((shop.channel === 'local' || folderEntry(shop, item)) && shop.items[item.id] === item &&
     item.kind === 'game' && item.folder &&
-    !item.repository && !item.access && item.packageID === item.id && item.details.network === 'offline')
+    !item.repository && !item.access && item.packageID === item.id && validNetwork(item.kind, item.details.network))
   return Object.freeze({ id: item.id, shop: shop.key, source: hash(item.entryID),
     manifest: item.details.manifest, digest, runtime })
 }
@@ -143,7 +144,7 @@ class GameCopies {
     this.storage.checkCurrent()
     const record = this.records().get(id)
     check(record)
-    return reviewedGame(this.verified(record).files)
+    return reviewedGame(this.verified(record).files, { reviewNetwork: true })
   }
 }
 

@@ -1,6 +1,6 @@
 'use strict'
 const { isDeepStrictEqual } = require('node:util')
-const { packageVersion, githubSource, updatePolicy, compareVersions } = require('../packages/identity.cjs')
+const { packageVersion, githubSource, updatePolicy, compareVersions, validNetwork } = require('../packages/identity.cjs')
 const { mediaPath } = require('../packages/listing.cjs')
 const { gameID } = require('../packages/cartridge.cjs')
 const { controllerID } = require('../input/profiles.cjs')
@@ -31,7 +31,7 @@ function packageInfo(value, shared = false) {
   if (version !== undefined) check(typeof version === 'string' && version.length > 0 &&
     version.length <= (kind === 'system' ? 120 : 32) && !/[\p{Cc}\p{Cf}]/u.test(version))
   check(kind !== 'system' || (!shared && policy === undefined && !minimum))
-  check(network === 'offline' || (kind === 'game' && network === 'https'))
+  check(validNetwork(kind, network))
   updatePolicy(policy, version)
   if (minimum !== undefined) packageVersion(minimum)
 }

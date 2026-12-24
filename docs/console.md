@@ -160,7 +160,7 @@ On a local catalog, Refresh checks for changes. Choose that project in **Manage 
 
 ### Installing a local package
 
-In a normal window with no game open, choose a compatible offline game or controller in a local shop. Choose **Review Installation…** with the keyboard or mouse. Check the title, publisher, version and ID. Cancel has focus first. Losing focus, changing display mode or using a pad ends that review. A new local copy always requires confirmation. Refresh the shop first if you see a saved catalog or if files changed during review.
+In a normal window with no game open, choose a compatible game or controller in a local shop. Check whether the game requests Internet access. You can decide when you launch it. Choose **Review Installation…** with the keyboard or mouse. Check the title, publisher, version and ID. Cancel has focus first. Losing focus, changing display mode or using a pad ends that review. A new local copy always requires confirmation. Refresh the shop first if you see a saved catalog or if files changed during review.
 
 Check the project before approving it. Games copy the whole visible package, including notices and files outside the playable site. Keep private files out of package folders. Only the reviewed runtime receives a game session. A profile review also checks the whole folder, then installs just the validated XML. A changed source, another package with the same ID, an unsupported minimum version or a missing expected game manifest can block an install. Repository and gated listings cannot be installed here.
 

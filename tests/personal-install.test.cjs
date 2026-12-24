@@ -15,7 +15,7 @@ const { tree } = require('../src/packages/tree.cjs')
 
 const game = 'example.bench', pad = 'example.test-pad'
 
-async function setup(t, id = game) {
+async function setup(t, id = game, connected = false) {
   const base = fs.mkdtempSync(path.join(scratch().temp, 'shop-install-'))
   const storage = openStorage(base)
   const folder = path.join(base, 'Author')
@@ -23,6 +23,13 @@ async function setup(t, id = game) {
   const source = path.join(folder, id === pad ? 'Pad' : 'Bench')
   const notice = path.join(source, 'NOTICE')
   fs.writeFileSync(notice, 'Source notice')
+  if (connected) {
+    const catalog = path.join(folder, 'TeleOS-Shop.xml')
+    fs.writeFileSync(catalog, fs.readFileSync(catalog, 'utf8').replaceAll(game, id))
+    const manifest = path.join(source, 'cartridge.xml')
+    fs.writeFileSync(manifest, fs.readFileSync(manifest, 'utf8')
+      .replace(game, id).replace('network="offline"', 'network="https"'))
+  }
   const home = { shops: [], media: new Map(), game: { id: 'other.game', title: 'Other' }, profiles: [] }
   const subscriptions = new LocalShops(home, storage, async request => snapshot(request))
   await subscriptions.open()
@@ -52,7 +59,7 @@ async function setup(t, id = game) {
     if (effect) await manager.action(effect)
     host.present()
   }
-  const root = id === game ? storage.cartridgeFolder() : storage.controllerFolder()
+  const root = id === pad ? storage.controllerFolder() : storage.cartridgeFolder()
   const review = async () => {
     await click('reviewShop')
     assert.equal(menu.layer.key, 'shopReview')
@@ -89,6 +96,22 @@ test('SHOP-15 an independent game copy survives shop removal and the same button
   fs.rmSync(source, { recursive: true })
   host.library.refresh()
   assert.equal(host.library.open(game).metadata.id, game)
+})
+
+test('SHOP-15 copy a network game only after disclosure and never transfer a network grant', async t => {
+  const id = 'demo.letter'
+  const { menu, host, storage, source, root, click, review } = await setup(t, id, true)
+  const before = tree(source)
+  const key = await review()
+  assert.equal(menu.layer.review.network, 'https')
+  assert.match(menu.view().panel.text, /ask for Internet access/)
+  await click(key)
+  assert.equal(menu.layer.focus, 'play')
+  assert.equal(host.library.open(id).network, 'https')
+  assert.equal(tree(path.join(root, id)).digest, before.digest)
+  assert.ok(!Object.hasOwn(storage.values.gameCopies.entries[0], 'network'))
+  fs.appendFileSync(path.join(root, id, 'cartridge.xml'), ' ')
+  assert.throws(() => host.library.open(id))
 })
 
 test('SHOP-15 recheck the entire controller source then import XML alone', async t => {

@@ -5,7 +5,7 @@ const { check } = require('../packages/xml.cjs')
 const { readShop } = require('../packages/shop.cjs')
 const { sourceKey } = require('../packages/subscription.cjs')
 const { readLocked, portable } = require('../packages/files.cjs')
-const { compareVersions } = require('../packages/identity.cjs')
+const { compareVersions, validNetwork } = require('../packages/identity.cjs')
 const { version } = require('../../package.json')
 const gallery = require('../packages/gallery.cjs')
 const { shopKey } = require('../updates/approvals.cjs')
@@ -124,7 +124,7 @@ function personalOffer(shop, item) {
       !['game', 'controller'].includes(item.kind) || !item.details ||
       !item.folder.split('/').every(portable)) return
   if (shop.saved) return { reason: 'Refresh this shop first' }
-  if (item.details.network !== 'offline') return { reason: 'Requests network access' }
+  if (!validNetwork(item.kind, item.details.network)) return { reason: 'Unsupported network request' }
   if (item.details.minimum && compareVersions(version, item.details.minimum) < 0) {
     return { reason: 'Requires TeleOS ' + item.details.minimum }
   }

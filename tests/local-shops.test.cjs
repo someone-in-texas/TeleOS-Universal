@@ -109,7 +109,7 @@ test('SHOP-15 approvals are private to one live listing and expire with cancella
   assert.throws(current.verify)
 })
 
-test('CART-03 only local offline offers compatible with this host can reach install review', async t => {
+test('CART-03 allow compatible local games to disclose HTTPS and keep controller mappings offline', async t => {
   const { game, pad, shop } = await packages(t)
   const offer = (item, changes = {}) => {
     const next = { ...item, ...changes }
@@ -119,7 +119,10 @@ test('CART-03 only local offline offers compatible with this host can reach inst
     assert.equal(offer(item).reason, '')
     assert.equal(offer(item, { details: { ...item.details, minimum: '0.0.0+one' } }).reason, '')
     assert.match(offer(item, { details: { ...item.details, minimum: '99.0' } }).reason, /Requires/)
-    assert.match(offer(item, { details: { ...item.details, network: 'https' } }).reason, /network/)
+    const network = mode => offer(item, { details: { ...item.details, network: mode } }).reason
+    assert.match(network('http'), /network/)
+    if (item === game) assert.equal(network('https'), '')
+    else assert.match(network('https'), /network/)
     assert.equal(personalOffer(shop, { ...item }), undefined)
     for (const change of [{ packageID: 'unknown' }, { folder: '../Bench' }, { kind: 'system' },
       { access: { url: 'https://example.org' } }, { repository: 'https://github.com/example/repository' }]) {

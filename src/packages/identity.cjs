@@ -73,4 +73,10 @@ function githubSource(input, existingClone = false) {
   return Object.freeze({ slug, identity: slug.toLowerCase(), url: 'https://github.com/' + slug })
 }
 
-module.exports = { packageVersion, compareVersions, updatePolicy, githubSource }
+// A network declaration is part of package identity, never permission
+// for a renderer. Controllers and the system cannot opt into game access.
+function validNetwork(kind, network) {
+  return network === 'offline' || (kind === 'game' && network === 'https')
+}
+
+module.exports = { packageVersion, compareVersions, updatePolicy, githubSource, validNetwork }

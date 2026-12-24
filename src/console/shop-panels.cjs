@@ -217,7 +217,9 @@ function shopPanel(menu, layer) {
       const install = mapping ? 'Install Controller' : 'Install Game'
       return { title: 'Install ' + label + '?', detail: detail([shop, publisher, version && 'v' + version]), cover,
         text: mapping ? 'Copy only Controller.xml into MyControllers. This profile changes how matching controllers are read.' :
-          'Copy the offline game and its notices into MyCartridges. It will stay playable without the shop.',
+          layer.review.network === 'https' ?
+            'Copy the game and its notices into MyCartridges. It will ask for Internet access each time you start it.' :
+            'Copy the offline game and its notices into MyCartridges. It will stay playable without the shop.',
         controls: size ? id + '\n' + size : id, rows: [row('back', 'Cancel'),
           row(layer.review.key, layer.working ? 'Installing…' : install,
             '', !!layer.working || menu.desktopBlocked || menu.suspended)] }

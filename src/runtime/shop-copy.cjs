@@ -14,7 +14,7 @@ function runtime(folder, id, manifest, canceled, stagedManifest, records) {
   const snapshot = project(folder, { stagedManifest, canceled, records })
   const record = registration(snapshot)
   check(record.id === id && record.manifest === manifest)
-  check(reviewedGame(snapshot.files).metadata.id === id)
+  check(reviewedGame(snapshot.files, { reviewNetwork: true }).metadata.id === id)
   return record.fingerprint
 }
 
