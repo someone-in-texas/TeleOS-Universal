@@ -17,7 +17,7 @@ const { galleryStore } = require('../src/runtime/shops.cjs')
 const { seed } = require('../src/packages/gallery.cjs')
 const { publicFiles } = require('./public-gallery.cjs')
 
-async function setup(t, api = remote()) {
+async function setup(t, api = remote(), login) {
   const base = fs.mkdtempSync(path.join(scratch().temp, 'manage-public-'))
   const storage = openStorage(base)
   const home = { media: new Map(), profiles: [], game: { id: 'fixture.test' }, shops: [] }
@@ -37,7 +37,7 @@ async function setup(t, api = remote()) {
     async value => { dialogs.push(value); return { response: 1 } },
     { copy: url => sites.push(url), open: () => assert.fail() })
   host.shopManager = new ShopManager(host)
-  const manager = menu.repositories = new RepositoryManager(host, null, library)
+  const manager = menu.repositories = new RepositoryManager(host, null, library, login)
   t.after(async () => {
     await manager.close()
     await host.shopManager.close()
@@ -218,4 +218,17 @@ test('SHOP-11 Discover uses a separate Gallery reader for manual subscriptions a
   await add()
   assert.equal(api.requests.length, 0)
   assert.equal(files.requests.length, 4)
+})
+
+test('SHOP-10 subscriptions remain anonymous while direct imports use the GitHub CLI', async t => {
+  let signed = 0
+  const login = { approval: new AbortController().signal, withRepository() { signed++ } }
+  const { menu, enter, accept, library } = await setup(t, remote(), login)
+  enter()
+  assert.doesNotMatch(JSON.stringify(menu.view()), /GitHub CLI/)
+  await accept()
+  assert.doesNotMatch(JSON.stringify(menu.view()), /GitHub CLI/)
+  await accept()
+  assert.equal(signed, 0)
+  assert.equal(library.size, 1)
 })

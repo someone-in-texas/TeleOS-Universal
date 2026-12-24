@@ -105,7 +105,7 @@ class Desktop {
     this.menu.catalogChecks = new CatalogChecks(this, this.catalog, smoke ? null : publicSnapshot,
       Date.now, subscriptions.public)
     this.menu.packages = new PublicManager(this, this.menu.catalogChecks)
-    this.menu.repositories = new RepositoryManager(this, smoke ? null : repositorySnapshot, subscriptions.public)
+    this.menu.repositories = new RepositoryManager(this, smoke ? null : repositorySnapshot, subscriptions.public, login)
     this.shopManager = new ShopManager(this)
     this.management = new ShopManagement(this, subscriptions, choose, confirm,
       smoke ? null : { open: url => shell.openExternal(url), copy: url => require('electron').clipboard.writeText(url) })

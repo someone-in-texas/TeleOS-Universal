@@ -126,7 +126,7 @@ function shopDetails({ revision, publisher, listings }, shops) {
     fields, button: 'Add Shop' }
 }
 
-function repositorySource(item, installed, shared) {
+function repositorySource(item, installed, shared, authenticated = false) {
   const name = item.kind === 'game' ? 'cartridge.xml' : 'Controller.xml'
   const fields = [field('Public GitHub repository', item.source)]
   if (installed) {
@@ -137,11 +137,13 @@ function repositorySource(item, installed, shared) {
   }
   const original = installed ?? shared?.current
   return { title: 'Check this repository?', detail: original ? 'Update  ·  ' + original.id : 'One source check',
-    text: 'GitHub receives this repository name. Universal checks the file list and reads ' + name +
-      ' at the root without signing in or installing anything.', fields, button: 'Check Source' }
+    text: authenticated ?
+      'Use your GitHub CLI login to read the file list and ' + name + ' at this address. Nothing is installed.' :
+      'GitHub receives this repository name. Universal checks the file list and reads ' + name +
+        ' at the root without signing in or installing anything.', fields, button: 'Check Source' }
 }
 
-function repositoryDetails(plan, installed, view) {
+function repositoryDetails(plan, installed, view, authenticated = false) {
   const pkg = plan.release
   const game = pkg.kind === 'game'
   const current = installed ?? plan.shared?.current
@@ -153,6 +155,7 @@ function repositoryDetails(plan, installed, view) {
     '  ·  ' + plan.size.toLocaleString('en-US') + ' bytes'
   const rows = [field('Source', pkg.source), field(identity(pkg), 'Branch  ·  ' + pkg.branch),
     field('Package ID', pkg.id), field('Revision', pkg.commit)]
+  if (authenticated) rows.splice(1, 0, field('GitHub CLI', 'Download with your active github.com login'))
   if (game && current) rows.splice(1, 0, field('Access', change(accessLabel(current), accessLabel(pkg))))
   if (plan.mapping) rows.push(field('Mapping', view ? change(mappingName(view), mappingName(plan.mapping)) :
     mappingName(plan.mapping)))

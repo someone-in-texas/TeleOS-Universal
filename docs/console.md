@@ -52,7 +52,7 @@ From a development checkout, [build and verify the channel helper](updates.md#sh
 
 1. In a normal window, choose **Add Game → Add Manually → From GitHub…** or **Controllers → Import Controller… → From GitHub…**.
 2. Enter the public repository URL in the form `https://github.com/owner/project`. Omit credentials, branch names, file paths and query strings. **Review Address** shows the destination locally. Escape cancels.
-3. **Check Source** contacts GitHub without logging in. The package needs a root `cartridge.xml` or `Controller.xml`. Review the owner and repository IDs, branch, selected revision, access and update policy. Scroll or use Page Down to see the remaining fields. Only continue if you trust the source.
+3. **Check Source** contacts GitHub anonymously by default. If [GitHub CLI access](updates.md#optional-account-access) is on, both the source check and download review identify the use of your login. The package needs a root `cartridge.xml` or `Controller.xml`. Review the owner and repository IDs, branch, selected revision, access and update policy. Scroll or use Page Down to see the remaining fields. Only continue if you trust the source.
 4. Select the checkbox and choose **Install Game** or **Import Controller**. Each review starts with Cancel selected. Full screen, losing focus or switching to a controller ends review. A game gets an independent copy in `MyCartridges`. Only the mapping XML goes into `MyControllers`.
 
 **Settings → Updates** follows the [selected repository](updates.md#direct-repository-exports), including when the XML suggests a different upstream. Choose **Review & Install** for an available update. The previous copy remains in a recovery folder. A commit can change the game without changing its display version. Review the revision too. A repository import cannot take over another copy with the same ID.
@@ -189,7 +189,7 @@ Choose **Settings → Updates** in a normal window. This list includes direct im
 - A shop package check here verifies the accepted catalog and reads the selected version’s declaration. It cannot adopt new catalog versions. Use [Manage Shops](#gallery-checks) to refresh the catalog separately. A changed catalog needs a fresh review for daily checks.
 - Open an item to see its installed version, reminder policy, last verified branch and any required host upgrade. Review any change to Internet access before approving the update. **Copy Repository URL** uses the desktop clipboard. Hide a single update or mute future alerts for that item. You can always return here to see the status. The dot on Settings indicates visible reminders.
 
-To use your current GitHub CLI login for direct public update checks, see [optional account access](updates.md#optional-account-access). This setting starts off each session. The review identifies signed checks. Shop and package downloads stay anonymous.
+To use your current GitHub CLI login for direct public imports and updates, see [optional account access](updates.md#optional-account-access). This setting starts off each session. Shop checks and downloads from listings stay anonymous.
 
 For an eligible shop offer, **Review & Install** opens the [source and package review](#updating-a-gallery-package). Close any game and let photo saves finish before installing.
 

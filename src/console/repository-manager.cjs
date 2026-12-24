@@ -20,14 +20,16 @@ function check(value) {
 // use only host-owned records and fresh, single-purpose action IDs.
 class RepositoryManager {
   #request
+  #login
   #serial = 0
   #closed = false
   #work = new Set()
 
-  constructor(host, reader, subscriptions) {
+  constructor(host, reader, subscriptions, login) {
     this.host = host
     this.reader = reader
     this.subscriptions = subscriptions
+    this.#login = login
   }
 
   get busy() { return !!this.#work.size }
@@ -61,7 +63,8 @@ class RepositoryManager {
         this.host.menu.catalogChecks.reader !== request.galleryReader)) return false
     return !!request && request === this.#request && this.#allowed(request.layer, request.kind) &&
       (request.kind === 'shop' ? this.subscriptions.reader === request.reader :
-        this.reader === request.reader && this.host.library.channels === request.channels)
+        this.reader === request.reader && this.host.library.channels === request.channels &&
+        this.#login?.approval === request.approval)
   }
 
   #dismiss(request, message) {
@@ -109,7 +112,8 @@ class RepositoryManager {
     const editor = ++this.#serial
     menu.show('repository', { kind, editor })
     const reader = kind === 'shop' ? this.subscriptions.reader : this.reader
-    this.#request = { kind, editor, layer: menu.layer, step: 'editing', reader, channels: library.channels }
+    const approval = kind === 'shop' ? undefined : this.#login?.approval
+    this.#request = { kind, editor, layer: menu.layer, step: 'editing', reader, channels: library.channels, approval }
   }
 
   submit(editor, source) {
@@ -132,7 +136,8 @@ class RepositoryManager {
     }
     request.item = Object.freeze({ source, kind: request.kind })
     menu.back()
-    this.#model(request, request.kind === 'shop' ? shopSource(source) : repositorySource(request.item), 'source')
+    this.#model(request, request.kind === 'shop' ? shopSource(source) :
+      repositorySource(request.item, undefined, undefined, !!request.approval), 'source')
     this.host.present()
   }
 
@@ -160,10 +165,11 @@ class RepositoryManager {
       const shared = original.direct ? undefined : menu.software.shared(original)
       check(original.direct ? installed?.channel === 'repository' : shared && !installed)
       const item = Object.freeze({ source: original.source, kind: original.kind })
-      const request = { original, pending, installed, shared, item, reader: this.reader, channels: library.channels }
+      const approval = this.#login?.approval
+      const request = { original, pending, installed, shared, item, reader: this.reader, channels: library.channels, approval }
       this.#registered(request)
       this.#request = request
-      this.#model(request, repositorySource(item, installed, shared), 'source')
+      this.#model(request, repositorySource(item, installed, shared, !!approval), 'source')
     } catch {
       menu.problem('Updates', 'Check the installed files and refresh the available updates.')
     }
@@ -189,17 +195,35 @@ class RepositoryManager {
     this.#model(request, working(checking ? 'Checking the source…' : shop ? 'Verifying the catalog…' : 'Verifying and installing…',
       { label: request.item.source }), 'working')
     request.stop = new AbortController()
-    const signal = AbortSignal.any([request.stop.signal, AbortSignal.timeout(120000)])
+    const signals = [request.stop.signal, AbortSignal.timeout(120000)]
+    if (request.approval) signals.push(request.approval)
+    const signal = AbortSignal.any(signals)
     const active = () => !signal.aborted && this.#live(request)
-    const work = this.#run(request, { reader: request.reader, signal, active, reviewNetwork: true }, checking).catch(error => {
+    // A review and a transfer have distinct lifetimes. Reacquire access
+    // only after the user confirms the exact source or package again.
+    let requirement
+    const start = async send => {
+      check(active())
+      const reader = send ? (entry, stop) => request.reader(entry, stop, send) : request.reader
+      try {
+        await this.#run(request, { reader, signal, active, reviewNetwork: true }, checking)
+      } catch (error) {
+        if (error instanceof PackageRequirement) requirement = error.hint
+        throw error
+      }
+    }
+    const operation = request.approval ?
+      this.#login.withRepository(request.item.source, request.approval, signal, start) : start()
+    const work = operation.catch(() => {
       if (!this.#live(request)) return this.#dismiss(request)
       this.#dismiss(request, menu.storage.values.pendingExchange?.format === 2 ?
         'Keep the installation files. Review the interrupted installation in Settings → Updates.' :
         menu.storage.values.pendingExchange !== undefined ?
         'Keep both copies. Review the interrupted update in Settings → Updates.' :
-        error instanceof PackageRequirement ? error.hint :
+        requirement ? requirement :
         signal.aborted ? 'The check timed out. Try again later.' : shop ?
           'Check the public shop URL, TeleOS-Shop.xml and saved subscriptions. Each repository can be added only once.' :
+          request.approval ? 'Check your GitHub CLI login, the public source and any previously installed files.' :
           request.shared ? 'Couldn’t update. Check for local edits, extra files or a change to the repository.' :
           request.installed ?
           'Couldn’t update. Check the version, installed files and recovery folder.' :
@@ -255,7 +279,7 @@ class RepositoryManager {
       const review = reviewRepository(event, installed)
       check(options.active())
       Object.assign(request, { plan, event, review })
-      return this.#model(request, repositoryDetails(plan, installed, request.target?.view), 'review')
+      return this.#model(request, repositoryDetails(plan, installed, request.target?.view, !!request.approval), 'review')
     }
     const { plan, event, review, target } = request
     if (!target) destination(library, plan.release, undefined, request.project)
@@ -265,6 +289,7 @@ class RepositoryManager {
       confirm: fresh => fresh.fingerprint === review.fingerprint && options.active() }
     const saved = target ? await replaceExport(result, event, installed, target, services) :
       await activateExport(result, event, services)
+    request.stop = undefined
     this.#dismiss(request)
     if (shared && menu.layer?.key === 'updateItem') menu.layer.replacement = receiptKey(saved)
     if (saved.xmlOnly) {

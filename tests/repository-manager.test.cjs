@@ -11,8 +11,9 @@ const { enabled } = require('../src/console/commands.cjs')
 const { RepositoryManager } = require('../src/console/repository-manager.cjs')
 const { UpdateManager } = require('../src/console/update-manager.cjs')
 const { ProfileManager } = require('../src/console/profile-manager.cjs')
+const { GitHubAccess, signedReader } = require('../src/host/github-cli.cjs')
 
-async function fixture(t, controller = false, options = {}) {
+async function fixture(t, controller = false, options = {}, login) {
   const h = await exported(t, controller)
   const { home, library, storage } = h
   home.shops = []
@@ -27,9 +28,14 @@ async function fixture(t, controller = false, options = {}) {
     toast(message) { menu.toast = message }
   }
   host.profiles = new ProfileManager(host)
-  host.updates = new UpdateManager(host)
+  host.updates = new UpdateManager(host, undefined, undefined, undefined, login && { access: login, confirm: assert.fail })
   const api = repository({ controller, ...options })
-  const manager = menu.repositories = new RepositoryManager(host, api.settings.reader)
+  const readers = []
+  const reader = (spec, signal, send) => {
+    readers.push({ send, signed: signedReader(send, spec.source) })
+    return api.settings.reader(spec, signal)
+  }
+  const manager = menu.repositories = new RepositoryManager(host, reader, undefined, login)
   t.after(() => manager.close())
   function send(key, pad = false) {
     const action = menu.action(key, pad)
@@ -55,7 +61,7 @@ async function fixture(t, controller = false, options = {}) {
   }
   const trust = () => send('click-' + menu.layer.toggle)
   open()
-  return { h, host, menu, api, manager, send, submit, accept, trust, open }
+  return { h, host, menu, api, manager, send, submit, accept, trust, open, readers }
 }
 
 for (const controller of [false, true]) {
@@ -329,4 +335,86 @@ test('UPD-03 update a shared mapping only with a fresh desktop review of the ori
   send('click-updPrevious')
   assert.deepEqual(fs.readFileSync(path.join(shown, 'Controller.xml')), bytes)
   assert.equal(h.channels.read(shown), 'direct')
+})
+
+test('UPD-10 direct imports check the signed source and authorize a separate transfer with no credential in state', async t => {
+  for (const controller of [false, true]) {
+    const calls = []
+    const login = new GitHubAccess(() => {
+      calls.push(Buffer.from('mock-access\n'))
+      return calls.at(-1)
+    }, assert.fail)
+    await login.enable(new AbortController().signal)
+    const { h, menu, api, submit, accept, trust, readers } = await fixture(t, controller, {}, login)
+    submit()
+    assert.match(menu.layer.model.text, /GitHub CLI login/)
+    assert.equal(menu.layer.focus, 'back')
+    assert.equal(calls.length, 1)
+    await accept()
+    assert.equal(calls.length, 2)
+    assert.equal(api.transfers.length, 0)
+    assert.ok(menu.layer.model.fields.some(row => row.title === 'GitHub CLI'))
+    assert.equal(menu.layer.checked, false)
+    assert.equal(menu.layer.focus, 'back')
+    await accept()
+    assert.equal(calls.length, 2)
+    trust()
+    await accept()
+    assert.equal(calls.length, 3)
+    assert.ok(calls.every(bytes => bytes.every(c => !c)))
+    assert.equal(receipts(h.storage).size, 1)
+    assert.doesNotMatch(JSON.stringify([h.storage.values, menu.view()]), /mock-access|Authorization/)
+    assert.equal(readers.length, 2)
+    assert.notEqual(readers[0].send, readers[1].send)
+    for (const record of readers) {
+      assert.ok(record.signed)
+      assert.throws(() => signedReader(record.send, source))
+    }
+    login.disable()
+  }
+})
+
+test('UPD-10 changing login or losing it before download invalidates the entire direct review', async t => {
+  for (const change of ['revoke', 'switch', 'failed lookup', 'added access']) {
+    let available = true
+    const login = new GitHubAccess(() => Buffer.from(available ? 'mock-access' : ''), assert.fail)
+    const signal = new AbortController().signal
+    if (change !== 'added access') await login.enable(signal)
+    const { h, manager, menu, api, submit, accept, trust, send } = await fixture(t, false, {}, login)
+    submit()
+    await accept()
+    trust()
+    const key = 'click-' + menu.layer.action
+    if (change === 'revoke') login.disable()
+    else if (change === 'failed lookup') available = false
+    else await login.enable(signal)
+    manager.sync()
+    send(key)
+    await manager.finished
+    assert.equal(api.requests.length, 1, change)
+    assert.equal(api.transfers.length, 0)
+    assert.equal(receipts(h.storage).size, 0)
+    assert.equal(menu.layer.key, change === 'failed lookup' ? 'problem' : 'manual')
+    assert.doesNotMatch(JSON.stringify(menu.view()), /mock-access|Authorization/)
+    login.disable()
+  }
+})
+
+test('UPD-10 withdrawing a signed review while the credential store responds prevents the first read', async t => {
+  const pending = Promise.withResolvers()
+  let waiting = false
+  const login = new GitHubAccess(() => waiting ? pending.promise : Buffer.from('mock'), assert.fail)
+  await login.enable(new AbortController().signal)
+  waiting = true
+  const { manager, menu, api, submit, send } = await fixture(t, false, {}, login)
+  submit()
+  send('click-' + menu.layer.action)
+  assert.ok(manager.busy)
+  send('back')
+  const bytes = Buffer.from('late-login')
+  pending.resolve(bytes)
+  await manager.finished
+  assert.ok(bytes.every(c => !c))
+  assert.equal(api.requests.length, 0)
+  assert.equal(menu.layer.key, 'manual')
 })
