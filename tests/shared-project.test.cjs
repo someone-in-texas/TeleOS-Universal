@@ -145,3 +145,36 @@ test('UPD-04 a failed final manifest link restores both ledgers and the original
   assert.equal(h.library.open(gameID).metadata.id, gameID)
   h.storage.checkCurrent()
 })
+
+test('UPD-04 a stopped first publication never rewrites or reattaches the external project', async t => {
+  const { reviewPublication, finishPublication } = require('../src/runtime/resume-install.cjs')
+  const h = await ready(t)
+  const { library, storage, target } = h
+  const trial = path.join(storage.gameFolder(gameID), 'score')
+  fs.writeFileSync(trial, 'five')
+  const { linkSync } = fs
+  try {
+    fs.linkSync = (from, to) => {
+      linkSync(from, to)
+      if (to === path.join(target, 'cartridge.xml')) throw new Error('Stopped')
+    }
+    await assert.rejects(h.install(), /Stopped/)
+  } finally { fs.linkSync = linkSync }
+  storage.close()
+  const reopened = openStorage(h.base)
+  try {
+    const home = { game: { id: 'example.bench' }, media: new Map(), profiles: [] }
+    const fresh = new GameLibrary(path.join(h.base, 'app'), 'linux-arm64', reopened, home)
+    fresh.channels = library.channels
+    assert.throws(() => fresh.open(gameID))
+    const review = reviewPublication(fresh)
+    assert.equal(review.source, source)
+    assert.ok(finishPublication(review, fresh, undefined, () => true))
+    fresh.refresh()
+    assert.equal(fresh.open(gameID).metadata.id, gameID)
+    assert.equal(originalFolder(fresh, inventory(fresh).items[0]), h.folder)
+    assert.equal(fs.readFileSync(h.gameFile, 'utf8'), h.xml)
+    assert.equal(fs.readFileSync(h.extra, 'utf8'), 'Unrelated')
+    assert.equal(fs.readFileSync(trial, 'utf8'), 'five')
+  } finally { reopened.close() }
+})

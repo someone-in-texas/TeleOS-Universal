@@ -3,7 +3,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { createHash } = require('node:crypto')
 const { check } = require('./xml.cjs')
-const { directory, info, local, portable } = require('./files.cjs')
+const { directory, info, local, portable, readLinkedEntry } = require('./files.cjs')
 
 const MiB = 1024 ** 2
 const flags = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0) | (fs.constants.O_NONBLOCK || 0)
@@ -86,7 +86,21 @@ function recheck(records, poll) {
 // Pinned Mac LocalShopInstall.PackageTree hashes type, normalized path,
 // size and actual bytes in sorted depth-first order. Empty files and
 // directories matter. Hidden working files never enter a staged copy.
-function tree(folder, { strict = false, copy, manifest, canceled, byteLimit = 2048 * MiB } = {}) {
+function tree(folder, options = {}) {
+  return scan(folder, options)
+}
+
+// Keep this special case out of ordinary copy, review and launch paths.
+// Replace just the root entry in the digest with bytes from a verified pair.
+function linkedTree(folder, staged) {
+  const entry = path.join(folder, 'cartridge.xml')
+  const bytes = readLinkedEntry(entry, staged, 8 * MiB)
+  const result = scan(folder, { strict: true }, bytes)
+  check(readLinkedEntry(entry, staged, 8 * MiB).equals(bytes), changed)
+  return result.digest
+}
+
+function scan(folder, { strict = false, copy, manifest, canceled, byteLimit = 2048 * MiB }, linked) {
   const hash = createHash('sha256')
   const records = []
   const block = Buffer.allocUnsafe(MiB)
@@ -129,13 +143,20 @@ function tree(folder, { strict = false, copy, manifest, canceled, byteLimit = 20
   }
 
   function read(file, relative, stat) {
-    check(stat.isFile() && stat.nlink === 1n, invalid)
+    const pair = linked && relative === 'cartridge.xml'
+    check(stat.isFile() && stat.nlink === (pair ? 2n : 1n), invalid)
     check(stat.size >= 0n && stat.size <= 512n * 1024n ** 2n && size + Number(stat.size) <= 2048 * MiB, oversized)
     check(size + Number(stat.size) <= byteLimit, changed)
     const stamp = identity(stat)
     size += Number(stat.size)
     count++
     hash.update('F' + stat.size + '\0' + relative + '\0')
+    if (pair) {
+      check(BigInt(linked.length) === stat.size, changed)
+      hash.update(linked)
+      records.push([file, stamp])
+      return
+    }
     const digest = checksum(file, stat, stamp, block, canceled, { copy, relative, treeHash: hash })
     records.push([file, stamp, digest])
   }
@@ -159,4 +180,4 @@ function tree(folder, { strict = false, copy, manifest, canceled, byteLimit = 20
   return { digest: hash.digest('hex'), count, size, records }
 }
 
-module.exports = { tree, identity, recheck }
+module.exports = { tree, linkedTree, identity, recheck }

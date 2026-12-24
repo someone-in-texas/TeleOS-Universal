@@ -89,3 +89,30 @@ for (const profile of [true, false]) {
     }
   })
 }
+
+test('SHOP-15 finish an interrupted folder export offline without a channel helper or new pin', async t => {
+  const { reviewPublication, finishPublication } = require('../src/runtime/resume-install.cjs')
+  for (const profile of [true, false]) {
+    const { h, api, file, install } = await prepare(t, profile)
+    const { id } = api.item
+    h.library.channels = undefined
+    const { linkSync } = fs
+    try {
+      fs.linkSync = (from, to) => {
+        linkSync(from, to)
+        if (to === file) throw new Error('Stopped')
+      }
+      await assert.rejects(install(), /Stopped/)
+    } finally { fs.linkSync = linkSync }
+    h.reopen()
+    h.library.channels = undefined
+    const view = reviewPublication(h.library, h.profiles)
+    assert.equal(view.source, undefined)
+    assert.equal(view.id, id)
+    assert.ok(finishPublication(view, h.library, h.profiles, () => true))
+    h.reopen()
+    assert.equal(receipts(h.storage).size, 0)
+    if (profile) assert.ok(h.home.profiles.some(item => item.id === id))
+    else assert.equal(h.library.open(id).metadata.id, id)
+  }
+})

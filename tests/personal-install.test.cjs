@@ -249,3 +249,27 @@ test('SHOP-15 a failed registration cannot publish a game and a late file confli
   assert.equal(fs.readFileSync(file, 'utf8'), 'Other work')
   storage.checkCurrent()
 })
+
+test('SHOP-15 finish the approved local package even if the shop goes offline after reservation', async t => {
+  const { reviewPublication, finishPublication } = require('../src/runtime/resume-install.cjs')
+  const { host, menu, root, click, review, folder, storage } = await setup(t)
+  const file = path.join(root, game, 'cartridge.xml')
+  const key = await review()
+  const { linkSync } = fs
+  try {
+    fs.linkSync = (from, to) => {
+      linkSync(from, to)
+      if (to === file) throw new Error('Stopped')
+    }
+    await click(key)
+  } finally { fs.linkSync = linkSync }
+  assert.equal(menu.layer.key, 'problem')
+  assert.throws(() => host.library.open(game))
+  fs.renameSync(folder, folder + '-offline')
+  const view = reviewPublication(host.library, host.profiles.catalog)
+  assert.equal(view.id, game)
+  assert.ok(finishPublication(view, host.library, host.profiles.catalog, () => true))
+  assert.equal(storage.values.pendingExchange, undefined)
+  host.library.refresh()
+  assert.equal(host.library.open(game).metadata.id, game)
+})

@@ -13,6 +13,7 @@ const { GameLibrary } = require('../src/runtime/library.cjs')
 const { receipts } = require('../src/updates/receipts.cjs')
 const { pendingExchange } = require('../src/updates/exchange-journal.cjs')
 const { reviewExchange, restoreExchange } = require('../src/runtime/restore-export.cjs')
+const { reviewPublication, finishPublication } = require('../src/runtime/resume-install.cjs')
 const { verifiedCopy } = require('../src/runtime/verified-copy.cjs')
 
 // A real process must own the working directory and marker service.
@@ -46,15 +47,25 @@ async function restart(t, build, kind, point) {
     const expected = kind === 'game' ? committed ? '2.0' : '1.0' : committed ? '1.3' : '1.2'
     assert.equal(record.kind, kind)
     assert.equal(record.version, expected)
-    if (committed) {
+    if (committed || point === 'finished') {
       assert.equal(pendingExchange(storage), undefined)
       assert.throws(() => reviewExchange(library, catalog))
+      assert.throws(() => reviewPublication(library, catalog))
     } else {
       assert.equal(pendingExchange(storage).id, id)
       assert.ok(![...home.games, ...home.profiles].some(row => row.id === id))
-      const review = reviewExchange(library, catalog)
-      assert.equal(review.moved, point !== 'before')
-      assert.ok(restoreExchange(review, library, catalog, row => row === review))
+      if (['reserved', 'linked', 'published'].includes(point)) {
+        const review = reviewPublication(library, catalog)
+        assert.equal(review.id, id)
+        assert.equal(review.version, expected)
+        assert.throws(() => reviewExchange(library, catalog))
+        assert.ok(finishPublication(review, library, catalog, row => row === review))
+      } else {
+        const review = reviewExchange(library, catalog)
+        assert.equal(review.moved, point !== 'before')
+        assert.throws(() => reviewPublication(library, catalog))
+        assert.ok(restoreExchange(review, library, catalog, row => row === review))
+      }
       Object.assign(home, catalog.refresh())
       library.refresh()
     }
@@ -70,6 +81,9 @@ async function restart(t, build, kind, point) {
 
 function verifyRestarts(build) {
   for (const kind of ['game', 'controller']) {
+    for (const point of ['reserved', 'linked', 'published', 'finished']) {
+      test('UPD-01 reopen after abrupt ' + kind + ' install exit at ' + point, t => restart(t, build, kind, point))
+    }
     for (const point of ['before', 'first', 'second', 'swapped', 'committed']) {
       test('UPD-01 reopen after abrupt ' + kind + ' update exit at ' + point, t => restart(t, build, kind, point))
     }

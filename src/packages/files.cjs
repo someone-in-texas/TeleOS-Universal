@@ -87,14 +87,32 @@ function folders(root, limit = 128) {
 }
 
 function readDirect(file, limit, allowEmpty = false, observed) {
+  return readFile(file, limit, allowEmpty, observed, 1n)
+}
+
+// Only recovery can identify both names of a half-published entry. All
+// ordinary file reads, including other files in that tree, stay single-link.
+function readLinkedEntry(file, staged, limit) {
+  assertDirect(path.dirname(path.dirname(file)) === path.dirname(staged) &&
+    ['cartridge.xml', 'Controller.xml'].includes(path.basename(file)) && path.basename(staged).startsWith('.manifest-'))
+  const pair = local(staged)
+  assertDirect(pair.isFile() && pair.nlink === 2n && same(pair, local(file)))
+  const bytes = readFile(file, limit, false, undefined, 2n)
+  const now = local(staged)
+  assertDirect(same(pair, local(file)) && same(pair, now) && now.nlink === 2n &&
+    now.size === pair.size && now.ctimeNs === pair.ctimeNs && now.mtimeNs === pair.mtimeNs)
+  return bytes
+}
+
+function readFile(file, limit, allowEmpty, observed, links) {
   const stat = local(file)
-  assertDirect(stat?.isFile() && stat.nlink === 1n && (allowEmpty || stat.size > 0n) && stat.size <= limit)
+  assertDirect(stat?.isFile() && stat.nlink === links && (allowEmpty || stat.size > 0n) && stat.size <= limit)
   const flags = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0) | (fs.constants.O_NONBLOCK || 0)
   const fd = fs.openSync(file, flags)
   try {
     function current() {
       const now = fs.fstatSync(fd, { bigint: true })
-      assertDirect(same(stat, now) && now.isFile() && now.nlink === 1n && now.size === stat.size &&
+      assertDirect(same(stat, now) && now.isFile() && now.nlink === links && now.size === stat.size &&
         stat.mtimeNs === now.mtimeNs && stat.ctimeNs === now.ctimeNs)
     }
     current()
@@ -202,5 +220,5 @@ function installManifest(root, name, filename, bytes, verify) {
   return file
 }
 
-module.exports = { portable, directory, folders, readDirect, readLocked, installManifest, info, local,
+module.exports = { portable, directory, folders, readDirect, readLinkedEntry, readLocked, installManifest, info, local,
   selection, separateProject }

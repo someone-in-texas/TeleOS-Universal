@@ -14,11 +14,35 @@ async function stop() {
   const [build, kind, point, extra] = process.argv.slice(2)
   assert.match(build, /^[a-f0-9]{64}$/)
   assert.ok(['game', 'controller'].includes(kind) && extra === undefined)
-  assert.ok(['before', 'first', 'second', 'swapped', 'committed'].includes(point))
+  assert.ok(['before', 'first', 'second', 'swapped', 'committed',
+    'reserved', 'linked', 'published', 'finished'].includes(point))
   const h = await exported({ after() {} }, kind === 'controller', {}, process.cwd())
   const scratch = path.join(h.base, 'writer')
   fs.mkdirSync(scratch)
   Object.assign(h.channels, channels(path.resolve(__dirname, '..'), build, scratch))
+  if (['reserved', 'linked', 'published', 'finished'].includes(point)) {
+    const { linkSync, unlinkSync } = fs
+    const { id } = h.event.release
+    fs.writeFileSync(path.join(h.storage.gameFolder(id), 'round'), '12', { flag: 'wx' })
+    fs.linkSync = (from, to) => {
+      if (to !== h.file) return linkSync(from, to)
+      assert.equal(h.storage.values.pendingExchange?.format, 2)
+      if (point === 'reserved') process.exit(73)
+      linkSync(from, to)
+      if (point === 'linked') process.exit(73)
+    }
+    fs.unlinkSync = file => {
+      unlinkSync(file)
+      if (point === 'published' && file === path.join(h.root, h.storage.values.pendingExchange?.name ?? '')) {
+        process.exit(73)
+      }
+    }
+    const record = await h.install()
+    assert.equal(point, 'finished')
+    assert.equal(record.id, id)
+    assert.equal(h.storage.values.pendingExchange, undefined)
+    process.exit(73)
+  }
   const installed = await h.install()
   h.reopen()
   fs.writeFileSync(path.join(h.storage.gameFolder(installed.id), 'round'), '12', { flag: 'wx' })

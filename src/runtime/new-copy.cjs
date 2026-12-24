@@ -12,7 +12,10 @@ function publishNew(storage, stage, id, channel, verify, reserve, checkPublished
   let pending, undo, ledger
   const target = path.join(stage.target, stage.entryName)
   try {
-    const folder = publish(stage, verify, () => {
+    // Complete the settings write before the final source and staged
+    // tree checks. A slow disk must not widen the last approval window.
+    const folder = publish(stage, () => {
+      check(verify() === true, 'Installation canceled')
       undo = reserve(owner => {
         check(owner.values === storage.values && owner.approvalScope === storage.approvalScope &&
           owner.checkCurrent === storage.checkCurrent)
@@ -21,6 +24,7 @@ function publishNew(storage, stage, id, channel, verify, reserve, checkPublished
         stage.retained = true
       })
       check(pending)
+      return true
     })
     checkPublished?.(folder)
     check(directoryKey(directory(folder)) === pending.candidate && nodeKey(info(target)) === pending.manifest &&
