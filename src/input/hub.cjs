@@ -37,12 +37,12 @@ class ControllerHub {
       switchLayout: player.switchLayout, rumble: player.motor?.device }))
   }
 
-  connect({ token, key, switchLayout, rumble, profile }) {
+  connect({ token, key, switchLayout, rumble, profile, fallback }) {
     const index = this.seats.add(token, key)
     const motor = rumble && this.callbacks.output
       ? new Motor((...values) => this.callbacks.output(token, ...values)) : null
     this.devices.set(token, { token, gate: new InputGate(), switchLayout: profile?.switchLayout ?? switchLayout,
-      map: profile?.map, motor, lastPulse: -Infinity,
+      map: profile?.map, motor, lastPulse: -Infinity, proFeedback: fallback === 'teleos.switch-pro',
       id: profile?.gamepadID ?? (switchLayout ? 'Switch Layout Controller' : 'Game Controller') })
     this.callbacks.changed?.('add', index)
     this.publish()
@@ -209,7 +209,7 @@ class ControllerHub {
     if (!this.active || this.playing || !this.haptics || !player?.motor || player.token !== token ||
       now - player.lastPulse < 75) return
     player.lastPulse = now
-    player.motor.play(menuEffect(cue))
+    player.motor.play(menuEffect(cue, player.proFeedback))
   }
 
   rumble({ index, id, effect }) {

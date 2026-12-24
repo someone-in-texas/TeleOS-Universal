@@ -283,6 +283,17 @@ test('PAD-18 reduce, disconnect, suspend, seat replacement and late replies revo
   assert.equal(motors.length, 6)
 })
 
+test('MENU-09 a Pro OS alias scales only the menu cue without claiming a calibrated actuator', () => {
+  const { hub, motors } = fixture()
+  hub.event({ kind: 'add', token: 3, key: 3, fallback: 'teleos.switch-pro', switchLayout: true, rumble: true })
+  hub.event({ kind: 'add', token: 4, key: 4, fallback: 'example.pro', switchLayout: true, rumble: true })
+  hub.pulse(2, 3, 'select')
+  hub.pulse(3, 4, 'select')
+  assert.deepEqual(motors, [[3, 2097, 1180, 18], [4, 5243, 2949, 24]])
+  assert.equal(hub.frames()[2].rumble.profile, 'system')
+  hub.clear()
+})
+
 test('MENU-09 feedback targets the acting player and rate limits each connection independently', async () => {
   const { hub, show, at, motors } = fixture()
   assert.deepEqual(['tick', 'cover', 'select', 'back'].map(cue => menuEffect(cue).duration), [13, 18, 24, 21])

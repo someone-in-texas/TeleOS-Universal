@@ -113,10 +113,31 @@ async function verifyControllers(desktop) {
   assert.equal(desktop.power.warnings.current.kind, 'host')
   desktop.power.receive({ kind: 'desktop' })
   assert.equal(desktop.power.warnings.current, null)
+  await desktop.dispatch('hover-game')
   await wait(920) // Allow the previous desktop action to yield priority.
-  tap(1, 12)
+  assert.equal(menu.focus, 'game')
+  const pulses = []
+  controllers.inspectMotor = event => {
+    if (event.low || event.high) pulses.push([event.key, event.low, event.high])
+  }
+  const pulse = async (bit, low, high) => {
+    const length = pulses.length
+    tap(1, bit)
+    await changed(() => pulses.length > length, 'menu haptic')
+    assert.deepEqual(pulses[length], [1, low, high])
+    await changed(() => controllers.lastOutput.low === 0 && controllers.lastOutput.high === 0, 'menu stop')
+    await wait(85)
+  }
+  tap(1, 13)
+  await wait(110)
+  assert.equal(pulses.length, 0)
+  await pulse(14, 2949, 2294) // cover
+  await pulse(1, 3604, 0) // back
+  await pulse(12, 0, 3604) // tick
   await focus('controllers')
-  tap(1, 0)
+  await pulse(0, 5243, 2949) // select
+  assert.equal(pulses.length, 4)
+  controllers.inspectMotor = null
   await panel('controllers')
   await until(contents, function openSeats() { return document.activeElement.dataset.id === 'order' })
   await shot('controllers')
@@ -168,8 +189,40 @@ async function verifyControllers(desktop) {
   await changed(() => hub.seats.slots[3] === null, 'vacant fourth seat')
   service.simulate('attach', 4)
   await changed(() => hub.seats.slots[3] === 6, 'reconnect')
+  await desktop.dispatch('settings')
+  await desktop.dispatch('click-haptics')
+  await desktop.dispatch('home')
+  if (menu.home.shops.length) {
+    await desktop.dispatch('shop')
+    await desktop.dispatch('click-store-0')
+    await desktop.dispatch('shelf-0')
+    await wait(920)
+    if (menu.shops.shelves.length > 1) {
+      tap(2, 10)
+      await changed(() => menu.layer.shelf === 1, 'shoulder selected next shelf')
+      tap(2, 9)
+      await changed(() => menu.layer.shelf === 0, 'previous shelf')
+    }
+    tap(2, 1)
+    await panel('listing')
+    assert.ok(menu.shops.selected.screenshots.length > 1)
+    tap(2, 10)
+    await changed(() => menu.layer.photo === 1, 'shoulder advanced listing preview')
+    tap(2, 9)
+    await changed(() => menu.layer.photo === 0, 'previous preview')
+    await desktop.dispatch('home')
+  }
+  await desktop.dispatch('hover-controllers')
+  assert.equal(hub.haptics, false)
+  await wait(920)
+  controllers.inspectMotor = event => {
+    if (event.low || event.high) pulses.push([event.key, event.low, event.high])
+  }
   tap(2, 11)
   await focus('game')
+  await wait(110)
+  assert.equal(pulses.length, 4)
+  controllers.inspectMotor = null
   tap(2, 1)
   await changed(() => menu.phase === 'playing' && !!desktop.live?.game.ready, 'game launch')
   const { game } = desktop.live

@@ -2,6 +2,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { ConsoleMenu } = require('../src/console/menu.cjs')
+const { padCommand, feedback } = require('../src/console/feedback.cjs')
 const { hash } = require('../src/console/wishlist.cjs')
 const vm = require('node:vm')
 const fs = require('node:fs')
@@ -30,6 +31,56 @@ function step(menu, ...keys) {
   for (const key of keys) menu.action(key)
   return menu.view().panel
 }
+
+test('MENU-09 controller feedback follows visible choices, including shoulder navigation and preview pages', () => {
+  const menu = make()
+  const desktop = { menu }
+  const pad = key => {
+    const result = feedback(desktop, key)
+    menu.action(padCommand(menu, key), true)
+    return result?.()
+  }
+  assert.equal(pad('left'), undefined)
+  assert.equal(pad('back'), undefined)
+  assert.equal(pad('next'), 'cover')
+  assert.equal(pad('previous'), 'cover')
+  assert.equal(pad('down'), 'tick')
+  assert.equal(pad('up'), 'cover')
+  step(menu, 'shop')
+  assert.equal(pad('previous'), undefined)
+  assert.equal(pad('next'), 'tick')
+  assert.equal(pad('previous'), 'tick')
+  assert.equal(pad('select'), 'select')
+  assert.equal(pad('left'), undefined)
+  assert.equal(pad('right'), 'cover')
+  assert.equal(pad('next'), 'cover')
+  assert.equal(menu.layer.shelf, 1)
+  for (let i = 2; i < menu.shops.shelves.length; i++) assert.equal(pad('next'), 'cover')
+  assert.equal(pad('next'), undefined)
+  for (let i = 1; i < menu.shops.shelves.length; i++) assert.equal(pad('previous'), 'cover')
+  assert.equal(menu.layer.focus, 'item-1')
+  assert.equal(pad('select'), 'select')
+  assert.equal(pad('next'), 'tick')
+  assert.equal(menu.layer.photo, 1)
+  assert.equal(pad('previous'), 'tick')
+  assert.equal(menu.layer.photo, 0)
+  assert.equal(pad('back'), 'back')
+  step(menu, 'home', 'settings')
+  assert.equal(pad('previous'), 'tick')
+  assert.equal(menu.settings.music, 1)
+  assert.equal(pad('previous'), 'tick')
+  assert.equal(pad('previous'), undefined)
+  step(menu, 'home', 'stats')
+  assert.equal(pad('next'), 'tick')
+  assert.equal(pad('previous'), 'tick')
+  const during = feedback(desktop, 'back')
+  desktop.transitioning = true
+  assert.equal(during(), undefined)
+  assert.equal(feedback(desktop, 'back'), undefined)
+  desktop.transitioning = false
+  desktop.log = {}
+  assert.equal(feedback(desktop, 'select'), undefined)
+})
 
 test('SHOP-05 selector uses shoulders independently of the controls and skips absent music', () => {
   const values = {}

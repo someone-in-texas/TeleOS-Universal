@@ -7,12 +7,7 @@ const { PadService } = require('../input/service.cjs')
 const { USBService, usbProfile } = require('../input/usb.cjs')
 const { InputSources } = require('../input/sources.cjs')
 const { Notice } = require('./notice.cjs')
-
-function position({ menu, gallery }) {
-  const { layer } = menu
-  return JSON.stringify([menu.focus, menu.order, menu.settings.music, layer?.key, layer?.focus,
-    layer?.cursor, layer?.shelf, layer?.wishlist, layer?.source, gallery.cursor, gallery.effect, gallery.mode])
-}
+const { padCommand, feedback } = require('./feedback.cjs')
 
 class Controllers {
   constructor(desktop) {
@@ -57,7 +52,10 @@ class Controllers {
     }
     this.service = new PadService(config, event => {
       if (event.kind === 'motor') {
-        if (desktop.smoke) this.lastOutput = event
+        if (desktop.smoke) {
+          this.lastOutput = event
+          this.inspectMotor?.(event)
+        }
       } else if (this.sources) this.sources.system(event)
       else this.hub.event(event)
     }, () => this.failed())
@@ -189,8 +187,7 @@ class Controllers {
     const { menu } = desktop
     if (desktop.ending || !desktop.active || desktop.transitioning || hub.players[index]?.token !== token) return
     if (menu.recording && !['back', 'home'].includes(key)) return
-    const feedback = !desktop.log && menu.phase === 'home' && menu.layer?.key !== 'test'
-    const before = position(desktop)
+    const response = feedback(desktop, key)
     if (key !== 'capture') menu.pad = true
     if (key === 'order') {
       if (menu.phase === 'playing') await desktop.home()
@@ -203,20 +200,11 @@ class Controllers {
       this.reorder(index, 0)
       desktop.present('select')
     } else {
-      if ((key === 'next' || key === 'previous') && !['gallery', 'stats'].includes(menu.layer?.key)) {
-        key = key === 'next' ? 'right' : 'left'
-      }
-      await desktop.dispatch(key, true)
+      await desktop.dispatch(padCommand(menu, key), true)
     }
 
-    if (!feedback || desktop.log || menu.phase !== 'home' || desktop.transitioning) return
-    const moved = position(desktop) !== before
-    if (['left', 'right', 'up', 'down', 'next', 'previous'].includes(key)) {
-      const cover = !menu.layer && menu.cards.includes(menu.focus) ||
-        ['shop', 'gallery'].includes(menu.layer?.key)
-      if (moved) hub.pulse(index, token, cover ? 'cover' : 'tick')
-    } else if (key === 'back' && moved) hub.pulse(index, token, 'back')
-    else if (key === 'select' || key === 'details') hub.pulse(index, token, 'select')
+    const cue = response?.()
+    if (cue) hub.pulse(index, token, cue)
   }
 
   async close() {
