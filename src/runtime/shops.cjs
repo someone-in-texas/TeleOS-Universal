@@ -4,7 +4,9 @@ const { createHash } = require('node:crypto')
 const { check } = require('../packages/xml.cjs')
 const { readShop } = require('../packages/shop.cjs')
 const { sourceKey } = require('../packages/subscription.cjs')
-const { readLocked } = require('../packages/files.cjs')
+const { readLocked, portable } = require('../packages/files.cjs')
+const { compareVersions } = require('../packages/identity.cjs')
+const { version } = require('../../package.json')
 const gallery = Object.freeze(require('../../reference/mac/gallery.json'))
 const orbit = require('../../reference/mac/orbit.json')
 
@@ -45,6 +47,24 @@ function localOffer(shop, item) {
   const pad = item.kind === 'controller' && item.id === orbitID + '.pad' && item.folder === 'packages/Orbit Pad'
   return (game || pad) && item.details.manifest ===
     orbit.files[orbitRoot + item.folder + (game ? '/cartridge.xml' : '/Controller.xml')]
+}
+
+// Return no offer for a repository, an access gate or an unbound item.
+// A local package may declare its own upstream. Never follow it here.
+function personalOffer(shop, item) {
+  if (!item || shop?.channel !== 'local' || shop.items[item.id] !== item || !item.folder ||
+      item.repository || item.access || !item.packageID || item.packageID !== item.id ||
+      !['game', 'controller'].includes(item.kind) || !item.details ||
+      !item.folder.split('/').every(portable)) return
+  if (shop.saved) return { reason: 'Refresh this shop first' }
+  if (item.details.network !== 'offline') return { reason: 'Requests network access' }
+  if (item.details.minimum && compareVersions(version, item.details.minimum) < 0) {
+    return { reason: 'Requires TeleOS ' + item.details.minimum }
+  }
+  if (item.kind === 'game' && (!portable(item.id) || item.id === orbitID + '.relay')) {
+    return { reason: 'Game ID unavailable' }
+  }
+  return { reason: '' }
 }
 
 function orbitSource(appDir) {
@@ -104,4 +124,4 @@ function presentShop(files, media, channel = 'included', previous) {
   return result
 }
 
-module.exports = { presentShop, orbitShop, orbitSource, orbitID, orbitRoot, localOffer, gallerySeed }
+module.exports = { presentShop, orbitShop, orbitSource, orbitID, orbitRoot, localOffer, personalOffer, gallerySeed }

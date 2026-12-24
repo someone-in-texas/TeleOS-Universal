@@ -4,7 +4,8 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const { LocalShops } = require('../src/runtime/local-shops.cjs')
-const { snapshot } = require('../src/runtime/shop-project.cjs')
+const { snapshot, loadProject } = require('../src/runtime/shop-project.cjs')
+const { personalOffer } = require('../src/runtime/shops.cjs')
 const { openStorage } = require('../src/console/storage.cjs')
 const { resources, origin } = require('../src/console/protocol.cjs')
 const { encode } = require('../src/photos/pixels.cjs')
@@ -47,6 +48,85 @@ async function add(library, file) {
   await library.approve(review, valid)
   return review
 }
+
+async function packages(t, load) {
+  const { base, open, logo } = fixture(t)
+  const folder = path.join(base, 'Project')
+  fs.cpSync(path.resolve(__dirname, '../vendor/contract/fixtures'), folder, { recursive: true })
+  const art = path.join(folder, 'Cover.png')
+  fs.writeFileSync(art, logo)
+  const file = path.join(folder, 'TeleOS-Shop.xml')
+  const xml = fs.readFileSync(file, 'utf8').replace('<collection', '<theme><logo>Cover.png</logo></theme><collection')
+  fs.writeFileSync(file, xml)
+  const { library, home } = await open(load)
+  await add(library, file)
+  const shop = home.shops[1]
+  return { home, shop, library, file, folder, art, logo, open, game: shop.items['example.bench'],
+    pad: shop.items['example.test-pad'] }
+}
+
+test('SHOP-15 validate the live listing and its presentation again at activation, including a late edit', async t => {
+  const { library, shop, game, pad, folder, art, logo, file } = await packages(t, loadProject)
+  const live = await library.check(shop, undefined, game)
+  assert.equal(live.folder, path.join(folder, 'Bench'))
+  assert.ok(live.verify())
+  assert.ok(Object.isFrozen(live))
+  fs.writeFileSync(art, 'edited')
+  assert.throws(live.verify)
+  await assert.rejects(library.check(shop, undefined, game))
+  fs.writeFileSync(art, logo)
+  const next = await library.check(shop, undefined, pad)
+  assert.equal(next.folder, path.join(folder, 'Pad'))
+  fs.appendFileSync(file, ' ')
+  assert.throws(next.verify)
+  await assert.rejects(library.check(shop, undefined, pad))
+})
+
+test('SHOP-15 approvals are private to one live listing and expire with cancellation, refresh or removal', async t => {
+  const { library, home, shop, game, file, open } = await packages(t)
+  await assert.rejects(library.check({ ...shop }, undefined, game))
+  await assert.rejects(library.check(shop, undefined, { ...game }))
+  const controller = new AbortController()
+  const live = await library.check(shop, controller.signal, game)
+  controller.abort()
+  assert.throws(live.verify)
+  const again = await library.check(shop, undefined, game)
+  await library.approve(await library.prepare('refresh', shop.key), valid)
+  assert.throws(again.verify)
+  await assert.rejects(library.check(shop, undefined, game))
+  const replacement = home.shops[1]
+  const accepted = await library.check(replacement, undefined, replacement.items[game.id])
+  fs.appendFileSync(file, ' ')
+  const restored = await open()
+  const archived = restored.home.shops[1]
+  assert.ok(archived.saved)
+  assert.match(personalOffer(archived, archived.items[game.id]).reason, /Refresh/)
+  await assert.rejects(restored.library.check(archived, undefined, archived.items[game.id]))
+  fs.truncateSync(file, fs.statSync(file).size - 1)
+  const current = await library.check(replacement, undefined, replacement.items[game.id])
+  await library.approve(await library.prepare('remove', replacement.key), valid)
+  assert.throws(accepted.verify)
+  assert.throws(current.verify)
+})
+
+test('CART-03 only local offline offers compatible with this host can reach install review', async t => {
+  const { game, pad, shop } = await packages(t)
+  const offer = (item, changes = {}) => {
+    const next = { ...item, ...changes }
+    return personalOffer({ ...shop, items: { [next.id]: next } }, next)
+  }
+  for (const item of [game, pad]) {
+    assert.equal(offer(item).reason, '')
+    assert.equal(offer(item, { details: { ...item.details, minimum: '0.0.0+one' } }).reason, '')
+    assert.match(offer(item, { details: { ...item.details, minimum: '99.0' } }).reason, /Requires/)
+    assert.match(offer(item, { details: { ...item.details, network: 'https' } }).reason, /network/)
+    assert.equal(personalOffer(shop, { ...item }), undefined)
+    for (const change of [{ packageID: 'unknown' }, { folder: '../Bench' }, { kind: 'system' },
+      { access: { url: 'https://example.org' } }, { repository: 'https://github.com/example/repository' }]) {
+      assert.equal(offer(item, change), undefined)
+    }
+  }
+})
 
 test('SHOP-10 publish personal catalogs between the included and sample shops and retire unused media', async t => {
   const { project, open, included, sample, storage } = fixture(t)

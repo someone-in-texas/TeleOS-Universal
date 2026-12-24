@@ -4,6 +4,7 @@ const { createHash } = require('node:crypto')
 const path = require('node:path')
 const { check } = require('../packages/xml.cjs')
 const { selection, separateProject } = require('../packages/files.cjs')
+const { identity, recheck } = require('../packages/tree.cjs')
 const { subscription } = require('../packages/subscription.cjs')
 const { presentShop } = require('./shops.cjs')
 
@@ -13,8 +14,13 @@ const hash = data => createHash('sha256').update(data).digest('hex')
 // On reopen only the accepted XML may substitute for an edited or
 // unavailable manifest. Revalidate every image, package and track at its
 // source. A fresh review or install always requires the live manifest.
-function snapshot({ library, value, previous, reopen = false }) {
-  const input = selection(value, name)
+function snapshot({ library, value, previous, reopen = false, observe = false }) {
+  const records = observe ? new Map() : null
+  const input = selection(value, name, undefined, records && ((file, stat) => {
+    const stamp = identity(stat)
+    check(!records.has(file) || records.get(file) === stamp)
+    records.set(file, stamp)
+  }))
   const folder = path.resolve(input.folder)
   separateProject(folder, library)
   check(!previous || folder === previous.folder)
@@ -38,6 +44,11 @@ function snapshot({ library, value, previous, reopen = false }) {
   shop.key = record.key
   shop.saved = saved
   const fingerprint = hash(JSON.stringify([...resources]))
+  if (records) {
+    check(!saved)
+    recheck(records)
+    return { shop, record, fingerprint, records }
+  }
   return { shop, record, media, fingerprint }
 }
 
@@ -70,7 +81,7 @@ function loadProject(request, signal) {
       clearTimeout(timer)
       signal?.removeEventListener('abort', stop)
       if (code || !response || signal?.aborted) return reject(unavailable())
-      for (const [key, data] of response.media) {
+      for (const [key, data] of response.media ?? []) {
         response.media.set(key, Buffer.from(data.buffer, data.byteOffset, data.byteLength))
       }
       resolve(response)

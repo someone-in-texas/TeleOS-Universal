@@ -43,7 +43,7 @@ function directory(folder, identity) {
 
 // A user-selected project can be a file or its containing directory. Only
 // resolve exact declared resources, never arbitrary paths from a document.
-function selection(file, filename, expected) {
+function selection(file, filename, expected, observed) {
   const folder = local(file).isDirectory() ? file : path.dirname(file)
   assertDirect(file === folder || path.basename(file) === filename)
   const identity = directory(folder)
@@ -53,7 +53,7 @@ function selection(file, filename, expected) {
       const parts = name.split('/')
       assertDirect(parts.every(portable))
       directory(folder, identity)
-      const bytes = readDirect(path.join(folder, ...parts), max)
+      const bytes = readDirect(path.join(folder, ...parts), max, false, observed)
       if (expected) assertDirect(expected[name] === createHash('sha256').update(bytes).digest('hex'))
       directory(folder, identity)
       return bytes
@@ -86,7 +86,7 @@ function folders(root, limit = 128) {
     Buffer.compare(Buffer.from(a), Buffer.from(b)))
 }
 
-function readDirect(file, limit, allowEmpty = false) {
+function readDirect(file, limit, allowEmpty = false, observed) {
   const stat = local(file)
   assertDirect(stat?.isFile() && stat.nlink === 1n && (allowEmpty || stat.size > 0n) && stat.size <= limit)
   const flags = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0) | (fs.constants.O_NONBLOCK || 0)
@@ -107,6 +107,7 @@ function readDirect(file, limit, allowEmpty = false) {
     current()
     local(file)
     assertDirect(same(stat, info(file)))
+    observed?.(file, stat)
     return bytes
   } finally {
     fs.closeSync(fd)

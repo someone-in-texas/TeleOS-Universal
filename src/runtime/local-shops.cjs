@@ -1,8 +1,12 @@
 'use strict'
+const path = require('node:path')
 const { isDeepStrictEqual } = require('node:util')
 const { check } = require('../packages/xml.cjs')
+const { directory, local } = require('../packages/files.cjs')
+const { identity } = require('../packages/tree.cjs')
 const { limit, registrations, serialize } = require('../packages/subscription.cjs')
 const { loadProject } = require('./shop-project.cjs')
+const { personalOffer } = require('./shops.cjs')
 const fold = name => name.normalize().toLowerCase()
 
 // This object belongs to the host. The renderer receives only the public
@@ -76,15 +80,37 @@ class LocalShops {
     this.#closed = true
   }
 
-  async check(shop, signal) {
+  async check(shop, signal, item) {
     const entry = this.#entries.get(shop?.key)
     check(!this.#closed && entry && entry.data?.shop === shop && shop.channel === 'local')
+    if (item) check(personalOffer(shop, item)?.reason === '')
     const { record } = entry
     this.#book.current()
-    const fresh = await this.load({ library: this.#book.library, value: record.folder, previous: record }, signal)
-    check(!this.#closed && !signal?.aborted && this.#entries.get(shop.key) === entry &&
-      entry.data.fingerprint === fresh.fingerprint && isDeepStrictEqual(record, fresh.record))
-    this.#book.current()
+    const fresh = await this.load({ library: this.#book.library, value: record.folder,
+      previous: record, observe: !!item }, signal)
+    const current = () => {
+      check(!this.#closed && !signal?.aborted && this.#entries.get(shop.key) === entry &&
+        entry.data.fingerprint === fresh.fingerprint && isDeepStrictEqual(record, fresh.record))
+      this.#book.current()
+    }
+    current()
+    if (!item) return
+
+    // Only the original host-owned listing can grant a package path. At
+    // publication recheck the files used to validate the live catalog,
+    // even the presentation files outside the package itself.
+    const folder = path.join(record.folder, ...item.folder.split('/'))
+    const origin = directory(folder)
+    const verify = () => {
+      current()
+      check(personalOffer(shop, item)?.reason === '' && isDeepStrictEqual(shop, fresh.shop))
+      directory(folder, origin)
+      check(fresh.records?.size)
+      for (const [file, stamp] of fresh.records) check(identity(local(file)) === stamp)
+      return true
+    }
+    verify()
+    return Object.freeze({ folder, verify })
   }
 
   async prepare(kind, value) {
