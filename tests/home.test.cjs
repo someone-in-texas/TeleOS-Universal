@@ -2,7 +2,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { EventEmitter } = require('node:events')
-const { resources, action, address, entry, origin } = require('../src/console/protocol.cjs')
+const { resources, action, address, painted, entry, origin } = require('../src/console/protocol.cjs')
 const { shortcut, routeKeys } = require('../src/console/keys.cjs')
 
 test('Home exposes a closed resource map with a strict policy and bounded media reads', async () => {
@@ -214,4 +214,41 @@ test('MENU-03 native editing in the repository field cannot dispatch console com
     assert.ok(send({ code: 'Escape' }))
     assert.deepEqual(actions, ['back'])
   }
+})
+
+test('Home waits for only its own current paint and always removes pending receivers', async () => {
+  const ipc = new EventEmitter()
+  const requests = []
+  const frame = { url: entry }
+  const contents = { isDestroyed: () => false, mainFrame: frame, getURL: () => entry, ipc,
+    send(...args) { requests.push(args) } }
+  const event = { sender: contents, senderFrame: frame }
+  assert.equal(await painted(contents, undefined), false)
+  assert.equal(await painted({ ...contents, getURL: () => origin + 'notice.html' }, 2), false)
+  assert.equal(requests.length, 0)
+  const first = painted(contents, 10), second = painted(contents, 10)
+  const [[channel, a, view], [, b]] = requests
+  assert.equal(channel, 'console:paint')
+  assert.equal(view, 10)
+  assert.notEqual(a, b)
+  const reply = (...args) => ipc.emit('console:painted', ...args)
+  reply({ ...event, senderFrame: { ...frame } }, a, true)
+  reply({ ...event, sender: {} }, a, true)
+  reply(event, String(a), true)
+  reply(event, a, true, 1)
+  reply(event, a, 1)
+  assert.equal(ipc.listenerCount('console:painted'), 2)
+  reply(event, b, false)
+  assert.equal(await second, false)
+  assert.equal(ipc.listenerCount('console:painted'), 1)
+  reply(event, b, true)
+  reply(event, a, true)
+  assert.equal(await first, true)
+  assert.equal(ipc.listenerCount('console:painted'), 0)
+  const stale = painted(contents, 11, 10)
+  frame.detached = true
+  reply(event, requests.at(-1)[1], true)
+  assert.equal(await stale, false)
+  assert.equal(await painted({ ...contents, send() { throw new Error('closed') } }, 11), false)
+  assert.equal(ipc.listenerCount('console:painted'), 0)
 })

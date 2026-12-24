@@ -91,6 +91,31 @@ function address(contents, event, args) {
   return { id, source }
 }
 
+// Send only to Home, after its latest console:view. A frame may be shared
+// by several shots but each wait has its own response and deadline.
+let nextPaint = 0
+function painted(contents, view, timeout = 1500) {
+  if (contents.isDestroyed() || contents.getURL() !== entry ||
+      !Number.isSafeInteger(view) || view < 1) return Promise.resolve(false)
+  const id = ++nextPaint
+  const ipc = contents.ipc
+  return new Promise(resolve => {
+    const finish = ready => {
+      clearTimeout(alarm)
+      ipc.off('console:painted', receive)
+      resolve(ready)
+    }
+    const receive = (event, ...args) => {
+      if (args.length === 2 && args[0] === id && typeof args[1] === 'boolean' && fromHome(contents, event)) {
+        finish(args[1])
+      }
+    }
+    const alarm = setTimeout(() => finish(false), timeout)
+    ipc.on('console:painted', receive)
+    try { contents.send('console:paint', id, view) } catch { finish(false) }
+  })
+}
+
 function listen(contents, callback, review) {
   limitNavigation(contents)
   contents.ipc.on('console:action', (event, ...args) => {
@@ -103,4 +128,4 @@ function listen(contents, callback, review) {
   })
 }
 
-module.exports = { entry, origin, resources, install, action, address, listen }
+module.exports = { entry, origin, resources, install, action, address, painted, listen }

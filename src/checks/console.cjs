@@ -577,7 +577,12 @@ async function verifyConsole(desktop) {
       !document.querySelector('.photoTile') && !document.querySelector('.photoCount')
   })
   await paint(contents, 'emptyGallery')
+  const interrupted = desktop.dispatch('capture')
+  assert.equal(desktop.capture.pending.size, 1)
   await desktop.dispatch('back')
+  assert.equal(await interrupted, undefined)
+  assert.equal((await desktop.photos.request('index')).photos.length, 0)
+  assert.equal(contents.ipc.listenerCount('console:painted'), 0)
   const powerAPI = await read(contents, function powerSupport() {
     return typeof navigator.getBattery === 'function'
   })
@@ -585,6 +590,7 @@ async function verifyConsole(desktop) {
   await changed(function receipt() { return desktop.notice.visible })
   const { photos: [homeShot] } = await desktop.photos.request('index')
   assert.equal(homeShot?.origin.screen, 'Home', 'No Home capture')
+  assert.equal(contents.ipc.listenerCount('console:painted'), 0)
   assert.equal(desktop.notice.window.isVisible(), false)
   await until(desktop.notice.window.webContents, function receiptText() {
     const canvas = document.querySelector('canvas:not([hidden])')

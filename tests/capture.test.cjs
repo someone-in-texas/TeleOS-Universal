@@ -22,6 +22,12 @@ test('PHOTO-01 uses the live game, never the selected or suspended title on Home
   assert.equal(origin(menu, '0', true, game).screen, 'Developer Log')
   menu.layer = { key: 'shop' }
   assert.equal(origin(menu, '0', false, game), undefined)
+  for (const [key, screen] of [['order', 'Change Order'], ['test', 'Test Controls'], ['player', 'Player']]) {
+    menu.layer = { key, index: 3, device: 'private', name: 'private' }
+    assert.deepEqual(origin(menu, '0'), { source: 'TeleOS', title: 'TeleOS', version: '0', screen })
+  }
+  menu.layer = { key: 'paired' }
+  assert.equal(origin(menu, '0'), undefined)
   menu.layer = { key: 'other' }
   assert.equal(origin(menu, '0', false, game), undefined)
 })
@@ -157,4 +163,38 @@ test('PHOTO-02 a burst produces one preview and never exposes a failed write', a
   assert.equal(resized, 1)
   assert.equal(notices[2][3].width, 65)
   assert.equal(notices[2][3].height, 104)
+})
+
+test('PHOTO-02 wait for Home and reject transitions before reading any pixels', async () => {
+  let serial = 0, reads = 0, writes = 0, answer
+  const notices = []
+  const painted = () => new Promise(resolve => { answer = resolve })
+  const contents = { capturePage() { reads++; return Promise.resolve(image) } }
+  const photos = { request: async () => { writes++; return { id: 1 } } }
+  const gate = new Capture(photos, '0', () => ({ contents, serial, painted }), (...args) => notices.push(args))
+  const leaving = gate.take()
+  serial++
+  answer(true)
+  await leaving
+  const blocked = gate.take()
+  gate.protect(true)
+  answer(true)
+  await blocked
+  assert.equal(gate.pending.size, 0)
+  assert.deepEqual(notices, [])
+  gate.clock = () => 100
+  gate.protect(false)
+  gate.clock = () => 400
+  const missed = gate.take()
+  answer(false)
+  await missed
+  assert.deepEqual(notices, [['Couldn’t save screenshot', false]])
+  assert.equal(reads, 0)
+  assert.equal(writes, 0)
+  const ready = gate.take()
+  assert.equal(reads, 0)
+  answer(true)
+  await ready
+  assert.equal(reads, 1)
+  assert.equal(writes, 1)
 })

@@ -35,6 +35,7 @@ function thumbnail(image, header) {
 const labels = new Map(Object.entries({
   library: 'All Games', libraryGame: 'Game Actions', add: 'Add Game', manual: 'Add Game',
   gameStats: 'Game Stats', details: 'Game Details', controllers: 'Controllers', types: 'Controller Types',
+  player: 'Player', test: 'Test Controls', order: 'Change Order',
   profile: 'Controller Profile', settings: 'Settings', keys: 'Keyboard & Mouse', updates: 'Updates',
   help: 'Controls & Display', about: 'About TeleOS Universal', consoleLog: 'TeleOS Developer Log',
   stats: 'Play Stats', gallery: 'Gallery',
@@ -98,13 +99,21 @@ class Capture {
     } finally { this.pending.delete(frame) }
   }
 
-  async snapshot({ contents, origin, rect, header, serial }, at) {
+  async snapshot({ contents, origin, rect, header, serial, painted }, at) {
     const offset = -new Date(at).getTimezoneOffset() * 60
+    const unchanged = () => {
+      const current = this.permitted()
+      return current?.contents === contents && current.serial === serial &&
+        current.header?.generation === header?.generation && current.header?.contents === header?.contents
+    }
+    if (painted) {
+      const ready = await painted()
+      if (!unchanged()) return
+      if (!ready) throw new Error('Home capture unavailable')
+    }
     const page = contents.capturePage(rect)
     const [image, bar] = header ? await Promise.all([page, header.contents.capturePage(header.rect)]) : [await page]
-    const current = this.permitted()
-    if (current?.contents !== contents || current.serial !== serial ||
-        current.header?.generation !== header?.generation || current.header?.contents !== header?.contents) return
+    if (!unchanged()) return
     if (image.isEmpty() || bar?.isEmpty()) throw new Error('Empty capture')
     const { width, height } = image.getSize()
     dimensions(width, height + (bar?.getSize().height || 0))

@@ -297,7 +297,8 @@ class Desktop {
     if (gallery) Object.assign(view.panel, {
       gallery: this.gallery.view(), mac: menu.mac, pad: menu.pad, showPhotos: this.canShowPhotos
     })
-    contents.send('console:view', { ...view, foreground, navigation: this.navigation }, cue)
+    this.lastView = this.serial
+    contents.send('console:view', { ...view, foreground, navigation: this.navigation }, cue, this.lastView)
     if (menu.layer?.key === 'test' && foreground) this.controllers.test()
     if (live && !live.game.closing) live.view.setVisible(playing)
     screen.setVisible(!playing)
@@ -320,6 +321,10 @@ class Desktop {
     if (!source || !contents || contents.isDestroyed() || contents.isLoadingMainFrame()) return
     const rect = view => ({ ...view.getBounds(), x: 0, y: 0 })
     const result = { origin: source, contents, serial: this.serial }
+    if (contents === this.contents) {
+      const view = this.lastView
+      result.painted = () => protocol.painted(contents, view)
+    }
     if (menu.phase === 'playing') result.rect = rect(live.view)
     if (log) {
       const bar = this.toolbar

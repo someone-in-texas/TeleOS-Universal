@@ -7,10 +7,12 @@ if (process.sandboxed && process.contextIsolated && process.isMainFrame && locat
     start(render, report) {
       if (started || typeof render !== 'function' || typeof report !== 'function') return
       started = true
-      let waiting
-      ipcRenderer.on('console:view', (_, state, cue) => {
+      let waiting, rendered
+      ipcRenderer.on('console:view', (_, state, cue, view) => {
+        rendered = undefined
         editor = state.foreground && state.panel?.key === 'repository' && state.panel.editor
         render(state, cue)
+        if (state.foreground && state.phase === 'home') rendered = view
         const id = state.foreground && state.panel?.key === 'packagePad' && state.panel.padReady
         if (waiting === id) return
         waiting = id
@@ -18,6 +20,14 @@ if (process.sandboxed && process.contextIsolated && process.isMainFrame && locat
         // new prompt. A stale frame cannot arm a replacement.
         if (id) requestAnimationFrame(() => requestAnimationFrame(() => {
           if (waiting === id) ipcRenderer.send('console:action', 'padReady-' + id)
+        }))
+      })
+      // Allow the requested menu to paint before the host reads pixels.
+      // The page and cartridges never receive this handshake.
+      ipcRenderer.on('console:paint', (_, id, view) => {
+        if (view !== rendered) return ipcRenderer.send('console:painted', id, false)
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          ipcRenderer.send('console:painted', id, view === rendered)
         }))
       })
       ipcRenderer.on('console:tester', (_, state) => report(state))
