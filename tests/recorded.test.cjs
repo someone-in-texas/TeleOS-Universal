@@ -13,8 +13,12 @@ test('UPD-05, UPD-06 and UPD-07 reproduce the recorded URL, trailer, version and
   })
 })
 
+test('UPD-06 and UPD-09 reproduce the recorded release fields and decisions without a package download', () => {
+  assert.deepEqual(require('./mac-releases.cjs')(), { accepted: 560, rejected: 3274, bundled: 0 })
+})
+
 test('CART-02 and CART-03 reproduce the recorded acceptance and fields for each manifest', () => {
-  assert.deepEqual(require('./mac-cartridges.cjs')(), { accepted: 79, rejected: 84 })
+  assert.deepEqual(require('./mac-cartridges.cjs')(), { accepted: 83, rejected: 84 })
 })
 
 test('CART-04 and CART-05 reproduce the recorded asset bodies, headers and denials', async () => {

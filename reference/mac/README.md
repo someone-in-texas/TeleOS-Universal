@@ -12,15 +12,18 @@ Universal's [console history](../../src/console/guide.cjs) summarizes the 20 pub
 
 Run `node --test tests/recorded.test.cjs` in the Universal checkout on any target with a supported Node version. This is part of `npm test`. The standalone test needs no Swift installation, Mac source, desktop, package download or network access.
 
-[checks.json](checks.json) records SHA-256 digests from the pinned Swift readers. The [test helper](../../tests/recorded.cjs) compares the ordered synthetic inputs and each group of results. It sorts dictionary keys, preserves array order and counts the rows. Manifest inputs use the hashes of the original bytes so invalid UTF-8 and large inputs survive the comparison. The asset check compares shared headers and bodies, accepts the documented Mac WAVE aliases and checks Universal’s additional document policy separately.
+[checks.json](checks.json) records SHA-256 digests from the pinned Swift readers. The [test helper](../../tests/recorded.cjs) compares the ordered synthetic inputs and each group of results. It sorts dictionary keys, preserves array order and counts the rows. The cartridge check hashes the original input bytes to cover invalid UTF-8 and large files. The release check uses the generated XML text. The asset check compares shared headers and bodies, accepts the documented Mac WAVE aliases and checks Universal’s additional document policy separately.
 
 A successful replay means the sampled results match a previous Mac run. It does not run the Mac host or establish timing, hardware or native platform support. To investigate a difference, [prepare the pinned validation sources](../../docs/resources.md#compare-the-mac-validators) on a Mac and run the relevant comparison directly.
 
 ```sh
 node tests/mac-input.cjs
 node tests/mac-identity.cjs
+node tests/mac-releases.cjs
 node tests/mac-cartridges.cjs
 node tests/mac-assets.cjs
 ```
 
 Each command compares individual results against the Swift implementation before checking the recorded digests. For an intentional refresh, review the source and case changes first. Add `--show-reference` to the direct comparison on a Mac to print new digests after both readers agree. Review changes to the inputs, counts, expected behavior and results together. Replace only the reviewed entries and rerun both checks. No command updates the pins automatically.
+
+The [release check](../../tests/mac-releases.cjs) generates 3,834 declarations using the two starter manifests. With the [optional resources](../../docs/resources.md) staged, `node tests/mac-releases.cjs --bundled` also compares the Comet Run and two Orbit package manifests. These three files are checked by hash before the comparison. The offline test uses only the starter fixtures.

@@ -11,7 +11,8 @@ const { readGame } = require('../src/packages/cartridge.cjs')
 // Both readers see identical manifest and page bytes. No game, script,
 // library, external entity, repository or log is opened for execution.
 const pages = new Map(['index.html', 'log.htm', 'site/title.HTM', 'site/guide.html', 'site/index.html',
-  'build/site/index.html']
+  'build/site/index.html', '%20.html', '100%.html', 'A B.txt', 'A%20B.txt',
+  'site 50%/start%20page.html', 'site 50%/log%.htm']
   .map(name => [name, Buffer.from('Page ' + name)]))
 const manifest = '<cartridge schema="1" id="example.flight"><title>Flight</title><runtime type="web"/></cartridge>'
 const field = text => manifest.replace('</cartridge>', text + '</cartridge>')
@@ -48,6 +49,10 @@ for (const value of [
   web('root="build/site"'), field('<developerLog src="log.htm"><source html=" source/index.html " ' +
     'assets=" art "><import path=" styles " bundle=" app-*.css "/></source></developerLog>'),
   web('viewportWidth="640"'), web('viewportWidth="3840"'), web('viewportWidth="+1024"'),
+  web('entry="%20.html" network="offline"'), web('entry="%20.html" network="https"'),
+  web('root="site 50%" entry="start%20page.html"').replace('</cartridge>',
+    '<developerLog src="log%.htm"/></cartridge>'),
+  field('<developerLog src="100%.html"/>'),
   field('<players min=" 2 " max="4 "/>'), web('root=" site " entry=" title.HTM "'),
   web('viewportWidth=" 1280 " suspension=" managed " network=" https "'),
   identify(' example.flight '), manifest.replace('schema="1"', 'schema=" 1 "').replace('"web"', '" web "'),

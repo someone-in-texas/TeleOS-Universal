@@ -49,11 +49,18 @@
       "sha256": "d9868957c9a82a0f215c02a590d34382cebab01a64f45757d6b917483ee43366"
     }
   },
+  "releases": {
+    "inputs": "a5099a9c342f589d56d76d5c42c58ce95f717b244687581a041620a3e913c4c3",
+    "releases": {
+      "rows": 3834,
+      "sha256": "0bc388ebcb162a32e2a183981c0c4b6d8c70faa327df7a7c6f5ee33f54bb2da1"
+    }
+  },
   "cartridges": {
-    "inputs": "fb04b93a752224b6ccc9ac924dddd6e0d7ae197fc1adfcf7fe175a095ee12c3d",
+    "inputs": "b8d52a4ac8b0f31157b7fb76249a8a5003616d88f749f638a1409e8a0207b2b7",
     "games": {
-      "rows": 163,
-      "sha256": "746413c1439d54bf5302deec49295a2fd0c66a3d071d5dee8b95874b65c24708"
+      "rows": 167,
+      "sha256": "dbcf2e2afb589be7a23ea4fe791f9a336a5084be9007097bfc0c246b82de8178"
     }
   }
 }

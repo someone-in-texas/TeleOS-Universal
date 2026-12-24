@@ -148,7 +148,7 @@ Canonically equivalent accents can describe the same entry on multiple shelves. 
 
 ### Compare cartridge manifests
 
-With the same export, run `node tests/mac-cartridges.cjs`. The [comparison](../tests/mac-cartridges.cjs) reads temporary manifests, pages and logs. It checks defaults, paths, the entry digest, player limits, network declarations, selectors, scheduling and version requirements. On Apple Silicon the readers agreed on all 163 test cases. They returned matching fields for 79 games and rejected the same 84 invalid packages.
+With the same export, run `node tests/mac-cartridges.cjs`. The [comparison](../tests/mac-cartridges.cjs) reads temporary manifests, pages and logs. It checks defaults, paths, the entry digest, player limits, network declarations, selectors, scheduling and version requirements. On Apple Silicon the readers agreed on all 167 test cases. They returned matching fields for 83 games, including literal percent signs in local file and folder names, and rejected the same 84 invalid packages.
 
 The local reader checks installed games against their original manifest bytes. It trims attributes before resolving paths and comparing IDs. A game still reserves its ID during installation review when its manifest contains CDATA or a decorated label.
 
