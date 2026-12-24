@@ -18,6 +18,10 @@ function validName(name) {
   return portable(name) && !excluded.has(key(name)) && !reserved.test(name) && !/[#%?]/.test(name)
 }
 
+function gameFolderName(name) {
+  return validName(name) && !/\.asar$/i.test(name)
+}
+
 // Public exports are data only. Permit game resources and accompanying
 // documentation. Never give a server a way to write installers or tools.
 function exportPath(name, folder) {
@@ -44,7 +48,7 @@ function candidates(root) {
   if (info(path.join(root, manifest))) return [root]
   const selected = []
   for (const name of folders(root)) {
-    if (!validName(name)) continue
+    if (!gameFolderName(name)) continue
     const child = path.join(root, name)
     if (info(child)?.isSymbolicLink()) continue
     directory(child)
@@ -141,4 +145,4 @@ function project(value, { stagedManifest, canceled } = {}) {
   return { folder, files, game, total, fingerprint: fingerprint(files) }
 }
 
-module.exports = { project, projectFolder, candidates, fingerprint, exportPath }
+module.exports = { project, projectFolder, candidates, gameFolderName, fingerprint, exportPath }
