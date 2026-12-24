@@ -30,7 +30,8 @@ class ControllerHub {
 
   describe() {
     return this.players.map(player => player && ({
-      name: player.id, switchLayout: player.switchLayout, rumble: !!player.motor, power: player.power
+      name: switchProfile(player.wireless)?.name || player.id,
+      switchLayout: player.switchLayout, rumble: !!player.motor, power: player.power
     }))
   }
 

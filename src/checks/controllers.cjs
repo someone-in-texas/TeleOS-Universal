@@ -3,6 +3,8 @@ const assert = require('node:assert/strict')
 const { setTimeout: wait } = require('node:timers/promises')
 const { read, until } = require('./renderer.cjs')
 const { snapshot } = require('./snapshot.cjs')
+const { InputSources } = require('../input/sources.cjs')
+const { sample, full, reply } = require('./switch.cjs')
 
 async function changed(check, name) {
   const end = performance.now() + 6000
@@ -85,6 +87,61 @@ async function verifyUSB(desktop) {
   await desktop.stop()
   desktop.toast('')
   desktop.present()
+}
+
+async function verifyWireless(desktop) {
+  const { menu, controllers, contents } = desktop
+  const { hub } = controllers
+  const profiles = menu.home.inputProfiles
+  assert.ok(desktop.smoke && controllers.mode === 'virtual' && !hub.devices.size)
+  if (!['switch-pro', 'horipad'].every(driver => profiles.entries.some(row => row.driver === driver))) return false
+  const sources = new InputSources(profiles, event => hub.event(event))
+  const attach = (pro, key, bars) => {
+    const { device, descriptor } = sample(pro)
+    const packets = []
+    const connection = sources.wireless(device, descriptor, key, bytes => { packets.push(bytes); return true })
+    connection.input(full(undefined, undefined, bars << 5))
+    return { connection, packets }
+  }
+  const first = attach(true, 1, 3)
+  const second = attach(false, 2, 1)
+  await changed(() => desktop.power.notice.visible, 'one-bar battery warning')
+  assert.equal(desktop.power.warnings.current.index, 1)
+  await desktop.dispatch('controllers')
+  await until(contents, function controllerLabels() {
+    return document.querySelector('[data-id="player-0"]')?.textContent.includes('Nintendo Switch Pro Controller') &&
+      document.querySelector('[data-id="player-1"]')?.textContent.includes('1 of 4 bars')
+  })
+  assert.equal(menu.players[0].rumble, true)
+  assert.equal(menu.players[1].rumble, false)
+  second.connection.input(reply(0x31, 0xb0, 0x30))
+  await until(contents, function charging() {
+    return document.querySelector('[data-id="player-1"]')?.textContent.includes('Charging')
+  })
+  assert.equal(desktop.power.warnings.current, null)
+  await snapshot(contents, 'wireless')
+  await changed(() => second.packets.length === 1, 'HORIPAD initial light')
+  assert.deepEqual([...second.packets[0].subarray(10, 12)], [0x30, 3])
+  second.connection.input(reply(0x30))
+  await changed(() => first.packets.length === 3, 'Pro calibration blocks and initial light')
+  assert.deepEqual(first.packets.map(bytes => [bytes[10], bytes[11]]), [[16, 61], [16, 16], [48, 1]])
+  first.connection.input(reply(0x30))
+  await changed(() => first.packets.at(-1)[10] === 0x31, 'Pro light readback')
+  await desktop.dispatch('click-order')
+  await desktop.dispatch('click-seat-1')
+  await desktop.dispatch('click-seat-0')
+  first.connection.input(reply(0x31, 0xb0))
+  await changed(() => first.packets.length >= 5 && second.packets.length >= 2, 'both lights after swap')
+  assert.equal(first.packets[4][11], 3)
+  assert.equal(second.packets[1][11], 1)
+  assert.equal(menu.players[1].name, 'Nintendo Switch Pro Controller')
+  assert.equal(menu.players[0].name, 'Wireless HORIPAD')
+  first.connection.input(reply(0x30))
+  second.connection.input(reply(0x30))
+  await desktop.dispatch('home')
+  sources.close()
+  assert.equal(hub.devices.size, 0)
+  return true
 }
 
 async function verifyControllers(desktop) {
@@ -262,4 +319,4 @@ async function verifyControllers(desktop) {
   await desktop.stop()
 }
 
-module.exports = { verifyControllers, verifyUSB }
+module.exports = { verifyControllers, verifyUSB, verifyWireless }

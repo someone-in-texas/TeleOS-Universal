@@ -758,10 +758,13 @@ async function checkConsole(desktop, target) {
   const result = await checks.verifyConsole(desktop)
   result.virtualControllers = false
   result.usbReports = false
+  result.switchProfiles = false
   if (desktop.controllers.mode === 'virtual') {
-    await require('../checks/controllers.cjs').verifyUSB(desktop)
+    const pads = require('../checks/controllers.cjs')
+    await pads.verifyUSB(desktop)
     result.usbReports = true
-    await require('../checks/controllers.cjs').verifyControllers(desktop)
+    result.switchProfiles = await pads.verifyWireless(desktop)
+    await pads.verifyControllers(desktop)
     result.virtualControllers = true
   }
   if (result.orbit) Object.assign(result, await checks.verifyInstall(desktop))
