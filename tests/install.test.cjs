@@ -4,8 +4,9 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const { createHash } = require('node:crypto')
-const { installGame } = require('../src/packages/install.cjs')
-const { readLocked } = require('../src/packages/files.cjs')
+const { installGame, stageGame, publish, discard } = require('../src/packages/install.cjs')
+const { tree } = require('../src/packages/tree.cjs')
+const { directory, readLocked } = require('../src/packages/files.cjs')
 const { openStorage } = require('../src/console/storage.cjs')
 const { scratch } = require('../tools/scratch.cjs')
 
@@ -32,6 +33,65 @@ function setup(t) {
   const install = check => installGame(root, name, files, expected, check)
   return { root, target, files, expected, install, manifest, asset, base, storage }
 }
+
+function staged(t) {
+  const setupData = setup(t)
+  const { root, base, files } = setupData
+  const input = path.join(base, 'Project')
+  fs.mkdirSync(path.join(input, 'site', 'locale'), { recursive: true })
+  for (const [key, bytes] of files) fs.writeFileSync(path.join(input, key), bytes)
+  fs.writeFileSync(path.join(input, 'site', 'extra.dat'), Buffer.alloc(1024 ** 2 + 128, 0xbb))
+  fs.writeFileSync(path.join(input, 'site', 'blank'), '')
+  fs.writeFileSync(path.join(input, '.hidden'), 'skip')
+  const { digest } = tree(input)
+  const origin = directory(root)
+  const copy = signal => stageGame(input, root, 'example.bench', digest, origin, signal)
+  return { ...setupData, input, digest, copy }
+}
+
+test('SHOP-15 stage a complete portable tree and activate it once only after the final guard', t => {
+  const { root, input, copy, target, digest, manifest } = staged(t)
+  const stage = structuredClone(copy())
+  assert.ok(!fs.existsSync(manifest))
+  assert.equal(tree(input).digest, digest)
+  assert.equal(publish(stage, yes), target)
+  assert.equal(tree(target, { strict: true }).digest, digest)
+  assert.equal(fs.existsSync(path.join(target, '.hidden')), false)
+  discard(stage)
+  assert.throws(() => publish(stage, yes))
+  assert.throws(() => copy())
+  assert.equal(tree(target).digest, digest)
+  assert.deepEqual(fs.readdirSync(root).sort(), ['example.bench', 'owner'])
+})
+
+test('SHOP-15 late content, path and permission changes never publish a staged game', t => {
+  const { root, input, asset, copy, target, manifest } = staged(t)
+  assert.throws(() => publish(copy(), () => false))
+  assert.equal(fs.existsSync(target), false)
+  let checks = 0
+  assert.throws(() => copy(() => ++checks > 14), /canceled/)
+  assert.deepEqual(fs.readdirSync(root), ['owner'])
+  const stage = copy()
+  fs.writeFileSync(path.join(input, 'new'), '')
+  assert.throws(() => publish(stage, yes))
+  assert.equal(fs.existsSync(target), false)
+  assert.throws(() => copy(), /changed/)
+  fs.unlinkSync(path.join(input, 'new'))
+  assert.throws(() => publish(copy(), () => {
+    fs.writeFileSync(asset, 'do not remove')
+    return true
+  }))
+  assert.equal(fs.existsSync(manifest), false)
+  assert.equal(fs.readFileSync(asset, 'utf8'), 'do not remove')
+})
+
+test('SHOP-15 detect changed files in a checked source even when the directory listing stays the same', t => {
+  const { root, input, copy } = staged(t)
+  const stage = copy()
+  fs.appendFileSync(path.join(input, 'site', 'blank'), 'changed')
+  assert.throws(() => publish(stage, yes))
+  assert.deepEqual(fs.readdirSync(root), ['owner'])
+})
 
 test('SHOP-15 install an independent copy, publish the manifest last, preserve every original and refuse a repeat', t => {
   const { root, target, files, expected, install, manifest, asset } = setup(t)

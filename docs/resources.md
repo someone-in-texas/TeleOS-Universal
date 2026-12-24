@@ -109,6 +109,8 @@ The [tree reader](../src/packages/tree.cjs) streams local package files in block
 
 The Swift library and the JavaScript reader agreed on both unchanged fixture packages, both Orbit packages and 170 generated trees on Apple Silicon. The synthetic cases included decomposed Unicode, non-Latin names, empty files and folders, dot files and files spanning multiple blocks. This comparison covers tree digests only.
 
+The [copy service](../src/packages/install.cjs) writes each visible file with exclusive creation and rereads the result. It checks the source and staged trees again before linking the manifest into place. Canceling leaves a changed file or a different folder alone. An interruption can leave an inactive directory on disk.
+
 ## Preview checks
 
 For reviewed offline catalogs the host limits shop artwork to 4 MiB per image, at most 4096 pixels on each side and 8,294,400 pixels total per image. The budget across distinct catalog assets is 80 million pixels and 32 MiB including music. The host preflights [PNG chunks](https://www.w3.org/TR/png-3/), [JPEG frame and scan headers](https://www.w3.org/Graphics/JPEG/itu-t81.pdf) and [WebP containers](https://developers.google.com/speed/webp/docs/riff_container), including [VP8](https://www.rfc-editor.org/rfc/rfc6386#section-9.1) and [lossless dimensions](https://developers.google.com/speed/webp/docs/webp_lossless_bitstream_specification). Local cartridge covers have their own 5 MiB limit. These checks require pinned input bytes and cannot verify arbitrary compressed streams. The native console smoke test decodes all staged game and shop images in Chromium and compares the resulting dimensions. Repository-hosted previews remain offline.
