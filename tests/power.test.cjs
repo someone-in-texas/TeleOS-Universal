@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { PowerReadings, Warnings, severity, lowPad } = require('../src/host/power.cjs')
+const { PowerReadings, Warnings, severity, lowPad, hostPower } = require('../src/host/power.cjs')
 
 const battery = percent => ({ kind: 'battery', percent })
 const external = { kind: 'external', percent: 11, charging: false }
@@ -9,8 +9,35 @@ const missing = { kind: 'unknown' }
 const empty = [null, null, null, null]
 const pad = (token, percent, status = 1) => ({ token, power: { status, percent } })
 
+test('HOST-07 the active supply, first internal pack, UPS and failed inventory remain distinct', () => {
+  const ups = { type: 'ups' }
+  const unavailable = { type: 'unavailable' }
+  const idle = { type: 'internal', current: 700, maximum: 5000, charging: false }
+  const charging = { ...idle, charging: true }
+  assert.deepEqual(hostPower(true, []), { kind: 'desktop' })
+  assert.deepEqual(hostPower(true, [ups]), { kind: 'desktop' })
+  assert.deepEqual(hostPower(false, [ups]), missing)
+  assert.deepEqual(hostPower(true, [ups, unavailable]), { kind: 'external', percent: null, charging: false })
+  assert.deepEqual(hostPower(false, [unavailable]), missing)
+  assert.deepEqual(hostPower(false, [unavailable, ups, idle, charging]), battery(14))
+  assert.deepEqual(hostPower(true, [idle]), { kind: 'external', percent: 14, charging: false })
+  assert.deepEqual(hostPower(true, [charging]), { kind: 'external', percent: 14, charging: true })
+  assert.deepEqual(hostPower(false, [charging, idle]), missing)
+  assert.deepEqual(hostPower(null, [idle]), missing)
+  for (const [current, maximum] of [[null, 100], [10, null], [0, 0], [0, -1], [-1, 100], [101, 100], [0.5, 1]]) {
+    const invalid = { ...idle, current, maximum }
+    assert.deepEqual(hostPower(false, [invalid, idle]), missing)
+    assert.deepEqual(hostPower(true, [invalid, idle]), { kind: 'external', percent: null, charging: false })
+  }
+  for (const [current, percent] of [[0, 0], [144, 14], [145, 15], [155, 16], [999, 100], [1000, 100]]) {
+    assert.deepEqual(hostPower(false, [{ ...idle, current, maximum: 1000 }]), battery(percent))
+  }
+  assert.equal(severity(battery(-1)), 'normal')
+})
+
 test('HOST-07 hide unknowable values and distinguish charging, external and discharging', () => {
   const readings = new PowerReadings()
+  assert.deepEqual(readings.sample({ charging: false, level: .14 }, undefined), missing)
   assert.deepEqual(readings.sample(null, true), missing)
   assert.deepEqual(readings.sample(null, false), { kind: 'external', percent: null, charging: false })
   assert.deepEqual(readings.sample({ charging: true, level: 1 }, false), { kind: 'desktop' })

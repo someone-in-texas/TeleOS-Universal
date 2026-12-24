@@ -1,8 +1,28 @@
 'use strict'
 
 function severity(reading) {
-  if (reading.kind !== 'battery') return 'normal'
+  if (reading.kind !== 'battery' || !Number.isInteger(reading.percent) || reading.percent < 0) return 'normal'
   return reading.percent < 15 ? 'red' : reading.percent === 15 ? 'amber' : 'normal'
+}
+
+// The active supply and the internal battery are independent. A UPS
+// contributes no host percentage. Keep the first internal pack in the
+// provider's order, even when its capacity is currently unreadable.
+function hostPower(external, sources) {
+  const unknown = { kind: 'unknown' }
+  if (typeof external !== 'boolean') return unknown
+  for (const source of sources) {
+    if (source.type !== 'internal') continue
+    const { current, maximum, charging } = source
+    const valid = Number.isSafeInteger(current) && Number.isSafeInteger(maximum) &&
+      maximum > 0 && current >= 0 && current <= maximum
+    const percent = valid ? Math.round(current * 100 / maximum) : null
+    if (external) return { kind: 'external', percent, charging: charging === true }
+    return valid && charging === false ? { kind: 'battery', percent } : unknown
+  }
+  if (!external) return unknown
+  return sources.some(item => item.type === 'unavailable') ?
+    { kind: 'external', percent: null, charging: false } : { kind: 'desktop' }
 }
 
 // Chromium can report the same values for an absent and a fully charged
@@ -11,6 +31,7 @@ class PowerReadings {
   observed = false
 
   sample(info, onBattery) {
+    if (typeof onBattery !== 'boolean') return { kind: 'unknown' }
     const external = onBattery === false
     const unknown = external ? { kind: 'external', percent: null, charging: false } : { kind: 'unknown' }
     if (!info || !Number.isFinite(info.level) || info.level < 0 || info.level > 1 ||
@@ -71,4 +92,4 @@ class Warnings {
   }
 }
 
-module.exports = { PowerReadings, Warnings, severity, lowPad }
+module.exports = { PowerReadings, Warnings, severity, lowPad, hostPower }
