@@ -13,13 +13,14 @@ function selector(menu) {
   const wishlist = row('wishlist', 'Wishlist', String(data.wishlist.size))
   const manage = row('shops', 'Manage Shops')
   if (!store) return { title: 'Discover', detail: 'No shops yet',
-    text: 'Choose a reviewed build with an offline catalog to browse its shelves.',
+    text: 'Use Manage Shops to add a local shop or choose a build with an offline catalog.',
     rows: [done, wishlist, manage] }
   const count = Object.keys(store.items).length
   return { title: store.name, detail: store.publisher, text: store.description, selector: {
     index, count, unread: data.unread(store), art: store.art, reminders: data.arrivals(store).length,
     readOnly: data.readOnly, stores: stores.map(s => ({ name: s.name, version: s.version,
-      channel: s.channel, verified: s === pages.gallery, unread: data.unread(s), logo: s.art.logo, background: s.art.background }))
+      channel: s.channel, saved: s.saved, verified: s === pages.gallery, unread: data.unread(s),
+      logo: s.art.logo, background: s.art.background }))
   }, rows: [...stores.map((shop, i) => row('store-' + i, shop.name)), row('enterShop', 'Enter shop'),
     row('notifications', 'Get notified about updates', onOff(!data.state(store).quiet), data.readOnly),
     row('markShop', data.unread(store) ? 'Mark as read' : 'Mark as unread', '', data.readOnly),
@@ -158,17 +159,39 @@ function shopPanel(menu, layer) {
         'without a separate source review. Games run code and may use the internet.',
       controls: layer.origin + '\nThis build stays offline. You can turn trust off in Manage Shops.',
       rows: [row('back', 'Cancel'), row(layer.action, 'Trust Shop', '', menu.desktopBlocked)] }
+    case 'localShop': {
+      const entry = menu.home.localShops.descriptors.find(item => item.key === layer.source)
+      if (!entry) return { title: 'Shop unavailable', rows: [done] }
+      const index = pages.stores.findIndex(shop => shop.key === entry.key)
+      const disabled = menu.desktopBlocked
+      const status = !entry.available ? 'Check the project folder and review it again.' :
+        entry.saved ? 'Showing the last approved catalog. Review the project to accept changes.' :
+          'This catalog uses a local folder. Repository listings are offline.'
+      return { title: entry.name, detail: 'Local project  ·  v' + entry.version,
+        text: status, controls: entry.id, rows: [
+          ...(index >= 0 ? [row('openStore-' + index, 'Browse Shop')] : []),
+          row('refreshLocalShop', 'Review Local Files…', '', disabled),
+          row('removeLocalShop', 'Remove Shop…', '', disabled), done] }
+    }
     case 'shops': {
       const { gallery, trust } = pages
       const trusted = trust.trusted(gallery)
+      const local = menu.home.localShops
+      const capacity = local && (local.count + ' / ' + local.limit)
+      const hint = local?.blocked ? 'Check saved shops' : menu.desktopBlocked ? 'Windowed desktop only' :
+        local?.canAdd ? '' : 'Limit reached'
       const reason = trust.readOnly ? 'Check preferences' : menu.desktopBlocked ? 'Windowed desktop only' :
         !trusted && menu.suspended ? 'Close the game first' : ''
       return { title: 'Manage Shops', detail: 'Offline catalogs',
-      text: 'These shops are part of this build. Check their local files or choose a shop to browse.',
-      rows: [...pages.stores.map((shop, i) => row('openStore-' + i, shop.name, 'v' + shop.version)),
+      text: local?.blocked ? 'Your saved subscriptions could not be read. The original file is unchanged.' :
+        'Browse included catalogs or choose a local project to review its files.',
+      rows: [...(local ? [row('addLocalShop', 'Add Local Shop…', hint || capacity, !!hint)] : []),
+        ...(local?.descriptors || []).map((item, i) => row('manageLocal-' + i, item.name,
+          !item.available ? 'Check files' : item.saved ? 'Saved catalog' : 'Local  ·  v' + item.version)),
+        ...pages.stores.flatMap((shop, i) => shop.channel === 'local' ? [] : [row('openStore-' + i, shop.name, 'v' + shop.version)]),
         ...(gallery ? [row('gameTrust', trusted ? 'Turn Off Gallery Trust' : 'Trust Gallery for Games…',
           reason || (trusted ? 'Trusted' : 'Review each game'), !!reason)] : []),
-        row('refresh', 'Check Offline Catalog', '', !pages.stores.length), done] }
+        row('refresh', 'Check Included Catalog', '', !pages.stores.some(shop => shop.channel !== 'local')), done] }
     }
     default: throw new Error('Unknown shop page')
   }

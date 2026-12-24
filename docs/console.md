@@ -38,7 +38,7 @@ From Game Details in a normal window, reveal the selected manifest in your file 
 
 ### Library
 
-Home shows unplayed titles first, followed by recent games. All Games has a separate order. Press Left or Right or use brackets to cycle through the eight orders. Select a title for Play, Go To, its developer log or its own play history. Go To moves the selection on Home. Refresh checks the included game and the console's own `MyCartridges` directory. Only a complete, pinned copy of Orbit Relay can join the included game in this build. Unrecognized or altered games stay on disk and are reported on refresh.
+Home shows unplayed titles first, followed by recent games. All Games has a separate order. Press Left or Right or use brackets to cycle through the eight orders. Select a title for Play, Go To, its developer log or its own play history. Go To moves the selection on Home. Refresh checks the included game, reviewed local folders and the console's own `MyCartridges` directory. Unrecognized or altered games stay on disk and are reported on refresh.
 
 Only one document can be suspended. Its badge stays on its cover when you select another game. Press Home or Escape on the shelf to resume. Starting a different title requires Close & Play. Cancel keeps the running document and returns to the original panel. The host checks the requested package before closing the first game, then waits for its renderer to retire before launching the second. Unsaved progress can be lost on close. If the suspended game's files disappear, you can still resume the existing session.
 
@@ -53,6 +53,14 @@ After [preparing the optional Orbit Arcade export](resources.md#optional-offline
 - Press M or use the speaker control to mute one catalog. Each remembers its choice. Wishlist and Manage Shops are quiet. Home volume applies to all music. Sound effects have their own switch. Automatic alerts and manual unread reminders are independent.
 
 The verified included Gallery has game trust on by default. In **Manage Shops** you can turn that preference off while offline. Restoring trust needs a separate desktop confirmation in a normal window. This applies only to games and never approves drivers or system actions. The current build cannot install from a remote listing regardless of this setting. Orbit Arcade always requires a local desktop review.
+
+### Add a local shop
+
+Open **Discover → Manage Shops → Add Local Shop…** with a keyboard or mouse in a normal window. Select `TeleOS-Shop.xml` or, on Mac, the project folder. For an example, use `vendor/contract/fixtures/TeleOS-Shop.xml`. Check the source, publisher, ID, version and listing count in the desktop dialog. Cancel has focus first. Switching windows, changing display mode or navigating away during review cancels the pending change.
+
+The console remembers the folder in `.local/console-v1/MyShops/Subscriptions/` and reads it again on launch. The included Gallery uses one of the 24 slots. The Orbit sample is separate. Names and IDs can repeat across projects. Check the **Local project** label. Local projects have no automatic install permission.
+
+On a local catalog, Refresh checks for changes. Choose that project in **Manage Shops** and use **Review Local Files…** to accept an eligible update. The [registration](resources.md#local-shop-records) keeps the last approved XML if the file is being edited. If required media or packages are missing, repair the files and review again. **Remove Shop…** forgets this subscription, including its notification history. It preserves bookmarks, project files, installed packages and saves.
 
 ### Installing the offline examples
 

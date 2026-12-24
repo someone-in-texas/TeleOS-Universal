@@ -165,6 +165,7 @@ function describe(menu, layer) {
         text: 'This checkout uses a pinned runtime and a reviewed catalog. Automatic updates are off.',
         rows: [row('about', 'About TeleOS Universal'), done] }
     case 'shops':
+    case 'localShop':
     case 'shop':
     case 'listing':
     case 'browseShop':

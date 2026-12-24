@@ -82,7 +82,10 @@ class ConsoleMenu {
   get browsing() { return this.shops.active }
   get shop() { return this.shops.current }
   get shopTrack() { return this.shops.track }
-  get shopMuted() { return this.mutedShops.has(shopKey(this.shop)) || this.mutedShops.has(this.shop.id) }
+  get shopMuted() {
+    return this.mutedShops.has(shopKey(this.shop)) ||
+      (this.shop.channel !== 'local' && this.mutedShops.has(this.shop.id))
+  }
   get recording() { return this.layer?.key === 'keys' && this.layer.recording }
   get items() { return this.layer ? describe(this, this.layer).rows.filter(row => !row.disabled) : [] }
 
@@ -266,7 +269,7 @@ class ConsoleMenu {
     if (!this.shopTrack) return
     if (!this.settings.music) return 'mutedHome'
     const muted = this.shopMuted
-    this.mutedShops.delete(this.shop.id)
+    if (this.shop.channel !== 'local') this.mutedShops.delete(this.shop.id)
     if (muted) this.mutedShops.delete(shopKey(this.shop))
     else this.mutedShops.add(shopKey(this.shop))
     this.storage.values.mutedShops = [...this.mutedShops].sort()
@@ -337,6 +340,11 @@ class ConsoleMenu {
     if (key.startsWith('item-')) return this.shops.open(Number(key.slice(5)))
     if (key.startsWith('store-')) return this.shops.browse(Number(key.slice(6)))
     if (key.startsWith('openStore-')) return this.shops.browse(Number(key.slice(10)))
+    if (key.startsWith('manageLocal-') && layer?.key === 'shops') {
+      const entry = this.home.localShops.descriptors[Number(key.slice(12))]
+      if (entry) this.show('localShop', { source: entry.key })
+      return
+    }
     if (layer?.key === 'shopReview' && key === layer.review.key) return 'installShop'
     if (layer?.key === 'trustReview' && key === layer.action) return 'confirmTrust'
     if (['localReview', 'forgetGame'].includes(layer?.key) && key === layer.action) return 'applyLocal'
@@ -376,6 +384,9 @@ class ConsoleMenu {
       case 'reviewAgain':
       case 'forgetGame':
       case 'reviewShop':
+      case 'addLocalShop':
+      case 'refreshLocalShop':
+      case 'removeLocalShop':
       case 'gameTrust':
       case 'importProfile':
       case 'installProfile':

@@ -25,10 +25,28 @@ class ShopPages {
   get selected() { return this.current?.items[this.detail?.id] }
   get shelves() { return this.current ? this.data.shelves(this.current) : [] }
   get matches() { return this.data.wishlist.matches(this.stores) }
+  get localSelection() {
+    const layer = this.menu.layer
+    if (layer?.key === 'localShop') return this.stores.find(shop => shop.key === layer.source)
+    if (['shop', 'browseShop', 'listing', 'shopAbout', 'shopPreview'].includes(layer?.key) &&
+        this.current?.channel === 'local') return this.current
+  }
 
   get track() {
-    if (!this.active || ['shops', 'shopWishes', 'missingWish', 'shopReview', 'trustReview'].includes(this.menu.layer?.key)) return
+    if (!this.active || ['shops', 'localShop', 'shopWishes', 'missingWish', 'shopReview', 'trustReview']
+      .includes(this.menu.layer?.key)) return
     return this.current?.art.music
+  }
+
+  changed(kind, key) {
+    for (const store of this.positions.keys()) {
+      if (!this.stores.includes(store)) this.positions.delete(store)
+    }
+    const { menu } = this
+    while (['localShop', 'shops'].includes(menu.layer?.key)) menu.back()
+    this.index = Math.max(0, this.stores.findIndex(shop => shop.key === key))
+    menu.show('shop')
+    return this.save(() => this.data.subscription(kind, key, this.current))
   }
 
   save(action) {

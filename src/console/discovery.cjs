@@ -71,7 +71,7 @@ class Discovery {
     checked(!this.readOnly && prefs.size <= 128)
     const { values } = this.storage
     const before = values.discover
-    values.discover = { version: 1, shops: [...prefs.values()], wishes: wishes.items, last }
+    values.discover = { version: 1, shops: [...prefs.values()], wishes: wishes.items, last: last ?? undefined }
     try {
       this.storage.write()
     } catch {
@@ -90,6 +90,13 @@ class Discovery {
 
   enter(shop) {
     if (!this.readOnly && this.last !== shopKey(shop)) this.commit(this.prefs, this.wishlist, shopKey(shop))
+  }
+
+  subscription(kind, key, selected) {
+    const next = new Map(this.prefs)
+    if (kind === 'remove') next.delete(key)
+    else if (kind === 'add' || !next.has(key)) next.set(key, record(selected))
+    this.commit(next, this.wishlist, selected ? shopKey(selected) : null)
   }
 
   state(shop) { return this.prefs.get(shopKey(shop)) || record(shop) }

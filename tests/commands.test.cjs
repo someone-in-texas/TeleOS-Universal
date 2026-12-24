@@ -58,7 +58,7 @@ test('MENU-03 commands respect context, display, capture grace, modal and record
   menu.layers.push({ key: 'gallery' })
   assert.equal(refreshLabel(host), 'Refresh Gallery')
   menu.layers.push({ key: 'shop' })
-  assert.equal(refreshLabel(host), 'Check Offline Catalog')
+  assert.equal(refreshLabel(host), 'Check Included Catalogs')
   host.log = {}
   assert.equal(refreshLabel(host), 'Reload Developer Log')
   assert.equal(enabled(host, 'edit'), true)

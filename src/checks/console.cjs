@@ -598,4 +598,8 @@ function verifyLocalGames(desktop) {
   return require('./local-games.cjs').verifyLocalGames(desktop, paint)
 }
 
-module.exports = { verifyConsole, verifyInstall, verifyLocalGames }
+function verifyManagement(desktop) {
+  return require('./shop-management.cjs').verifyManagement(desktop, paint)
+}
+
+module.exports = { verifyConsole, verifyInstall, verifyLocalGames, verifyManagement }

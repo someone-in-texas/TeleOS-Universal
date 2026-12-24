@@ -61,7 +61,7 @@ function panelRows(panel) {
     } else if (row.cover) choice.append(picture(row.cover))
     else if (icons.has(row.key)) choice.append(icon(icons.get(row.key)))
     else choice.append(element('i', 'bullet'))
-    if (row.key.startsWith('confirm')) choice.classList.add('danger')
+    if (row.key.startsWith('confirm') || row.key === 'removeLocalShop') choice.classList.add('danger')
     choice.append(element('span', 'name', row.label))
     if (row.value) {
       const value = element('span', 'value', row.key === 'consoleLog' ? row.value.replace('  ·  ', '\n') : row.value)

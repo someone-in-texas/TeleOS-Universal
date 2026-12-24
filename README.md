@@ -56,6 +56,8 @@ Run `npm run cartridge:check -- vendor/contract/fixtures/Bench` or supply a fold
 
 To play your own trusted offline project, run `npm run console` and [add a local game](docs/console.md#add-a-local-game) in a normal window. This keeps a reference to the reviewed folder. Give each independent game a unique ID to keep saves separate.
 
+In Discover, [add a local shop](docs/console.md#add-a-local-shop) to browse a reviewed project, preview local media and keep a wishlist. The included Signal Shop fixture works without a network connection.
+
 ## Play a reviewed offline cartridge
 
 ```sh

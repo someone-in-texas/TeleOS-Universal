@@ -73,8 +73,9 @@ function shopSelector(panel) {
     if (item.background) tile.append(picture(item.background, 'tileBackdrop'))
     if (item.logo) tile.append(picture(item.logo, 'tileLogo'))
     const body = element('div')
-    body.append(element('b', '', item.name), element('p', '', (item.channel === 'example'
-      ? 'Local example' : item.verified ? 'Verified Gallery' : 'Included catalog') + '  ·  v' + item.version))
+    const origin = item.verified ? 'Verified Gallery' : item.channel === 'example' ? 'Local example' :
+      item.channel === 'local' ? item.saved ? 'Saved catalog' : 'Local project' : 'Included catalog'
+    body.append(element('b', '', item.name), element('p', '', origin + '  ·  v' + item.version))
     tile.append(body)
     if (item.unread) {
       const badge = element('span', 'byline', '✦')

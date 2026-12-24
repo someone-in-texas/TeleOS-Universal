@@ -6,6 +6,7 @@ const { preferences } = require('../host/isolation.cjs')
 const { fileDialogs } = require('../host/file-dialogs.cjs')
 const { openHome } = require('../runtime/cartridge.cjs')
 const { GameLibrary } = require('../runtime/library.cjs')
+const { LocalShops } = require('../runtime/local-shops.cjs')
 const { GameSession, deadline } = require('../runtime/session.cjs')
 const { createView, fitView } = require('../runtime/view.cjs')
 const { LogOverlay } = require('../runtime/log-overlay.cjs')
@@ -20,6 +21,7 @@ const { Controllers } = require('./controllers.cjs')
 const { ProfileManager } = require('./profile-manager.cjs')
 const { GameManager } = require('./game-manager.cjs')
 const { ShopManager } = require('./shop-manager.cjs')
+const { ShopManagement } = require('./shop-management.cjs')
 const { Power } = require('./power.cjs')
 const { initialSize, layout, DisplayRequests } = require('./window.cjs')
 const { Toolbar } = require('./toolbar.cjs')
@@ -41,12 +43,11 @@ function homeView(home, smoke, previews) {
 }
 
 class Desktop {
-  constructor(target, storage, smoke, fail) {
+  constructor(target, storage, smoke, fail, home, subscriptions) {
     this.storage = storage
     this.smoke = smoke
     this.fail = fail
     this.root = app.getAppPath()
-    const home = openHome(this.root, target.id)
     this.menu = new ConsoleMenu(home, storage, target.id)
     const work = smoke ? { width: 1152, height: 648 } : initialSize(require('electron').screen.getPrimaryDisplay().workAreaSize)
     this.window = new BaseWindow({ title: 'TeleOS Universal', backgroundColor: '#060a25',
@@ -69,6 +70,8 @@ class Desktop {
     home.game = this.menu.games[0]
     this.gamesManager = new GameManager(this, choose, smoke ? null : file => shell.showItemInFolder(file))
     this.shopManager = new ShopManager(this)
+    this.management = new ShopManagement(this, subscriptions, choose,
+      smoke ? null : options => this.withSheet(() => dialog.showMessageBox(this.window, options)))
     this.controllers = new Controllers(this)
     this.power = new Power(this)
     this.live = null
@@ -203,6 +206,7 @@ class Desktop {
     this.profiles.sync()
     this.gamesManager.sync()
     this.shopManager.sync()
+    this.management.sync()
     this.controllers.sync()
     const leavingShop = this.capture.shop && !menu.browsing
     this.capture.browsing(!!menu.browsing)
@@ -607,6 +611,11 @@ class Desktop {
       case 'installShop':
         this.shopManager.action(effect)
         break
+      case 'addLocalShop':
+      case 'refreshLocalShop':
+      case 'removeLocalShop':
+        await this.management.action(effect)
+        break
       case 'importProfile':
       case 'installProfile':
       case 'openProfiles':
@@ -620,8 +629,11 @@ class Desktop {
         }
         try {
           if (menu.browsing) {
-            openHome(this.root, menu.target)
-            this.toast('Offline catalog checked')
+            if (menu.shops.localSelection) await this.management.check(menu.shops.localSelection)
+            else {
+              const bundled = openHome(this.root, menu.target)
+              this.toast(bundled.shops.length ? 'Included catalogs checked' : 'No included catalogs')
+            }
           } else {
             this.library.open(this.library.bundled.id)
             const showLibrary = command || menu.layer?.key === 'library'
@@ -671,6 +683,7 @@ class Desktop {
   async quit() {
     if (this.ending) return
     this.ending = true
+    this.management.close()
     this.toolbar.close()
     this.power.close()
     await this.controllers.close()
@@ -684,7 +697,10 @@ class Desktop {
 }
 
 async function runConsole(target, storage, smoke, fail) {
-  const desktop = new Desktop(target, storage, smoke, fail)
+  const home = openHome(app.getAppPath(), target.id)
+  const subscriptions = new LocalShops(home, storage)
+  await subscriptions.open()
+  const desktop = new Desktop(target, storage, smoke, fail, home, subscriptions)
   await desktop.open()
   if (!smoke) return
   try {
@@ -704,6 +720,7 @@ async function checkConsole(desktop, target) {
   }
   if (result.orbit) Object.assign(result, await checks.verifyInstall(desktop))
   Object.assign(result, await checks.verifyLocalGames(desktop))
+  Object.assign(result, await checks.verifyManagement(desktop))
   console.log('TELEOS_CONSOLE ' + JSON.stringify({ ...result, target: target.id }))
 }
 

@@ -35,7 +35,7 @@ function enabled(host, key) {
 
 function refreshLabel(host) {
   if (host.log) return 'Reload Developer Log'
-  if (host.menu.browsing) return 'Check Offline Catalog'
+  if (host.menu.browsing) return host.menu.shops.localSelection ? 'Check Local Catalog' : 'Check Included Catalogs'
   if (host.menu.layer?.key === 'gallery') return 'Refresh Gallery'
   if (host.menu.layer?.key === 'types') return 'Refresh Controller Types'
   return 'Refresh Library'

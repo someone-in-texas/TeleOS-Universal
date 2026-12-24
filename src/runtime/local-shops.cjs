@@ -76,6 +76,17 @@ class LocalShops {
     this.#closed = true
   }
 
+  async check(shop, signal) {
+    const entry = this.#entries.get(shop?.key)
+    check(!this.#closed && entry && entry.data?.shop === shop && shop.channel === 'local')
+    const { record } = entry
+    this.#book.current()
+    const fresh = await this.load({ library: this.#book.library, value: record.folder, previous: record }, signal)
+    check(!this.#closed && !signal?.aborted && this.#entries.get(shop.key) === entry &&
+      entry.data.fingerprint === fresh.fingerprint && isDeepStrictEqual(record, fresh.record))
+    this.#book.current()
+  }
+
   async prepare(kind, value) {
     this.cancel()
     check(!this.#closed && this.#book && ['add', 'refresh', 'remove'].includes(kind))
