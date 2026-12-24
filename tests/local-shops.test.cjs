@@ -232,3 +232,13 @@ test('SHOP-10 limit personal and included subscriptions to 24 and preserve a dam
   await assert.rejects(blocked.library.prepare('add', project('Rejected').file))
   assert.equal(storage.shops().current(), 'unknown')
 })
+
+test('SHOP-15 recheck live media bytes on a volume with coarse timestamps', async t => {
+  require('./coarse-clock.cjs').coarseClock(t)
+  const { library, shop, game, art } = await packages(t)
+  const current = await library.check(shop, undefined, game)
+  const bytes = fs.readFileSync(art)
+  bytes[bytes.length - 1] ^= 1
+  fs.writeFileSync(art, bytes)
+  assert.throws(current.verify)
+})

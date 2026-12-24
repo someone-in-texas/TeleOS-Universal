@@ -8,6 +8,7 @@ const { installGame, stageGame, stageExport, publish, discard } = require('../sr
 const { tree } = require('../src/packages/tree.cjs')
 const { directory, readLocked } = require('../src/packages/files.cjs')
 const { openStorage } = require('../src/console/storage.cjs')
+const { coarseClock } = require('./coarse-clock.cjs')
 const { scratch } = require('../tools/scratch.cjs')
 
 const yes = () => true
@@ -253,25 +254,6 @@ test('SHOP-12 stage a single XML document and publish only after review', t => {
   assert.deepEqual(fs.readdirSync(copy.target), ['Controller.xml'])
   assert.deepEqual(fs.readFileSync(path.join(copy.target, 'Controller.xml')), bytes)
 })
-
-// Simulate a volume whose metadata is unchanged within one clock tick.
-// Keep device and inode numbers, modes and actual file sizes intact.
-function coarseClock(t) {
-  for (const name of ['lstatSync', 'fstatSync']) {
-    const raw = fs[name]
-    t.mock.method(fs, name, (...args) => {
-      const stat = raw(...args)
-      if (typeof stat?.ino === 'bigint') {
-        stat.ctimeNs = stat.mtimeNs = 1n
-        if (stat.isDirectory()) {
-          stat.nlink = 2n
-          stat.size = 4096n
-        }
-      }
-      return stat
-    })
-  }
-}
 
 test('SHOP-15 detect a same-size edit to either copy even if timestamps stay fixed', t => {
   coarseClock(t)

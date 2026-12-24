@@ -107,7 +107,7 @@ function readDirect(file, limit, allowEmpty = false, observed) {
     current()
     local(file)
     assertDirect(same(stat, info(file)))
-    observed?.(file, stat)
+    observed?.(file, stat, bytes)
     return bytes
   } finally {
     fs.closeSync(fd)

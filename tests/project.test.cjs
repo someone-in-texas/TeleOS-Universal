@@ -134,3 +134,21 @@ test('CART-04 reject aliasing, links, hostile counts and unapproved file names',
   for (let i = 0; i < 4097; i++) put('Game/site/.ignored-' + i, '')
   assert.throws(() => project(folder), /Too many/)
 })
+
+test('UPD-04 recheck external game files and runtime names even with matching timestamps', t => {
+  require('./coarse-clock.cjs').coarseClock(t)
+  const { recheck } = require('../src/packages/tree.cjs')
+  const { create } = setup(t)
+  const folder = create('External')
+  const file = path.join(folder, 'site', 'demo.js')
+  const first = []
+  project(folder, { records: first })
+  const changed = fs.readFileSync(file)
+  changed[0] ^= 1
+  fs.writeFileSync(file, changed)
+  assert.throws(() => recheck(structuredClone(first)))
+  const next = []
+  project(folder, { records: next })
+  fs.writeFileSync(path.join(folder, 'site', 'later.js'), 'added')
+  assert.throws(() => recheck(structuredClone(next)))
+})

@@ -72,7 +72,7 @@ function recheck(records, poll) {
   let block
   for (const [file, stamp, expected] of records) {
     checkActive(poll)
-    const stat = info(file)
+    const stat = typeof expected === 'string' ? local(file) : info(file)
     check(identity(stat) === stamp, changed)
     if (Array.isArray(expected)) folders.push([file, stamp, expected])
     else if (expected !== undefined) {

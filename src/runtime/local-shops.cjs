@@ -2,8 +2,8 @@
 const path = require('node:path')
 const { isDeepStrictEqual } = require('node:util')
 const { check } = require('../packages/xml.cjs')
-const { directory, local } = require('../packages/files.cjs')
-const { identity } = require('../packages/tree.cjs')
+const { directory } = require('../packages/files.cjs')
+const { recheck } = require('../packages/tree.cjs')
 const { limit, registrations, serialize } = require('../packages/subscription.cjs')
 const { loadProject } = require('./shop-project.cjs')
 const { personalOffer, gallerySeed } = require('./shops.cjs')
@@ -139,8 +139,8 @@ class LocalShops {
       current()
       check(personalOffer(shop, item)?.reason === '' && isDeepStrictEqual(shop, fresh.shop))
       directory(folder, origin)
-      check(fresh.records?.size)
-      for (const [file, stamp] of fresh.records) check(identity(local(file)) === stamp)
+      check(fresh.records?.length)
+      recheck(fresh.records)
       return true
     }
     verify()

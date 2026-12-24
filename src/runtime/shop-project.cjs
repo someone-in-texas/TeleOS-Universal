@@ -15,11 +15,12 @@ const hash = data => createHash('sha256').update(data).digest('hex')
 // unavailable manifest. Revalidate every image, package and track at its
 // source. A fresh review or install always requires the live manifest.
 function snapshot({ library, value, previous, reopen = false, observe = false }) {
-  const records = observe ? new Map() : null
-  const input = selection(value, name, undefined, records && ((file, stat) => {
-    const stamp = identity(stat)
-    check(!records.has(file) || records.get(file) === stamp)
-    records.set(file, stamp)
+  const seen = observe ? new Map() : null
+  const input = selection(value, name, undefined, seen && ((file, stat, bytes) => {
+    const stamp = identity(stat), digest = hash(bytes)
+    const prior = seen.get(file)
+    check(!prior || (prior[1] === stamp && prior[2] === digest))
+    seen.set(file, [file, stamp, digest])
   }))
   const folder = path.resolve(input.folder)
   separateProject(folder, library)
@@ -44,8 +45,9 @@ function snapshot({ library, value, previous, reopen = false, observe = false })
   shop.key = record.key
   shop.saved = saved
   const fingerprint = hash(JSON.stringify([...resources]))
-  if (records) {
+  if (seen) {
     check(!saved)
+    const records = [...seen.values()]
     recheck(records)
     return { shop, record, fingerprint, records }
   }

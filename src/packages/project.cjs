@@ -92,8 +92,9 @@ function project(value, { stagedManifest, canceled, records } = {}) {
     if (!files.has(name)) {
       const file = name === manifest && stagedManifest ? stagedManifest : checked(name)
       directory(folder, root)
-      if (records) records.push([file, stamp(info(file))])
+      const before = records && stamp(info(file))
       const bytes = readDirect(file, Math.min(256 * MiB - total, maximum), name !== manifest)
+      if (records) records.push([file, before, hash(bytes)])
       total += bytes.length
       files.set(name, bytes)
     }
@@ -105,13 +106,15 @@ function project(value, { stagedManifest, canceled, records } = {}) {
     visited.add(name)
     const base = name ? checked(name) : folder
     const identity = directory(base)
-    if (records) records.push([base, stamp(identity)])
+    const children = records && []
+    if (records) records.push([base, stamp(identity), children])
     const stream = fs.opendirSync(base)
     try {
       for (let entry; (entry = stream.readSync());) {
         check(!canceled?.())
         check(++entries <= 4096, 'Too many local resources')
         const leaf = entry.name
+        children?.push(leaf)
         if (leaf.startsWith('.') || excluded.has(key(leaf)) || reserved.test(leaf)) continue
         const relative = name ? name + '/' + leaf : leaf
         check(!entry.isSymbolicLink(), 'Remove resource links before adding this game')
@@ -146,7 +149,7 @@ function project(value, { stagedManifest, canceled, records } = {}) {
     }
   }
   directory(folder, root)
-  if (records) recheck(records)
+  if (records) recheck(records, canceled)
   return { folder, files, game, total, fingerprint: fingerprint(files) }
 }
 
