@@ -3,7 +3,9 @@ const https = require('node:https')
 const { githubSource } = require('../packages/identity.cjs')
 const { manifestFor, releaseInfo, limitFor } = require('./manifest.cjs')
 const { validBranch, validCommit } = require('./history.cjs')
-const { identity } = require('./check.cjs')
+const { identity, numericID } = require('./check.cjs')
+const { Releases } = require('./releases.cjs')
+const { gitTree } = require('./git-tree.cjs')
 
 function check(ok) {
   if (!ok) throw new Error('Could not verify public update metadata')
@@ -60,31 +62,68 @@ async function receive(send, path, raw, limit, signal) {
   }
 }
 
-// A short-lived reader for one explicitly reviewed public package. Only
-// the selected tip and objects GitHub returns for published tags may be
-// compared or inspected. Local commit IDs cannot become request cursors.
-function publicRepository({ source, kind }, cancellation, send = https.request) {
+const MiB = 1024 ** 2
+
+// All callers select one public slug. Keep arbitrary transport paths inside
+// this module. Reserve response capacity before awaiting concurrent reads.
+function connection(source, cancellation, send, files = false) {
   const target = githubSource(source)
-  const file = manifestFor(kind)
   check(target.url === source)
-  const timeout = AbortSignal.timeout(45000)
+  const timeout = AbortSignal.timeout(files ? 90000 : 45000)
   const signal = cancellation ? AbortSignal.any([cancellation, timeout]) : timeout
-  let selected, started = false, remaining = 12 * 1024 ** 2, calls = 0
-  const tags = new Set(), annotations = new Set(), commits = new Set()
-  async function read(path, raw = false) {
-    const limit = Math.min(remaining, raw ? limitFor(kind) : 512 * 1024)
+  let remaining = (files ? 48 : 12) * MiB, calls = 0
+
+  async function read(path, raw = false, maximum = 512 * 1024) {
+    const limit = Math.min(remaining, maximum)
     try {
       signal.throwIfAborted()
       check(++calls <= 48 && limit > 0)
+      remaining -= limit
       const bytes = await receive(send, '/repos/' + target.slug + path, raw, limit, signal)
+      remaining += limit - bytes.length
       signal.throwIfAborted()
-      remaining -= bytes.length
       return raw ? bytes : decode(bytes)
     } catch {
       cancellation?.throwIfAborted()
       throw new Error('Could not read public GitHub metadata')
     }
   }
+
+  async function branch(requested, expected) {
+    const repo = await read('')
+    check(typeof repo?.full_name === 'string' && repo.full_name.toLowerCase() === target.identity &&
+      repo.private === false && repo.visibility === 'public' && repo.disabled === false &&
+      typeof repo.id === 'bigint' && typeof repo.owner?.id === 'bigint')
+    const branch = requested ?? repo.default_branch
+    const owner = String(repo.owner.id), repository = String(repo.id)
+    check(validBranch(branch) && (!expected || (owner === expected.owner && repository === expected.repository &&
+      (expected.branch === undefined || branch === expected.branch))))
+    const name = branch.split('/').map(encodeURIComponent).join('/')
+    const ref = await read('/git/ref/heads/' + name)
+    check(ref?.ref === 'refs/heads/' + branch && ref.object?.type === 'commit')
+    const result = { source, owner, repository, branch, commit: ref.object.sha }
+    identity(result)
+    return Object.freeze(result)
+  }
+
+  async function compare(tip, candidate) {
+    const row = await read('/compare/' + tip + '...' + candidate + '?per_page=1')
+    return { status: row.status, baseCommit: { sha: row.base_commit?.sha },
+      mergeBaseCommit: { sha: row.merge_base_commit?.sha }, aheadBy: row.ahead_by, behindBy: row.behind_by }
+  }
+  return { read, branch, compare, signal }
+}
+
+// A short-lived reader for one explicitly reviewed public package. Only
+// the selected tip and objects GitHub returns for published tags may be
+// compared or inspected. Local commit IDs cannot become request cursors.
+function publicRepository({ source, kind }, cancellation, send = https.request) {
+  const file = manifestFor(kind)
+  const api = connection(source, cancellation, send)
+  const { read } = api
+  let selected, started = false
+  const tags = new Set(), annotations = new Set(), commits = new Set()
+
   function remember(object) {
     check(validCommit(object?.sha))
     if (object.type === 'tag') annotations.add(object.sha)
@@ -99,19 +138,8 @@ function publicRepository({ source, kind }, cancellation, send = https.request) 
     async select(url, requested) {
       check(url === source && !started && (requested === undefined || validBranch(requested)))
       started = true
-      const repo = await read('')
-      check(typeof repo?.full_name === 'string' && repo.full_name.toLowerCase() === target.identity &&
-        repo.private === false && repo.visibility === 'public' && repo.disabled === false &&
-        typeof repo.id === 'bigint' && typeof repo.owner?.id === 'bigint')
-      const branch = requested ?? repo.default_branch
-      check(validBranch(branch))
-      const name = branch.split('/').map(encodeURIComponent).join('/')
-      const ref = await read('/git/ref/heads/' + name)
-      check(ref?.ref === 'refs/heads/' + branch && ref.object?.type === 'commit')
-      const commit = remember(ref.object).sha
-      const result = { source, owner: String(repo.owner.id), repository: String(repo.id), branch, commit }
-      identity(result)
-      selected = Object.freeze(result)
+      selected = await api.branch(requested)
+      commits.add(selected.commit)
       return selected
     },
 
@@ -142,17 +170,71 @@ function publicRepository({ source, kind }, cancellation, send = https.request) 
 
     async compare(tip, candidate) {
       check(selected && tip === selected.commit && commits.has(candidate))
-      const row = await read('/compare/' + tip + '...' + candidate + '?per_page=1')
-      return { status: row.status, baseCommit: { sha: row.base_commit?.sha },
-        mergeBaseCommit: { sha: row.merge_base_commit?.sha }, aheadBy: row.ahead_by, behindBy: row.behind_by }
+      return api.compare(tip, candidate)
     },
 
     async inspect(sha, type, subdirectory) {
       check(selected && commits.has(sha) && type === kind && subdirectory === undefined)
-      const bytes = await read('/contents/' + file + '?ref=' + sha, true)
+      const bytes = await read('/contents/' + file + '?ref=' + sha, true, limitFor(kind))
       return { ...selected, commit: sha, ...releaseInfo(kind, bytes) }
     }
   })
 }
 
-module.exports = { publicRepository }
+// The selected public shop or listing supplies its published pin. Never
+// accept a Git path, API endpoint or unreviewed checkout revision as a URL.
+async function publicSnapshot(spec, cancellation, send = https.request) {
+  const { source, owner, repository, branch, kind, pin, previous } = spec
+  const shop = kind === 'shop'
+  check(shop || kind === 'game' || kind === 'controller')
+  const bound = owner !== undefined || repository !== undefined
+  check(!bound || (numericID(owner) && numericID(repository)))
+  check(branch === undefined || (bound && validBranch(branch)))
+  check(previous === undefined || (bound && branch && validCommit(previous)))
+  check(pin === undefined || (!shop && validCommit(pin)))
+  const api = connection(source, cancellation, send, true)
+  const expected = bound ? { owner, repository, branch } : undefined
+  const head = await api.branch(undefined, expected)
+  const history = new Releases(api, api.signal)
+  const commit = pin ?? head.commit
+  check(await history.contains(head.commit, commit))
+  if (previous) check(await history.contains(commit, previous))
+  const revision = Object.freeze({ ...head, commit })
+  const blobs = new Map()
+  let loading
+
+  async function load() {
+    const detail = await api.read('/git/commits/' + commit)
+    const sha = detail?.tree?.sha
+    check(detail?.sha === commit && validCommit(sha))
+    const tree = await api.read('/git/trees/' + sha + '?recursive=1', false, 8 * MiB)
+    return gitTree(sha, tree, shop)
+  }
+
+  async function index() {
+    api.signal.throwIfAborted()
+    const tree = await (loading ??= load())
+    api.signal.throwIfAborted()
+    return tree
+  }
+
+  return Object.freeze({ revision, head, index,
+    async file(name, maximum) {
+      const tree = await index()
+      const { sha, size } = tree.file(name, maximum)
+      if (!blobs.has(sha)) blobs.set(sha, api.read('/git/blobs/' + sha, true, size))
+      const data = await blobs.get(sha)
+      api.signal.throwIfAborted()
+      // Expose a private copy. A decoder cannot mutate the shared response.
+      return Buffer.from(tree.verify(name, data, maximum))
+    },
+
+    async recheck() {
+      const fresh = await api.branch(undefined, head)
+      check(head.commit === fresh.commit)
+      return revision
+    }
+  })
+}
+
+module.exports = { publicRepository, publicSnapshot }

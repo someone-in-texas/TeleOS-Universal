@@ -6,7 +6,7 @@ const { Readable } = require('node:stream')
 const { readFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { checkUpdate } = require('../src/updates/check.cjs')
-const { publicRepository } = require('../src/updates/github.cjs')
+const { publicRepository, publicSnapshot } = require('../src/updates/github.cjs')
 const { releaseInfo } = require('../src/updates/manifest.cjs')
 
 const tip = 'a'.repeat(40), published = 'b'.repeat(40), annotated = 'c'.repeat(40)
@@ -26,7 +26,7 @@ const json = data => ({ value: Buffer.from(JSON.stringify(data)) })
 
 // Inject only the request primitive. Exercise the same URL construction,
 // byte accounting, response checks, reader and update decisions as the host.
-function fixture(replies, item = game, signal) {
+function transport(replies) {
   const requests = []
   function send(options, receive) {
     const request = new EventEmitter()
@@ -42,6 +42,11 @@ function fixture(replies, item = game, signal) {
     }
     return request
   }
+  return { requests, send }
+}
+
+function fixture(replies, item = game, signal) {
+  const { requests, send } = transport(replies)
   const reader = publicRepository(item, signal, send)
   return { reader, requests }
 }
@@ -165,4 +170,95 @@ test('UPD-02 abort a pending read and stop within a fixed request budget', async
   for (let i = 0; i < 46; i++) await reader.list(1, 30)
   await assert.rejects(reader.list(1, 30))
   assert.equal(requests.length, 48)
+})
+
+const shop = { kind: 'shop', source, owner: '51', repository: '21', branch: repository.default_branch, previous: tip }
+const root = 'b3517cd674c7f2071ebf2ec61c3d7bff17ddbb50'
+const blob = '1030a8f43725973ba08167df2e99f0c4e8ec04c4'
+const detail = { sha: tip, tree: { sha: root } }
+const tree = { sha: root, truncated: false,
+  tree: [{ type: 'blob', mode: '100644', sha: blob, size: 7, path: 'TeleOS-Shop.xml', url: 'https://example.org' }] }
+const compare = (a, b) => ({ base_commit: { sha: a }, merge_base_commit: { sha: b },
+  status: 'behind', ahead_by: 0, behind_by: 2 })
+
+test('SHOP-04 selected public identity, shared tree, exact raw blobs and final default branch recheck', async () => {
+  const { requests, send } = transport([json(repository), json(ref), json(detail), json(tree),
+    { value: Buffer.from('<shop/>') }, json(repository), json(ref)])
+  const stop = new AbortController()
+  const reader = await publicSnapshot(shop, stop.signal, send)
+  assert.equal(reader.revision.commit, tip)
+  assert.equal(reader.revision.owner, '51')
+  assert.equal(reader.revision.branch, shop.branch)
+  assert.equal(requests.length, 2)
+  const read = () => reader.file('TeleOS-Shop.xml', 7)
+  const [first, second] = await Promise.all([read(), read()])
+  first.fill(0)
+  assert.equal(second.toString(), '<shop/>')
+  assert.equal((await read()).toString(), '<shop/>')
+  await assert.rejects(reader.file('TeleOS-Shop.xml', 6))
+  await assert.rejects(reader.file('TeleOS-shop.xml'))
+  await assert.rejects(reader.file('other'))
+  assert.equal((await reader.recheck()).commit, tip)
+  const refPath = '/git/ref/heads/next/one%2Btwo'
+  assert.deepEqual(requests.map(q => q.path), ['', refPath, '/git/commits/' + tip,
+    '/git/trees/' + root + '?recursive=1', '/git/blobs/' + blob, '', refPath].map(s => '/repos/example/one' + s))
+  for (const q of requests) {
+    assert.equal(q.hostname, 'api.github.com')
+    assert.equal(q.auth, undefined)
+    assert.equal(q.method, 'GET')
+    assert.equal(q.headers.Authorization, undefined)
+  }
+  assert.equal(requests[4].headers.Accept, 'application/vnd.github.raw+json')
+  stop.abort()
+  await assert.rejects(read(), { name: 'AbortError' })
+})
+
+test('SHOP-04 previously accepted commits must lead to the pin on the current public default branch', async () => {
+  const spec = { ...shop, kind: 'game', pin: published, previous: annotated }
+  const { requests, send } = transport([json(repository), json(ref), json(compare(tip, published)),
+    json(compare(published, annotated)), json({ ...detail, sha: published }), json(tree)])
+  const reader = await publicSnapshot(spec, null, send)
+  assert.equal(reader.head.commit, tip)
+  assert.equal(reader.revision.commit, published)
+  await reader.index()
+  assert.deepEqual(requests.slice(2, 5).map(q => q.path), ['/compare/' + tip + '...' + published + '?per_page=1',
+    '/compare/' + published + '...' + annotated + '?per_page=1', '/git/commits/' + published]
+    .map(s => '/repos/example/one' + s))
+  for (const bad of [{ status: 'diverged' }, { ahead_by: 1 }, { behind_by: 0 },
+    { base_commit: { sha: published } }, { merge_base_commit: { sha: annotated } }]) {
+    const fake = transport([json(repository), json(ref), json({ ...compare(tip, published), ...bad })])
+    await assert.rejects(publicSnapshot(spec, undefined, fake.send))
+    assert.equal(fake.requests.length, 3)
+  }
+})
+
+test('SHOP-04 no source changes, redirects, truncated trees, blob substitutions or moving tips', async () => {
+  for (const change of [{ owner: undefined }, { branch: 'else/../one' }, { previous: '0'.repeat(40) },
+    { repository: '077' }, { pin: tip }, { source: source + '?other' }, { kind: 'system' }]) {
+    const fake = transport([])
+    await assert.rejects(publicSnapshot({ ...shop, ...change }, undefined, fake.send))
+    assert.equal(fake.requests.length, 0)
+  }
+  for (const change of [{ owner: { id: 1 } }, { id: 2 }, { default_branch: 'other' }, { disabled: true },
+    { private: true }, { visibility: 'private' }, { full_name: 'another/one' }]) {
+    const fake = transport([json({ ...repository, ...change })])
+    await assert.rejects(publicSnapshot(shop, undefined, fake.send))
+    assert.equal(fake.requests.length, 1)
+  }
+  for (const replies of [
+    [json({ ...detail, sha: published })], [json({ ...detail, tree: { sha: '0'.repeat(40) } })],
+    [json(detail), json({ ...tree, truncated: true })],
+    [json(detail), json(tree), { value: Buffer.from('<Shop/>') }],
+    [json(detail), json(tree), { value: Buffer.from('<shop/>+') }],
+    [json(detail), json(tree), { statusCode: 302, headers: { location: 'https://other.example' } }]
+  ]) {
+    const fake = transport([json(repository), json(ref), ...replies])
+    const reader = await publicSnapshot(shop, undefined, fake.send)
+    await assert.rejects(reader.file('TeleOS-Shop.xml', 256 * 1024))
+    assert.equal(fake.requests.length, replies.length + 2)
+  }
+  const fake = transport([json(repository), json(ref), json(repository),
+    json({ ...ref, object: { type: 'commit', sha: published } })])
+  const reader = await publicSnapshot(shop, undefined, fake.send)
+  await assert.rejects(reader.recheck())
 })
