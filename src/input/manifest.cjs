@@ -1,6 +1,7 @@
 'use strict'
 const { createHash } = require('node:crypto')
-const { parse, check, structure, single, optional, plain, minimumVersion } = require('../packages/xml.cjs')
+const { parse, check, structure, single, optional, minimumVersion } = require('../packages/xml.cjs')
+const { boundedLabel } = require('../packages/characters.cjs')
 const { packageVersion, updatePolicy, githubSource } = require('../packages/identity.cjs')
 const { packageListing } = require('../packages/listing.cjs')
 const { buttons, axes } = require('./reports.cjs')
@@ -14,15 +15,23 @@ const fields = new Map([
 ])
 
 function number(value) {
-  check(typeof value === 'string' && /^(?:[+-]?\d+|0[xX][a-fA-F0-9]+)$/.test(value) &&
-    Number.isSafeInteger(Number(value)), 'Invalid controller number')
-  return Number(value)
+  // The Mac reader strips 0x before parsing the signed digits. Check
+  // the entire token first so parseInt cannot accept trailing junk.
+  check(typeof value === 'string' && /^(?:[+-]?\d+|0[xX][+-]?[a-fA-F0-9]+)$/.test(value),
+    'Invalid controller number')
+  const result = /^0x/i.test(value) ? Number.parseInt(value.slice(2), 16) : Number(value)
+  check(Number.isSafeInteger(result), 'Invalid controller number')
+  return result === 0 ? 0 : result
 }
 
 function attributes(node, allowed, children) {
   check(node, 'Missing controller field')
   structure(node, allowed, children)
-  return Object.fromEntries(Object.entries(node.attrs).map(([key, raw]) => [key, plain(raw.trim())]))
+  return Object.fromEntries(Object.entries(node.attrs).map(([key, raw]) => {
+    const value = raw.trim()
+    check(boundedLabel(value, 120), 'Invalid controller field')
+    return [key, value]
+  }))
 }
 
 function report(node) {

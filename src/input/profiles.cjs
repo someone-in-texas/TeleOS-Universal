@@ -1,5 +1,6 @@
 'use strict'
 const { compileReport, mapping } = require('./reports.cjs')
+const { boundedLabel } = require('../packages/characters.cjs')
 
 const builtins = new Map([
   ['switch-pro', [0x057e, 0x2009, 'Pro Controller', '02273f6dc72691d866a9637f5f0dbc525f95b5843e381bbb303e12567da96444']],
@@ -11,8 +12,7 @@ function check(ok, message) {
 }
 
 function text(value, max = 120) {
-  return typeof value === 'string' && value && value === value.trim() && [...value].length <= max &&
-    !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value)
+  return boundedLabel(value, max) && value === value.trim()
 }
 
 function hardware(device, withUsage = false) {
@@ -69,6 +69,7 @@ function compile(profile, bundled) {
   const reader = driver === 'hid' ? compileReport(report) : null
   const hex = n => n.toString(16).padStart(4, '0')
   const gamepadID = device ? [hex(device.vendorID), hex(device.productID), special ? device.product : name].join('-') : name
+  check(gamepadID.length <= 160, 'Controller label exceeds the game input limit')
   // The package contributes input labels and positions only. Even a rule
   // matching a bundled name cannot supply a verified driver or actuator.
   return Object.freeze({ id, name, version, gamepadID, driver, bundled, switchLayout: layout === 'switch',

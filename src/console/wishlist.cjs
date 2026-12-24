@@ -1,12 +1,12 @@
 'use strict'
 const { createHash } = require('node:crypto')
-const { shopDisplay } = require('../packages/characters.cjs')
+const { boundedLabel } = require('../packages/characters.cjs')
 const { trimmed } = require('../packages/identity.cjs')
 
 const hash = text => createHash('sha256').update(text).digest('hex')
 const digest = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value)
 const limit = 1024
-const title = value => shopDisplay(value, 80) && trimmed(value) === value &&
+const title = value => boundedLabel(value, 80) && trimmed(value) === value &&
   !/[/\\]|^@|^bearer |github[.]com|github_pat_|gh[pousr]_/iu.test(value)
 
 function shopKey(shop) {

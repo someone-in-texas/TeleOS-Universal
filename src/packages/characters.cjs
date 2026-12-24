@@ -26,11 +26,12 @@ function displayText(value, limit, multiline = false) {
   return true
 }
 
-// ShopXML has a tighter byte budget than a game title and forbids
-// formatting controls even inside emoji. Count the original spelling.
-function shopDisplay(value, limit) {
+// Shop fields and controller aliases have a four-byte budget per
+// permitted character. Preserve the original spelling and forbid
+// formatting controls even inside emoji.
+function boundedLabel(value, limit) {
   return typeof value === 'string' && value.length > 0 && value.length <= limit * 4 &&
     Buffer.byteLength(value) <= limit * 4 && fits(value, limit) && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value)
 }
 
-module.exports = { fits, displayText, shopDisplay }
+module.exports = { fits, displayText, boundedLabel }

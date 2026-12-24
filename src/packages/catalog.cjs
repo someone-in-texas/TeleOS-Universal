@@ -3,7 +3,7 @@ const { createHash } = require('node:crypto')
 const { isDeepStrictEqual } = require('node:util')
 const { parse, check, single, structure: shape, leaf } = require('./xml.cjs')
 const { packageVersion, githubSource, updatePolicy, trimmed } = require('./identity.cjs')
-const { shopDisplay } = require('./characters.cjs')
+const { boundedLabel } = require('./characters.cjs')
 const { gameID } = require('./cartridge.cjs')
 const { controllerID } = require('../input/profiles.cjs')
 const { mediaPath, imagePath } = require('./listing.cjs')
@@ -19,7 +19,7 @@ const trim = value => trimmed(value.replace(/^\uFEFF/, ''))
 const structure = (node, attributes, children) => shape(node, attributes, children, trim)
 
 function display(value, limit) {
-  check(shopDisplay(value, limit), 'Expected a single line of shop text')
+  check(boundedLabel(value, limit), 'Expected a single line of shop text')
   return value
 }
 

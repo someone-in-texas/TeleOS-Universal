@@ -38,6 +38,45 @@ test('PAD-02 import the original profile bytes and expose only the declared inpu
   assert.throws(() => parse(keys.replace('Keys', '🎮'.repeat(64))))
 })
 
+test('PAD-02 count graphemes without exceeding device, alias or frame limits', () => {
+  const word = 'e\u0301'
+  const title = word.repeat(64)
+  const vendor = word.repeat(120)
+  const value = parse(keys.replace('Keys', title).replace('Example Keys', vendor))
+  const profiles = new Profiles()
+  const item = profiles.addPersonal(value)
+  assert.equal(item.gamepadID, title)
+  assert.equal(profiles.standard(vendor.normalize(), ''), item)
+  assert.equal(profiles.rules()[0].value, vendor)
+  const product = 'a\u0300\u0301'.repeat(96)
+  const mapped = name => parse(pad.replace('Example Test Pad', name))
+  assert.equal(Buffer.byteLength(product), 480)
+  assert.equal(mapped(product).device.product, product)
+  for (const invalid of [vendor + 'x', product + 'x', 'a\u202eb', 'a\u200db']) {
+    assert.throws(() => mapped(invalid))
+    assert.throws(() => parse(keys.replace('Example Keys', invalid)))
+  }
+  assert.throws(() => parse(keys.replace('Keys', title + 'x')))
+  // 64 characters and 240 bytes, but the ten-character HID prefix
+  // would push this label beyond the game-facing frame budget.
+  assert.throws(() => parse(pad.replace('Test Pad', title + '\u0301'.repeat(24))))
+})
+
+test('PAD-04 parse signed controller integers exactly before checking field ranges', () => {
+  const xml = pad.replace('0xf00d', '0X+F00D').replace('0x1234', '0x-0')
+    .replace('format="u8"', 'format="s8" min="0x-80" center="-0" max="0x+7f"')
+  const value = parse(xml)
+  assert.equal(value.device.vendorID, 0xf00d)
+  assert.equal(value.device.productID, 0)
+  assert.deepEqual(value.report.fields.at(-1), {
+    kind: 'axis', name: 'leftX', byte: 3, format: 's8', min: -128, center: 0, max: 127
+  })
+  for (const bad of ['+0xff', '0x+', '0x--1', '0x-1', '0x+10000', '0x+2.1', '0x0x1', '0x2z', '3px', '1e1']) {
+    assert.throws(() => parse(pad.replace('0x1234', bad)))
+  }
+  assert.throws(() => parse(xml.replace('0x-80', '0x-81')))
+})
+
 test('PAD-02 reject unknown or reserved control, report and source declarations', () => {
   for (const input of [
     keys.replace('schema="1"', 'schema="2"'), keys.replace('example.keys', 'teleos.keys'),
