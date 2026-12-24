@@ -17,6 +17,7 @@ for (const [id, name, glyph, tint] of [
   const tool = button(id, '')
   const disk = element('span')
   disk.append(icon(glyph))
+  if (id === 'shop') disk.append($('#shopArrival').content.cloneNode(true))
   disk.style.setProperty('--tint', tint)
   tool.title = id === 'gallery' ? 'View screenshots and try filters (V)' : name
   tool.append(disk, document.createTextNode(name))

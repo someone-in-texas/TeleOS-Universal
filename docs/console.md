@@ -40,6 +40,8 @@ Move the mouse and rest it on a cover for 180 ms to focus it. Scroll either way 
 
 **Settings → TeleOS Developer Log** shows the running Universal package version and its 16-character build ID. The ID comes from the verified build manifest. The table below it summarizes the [Mac release history](../reference/mac/README.md). Those entries describe the official Mac edition. Back and Done return to the same Settings row without resuming a game. The nearby controls guide uses your current shortcuts, with AirPlay guidance on Mac and display help elsewhere.
 
+Choose **Settings → Reduce motion** to stop the moving lights and focus transitions. The operating system’s reduced motion preference works independently. Unplayed games keep their amber outlines, and new arrivals or saved reminders still show sparkles on Discover.
+
 ### Check Home audio
 
 With the optional [Home theme](resources.md) installed, run `npm run console -- --theme` and select Signal Bench. Set **Settings → Home music** to Off and leave **Sound effects** on. Press Enter to launch, Ctrl+Enter to return Home and Enter again to resume. Listen for the launch chime, Home sound and shorter selection sound. Ctrl+Shift+S in the game should play the shutter sound on a successful capture.

@@ -79,6 +79,65 @@ async function contrast(contents, screen) {
   })
 }
 
+// Exercise the same Home renderer at normal speed and with the operating
+// system override. This notice is a presentation fixture, never a saved visit.
+async function homeMotion(contents, themed) {
+  await withClient(contents, async client => {
+    const media = features => client.sendCommand('Emulation.setEmulatedMedia', { features })
+    const ordinary = [{ name: 'prefers-contrast', value: 'no-preference' }, { name: 'forced-colors', value: 'none' }]
+    try {
+      for (const reduced of [false, true]) {
+        await media([{ name: 'prefers-reduced-motion', value: reduced ? 'reduce' : 'no-preference' }, ...ordinary])
+        const values = await read(contents, async function homeAnimations() {
+          const shop = document.querySelector('.tools [data-id=shop]')
+          const notice = shop.querySelector('.shopArrival')
+          const settings = document.body.classList.contains('reduced')
+          const star = document.getElementById('stars')
+          const halo = document.querySelector('.halo')
+          const motions = node => node.getAnimations({ subtree: true }).filter(a => a.playState === 'running')
+          try {
+            renderShelf({ ...state, shopNotice: 'Shop marked as unread' })
+            await new Promise(requestAnimationFrame)
+            const lights = motions(halo)
+            const sparkles = motions(notice)
+            const art = notice.querySelector('use').getBBox()
+            const rings = lights.filter(a => a.animationName.endsWith('Ring')).map(animation => {
+              const { duration, delay } = animation.effect.getTiming()
+              const node = animation.effect.target
+              const previous = animation.currentTime
+              // Sample in wallpaper coordinates. The view box follows the
+              // trailing edge through scaling and cropping.
+              animation.pause()
+              animation.currentTime = duration + delay
+              const start = halo.getScreenCTM().inverse().multiply(node.getScreenCTM())
+              animation.currentTime += (duration - 5000) * .48
+              const peak = Number(getComputedStyle(node).opacity).toFixed(2)
+              animation.currentTime = 2 * duration + delay - 2500
+              const dark = getComputedStyle(node).opacity
+              animation.currentTime = previous
+              animation.play()
+              return [Math.round(start.e), Math.round(start.f), peak, dark]
+            })
+            return {
+              settings, rings, twinkling: motions(star).length,
+              timings: lights.map(a => Math.round(a.effect.getTiming().duration)).sort((a, b) => a - b),
+              pulse: motions(document.querySelector('.cover.new.current')).filter(a => a.animationName === 'arrival').length,
+              visible: art.width > 20 && art.height > 20 && notice.getBoundingClientRect().width > 0 &&
+                shop.getAttribute('aria-label') === 'Discover, Shop marked as unread',
+              shimmer: sparkles.map(a => Math.round(a.effect.getTiming().duration)),
+              wallpaper: !!star.clientHeight
+            }
+          } finally { renderShelf(state) }
+        })
+        assert.deepEqual(values, { settings: false, twinkling: reduced ? 0 : 54,
+          rings: themed && !reduced ? [[1190, 497, '0.32', '0'], [1519, 163, '0.32', '0']] : [],
+          timings: themed && !reduced ? [12000, 14000, 17000, 19000, 19600, 23800, 26600, 28000, 34000] : [],
+          pulse: reduced ? 0 : 1, visible: true, shimmer: reduced ? [] : [4050], wallpaper: !reduced })
+      }
+    } finally { await media([]) }
+  })
+}
+
 async function galleryMotion(desktop) {
   const { contents, menu } = desktop
   const reduced = menu.settings.reduced
@@ -277,4 +336,4 @@ async function focusControl(contents, selector) {
   })
 }
 
-module.exports = { accessibleHome, panelControls, quietHeader, contrast, homeReceipts, focusControl, galleryMotion }
+module.exports = { accessibleHome, panelControls, quietHeader, contrast, homeReceipts, focusControl, homeMotion, galleryMotion }

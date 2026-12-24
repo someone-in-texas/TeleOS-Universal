@@ -3,6 +3,8 @@
 @media (prefers-contrast: more), (forced-colors: active) {
   :root { --ring: max(3px, .38rem); --selection: var(--ice) }
   .sky, .skyArt, .tileBackdrop, .shop::after { display: none }
+  .shopArrival rect { display: none }
+  .tools .shopArrival { color: var(--shopText, white); filter: none }
   .themed .album { background: var(--night) }
   #home:has(~ #layer:not([hidden])) { visibility: hidden }
   .sheet, .albumPage, #layer[data-panel], .shop { background: var(--night); backdrop-filter: none }

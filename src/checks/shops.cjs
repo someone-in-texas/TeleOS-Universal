@@ -259,6 +259,17 @@ async function verifyShops(desktop, { keys, paint, changed, pointer }) {
     return document.querySelector('.shopReminder')?.textContent === 'Unread' &&
       document.querySelector('.shopMessage').textContent.includes('Clear this shop')
   })
+  await dispatch('back')
+  await until(contents, function homeReminder() {
+    const button = document.querySelector('.tools [data-id=shop]')
+    const icon = button.querySelector('.shopArrival')
+    const disk = button.querySelector('span').getBoundingClientRect()
+    const light = icon.getBoundingClientRect()
+    return !document.querySelector('#home').inert && light.width && light.right > disk.right && light.top < disk.top &&
+      !icon.getAnimations({ subtree: true }).length && button.getAttribute('aria-label').includes('marked as unread')
+  })
+  await paint(contents, 'homeReminder')
+  await dispatch('shop')
   await dispatch('click-shops')
   assert.equal(menu.view().shopMusic, null)
   await verifyManager(desktop, click, changed)

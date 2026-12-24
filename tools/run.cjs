@@ -217,7 +217,7 @@ function preview() {
     'selector.png', 'collections.png', 'shopPreview.png', 'shopDetails.png', 'shopAbout.png', 'trust.png', 'localReview.png', 'gameAccess.png',
     'longShelf.png', 'starter.png', 'beacon.png', 'charging.png', 'allGames.png', 'smallHome.png',
     'contrastHome.png', 'contrastSettings.png', 'contrastStats.png', 'forcedHome.png', 'forcedSettings.png', 'forcedStats.png',
-    'contrastManager.png', 'forcedManager.png',
+    'contrastManager.png', 'forcedManager.png', 'homeReminder.png',
     'contrastSelector.png', 'forcedSelector.png', 'contrastShop.png', 'forcedShop.png', 'wishlist.png', 'emptyWishlist.png',
     'consoleLog.png', 'help.png', 'localShop.png', 'manageShop.png', 'copy.png', 'developer.png', 'power.png', 'shutdown.png',
     'updates.png', 'updateItem.png', 'updateReview.png', 'updateBadge.png', 'rankings.png', 'record.png',
@@ -237,6 +237,7 @@ function preview() {
     const source = path.join(profile, file)
     if (['race.png', 'selector.png', 'collections.png', 'shopPreview.png', 'shopDetails.png', 'shopAbout.png', 'trust.png',
       'contrastShop.png', 'forcedShop.png', 'wishlist.png', 'emptyWishlist.png', 'wireless.png', 'player.png',
+      'homeReminder.png',
       'packageSource.png', 'padAccess.png', 'packageReview.png', 'packageChecked.png', 'trustedGame.png',
       'finishMapping.png', 'finishGame.png',
       'padGame.png', 'padConfirm.png', 'padSource.png', 'padUpdate.png',

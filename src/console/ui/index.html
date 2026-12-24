@@ -73,7 +73,7 @@
       <circle cx="16" cy="16" r="13"/><path d="M12.5 11v10m7-10v10"/>
     </symbol>
     <symbol id="arrival" viewBox="0 0 32 32">
-      <path d="m13 7 3 9 9 3-9 3-3 9-3-9-9-3 9-3Zm11-6 2 6 6 2-6 2-2 6-2-6-6-2 6-2Z" fill="currentColor" stroke="none"/>
+      <path id="sparkleShape" d="m13 7 3 9 9 3-9 3-3 9-3-9-9-3 9-3Zm11-6 2 6 6 2-6 2-2 6-2-6-6-2 6-2Z" fill="currentColor" stroke="none"/>
     </symbol>
     <symbol id="information" viewBox="0 0 32 32">
       <circle cx="16" cy="16" r="13"/><path d="M13 15h3v8m-3 0h6M16 9v.5"/>
@@ -211,18 +211,38 @@
           <stop stop-color="white"/><stop offset=".22" stop-color="cyan" stop-opacity=".32"/>
           <stop offset="1" stop-color="cyan" stop-opacity="0"/>
         </radialGradient>
-        <radialGradient id="glow">
+        <radialGradient id="cyanGlow">
           <stop stop-color="#5ef5ff"/><stop offset="1" stop-color="#5ef5ff" stop-opacity="0"/>
         </radialGradient>
+        <radialGradient id="lilacGlow">
+          <stop stop-color="#ebb3ff"/><stop offset="1" stop-color="#ebb3ff" stop-opacity="0"/>
+        </radialGradient>
       </defs>
-      <circle class="near" r="19"/><circle class="distant" r="19"/>
-      <ellipse cx="908" cy="628" rx="245" ry="53"/><ellipse cx="1457" cy="596" rx="165" ry="96"/>
+      <circle class="near" r="19.5"/><circle class="distant" r="19.5"/>
+      <ellipse class="rim" fill="url(#lilacGlow)" cx="1253" cy="205" rx="83" ry="70"/>
+      <ellipse class="aurora" fill="url(#cyanGlow)" cx="908" cy="628" rx="245" ry="53"/>
+      <ellipse class="eastCloud" fill="url(#lilacGlow)" cx="1457" cy="596" rx="165" ry="96.5"/>
+      <ellipse class="cloudBank" fill="url(#cyanGlow)" cx="1282" cy="741" rx="147.5" ry="59.5"/>
     </svg>
     <div id="stars"></div>
     <div class="landscape">
       <div class="moon"></div><div class="ridge far"></div><div class="ridge"></div>
     </div>
   </div>
+  <template id="shopArrival">
+    <svg class="shopArrival" viewBox="0 0 32 32" aria-hidden="true">
+      <defs>
+        <clipPath id="sparkleClip"><use href="#sparkleShape"/></clipPath>
+        <linearGradient id="sparkleLight">
+          <stop stop-color="white" stop-opacity="0"/>
+          <stop offset=".5" stop-color="white" stop-opacity=".62"/>
+          <stop offset="1" stop-color="white" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <use href="#sparkleShape" fill="currentColor"/>
+      <g clip-path="url(#sparkleClip)"><rect y="-5" width="32" height="42" fill="url(#sparkleLight)"/></g>
+    </svg>
+  </template>
   <main id="home" aria-label="Home" hidden>
     <header>
       <div class="brand">

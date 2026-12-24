@@ -89,11 +89,6 @@ svg.tileLogo { padding: 1.1rem }
 .storeCard .verified { color: var(--ice); font-size: 1.8rem; font-weight: 700 }
 .storeCard p svg { width: 2rem; height: 2rem; color: var(--ice) }
 .storeCard p svg:last-child { margin-left: auto }
-.tools .hasNotice span { position: relative }
-.tools .hasNotice span::after {
-  content: ""; position: absolute; right: .1rem; top: .1rem; width: 1.6rem; height: 1.6rem;
-  border-radius: 50%; background: var(--amber); border: .35rem solid var(--night);
-}
 /* The listing, reader and preview share one 1440 × 810 stage. Extra
    horizontal room goes to both columns, up to 116% on wide screens. */
 .shopStory { --ink: #061024; --soft: #c4d9f0; background: linear-gradient(to bottom left, #0f3d52, var(--ink)) }

@@ -28,6 +28,7 @@ svg { stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; strok
 svg.symbols { position: absolute; width: 0; height: 0 }
 img { -webkit-user-drag: none }
 .sky {
+  isolation: isolate;
   background: radial-gradient(ellipse at 80% 58%, #f59d91 0%, #9257a7 21%, transparent 52%),
     linear-gradient(158deg, #071344 10%, #293981 46%, #96569c 80%);
 }
@@ -55,27 +56,49 @@ img { -webkit-user-drag: none }
   content: ""; background: linear-gradient(#060a2529, transparent 54%, #060a2585 79%, #060a25e0);
 }
 #stars { width: 100%; height: 100% }
+.themed #stars, .themed .halo { z-index: 1; pointer-events: none }
 #stars i {
   position: absolute; border-radius: 50%; background: white; aspect-ratio: 1; box-shadow: 0 0 .4rem cyan;
-  opacity: .3; animation: twinkle var(--duration) var(--phase) infinite alternate;
+  opacity: .3; animation: twinkle var(--duration) var(--phase) infinite alternate linear;
 }
 @keyframes twinkle { from { opacity: .05 } to { opacity: var(--peak) } }
-.halo { width: 100%; height: 100%; stroke: none; display: none }
+.halo { position: absolute; inset: 0; width: 100%; height: 100%; stroke: none; display: none }
 .themed .halo { display: block }
 .halo circle { fill: url(#glint); opacity: 0 }
 .halo .near {
-  offset-path: path("M1190 497C1292 464 1380 412 1480 362S1630 279 1676 251"); animation: glide 28s -9s infinite;
+  offset-path: path("M1190 497C1292 464 1380 412 1480 362C1552 326 1630 279 1676 251");
+  animation: nearRing 28s -9s infinite linear;
 }
-.halo .distant { offset-path: path("M1519 163Q1617 128 1677 126"); animation: glide 34s -4s infinite }
-@keyframes glide {
+.halo .distant { offset-path: path("M1519 163Q1617 128 1677 126"); animation: farRing 34s -4s infinite linear }
+/* The light travels for 23 or 29 seconds, then goes dark for five.
+   The opacity changes at 15%, 48% and 80% of the moving part. */
+@keyframes nearRing {
   0% { opacity: 0; offset-distance: 0% }
-  42% { opacity: .32 }
-  82%, 100% { opacity: 0; offset-distance: 100% }
+  12.3214% { opacity: .04 }
+  39.4286% { opacity: .32 }
+  65.7143% { opacity: .14 }
+  82.1429%, 100% { opacity: 0; offset-distance: 100% }
 }
-.halo ellipse { fill: url(#glow); opacity: .05; animation: haze 17s -6s infinite alternate }
-.halo ellipse:last-child { animation-duration: 14s; animation-delay: -12s }
-@keyframes haze { from { opacity: .005; transform: translateX(-20px) } to { opacity: .084; transform: translateX(20px) } }
-.paused .sky * { animation-play-state: paused !important }
+@keyframes farRing {
+  0% { opacity: 0; offset-distance: 0% }
+  12.7941% { opacity: .04 }
+  40.9412% { opacity: .32 }
+  68.2353% { opacity: .14 }
+  85.2941%, 100% { opacity: 0; offset-distance: 100% }
+}
+.halo .rim { --peak: .065; --period: 12s; --phase: -15s }
+.halo .aurora { --peak: .084; --period: 17s; --phase: -9s; --drift: 31px }
+.halo .eastCloud { --peak: .072; --period: 14s; --phase: 0s; --drift: -17px }
+.halo .cloudBank { --peak: .055; --period: 19s; --phase: -15s; --drift: 14px }
+.halo ellipse {
+  animation: haze var(--period) var(--phase) infinite alternate ease-in-out,
+    drift calc(var(--period) * 1.4) infinite alternate ease-in-out;
+}
+.halo .rim { animation-name: haze }
+@keyframes haze { from { opacity: .005 } to { opacity: var(--peak) } }
+@keyframes drift { from { transform: translateX(calc(-1 * var(--drift))) } to { transform: translateX(var(--drift)) } }
+body:is(.paused,.reduced) :is(#stars,.halo) { display: none }
+@media (prefers-reduced-motion: reduce) { body :is(#stars,.halo) { display: none } }
 header, .heading, .shelf, .tools, footer {
   position: absolute; display: flex; align-items: center; transform: translateY(-50%);
   inset-inline: var(--margin); text-shadow: 0 .2rem .5rem #02031790;
@@ -195,6 +218,18 @@ body:not(.paused) .visible.new::after { animation: arrival 1.7s infinite alterna
   box-shadow: 0 .3rem .9rem #060a258c; transition: transform .16s ease-out;
 }
 .tools svg { width: 3.55rem; height: 3.55rem }
+.tools .hasNotice span { position: relative }
+.tools .shopArrival {
+  display: none; position: absolute; left: calc(50% + 2rem); top: calc(50% - 4rem);
+  width: 2.4rem; height: 2.4rem; color: #66ffda; stroke: none; filter: drop-shadow(0 0 .2rem var(--night));
+}
+.tools .hasNotice .shopArrival { display: block }
+.tools .shopArrival rect { transform-origin: center; transform: translateX(-120%) }
+body:not(.paused) .tools .hasNotice .shopArrival rect { animation: shimmer 4.05s infinite linear }
+@keyframes shimmer {
+  0%, 74.0741% { transform: translateX(-120%) rotate(18deg) }
+  100% { transform: translateX(120%) rotate(18deg) }
+}
 .tools :is([data-id="controllers"],[data-id="gallery"]) svg { width: 4.45rem; height: 4.45rem }
 .tools [data-id="stats"] svg { width: 4.15rem; height: 4.15rem }
 .tools .current:enabled span {

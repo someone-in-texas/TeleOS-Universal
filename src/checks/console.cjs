@@ -7,7 +7,7 @@ const { setTimeout: wait } = require('node:timers/promises')
 const { app } = require('electron')
 const { read, until, wheel } = require('./renderer.cjs')
 const { snapshot } = require('./snapshot.cjs')
-const { accessibleHome, panelControls, quietHeader, contrast, homeReceipts, focusControl } = require('./accessibility.cjs')
+const { accessibleHome, panelControls, quietHeader, contrast, homeReceipts, focusControl, homeMotion } = require('./accessibility.cjs')
 const { summary } = require('../console/history.cjs')
 const { artInfo } = require('../packages/art.cjs')
 
@@ -621,6 +621,7 @@ async function verifyConsole(desktop) {
   await paint(contents, 'home')
   await accessibleHome(contents, 'home', menu.home.game.title)
   await quietHeader(desktop)
+  await homeMotion(contents, themed)
   await homeReceipts(desktop)
   await contrast(contents, 'Home')
   await homeLegends(desktop)
@@ -725,6 +726,12 @@ async function verifyConsole(desktop) {
       document.getAnimations().every(animation => animation.playState !== 'running')
   })
   await desktop.dispatch('back')
+  await until(contents, function reducedHome() {
+    const cover = document.querySelector('.cover.new.current')
+    return !document.body.classList.contains('paused') && document.body.classList.contains('reduced') &&
+      !document.querySelector('#stars').clientHeight && !document.querySelector('.halo').clientHeight &&
+      getComputedStyle(cover, '::after').opacity === '0.76' && !document.getAnimations().length
+  })
   const shops = await require('./shops.cjs').verifyShops(desktop, { keys, paint, changed, pointer })
   assert.equal(await desktop.dispatch('capture'), undefined)
   await until(contents, function returned() { return document.activeElement.dataset.id === 'game' })
