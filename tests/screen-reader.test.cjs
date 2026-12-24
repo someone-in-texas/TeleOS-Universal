@@ -52,3 +52,94 @@ test('HOME-05 reserve the screen reader override for a Linux interactive console
     assert.match(result.stderr, /Usage: node tools\/run/)
   }
 })
+
+function workspace() {
+  const children = []
+  const contentView = {
+    children,
+    addChildView(view, index = children.length) {
+      assert.ok(!children.includes(view))
+      children.splice(index, 0, view)
+    },
+    removeChildView(view) {
+      assert.ok(children.includes(view))
+      children.splice(children.indexOf(view), 1)
+    }
+  }
+  const make = () => ({ setVisible(value) { this.visible = value } })
+  const screen = make()
+  const live = { game: {}, view: make() }
+  const bar = make()
+  children.push(live.view, screen, bar)
+  return { screenReader: true, window: { contentView, isDestroyed: () => false },
+    screen, live, bar, menu: { phase: 'loading' } }
+}
+
+test('HOME-05 retain the initial game viewport and expose only the active document in reader mode', () => {
+  const { showDocuments, showView } = require('../src/console/window.cjs')
+  const host = workspace()
+  const { screen, live, bar, menu, window: { contentView: { children } } } = host
+  showView(host, bar, false)
+  showDocuments(host)
+  assert.deepEqual(children, [live.view, screen])
+  assert.equal(live.view.visible, false)
+  assert.equal(screen.visible, true)
+  menu.phase = 'playing'
+  showDocuments(host)
+  showView(host, bar, true)
+  showDocuments(host)
+  assert.deepEqual(children, [live.view, bar])
+  assert.equal(screen.visible, false)
+  assert.equal(live.view.visible, true)
+  menu.phase = 'home'
+  showDocuments(host)
+  assert.deepEqual(children, [screen, bar])
+  showView(host, bar, false)
+  showView(host, bar, false)
+  host.log = {}
+  showDocuments(host)
+  assert.deepEqual(children, [])
+  host.log = null
+  showDocuments(host)
+  assert.deepEqual(children, [screen])
+  menu.phase = 'playing'
+  showDocuments(host)
+  assert.deepEqual(children, [live.view])
+  assert.equal(live.view.visible, true)
+})
+
+test('HOME-05 other sessions keep the original attached views through log and game transitions', () => {
+  const { showDocuments, showView } = require('../src/console/window.cjs')
+  const host = workspace()
+  host.screenReader = false
+  const { screen, live, bar, menu, window: { contentView: { children } } } = host
+  showView(host, bar, false)
+  for (const phase of ['loading', 'playing', 'home']) {
+    menu.phase = phase
+    host.log = phase === 'home' ? {} : null
+    showDocuments(host)
+    assert.deepEqual(children, [live.view, screen, bar])
+    assert.equal(live.view.visible, phase === 'playing')
+    assert.equal(screen.visible, phase !== 'playing')
+  }
+})
+
+test('HOME-05 a transient notice leaves the tree when hidden and can return above the same game', () => {
+  const { showView, showDocuments, detachView } = require('../src/console/window.cjs')
+  const host = workspace()
+  const { window, live, bar, menu } = host
+  const notice = { visible: true, setVisible(value) { this.visible = value } }
+  const root = window.contentView
+  root.addChildView(notice)
+  menu.phase = 'playing'
+  showDocuments(host)
+  assert.deepEqual(root.children, [live.view, bar, notice])
+  showView(host, notice, false)
+  assert.equal(notice.visible, false)
+  assert.deepEqual(root.children, [live.view, bar])
+  showView(host, notice, true)
+  assert.deepEqual(root.children, [live.view, bar, notice])
+  showView(host, notice, false)
+  detachView(window, notice)
+  assert.deepEqual(root.children, [live.view, bar])
+})

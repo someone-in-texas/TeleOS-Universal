@@ -4,7 +4,7 @@ const path = require('node:path')
 const { preferences, limitNavigation } = require('../host/isolation.cjs')
 const { wayland } = require('../host/linux-desktop.cjs')
 const { fitView } = require('../runtime/view.cjs')
-const { noticeFrame } = require('./window.cjs')
+const { noticeFrame, showView, detachView } = require('./window.cjs')
 const { origin } = require('./protocol.cjs')
 const page = origin + 'notice.html'
 
@@ -15,7 +15,8 @@ class Notice {
   constructor(host, kind = 'capture') {
     this.host = host
     this.parent = host.window
-    this.inline = wayland()
+    // A separate hidden X11 popup also remains in the AT-SPI tree.
+    this.inline = wayland() || host.screenReader
     this.kind = kind
     this.generation = 0
     this.container = this.parent.contentView
@@ -114,7 +115,7 @@ class Notice {
     clearTimeout(this.reset)
     const { contents, surface } = this
     if (contents && !contents.isDestroyed()) {
-      if (this.inline) surface.setVisible(false)
+      if (this.inline) showView(this.host, surface, false)
       else surface.hide()
       if (contents.getURL() === page) contents.send('notice:view', null)
     }
@@ -128,7 +129,7 @@ class Notice {
     this.hide()
     if (!this.surface) return
     if (this.inline) {
-      if (!this.parent.isDestroyed()) this.parent.contentView.removeChildView(this.surface)
+      detachView(this.parent, this.surface)
       if (!this.contents.isDestroyed()) this.contents.close({ waitForBeforeUnload: false })
     } else if (!this.surface.isDestroyed()) this.surface.destroy()
     this.surface = null

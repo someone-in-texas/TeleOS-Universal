@@ -6,9 +6,9 @@ From a checkout with the [native dependencies](../README.md#how-to-install), run
 
 Turn on the screen reader before opening Universal. When the desktop reports an active reader at startup, Universal requests Chromium’s accessibility tree. If the console announces only a window title, quit and relaunch with `npm run console -- --screen-reader`. For a standalone Linux preview, add `--screen-reader` to the preview command. This option lasts one session and skips automatic detection.
 
-On Home, listen for the selected game’s name and player count. Press **I** to open Game Details. Focus should move to Play Game or Resume Game. Press **Escape** to return to the selected game. On Linux, **Shift+F10** opens the selected cover’s menu.
+On Home, listen for the selected game’s name and player count. While a game is suspended, its hidden controls should disappear. Resuming returns to the same document. Press **I** to open Game Details. Focus should move to Play Game or Resume Game. Press **Escape** to return to the selected game. On Linux, **Shift+F10** opens the selected cover’s menu.
 
-The [Linux desktop adapter](../src/host/linux-desktop.cjs) reads the `ScreenReaderEnabled` property of `org.a11y.Status` on a local session bus through an optional system copy of `/usr/bin/gdbus`. It waits up to 350 ms for that command. Missing or unrecognized replies leave Chromium’s defaults in place. The console never writes the setting. The automatic check runs only at launch and skips smoke tests. Each game supplies its own accessible content.
+The [Linux desktop adapter](../src/host/linux-desktop.cjs) reads the `ScreenReaderEnabled` property of `org.a11y.Status` on a local session bus through an optional system copy of `/usr/bin/gdbus`. It waits up to 350 ms for that command. Missing or unrecognized replies leave Chromium’s defaults in place. The console never writes the setting. The automatic check runs only at launch and skips smoke tests. In this mode the window detaches hidden content from the desktop accessibility tree and places notices in the same window. Each game supplies its own accessible content.
 
 ## Playing
 

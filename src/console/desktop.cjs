@@ -37,7 +37,7 @@ const { PublicManager } = require('./public-manager.cjs')
 const { RepositoryManager } = require('./repository-manager.cjs')
 const { updateRepository, publicSnapshot, repositorySnapshot, shopSnapshot } = require('../updates/github.cjs')
 const { Power } = require('./power.cjs')
-const { initialSize, layout, DisplayRequests } = require('./window.cjs')
+const { initialSize, layout, DisplayRequests, showDocuments, detachView } = require('./window.cjs')
 const { watchDisplays, restoreX11, showConsole } = require('./displays.cjs')
 const { Toolbar } = require('./toolbar.cjs')
 const { Menus } = require('./menus.cjs')
@@ -61,6 +61,7 @@ class Desktop {
   constructor(target, storage, smoke, fail, home, subscriptions, login) {
     this.storage = storage
     this.smoke = smoke
+    this.screenReader = target.platform === 'linux' && app.commandLine.hasSwitch('force-renderer-accessibility')
     this.fail = fail
     this.root = app.getAppPath()
     this.catalog = galleryStore(subscriptions, storage)
@@ -263,7 +264,7 @@ class Desktop {
   }
 
   present(cue) {
-    const { menu, screen, contents, live, active } = this
+    const { menu, contents, live, active } = this
     if (!this.ready || this.ending) return
     this.serial++
     this.profiles.sync()
@@ -301,8 +302,7 @@ class Desktop {
     this.lastView = this.serial
     contents.send('console:view', { ...view, foreground, navigation: this.navigation }, cue, this.lastView)
     if (menu.layer?.key === 'test' && foreground) this.controllers.test()
-    if (live && !live.game.closing) live.view.setVisible(playing)
-    screen.setVisible(!playing)
+    showDocuments(this)
     this.toolbar.sync()
     this.menus.sync()
     const title = playing ? live.revision.title : 'TeleOS Universal'
@@ -563,7 +563,7 @@ class Desktop {
       if (live) {
         const contents = live.game.contents
         const destroyed = contents.isDestroyed() ? Promise.resolve() : once(contents, 'destroyed')
-        this.window.contentView.removeChildView(live.view)
+        detachView(this.window, live.view)
         await live.game.close()
         await deadline(destroyed, 3000, 'Game renderer did not retire')
         if (this.live === live) this.live = null

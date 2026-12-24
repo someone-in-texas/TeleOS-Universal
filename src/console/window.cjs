@@ -81,4 +81,35 @@ class DisplayRequests {
   }
 }
 
-module.exports = { initialSize, layout, noticeFrame, toolbarCommand, barURL, DisplayRequests }
+function detachView(window, view) {
+  if (!window.isDestroyed() && window.contentView.children.includes(view)) window.contentView.removeChildView(view)
+}
+
+// On Linux a hidden WebContentsView can still report focused controls
+// through AT-SPI. Detach it while hidden, keeping the same live document.
+// Restore primary content below the controls and any visible notices.
+function showView(host, view, visible, base = false) {
+  if (!host.screenReader) return view.setVisible(visible)
+  if (host.window.isDestroyed()) return
+  const root = host.window.contentView
+  if (visible && !root.children.includes(view)) {
+    if (base) root.addChildView(view, 0)
+    else root.addChildView(view)
+  }
+  view.setVisible(visible)
+  if (!visible) detachView(host.window, view)
+}
+
+function showDocuments(host) {
+  const { screen, menu, live } = host
+  const playing = menu.phase === 'playing'
+  if (live && !live.game.closing) {
+    // Keep the first viewport attached during load, as in attachGame.
+    if (menu.phase === 'loading') live.view.setVisible(false)
+    else showView(host, live.view, playing, true)
+  }
+  showView(host, screen, !playing && !(host.screenReader && host.log), true)
+}
+
+module.exports = { initialSize, layout, noticeFrame, toolbarCommand, barURL, DisplayRequests,
+  showDocuments, showView, detachView }

@@ -2,7 +2,7 @@
 const path = require('node:path')
 const { WebContentsView } = require('electron')
 const { preferences, limitNavigation } = require('../host/isolation.cjs')
-const { barURL, toolbarCommand } = require('./window.cjs')
+const { barURL, toolbarCommand, showView, detachView } = require('./window.cjs')
 const { fitView } = require('../runtime/view.cjs')
 
 // This view shares Home's fixed resource map. It is never part of a game
@@ -16,7 +16,7 @@ class Toolbar {
       backgroundThrottling: !desktop.smoke, transparent: true } })
     this.view.setBackgroundColor('#00000000')
     this.view.setVisible(false)
-    desktop.window.contentView.addChildView(this.view)
+    if (!desktop.screenReader) desktop.window.contentView.addChildView(this.view)
     const contents = this.contents = this.view.webContents
     if (desktop.smoke && contents.isOffscreen()) contents.startPainting()
     limitNavigation(contents)
@@ -86,11 +86,11 @@ class Toolbar {
       this.content = content
       this.contents.send('toolbar:view', ++this.generation, state)
     }
-    if (changed) window.contentView.addChildView(this.view)
+    if (changed && !this.host.screenReader) window.contentView.addChildView(this.view)
     this.resize()
     if (reader) {
       this.visible = true
-      this.view.setVisible(true)
+      showView(this.host, this.view, true)
     } else if (changed && !menu.pad) this.reveal(2300)
   }
 
@@ -104,14 +104,14 @@ class Toolbar {
     if (this.mode !== 'game' || this.host.ending || !this.host.active || this.host.transitioning) return
     clearTimeout(this.timer)
     this.visible = true
-    this.view.setVisible(true)
+    showView(this.host, this.view, true)
     this.timer = setTimeout(() => this.hide(), ms)
   }
 
   hide() {
     clearTimeout(this.timer)
     this.visible = false
-    this.view.setVisible(false)
+    showView(this.host, this.view, false)
   }
 
   async activate(action) {
@@ -136,7 +136,7 @@ class Toolbar {
     this.guest = null
     this.ready = false
     this.generation++
-    this.host.window.contentView.removeChildView(this.view)
+    detachView(this.host.window, this.view)
     if (!this.contents.isDestroyed()) this.contents.close({ waitForBeforeUnload: false })
   }
 }
