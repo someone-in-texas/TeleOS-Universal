@@ -72,6 +72,7 @@ class Desktop {
     this.navigation = 0
     const notify = (...args) => this.photoNotice(...args)
     this.photos = new Photos(storage)
+    this.openPhotoFolder = smoke ? null : folder => shell.openPath(folder)
     this.gallery = new Gallery(this.photos, () => this.present(), notify)
     this.capture = new Capture(this.photos, version, () => this.captureTarget(), notify)
     this.screen = homeView(this.menu.home, smoke, this.gallery.media)
@@ -293,7 +294,9 @@ class Desktop {
     const view = menu.view()
     if (menu.phase === 'shutdown') view.shutdown = this.shutdownMessage
     view.power = this.power.update()
-    if (gallery) Object.assign(view.panel, { gallery: this.gallery.view(), mac: menu.mac, pad: menu.pad })
+    if (gallery) Object.assign(view.panel, {
+      gallery: this.gallery.view(), mac: menu.mac, pad: menu.pad, showPhotos: this.canShowPhotos
+    })
     contents.send('console:view', { ...view, foreground, navigation: this.navigation }, cue)
     if (menu.layer?.key === 'test' && foreground) this.controllers.test()
     if (live && !live.game.closing) live.view.setVisible(playing)
@@ -604,10 +607,34 @@ class Desktop {
     } catch { failed() }
   }
 
+  get canShowPhotos() {
+    return !!this.openPhotoFolder && !this.openingPhotos && this.gallery.active && this.gallery.mode === 'grid' &&
+      !this.gallery.saving && !this.menu.desktopBlocked && !this.sheetOpen && this.menu.layer?.key === 'gallery' &&
+      this.profiles.available(this.menu.layer)
+  }
+
+  async showPhotos() {
+    if (!this.canShowPhotos) return
+    this.openingPhotos = true
+    try {
+      // The host selects a direct, managed directory. The sender supplies no path.
+      if (await this.openPhotoFolder(this.storage.photoFolder())) throw new Error('Folder unavailable')
+    } catch {
+      if (this.gallery.active) this.photoNotice('Can’t open MyPhotos', false)
+    } finally {
+      this.openingPhotos = false
+      this.present()
+    }
+  }
+
   async dispatch(key, pad = false, command = false, player) {
     const { menu } = this
     if (!this.active || this.ending || this.transitioning || this.sheetOpen || menu.phase === 'shutdown') return
     if (command && !enabled(this, key)) return
+    if (key === 'openPhotos') {
+      if (!pad && !command && !menu.recording) return this.showPhotos()
+      return
+    }
     const hover = key.startsWith('hover-')
     const motion = key === 'motion' || hover
     if (hover && menu.pad) return

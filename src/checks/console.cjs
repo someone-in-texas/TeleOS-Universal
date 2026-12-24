@@ -318,11 +318,28 @@ async function homeLegends(desktop) {
 
 async function verifyGallery(desktop, gameShot) {
   const { gallery, contents, menu } = desktop
+  assert.equal(desktop.openPhotoFolder, null)
+  const folders = []
+  desktop.openPhotoFolder = async folder => {
+    folders.push(folder)
+    return ''
+  }
+  await desktop.dispatch('openPhotos')
+  assert.equal(folders.length, 0)
   await desktop.dispatch('gallery')
   await until(contents, function album() {
     return document.querySelectorAll('.photoTile img').length === 6 && !!document.querySelector('.photoTile.current')
   }, 10000)
   assert.equal(gallery.items.length, 6)
+  await desktop.dispatch('openPhotos', true)
+  assert.equal(folders.length, 0)
+  assert.ok(await read(contents, function openFolder() {
+    const folder = document.querySelector('.album [data-action="openPhotos"]')
+    folder?.click()
+    return folder?.getAttribute('aria-label').includes('MyPhotos')
+  }))
+  await changed(function folderRequested() { return folders.length === 1 })
+  assert.deepEqual(folders, [desktop.storage.photoFolder()])
   await desktop.dispatch('hover-photo-0')
   await wheel(contents, 3, 50)
   await changed(function onePhoto() { return gallery.cursor === 1 })
@@ -338,6 +355,9 @@ async function verifyGallery(desktop, gameShot) {
   assert.ok(blocked)
   await desktop.dispatch('select')
   await until(contents, function viewer() { return !!document.querySelector('.mainPhoto img') })
+  await desktop.dispatch('openPhotos')
+  assert.equal(folders.length, 1)
+  desktop.openPhotoFolder = null
   keys(contents, 'H')
   await until(contents, function hidden() { return !!document.querySelector('.albumPage.clean') })
   keys(contents, 'Escape')

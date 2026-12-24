@@ -12,7 +12,7 @@ const sources = ['index.html', 'home.css', 'panels.css', 'home.js', 'panels.js',
   'shops.js', 'shops.css', 'pointer.js',
   'notice.html', 'notice.css', 'notice.js', 'controllers.css', 'controllers.js', 'contrast.css', 'toolbar.html', 'toolbar.css']
 const direct = new Set(['ready', 'left', 'right', 'up', 'down', 'back', 'previous', 'next', 'select',
-  'wheelNext', 'wheelPrevious',
+  'wheelNext', 'wheelPrevious', 'openPhotos',
   'gameMenu', 'details', 'controllers', 'mute', 'power', 'close', 'sortBack', 'hideControls', 'refresh', 'motion'])
 const policy = [
   "default-src 'none'", "script-src 'self'", "style-src 'self'", "img-src 'self'", "media-src 'self'",

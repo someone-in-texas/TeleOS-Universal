@@ -14,10 +14,17 @@ function thumbnail(data, className) {
   return frame
 }
 
-function gridPanel(page, gallery, mac, pad) {
+function gridPanel(page, gallery, mac, pad, showPhotos) {
   const heading = titleBar('Gallery', false)
   heading.prepend(icon('photos'))
   heading.append(element('b', 'photoCount', String(gallery.total)))
+  if (showPhotos) {
+    const folder = photoAction('openPhotos', '')
+    folder.title = mac ? 'Show MyPhotos in Finder' : 'Show MyPhotos in file manager'
+    folder.setAttribute('aria-label', folder.title)
+    folder.append(icon('folder'))
+    heading.append(folder)
+  }
   heading.append(photoAction('refresh', 'Refresh', '', gallery.indexing))
   if (gallery.total > 1) {
     const order = element('div', 'photoSort')
@@ -112,10 +119,10 @@ function photoViewer(page, gallery, pad) {
   page.append(bottom)
 }
 
-function photoPanel({ gallery, mac, pad }) {
+function photoPanel({ gallery, mac, pad, showPhotos }) {
   const album = element('div', 'album')
   const page = element('div', 'albumPage ' + gallery.mode)
-  if (gallery.mode === 'grid' || !gallery.large) gridPanel(page, gallery, mac, pad)
+  if (gallery.mode === 'grid' || !gallery.large) gridPanel(page, gallery, mac, pad, showPhotos)
   else photoViewer(page, gallery, pad)
   album.append(page)
   return album
