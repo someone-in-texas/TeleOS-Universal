@@ -537,7 +537,8 @@ class ConsoleMenu {
     }
     if (layer?.key === 'browseShop' && /^shelf-\d{1,3}$/.test(command)) {
       const index = Number(command.slice(6))
-      if (this.shops.shelves[index]) this.shops.shelf(index)
+      const shelves = this.shops.shelves
+      if (shelves[index]) this.shops.shelf(index, shelves)
       return
     }
     if (command.startsWith('hover-')) {

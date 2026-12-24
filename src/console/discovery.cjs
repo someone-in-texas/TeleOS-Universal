@@ -6,7 +6,7 @@ function checked(value) {
 }
 
 function membership(shop) {
-  return Object.values(shop.items).map(item => hash(sourceID(item)))
+  return Object.freeze(Object.values(shop.items).map(item => hash(sourceID(item))))
 }
 
 // The Mac selector compares row titles without case, preserving accents
@@ -29,7 +29,7 @@ function parse(raw) {
     checked(row && digest(row.key) && !prefs.has(row.key) && typeof row.quiet === 'boolean' &&
       typeof row.reminder === 'boolean' && Array.isArray(row.visited) && row.visited.length <= 128 &&
       row.visited.every(digest) && new Set(row.visited).size === row.visited.length)
-    prefs.set(row.key, { key: row.key, quiet: row.quiet, reminder: row.reminder, visited: [...row.visited] })
+    prefs.set(row.key, { key: row.key, quiet: row.quiet, reminder: row.reminder, visited: Object.freeze([...row.visited]) })
   }
   return { prefs, wishlist: new Wishlist(raw.wishes), last: raw.last }
 }
@@ -42,6 +42,8 @@ function installed(home, item) {
 // A changed pin or shelf order does not count as a new source. A quiet
 // subscription still shows arrivals within Discover and permits reminders.
 class Discovery {
+  #arrivals = new WeakMap()
+
   constructor(home, storage) {
     this.home = home
     this.storage = storage
@@ -109,8 +111,20 @@ class Discovery {
   state(shop) { return this.prefs.get(shopKey(shop)) || record(shop) }
 
   arrivals(shop) {
-    const visited = new Set(this.state(shop).visited)
-    return Object.values(shop.items).filter(item => !visited.has(hash(sourceID(item))))
+    // A Home redraw can cover 24 shops of 128 sources each. A published
+    // catalog replaces its immutable items and a visit replaces the list
+    // of seen sources. Only reuse results while both inputs are identical.
+    const { items } = shop
+    const { visited } = this.state(shop)
+    const previous = this.#arrivals.get(items)
+    if (previous && previous.visited === visited) return previous.entries
+    const seen = new Set(visited)
+    const all = Object.values(items)
+    const entries = all.filter(item => !seen.has(hash(sourceID(item))))
+    if (Object.isFrozen(visited) && Object.isFrozen(items) && all.every(Object.isFrozen)) {
+      this.#arrivals.set(items, { visited, entries: Object.freeze(entries) })
+    }
+    return entries
   }
 
   unread(shop) {

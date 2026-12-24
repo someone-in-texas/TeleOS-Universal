@@ -125,6 +125,7 @@ test('SHOP-04 opening checks from a shelf cannot grant consent and publication r
   await update([])
   assert.equal(menu.layer.focus, 'checkShop')
   send('right')
+  menu.shops.sync()
   assert.equal(menu.layer.focus, 'back')
   send('left')
   send('select')

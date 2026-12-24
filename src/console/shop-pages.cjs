@@ -157,11 +157,7 @@ class ShopPages {
     if (key.startsWith('item-')) {
       const index = cursor(key)
       if (layer.key === 'shopWishes') this.wishCursor = index
-      if (layer.key === 'browseShop') {
-        layer.selection = index
-        const shelf = this.shelves[layer.shelf]
-        this.positions.get(this.current).choices.set(shelf.key, shelf.ids[index])
-      }
+      if (layer.key === 'browseShop') this.focusItem(layer, this.shelves[layer.shelf], index)
     }
   }
 
@@ -171,21 +167,31 @@ class ShopPages {
     } else if (layer.key === 'browseShop') {
       if (!this.positions.has(this.current)) this.positions.set(this.current, { choices: new Map() })
       const last = this.positions.get(this.current)
-      this.shelf(this.shelves.findIndex(s => s.key === last.key))
+      const shelves = this.shelves
+      this.shelf(shelves.findIndex(s => s.key === last.key), shelves)
     } else if (layer.key === 'shopWishes' && this.matches.length) {
       this.menu.point('item-' + clamp(this.wishCursor, this.matches.length))
     }
   }
 
-  shelf(index) {
-    const shelves = this.shelves
+  // The host already has the collection for a directional step. Avoid
+  // rebuilding its filters and visible cards just to select a known row.
+  focusItem(layer, shelf, index) {
+    if (!shelf?.ids.length) return
+    const memory = this.positions.get(this.current)
+    layer.selection = clamp(index, shelf.ids.length)
+    layer.focus = 'item-' + layer.selection
+    memory.key = shelf.key
+    memory.choices.set(shelf.key, shelf.ids[layer.selection])
+  }
+
+  shelf(index, shelves = this.shelves) {
     const layer = this.menu.layer
     layer.shelf = clamp(index, shelves.length)
     const next = shelves[layer.shelf]
     if (!next) return
     const memory = this.positions.get(this.current)
-    memory.key = next.key
-    this.menu.point('item-' + Math.max(0, next.ids.indexOf(memory.choices.get(next.key))))
+    this.focusItem(layer, next, next.ids.indexOf(memory.choices.get(next.key)))
   }
 
   // A preview or installation can add, reorder or remove a filter while
@@ -203,15 +209,12 @@ class ShopPages {
     const shelf = shelves[Math.max(0, index)]
     if (!shelf) {
       layer.shelf = layer.selection = 0
-      layer.focus = this.refreshPage ? 'checkShop' : 'back'
+      if (layer.focus !== 'back') layer.focus = this.refreshPage ? 'checkShop' : 'back'
       return
     }
     const previous = shelf.ids.indexOf(id)
     layer.shelf = Math.max(0, index)
-    layer.selection = previous < 0 ? clamp(layer.selection ?? 0, shelf.ids.length) : previous
-    memory.key = shelf.key
-    memory.choices.set(shelf.key, shelf.ids[layer.selection])
-    layer.focus = 'item-' + layer.selection
+    this.focusItem(layer, shelf, previous < 0 ? layer.selection ?? 0 : previous)
   }
 
   visit() {
@@ -373,16 +376,13 @@ class ShopPages {
         return true
       }
       case 'browseShop': {
-        if (!this.shelves.length) {
+        const shelves = this.shelves
+        if (!shelves.length) {
           this.menu.point(forward || !this.refreshPage ? 'back' : 'checkShop')
           return true
         }
-        if (!horizontal) this.shelf(layer.shelf + delta)
-        else {
-          const length = this.shelves[layer.shelf]?.ids.length || 0
-          const index = (layer.selection ?? 0) + delta
-          if (length) this.menu.point('item-' + clamp(index, length))
-        }
+        if (!horizontal) this.shelf(layer.shelf + delta, shelves)
+        else this.focusItem(layer, shelves[layer.shelf], (layer.selection ?? 0) + delta)
         return true
       }
       case 'shopCollections': {

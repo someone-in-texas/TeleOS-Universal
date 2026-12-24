@@ -121,6 +121,38 @@ test('SHOP-06 arrivals depend on source membership and automatic Home notices re
   assert.equal(new Discovery(home, storage).notice, null)
 })
 
+test('SHOP-06 reuse immutable arrival lists only until the catalog or the visited sources change', () => {
+  const first = Object.freeze(local('sample.original'))
+  const next = Object.freeze(local('sample.arrival'))
+  const { home, storage } = setup(shop('first', first))
+  const data = new Discovery(home, storage)
+  const update = shop('first', first, next)
+  Object.freeze(update.items)
+  home.shops[0] = update
+  const arrivals = data.arrivals(update)
+  assert.deepEqual(arrivals, [next])
+  assert.equal(data.arrivals(update), arrivals)
+  assert.throws(() => arrivals.pop())
+  data.notifications(update)
+  assert.equal(data.notice, null)
+  assert.equal(data.arrivals(update), arrivals)
+  storage.write = () => { throw new Error('Full') }
+  assert.throws(() => data.visit(update), /Could not save/)
+  assert.equal(data.arrivals(update), arrivals)
+  storage.write = () => {}
+  data.visit(update)
+  assert.deepEqual(data.arrivals(update), [])
+  const changing = local('sample.arrival')
+  update.items = Object.freeze({ [changing.id]: changing })
+  assert.deepEqual(data.arrivals(update), [])
+  changing.entryID = 'game/folder/Other'
+  assert.deepEqual(data.arrivals(update), [changing])
+  Object.freeze(changing)
+  assert.deepEqual(data.arrivals(update), [changing])
+  update.items = Object.freeze({ [first.id]: first })
+  assert.deepEqual(data.arrivals(update), [])
+})
+
 test('SHOP-06 preserve curated shelves followed by nonempty categories and sorted genres', () => {
   const one = { ...local('sample.one'), genre: 'Racing', details: { maxPlayers: 2 } }
   const two = { ...local('sample.two'), genre: 'Arcade' }
