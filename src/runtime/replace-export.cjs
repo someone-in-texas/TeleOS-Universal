@@ -128,7 +128,7 @@ async function replaceExport(download, event, installed, target, services) {
       if (mapping) profile(readDirect(path.join(folder, manifest), 65536))
       check(live())
       finishExchange(library.storage, pending,
-        () => reserveReceipt(library.storage, record, newCopies, installed, saved, local))
+        () => reserveReceipt(library.storage, record, newCopies, { previous: installed, backup: saved, local }))
     } catch (error) {
       try {
         restore(target, backup, next)

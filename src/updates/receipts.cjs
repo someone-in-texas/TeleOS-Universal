@@ -183,7 +183,7 @@ function follows(previous, record) {
 
 // First installs reserve before linking. Replacements commit only after
 // verifying the exchanged directories. Both ledgers share one write.
-function reserveReceipt(storage, record, copies, previous, backup, local) {
+function reserveReceipt(storage, record, copies, { previous, backup, local, write = () => storage.write() } = {}) {
   requireIdle(storage)
   storage.checkCurrent()
   check(record.xmlOnly === (copies === undefined))
@@ -217,7 +217,7 @@ function reserveReceipt(storage, record, copies, previous, backup, local) {
     { format: 1, entries, checksum: hash(entries) }
   values.shopReceiptsInitialized = true
   if (copies) values.gameCopies = copies
-  try { storage.write() } catch (error) {
+  try { write(storage) } catch (error) {
     restore()
     throw error
   }

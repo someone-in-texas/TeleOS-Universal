@@ -1,7 +1,8 @@
 'use strict'
 const path = require('node:path')
 const { directory, folders, info, readDirect, readLocked } = require('../packages/files.cjs')
-const { beginExport, fillExport, publish, discard } = require('../packages/install.cjs')
+const { beginExport, fillExport, discard } = require('../packages/install.cjs')
+const { publishNew } = require('./new-copy.cjs')
 const { claimExport, claimFolder } = require('../updates/public-package.cjs')
 const { folderEntry } = require('./shops.cjs')
 const { receipt: copyReceipt } = require('./game-copies.cjs')
@@ -54,8 +55,9 @@ async function activateExport(download, event, services) {
     const receipt = exportReceipt(event, content)
     const { library } = services
     const copies = receipt.xmlOnly ? undefined : library.copies.withExport(receipt, runtime)
-    const reserve = () => reserveReceipt(library.storage, receipt, copies)
-    return { receipt, reserve: project ? () => reserveProject(project, library, release, reserve) : reserve }
+    const save = write => reserveReceipt(library.storage, receipt, copies, { write })
+    const reserve = project ? write => reserveProject(project, library, release, () => save(write)) : save
+    return { receipt, reserve }
   })
 }
 
@@ -71,7 +73,8 @@ async function activateFolder(download, shop, item, services) {
   return activate(result, services, plan, undefined, (content, runtime) => {
     const xmlOnly = item.kind === 'controller'
     const game = !xmlOnly && copyReceipt(shop, item, content, runtime)
-    return { receipt: { id: item.id, xmlOnly }, reserve: () => game ? services.library.copies.reserve(game) : undefined }
+    return { receipt: { id: item.id, xmlOnly },
+      reserve: write => game ? services.library.copies.reserve(game, write) : write(services.library.storage) }
   })
 }
 
@@ -99,7 +102,7 @@ async function activate(result, { library, catalog, signal, active, verify, conf
     directory(root, origin)
     if (channel) channels.mark(dir, channel)
   })
-  let publishing = false, undo
+  let publishing = false
   try {
     let content = digest, runtime
     if (mapping) fillExport(stage, files, hashes)
@@ -114,7 +117,7 @@ async function activate(result, { library, catalog, signal, active, verify, conf
     check(live())
     const { receipt, reserve } = prepare(content, runtime)
     publishing = true
-    const folder = publish(stage, () => {
+    publishNew(library.storage, stage, id, channel ?? 'direct', () => {
       check(live() && library.channels === channels)
       if (channel) check(channels.read(stage.target) === channel)
       else if (channels) check(channels.read(stage.target) === 'direct')
@@ -126,14 +129,11 @@ async function activate(result, { library, catalog, signal, active, verify, conf
         check(checked === root && profile.id === id && profile.name === name && profile.manifest === digest)
       }
       check(live() && confirm(review) === true && live())
-      undo = reserve()
       return true
-    })
-    readLocked(folder, hashes)
+    }, reserve, folder => readLocked(folder, hashes))
     return receipt
   } finally {
     if (!publishing) discard(stage)
-    if (!stage.published) undo?.()
   }
 }
 

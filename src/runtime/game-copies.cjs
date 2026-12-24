@@ -109,7 +109,7 @@ class GameCopies {
 
   // Save immediately before the exclusive manifest link. If the link
   // fails, drop the reservation and leave unrelated settings untouched.
-  reserve(record) {
+  reserve(record, write = () => this.storage.write()) {
     check(validRecord(record) && !record.pin && !record.direct)
     this.available(record.id)
     const entries = [...this.records().values(), record]
@@ -122,7 +122,7 @@ class GameCopies {
     values.gameCopies = { version: 1, entries, checksum: hash(JSON.stringify(entries)) }
     try {
       this.records()
-      this.storage.write()
+      write(this.storage)
     } catch (error) {
       restore()
       throw error

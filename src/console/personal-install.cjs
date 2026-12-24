@@ -3,7 +3,8 @@ const path = require('node:path')
 const { check } = require('../packages/xml.cjs')
 const { directory, info } = require('../packages/files.cjs')
 const { recheck } = require('../packages/tree.cjs')
-const { publish, discard } = require('../packages/install.cjs')
+const { discard } = require('../packages/install.cjs')
+const { publishNew } = require('../runtime/new-copy.cjs')
 const { personalOffer } = require('../runtime/shops.cjs')
 const { packageJob } = require('../runtime/shop-copy.cjs')
 const { receipt } = require('../runtime/game-copies.cjs')
@@ -114,16 +115,8 @@ class PersonalInstall {
     } else {
       const record = receipt(shop, item, checked.digest, checked.runtime)
       const keep = menu.home.game.id
-      let undo
-      try {
-        publish(result.stage, () => {
-          check(verify())
-          undo = library.copies.reserve(record)
-          return true
-        })
-      } finally {
-        if (!result.stage.published) undo?.()
-      }
+      publishNew(library.storage, result.stage, item.id, 'direct', verify,
+        write => library.copies.reserve(record, write))
       library.refresh()
       menu.realign(keep)
       check(menu.games.some(game => game.id === item.id))

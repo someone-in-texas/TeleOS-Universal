@@ -56,7 +56,7 @@ function inspect(library, catalog) {
   const { storage, channels } = library
   storage.checkCurrent()
   const pending = pendingExchange(storage)
-  check(pending && channels?.read && channels.exchange)
+  check(pending?.format === 1 && channels?.read && channels.exchange)
   const { kind, folder, name, id } = pending
   const root = kind === 'game' ? storage.cartridgeFolder() : storage.controllerFolder()
   const shelf = path.join(root, name)

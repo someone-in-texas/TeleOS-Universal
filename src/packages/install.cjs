@@ -84,7 +84,7 @@ function writer(stage) {
 // No recursive removal. An edit, a different inode or a changed ancestor
 // invalidates ownership. Keep every unrecognized file for the player.
 function discard(stage) {
-  if (!stage || stage.published) return
+  if (!stage || stage.published || stage.retained) return
   const block = Buffer.allocUnsafe(1024 ** 2)
   for (const [file, record] of stage.owned) {
     try {
@@ -136,7 +136,7 @@ function stageGame(source, root, name, expected, origin, canceled) {
 }
 
 // The manifest is the last write. Never rename over an existing destination.
-function publish(stage, verify) {
+function publish(stage, verify, beforeLink) {
   check(!stage.published)
   try {
     check(verify() === true, 'Installation canceled')
@@ -153,6 +153,9 @@ function publish(stage, verify) {
     requireFolder(stage, stage.target)
     check(stage.entryName === manifest || stage.entryName === 'Controller.xml')
     const target = path.join(stage.target, stage.entryName)
+    beforeLink?.()
+    requireFolder(stage, stage.target)
+    check(entry.stamp === identity(info(stage.staged)), 'Staged manifest changed')
     fs.linkSync(stage.staged, target)
     stage.published = true
     requireFolder(stage, stage.target)
