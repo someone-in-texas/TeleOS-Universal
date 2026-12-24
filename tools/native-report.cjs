@@ -83,12 +83,14 @@ function report({ target, revision, release, date, official }, { probe, game, ph
     item.temporaryRoot === true && item.indexedDB === true && item.domStorage === true))
   check(home?.target === target && home.id === id && home.temporaryRoot === true && home.isolated === true &&
     home.home === true && home.layout === true && home.navigation === true && home.resume === true &&
+    home.accessibilityTree === true &&
     home.longShelf === true && home.virtualControllers === false && home.nativePower === 'off')
   const method = 'node tools/native-check.cjs --native ' + target + (official ? ' --bundle official' : '') +
     '. Electron ' + electron + ', Chromium ' + probe.engine + ', hidden views and synthetic data.'
   const observations = []
   const add = (id, observed) => observations.push({ id, status: 'partial', method, observed })
   add('HOME-01', 'The test navigated Home and a long shelf, checked layout and resumed a game. Compare visible layout and artwork with the reference host.')
+  add('HOME-05', 'The Chromium accessibility tree identified new, suspended and updated games. Sampled panels kept a named focused action and excluded the shelf. Assistive software and the reference app were not used.')
   add('PAD-13', 'Synthetic sparse inputs, connection edges and frozen snapshots reached the game API. No physical device was used.')
   add('CART-06', 'The disposable probe denied popups and location requests and exposed no Node globals. The game used an isolated view and simulated network requests. No live endpoint was tested.')
   add('WEB-01', 'The first script observed the version 1 page API. Launch and reload saw the current display and gated seat state. Compare with the reference host.')

@@ -21,6 +21,15 @@ function button(key, label, className, direct = false) {
   return node
 }
 
+function arrowButton(key, title, className, disabled = false) {
+  const backward = ['previous', 'left', 'sortBack'].includes(key)
+  const node = button(key, backward ? '‹' : '›', className, true)
+  node.title = title
+  node.setAttribute('aria-label', title)
+  node.disabled = disabled
+  return node
+}
+
 function icon(id) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
   svg.setAttribute('aria-hidden', 'true')
@@ -426,9 +435,9 @@ function panelRenderer(layer) {
     if (panel.calendar) return layer.querySelector('.date.current')
     if (panel.shop) {
       const item = panel.shop.cards.find(item => item.key === 'item-' + panel.shop.selected)
-      layer.querySelector('.shopCopy p').textContent = item?.description || ''
-      layer.querySelector('.shopCopy b').textContent = item?.genre || (panel.shop.wishlist
-        ? 'Wishlist' : panel.shop.shelves[panel.shop.shelf] || '')
+      setText(layer.querySelector('.shopCopy p'), item?.description || '')
+      setText(layer.querySelector('.shopCopy b'), item?.genre || (panel.shop.wishlist
+        ? 'Wishlist' : panel.shop.shelves[panel.shop.shelf] || ''))
       const counter = layer.querySelector('.shopMeta span:nth-child(3)')
       if (counter) counter.textContent = (panel.shop.selected + 1) + ' / ' + panel.shop.total
       const action = layer.querySelector('.shopMeta [data-action="details"]')

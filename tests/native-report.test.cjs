@@ -20,7 +20,7 @@ function sample(target = 'linux-x64', official = false) {
     idIsolation: true, mode: true, closeOrder: true, closeFallback: { milliseconds: 1501, closeWrite: false },
     rendering, location: 'teleos://example.bench/private' }
   const home = { target, id, temporaryRoot: true, isolated: true, home: true, layout: true, navigation: true,
-    resume: true, longShelf: true, virtualControllers: false, nativePower: 'off', name: 'Private user' }
+    resume: true, accessibilityTree: true, longShelf: true, virtualControllers: false, nativePower: 'off', name: 'Private user' }
   const phases = ['write', 'read', 'reopen'].map(phase => ({
     target, id, phase, temporaryRoot: true, indexedDB: true, domStorage: true
   }))
@@ -46,7 +46,7 @@ test('native observation format covers all development targets and never creates
       assert.equal(data.os, { win32: 'Windows', darwin: 'macOS', linux: 'Linux' }[platform] + ' 6.12.9')
       assert.equal(data.date, '2026-12-01')
       assert.equal(data.execution, 'native')
-      assert.equal(data.observations.length, official ? 10 : 8)
+      assert.equal(data.observations.length, official ? 11 : 9)
       assert.equal(new Set(data.observations.map(item => item.id)).size, data.observations.length)
       assert.ok(data.observations.every(item => item.status === 'partial' && item.method.includes('--native ' + id)))
       assert.doesNotMatch(JSON.stringify(data), /private|teleos:\/\/|"device"|"location"/i)
@@ -84,6 +84,7 @@ test('refuse untrusted details, inconsistent targets, missing phases, timing and
     (_, data) => { data.phases[1].id = 'example.bench' },
     (_, data) => { data.phases[2].pilots.quotaWarning = false },
     (_, data) => { data.home.resume = false },
+    (_, data) => { delete data.home.accessibilityTree },
     (_, data) => { data.home.nativePower = 'available' }
   ]) {
     const args = sample('linux-x64', true)

@@ -21,7 +21,8 @@ function gridPanel(page, gallery, mac, pad) {
   heading.append(photoAction('refresh', 'Refresh', '', gallery.indexing))
   if (gallery.total > 1) {
     const order = element('div', 'photoSort')
-    order.append(photoAction('sortBack', '‹'), element('span', '', gallery.order), photoAction('details', '›'))
+    order.append(arrowButton('sortBack', 'Previous sort order', 'photoAction'), element('span', '', gallery.order),
+      arrowButton('details', 'Next sort order', 'photoAction'))
     heading.append(order)
   }
   const grid = element('div', 'photoGrid')
@@ -49,9 +50,9 @@ function gridPanel(page, gallery, mac, pad) {
   }
   const bottom = element('div', 'albumActions')
   if (gallery.pages > 1) {
-    bottom.append(photoAction('previous', '‹', '', gallery.page === 0),
+    bottom.append(arrowButton('previous', 'Previous page', 'photoAction', gallery.page === 0),
       element('b', '', (gallery.page + 1) + ' / ' + gallery.pages),
-      photoAction('next', '›', '', gallery.page === gallery.pages - 1))
+      arrowButton('next', 'Next page', 'photoAction', gallery.page === gallery.pages - 1))
   }
   const n = gallery.skipped
   const problem = gallery.message || (n ? n + (n === 1 ? ' file skipped' : ' files skipped') : '')
@@ -70,8 +71,8 @@ function photoViewer(page, gallery, pad) {
   title.append(element('span', '', large.date + '  ·  ' + large.dimensions))
   const name = filtering ? comparing ? 'Original' : filters[current].effect : large.effect
   if (filtering || name !== 'Original') heading.append(element('strong', 'effectName', name))
-  heading.append(photoAction('previous', '‹'), element('b', '', (gallery.selected + 1) + ' / ' + gallery.total),
-    photoAction('next', '›'))
+  heading.append(arrowButton('previous', 'Previous photo', 'photoAction'),
+    element('b', '', (gallery.selected + 1) + ' / ' + gallery.total), arrowButton('next', 'Next photo', 'photoAction'))
   const image = button('hideControls', '', 'mainPhoto', true)
   image.setAttribute('aria-label', clean ? 'Show controls' : 'Hide controls')
   if (large.image) image.append(picture(large.image))

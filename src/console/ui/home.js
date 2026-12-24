@@ -87,6 +87,12 @@ function positionShelf() {
 }
 new ResizeObserver(positionShelf).observe(shelfRow)
 
+// Power, controller and clock updates should not repeat an unchanged
+// live title, toast or description in assistive software.
+function setText(node, value) {
+  if (node.textContent !== value) node.textContent = value
+}
+
 function renderCovers(cards) {
   const nodes = Array.from(home.querySelectorAll('.game'))
   const add = $('.cover.add')
@@ -99,8 +105,9 @@ function renderCovers(cards) {
     }
     node.dataset.id = card.key
     node.title = card.title
-    node.setAttribute('aria-label', [card.title, playerCount(card), card.suspended && 'Suspended',
-      card.unplayed && 'New', card.unread && 'Updated'].filter(Boolean).join(', '))
+    const name = [card.title, playerCount(card), card.suspended && 'Suspended',
+      card.unplayed && 'New, never played', card.unread && 'Updated'].filter(Boolean).join(', ')
+    if (node.getAttribute('aria-label') !== name) node.setAttribute('aria-label', name)
     node.classList.toggle('new', card.unplayed)
     node.querySelector('.placeholder').textContent = card.title
     node.querySelector('.placeholder').hidden = !!card.cover
@@ -129,10 +136,10 @@ function renderShelf(view) {
   battery.setAttribute('aria-label', status + (percent == null ? '' : ', ' + percent + '%'))
   const adding = card === 'add'
   const title = adding ? 'Add Game' : game.title
-  if ($('#title').textContent !== title) $('#title').textContent = title
+  setText($('#title'), title)
   $('.meta').hidden = adding
-  $('#genre').textContent = game.genre
-  $('#count').textContent = playerCount(game)
+  setText($('#genre'), game.genre || '')
+  setText($('#count'), playerCount(game))
   renderCovers(cards)
   showArt($('#mark'), view.theme && 'Mark.png')
   $('#volumeButton use').setAttribute('href', settings.music ? '#volume' : '#muted')
@@ -189,8 +196,7 @@ function render(view, cue) {
   $('#loading').hidden = !busy
   $('#loading button').hidden = view.phase !== 'loading'
   $('#loading h2').textContent = (view.phase === 'loading' ? 'Starting ' : 'Closing ') + view.game.title + '…'
-  $('#message').hidden = !view.toast
-  $('#message').textContent = view.toast
+  setText($('#message'), view.toast || '')
   const shelf = renderShelf(view)
   const modal = showPanel(view.phase === 'home' && view.panel)
   const selected = busy ? $('#loading button') : modal || shelf

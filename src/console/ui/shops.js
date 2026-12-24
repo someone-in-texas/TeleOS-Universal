@@ -64,7 +64,7 @@ function shopSelector(panel) {
   group.append(element('h3', '', 'My shops'))
   if (readOnly) group.append(element('span', '', 'Saved shop preferences unavailable'))
   if (stores.length > 3) group.append(element('span', '', (index + 1) + ' / ' + stores.length),
-    button('previous', '‹', 'pill', true), button('next', '›', 'pill', true))
+    arrowButton('previous', 'Previous shop', 'pill'), arrowButton('next', 'Next shop', 'pill'))
   const list = element('div', 'storeList')
   const start = Math.max(0, Math.min(index - 1, stores.length - 3))
   for (let i = start; i < Math.min(stores.length, start + 3); i++) {
@@ -106,12 +106,8 @@ function shopPanel(panel) {
   const navigation = element('div', 'shelfNavigation')
   navigation.append(shelves)
   if (shop.shelves.length > 5) {
-    const prev = button('previous', '‹', 'pill', true), next = button('next', '›', 'pill', true)
-    prev.setAttribute('aria-label', 'Previous shelf')
-    next.setAttribute('aria-label', 'Next shelf')
-    prev.disabled = shop.shelf === 0
-    next.disabled = shop.shelf === shop.shelves.length - 1
-    navigation.append(prev, next)
+    navigation.append(arrowButton('previous', 'Previous shelf', 'pill', shop.shelf === 0),
+      arrowButton('next', 'Next shelf', 'pill', shop.shelf === shop.shelves.length - 1))
     shelves.classList.add('paged')
   }
   const cards = element('div', 'shopRow')
@@ -132,8 +128,8 @@ function shopPanel(panel) {
   const tail = element('div', 'shopMeta')
   tail.append(element('span', 'source', shop.wishlist ? 'Offline wishlist' :
     'Offline catalog  ·  ' + panel.detail + '  ·  v' + shop.version))
-  if (shop.total > 5) tail.append(button('left', '‹', 'pill', true),
-    element('span', 'source', (shop.selected + 1) + ' / ' + shop.total), button('right', '›', 'pill', true))
+  if (shop.total > 5) tail.append(arrowButton('left', 'Previous listing', 'pill'),
+    element('span', 'source', (shop.selected + 1) + ' / ' + shop.total), arrowButton('right', 'Next listing', 'pill'))
   if (shop.total) tail.append(button('details', shop.wishlist ? 'Remove from Wishlist' : '♡  Save or remove', 'pill', true))
   view.append(navigation, cards, copy, tail)
   return page

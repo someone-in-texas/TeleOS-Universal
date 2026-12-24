@@ -7,6 +7,7 @@ const { setTimeout: wait } = require('node:timers/promises')
 const { app } = require('electron')
 const { read, until, wheel } = require('./renderer.cjs')
 const { snapshot } = require('./snapshot.cjs')
+const { accessibleHome, panelControls, quietHeader } = require('./accessibility.cjs')
 const { summary } = require('../console/history.cjs')
 const { artInfo } = require('../packages/art.cjs')
 
@@ -55,6 +56,7 @@ async function paint(contents, name, bounds) {
     await new Promise(requestAnimationFrame)
     await new Promise(requestAnimationFrame)
   })
+  await panelControls(contents, name)
   if (process.argv.includes('--snapshot')) {
     await wait(200)
     await snapshot(contents, name, bounds && { ...bounds, x: 0, y: 0 })
@@ -421,6 +423,8 @@ async function verifyConsole(desktop) {
   desktop.toast('')
   await desktop.dispatch('back')
   await paint(contents, 'home')
+  await accessibleHome(contents, 'home', menu.home.game.title)
+  await quietHeader(desktop)
   await homeLegends(desktop)
   await verifyPower(desktop)
   const powerAPI = await read(contents, function powerSupport() {
@@ -456,6 +460,7 @@ async function verifyConsole(desktop) {
     return document.activeElement.dataset.id === 'play' && document.querySelector('#home').inert
   })
   await paint(contents, 'details')
+  await accessibleHome(contents, 'details', menu.home.game.title)
   assert.equal((await desktop.dispatch('capture'))?.origin.screen, 'Game Details')
   keys(contents, 'Escape')
   await until(contents, function dismissed() { return document.querySelector('#layer').hidden })
@@ -467,6 +472,7 @@ async function verifyConsole(desktop) {
       node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight + 1)
   }), true)
   await paint(contents, 'settings')
+  await accessibleHome(contents, 'settings', 'Settings')
   keys(contents, 'Left')
   await changed(function volume() { return storage.values.settings?.music === 1 })
   await verifyShortcuts(desktop, command)
@@ -580,6 +586,7 @@ async function verifyConsole(desktop) {
     return !document.querySelector('.suspended').hidden && !document.querySelector('.game').classList.contains('new')
   })
   await paint(contents, 'paused')
+  await accessibleHome(contents, 'paused', menu.home.game.title)
   const pausedShot = await desktop.dispatch('capture')
   assert.equal(pausedShot.origin.source, 'TeleOS')
   assert.equal(pausedShot.origin.gameID, undefined)
@@ -654,6 +661,7 @@ async function verifyConsole(desktop) {
   await require('./profiles.cjs').verifyProfiles(desktop)
   const simulatedPairing = await require('./paired.cjs').verifyPaired(desktop, { paint, changed })
   return { temporaryRoot: true, simulatedPairing, isolated: true, home: true, layout: true, guide: true, navigation: true,
+    accessibilityTree: true,
     resume: true, profiles: true,
     confirm: true, reader: true, toolbar: true, stats: true, theme: themed, ...shops, edition: storage.values.edition || 'native',
     id: menu.home.game.id, images, music, liveFlight: comet, photos: true, syntheticPower: true, powerAPI,

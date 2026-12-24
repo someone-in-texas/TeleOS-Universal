@@ -171,7 +171,7 @@
         <button class="power" data-action="power" aria-label="Power off TeleOS"><svg><use href="#power"/></svg></button>
       </div>
     </header>
-    <section class="heading" aria-live="polite">
+    <section class="heading" aria-live="polite" aria-atomic="true">
       <h1 id="title"></h1>
       <div class="meta"><span id="genre"></span><svg aria-hidden="true"><use href="#people"/></svg><span id="count"></span></div>
     </section>
@@ -190,7 +190,7 @@
       <button data-action="select"><kbd>↵</kbd><span id="primary">Play</span></button>
     </footer>
   </main>
-  <div id="message" role="status" aria-live="polite" hidden></div>
+  <div id="message" role="status" aria-live="polite" aria-atomic="true"></div>
   <section id="layer" role="dialog" aria-modal="true" aria-labelledby="panelTitle" hidden></section>
   <section id="loading" role="status" hidden><span></span><h2></h2><button data-action="back">Cancel</button></section>
   <section id="shutdown" role="status" aria-live="polite" aria-atomic="true" hidden>

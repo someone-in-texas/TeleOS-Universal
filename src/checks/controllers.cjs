@@ -3,6 +3,7 @@ const assert = require('node:assert/strict')
 const { setTimeout: wait } = require('node:timers/promises')
 const { read, until } = require('./renderer.cjs')
 const { snapshot } = require('./snapshot.cjs')
+const { panelControls } = require('./accessibility.cjs')
 const { InputSources } = require('../input/sources.cjs')
 const { sample, full, reply } = require('./switch.cjs')
 
@@ -56,6 +57,7 @@ async function verifyUSB(desktop) {
     return value(0) === '100' && value(6) === '50' && value(7) === '100' && value(12) === '100' &&
       value(14) === '100' && coordinates.join('/') === '1.00, 1.00/0.00, 1.00'
   })
+  await panelControls(contents, 'usb')
   await snapshot(contents, 'usb')
   input(rest)
   await released()
@@ -127,6 +129,7 @@ async function verifyWireless(desktop) {
   })
   assert.equal(desktop.power.warnings.current, null)
   await wait(140)
+  await panelControls(contents, 'wireless')
   await snapshot(contents, 'wireless')
   await changed(() => second.packets.length === 1, 'HORIPAD initial light')
   assert.deepEqual([...second.packets[0].subarray(10, 12)], [0x30, 3])
@@ -154,6 +157,7 @@ async function verifyWireless(desktop) {
       document.querySelector('[data-id^="sleep-"]')?.textContent.includes('Disconnect Controller')
   })
   await wait(120)
+  await panelControls(contents, 'player')
   await snapshot(contents, 'player')
   const prior = first.packets.length
   await read(contents, function identify() { document.querySelector('[data-id^="light-"]').click() })
@@ -185,6 +189,7 @@ async function verifyControllers(desktop) {
   const focus = key => changed(() => (menu.layer?.focus || menu.focus) === key, key)
   const shot = async name => {
     await wait(120)
+    await panelControls(contents, name)
     await snapshot(contents, name)
   }
   for (let i = 1; i <= 5; i++) service.simulate('attach', i, { switchLayout: i === 2 })

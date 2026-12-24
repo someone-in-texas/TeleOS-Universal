@@ -213,6 +213,10 @@ async function verifyLocalGames(desktop, paint) {
   assert.equal(await read(original, function unchanged() { return document.body.textContent }), selected.id)
   await desktop.home()
   assert.ok(menu.view().status.unread)
+  await until(contents, function announcedUpdate() {
+    return document.activeElement?.getAttribute('aria-label')?.includes(', Updated')
+  })
+  await require('./accessibility.cjs').accessibleHome(contents, 'updated', menu.home.game.title)
   await desktop.stop()
   await dispatch('details')
   await dispatch('click-forgetGame')
