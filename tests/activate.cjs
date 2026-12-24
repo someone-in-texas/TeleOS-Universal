@@ -3,6 +3,7 @@ const path = require('node:path')
 const fs = require('node:fs')
 const { createHash } = require('node:crypto')
 const { scratch } = require('../tools/scratch.cjs')
+const { host } = require('../tools/targets.cjs')
 const { openStorage } = require('../src/console/storage.cjs')
 const { ProfileCatalog } = require('../src/input/catalog.cjs')
 const { GameLibrary } = require('../src/runtime/library.cjs')
@@ -41,7 +42,7 @@ async function exported(t, controller = false, config = {}) {
     storage = openStorage(base)
     profiles = new ProfileCatalog(storage, [])
     Object.assign(home, profiles.refresh())
-    library = new GameLibrary(path.join(base, 'app'), 'linux-arm64', storage, home)
+    library = new GameLibrary(path.join(base, 'app'), host().id, storage, home)
     library.channels = channels
   }
   reopen()

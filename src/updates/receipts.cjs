@@ -1,7 +1,7 @@
 'use strict'
 const { createHash } = require('node:crypto')
 const { identity, packageInfo } = require('./check.cjs')
-const { packageVersion } = require('../packages/identity.cjs')
+const { packageVersion, compareVersions } = require('../packages/identity.cjs')
 const { mediaPath } = require('../packages/listing.cjs')
 const { portable } = require('../packages/files.cjs')
 const { verifiedTag } = require('./releases.cjs')
@@ -75,13 +75,20 @@ function receipts(storage) {
   return ledger(saved.entries)
 }
 
-// Reserve in the settings document before the exclusive manifest link.
-// A failure before publication must restore the same settings, including
-// the previous local-copy ledger. Never replace an external edit.
-function reserveReceipt(storage, record, copies) {
+// First installs reserve before linking. Replacements commit only after
+// verifying the exchanged directories. Both ledgers share one write.
+function reserveReceipt(storage, record, copies, previous) {
   storage.checkCurrent()
   check(record.xmlOnly === (copies === undefined))
-  const entries = [...receipts(storage).values(), record]
+  const book = receipts(storage)
+  if (previous) {
+    check(receiptKey(book.get(record.id)) === receiptKey(previous) && previous.commit !== record.commit &&
+      compareVersions(previous.version, record.version) < 0 && previous.source.toLowerCase() === record.source.toLowerCase() &&
+      ['id', 'kind', 'folder', 'owner', 'repository', 'branch', 'subdirectory', 'shopKey', 'listing']
+        .every(key => previous[key] === record[key]))
+  } else check(!book.has(record.id))
+  book.set(record.id, record)
+  const entries = [...book.values()]
   ledger(entries)
   const { values } = storage
   const before = { shopReceipts: values.shopReceipts, shopReceiptsInitialized: values.shopReceiptsInitialized,

@@ -2,11 +2,12 @@
 const path = require('node:path')
 const { directory, info, readDirect, readLocked } = require('../packages/files.cjs')
 const { location } = require('../packages/installed.cjs')
-const { identity, recheck } = require('../packages/tree.cjs')
+const { identity, recheck, tree } = require('../packages/tree.cjs')
 const { receipts, receiptKey } = require('../updates/receipts.cjs')
 const { releaseInfo, manifestFor, limitFor } = require('../updates/manifest.cjs')
 const { noOtherCopy } = require('./library.cjs')
 const { packageJob } = require('./shop-copy.cjs')
+const inspected = new WeakMap()
 
 function check(ok) {
   if (!ok) throw new Error('The installed package changed. Check the original files and receipt.')
@@ -64,7 +65,22 @@ async function verifiedCopy(library, installed, signal) {
     records = result.records
   }
   current()
-  return Object.freeze({ root, origin, folder, stat, view, key, current, channels, runtime })
+  function recovered(backup) {
+    directory(root, origin)
+    directory(backup, stat)
+    check(channels.read(backup) === 'pinned')
+    if (game) {
+      check(tree(backup, { strict: true, byteLimit: 48 * 1024 ** 2 }).digest === installed.content)
+    } else readLocked(backup, { [entry]: manifest }, 65536)
+  }
+  const target = Object.freeze({ root, origin, folder, stat, view, key, current, recovered, channels, runtime })
+  inspected.set(target, library)
+  return target
 }
 
-module.exports = { verifiedCopy }
+function claimTarget(target, library, key) {
+  check(library && inspected.get(target) === library && target.key === key && inspected.delete(target))
+  target.current()
+}
+
+module.exports = { verifiedCopy, claimTarget }

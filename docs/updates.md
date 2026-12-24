@@ -99,12 +99,15 @@ From Universal, with a native C compiler, build locally and test on a disposable
 ```sh
 python3 -I tools/channels.py
 node tools/check-channels.cjs BUILD_ID
+node tests/replace-export.test.cjs --channels BUILD_ID
 npm run console:smoke -- --channels BUILD_ID
 ```
 
 The test covers exclusive creation, link rejection, keeping an unrelated file, moving the folder on the same volume and a fresh folder with the old name. It also attempts an exchange with an unmarked folder, a stale directory identity and a checkout. It swaps two marked folders, verifies their contents and reverses the swap. Repeat on both CPU architectures for each target OS. Windows and Linux stream or attribute behavior still requires native results.
 
 An exchange needs the same name in the personal library and its hidden recovery directory. On macOS and Linux, the host passes four directory descriptors and requires filesystem support for [RENAME_SWAP](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/man/man2/rename.2) or [RENAME_EXCHANGE](https://man7.org/linux/man-pages/man2/rename.2.html). The Windows implementation uses three [MoveFileExW](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-movefileexw) calls without replacement. An interrupted Windows move may leave a `.previous` folder in recovery. Preserve the entire directory. This requires an owner-controlled library and exclusive use during replacement.
+
+The [exchange tests](../tests/replace-export.test.cjs) use synthetic game and controller sources and a temporary library. The explicit helper command exercises the actual filesystem. The ordinary test suite uses a substitute. Each test verifies reopening after success or failure. They inject a failed settings write, a late error after a successful swap, an unmarked copy and extra files. Do not use a personal installation for these checks.
 
 ## New shop exports
 
@@ -114,7 +117,13 @@ The [installer](../src/runtime/public-install.cjs) accepts one original checked 
 
 The receipt retains the checked numeric owner and repository, branch, commit, subdirectory, version, policy, exact shop and listing, manifest, approved payload and local content digest. The inventory keeps this channel separate even when the package declares a different upstream. A missing receipt prevents automatic fallback while a game can still launch against its intact Home registration and unchanged runtime files.
 
+## Replacing an export
+
 When reviewing a changed pin, the [source checks](../src/updates/listing.cjs) require a later numeric version in the same shop, listing, repository and folder. The prior commit must be an ancestor of the new one on the same public default branch. Any previously accepted tag must still resolve to its original commit. If either declaration uses release policy, the incoming version needs its own published tag, including when leaving release policy. [Update reviews](../tests/upgrade.test.cjs) cannot issue individual controller grants or authorize a first install.
+
+The [installed copy check](../src/runtime/verified-copy.cjs) requires the active library view, receipt, marker and complete unmodified export. Hidden files and local edits stop replacement. The [replacement](../src/runtime/replace-export.cjs) prepares a second marked folder under a unique `.teleos-recovery-…` directory, retains both versions’ receipts in `.receipts.json` and exchanges only after source and consent checks. It verifies both results before saving the new registration. A failed write triggers a reverse exchange if the original folders can still be identified. This operation never moves browser storage.
+
+A process crash, hardware failure or concurrent edit can leave the folders and settings out of sync. Keep the entire recovery directory, the active package and a private copy of the settings. Compare the manifests and receipts before making any repair. Never discard a recovery copy just because the package appears on Home.
 
 ```sh
 node --test tests/public-package.test.cjs tests/public-install.test.cjs tests/install.test.cjs tests/channels.test.cjs

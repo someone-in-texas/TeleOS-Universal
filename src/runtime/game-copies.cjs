@@ -66,12 +66,15 @@ class GameCopies {
 
   // The pinned receipt and the Home registration share one settings
   // write, immediately before making the staged manifest visible.
-  withExport(pin, runtime) {
-    this.available(pin.id)
+  withExport(pin, runtime, previous) {
+    if (!previous) this.available(pin.id)
+    const ledger = this.records()
+    if (previous) check(previous.id === pin.id && ledger.get(pin.id)?.pin === receiptKey(previous))
     const copy = { id: pin.id, shop: pin.shopKey, source: pin.listing, manifest: pin.digest,
       digest: pin.content, runtime, pin: receiptKey(pin) }
     check(pin.kind === 'game' && validRecord(copy))
-    const entries = [...this.records().values(), copy]
+    ledger.set(pin.id, copy)
+    const entries = [...ledger.values()]
     return { version: 1, entries, checksum: hash(JSON.stringify(entries)) }
   }
 
