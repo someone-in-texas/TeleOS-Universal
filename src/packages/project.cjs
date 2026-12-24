@@ -18,6 +18,17 @@ function validName(name) {
   return portable(name) && !excluded.has(key(name)) && !reserved.test(name) && !/[#%?]/.test(name)
 }
 
+// Public exports are data only. Permit game resources and accompanying
+// documentation. Never give a server a way to write installers or tools.
+function exportPath(name, folder) {
+  const parts = name.split('/')
+  if (parts.length > 64 || Buffer.byteLength(name) > 1024 || name !== name.normalize() ||
+      !parts.every(part => validName(part) && !/\.(?:asar|app|bundle|framework|pkg|plugin|kext)$/i.test(part))) return false
+  const file = parts.at(-1)
+  return folder || asset.test(file) || /\.md$/i.test(file) ||
+    /^(LICENSE|LICENCE|NOTICE|COPYING|AUTHORS|README)$/i.test(file)
+}
+
 function projectFolder(value) {
   const stat = local(value)
   if (stat.isDirectory()) return value
@@ -130,4 +141,4 @@ function project(value, { stagedManifest, canceled } = {}) {
   return { folder, files, game, total, fingerprint: fingerprint(files) }
 }
 
-module.exports = { project, projectFolder, candidates, fingerprint }
+module.exports = { project, projectFolder, candidates, fingerprint, exportPath }
