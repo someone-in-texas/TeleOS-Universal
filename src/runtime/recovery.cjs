@@ -1,7 +1,8 @@
 'use strict'
 const path = require('node:path')
 const { createHash } = require('node:crypto')
-const { directory, info, readDirect } = require('../packages/files.cjs')
+const { directory, info, readDirect, readLocked } = require('../packages/files.cjs')
+const { tree } = require('../packages/tree.cjs')
 const { manifestFor, limitFor } = require('../updates/manifest.cjs')
 const { channelOf, receiptBook, receiptKey, localKey, follows } = require('../updates/receipts.cjs')
 
@@ -13,6 +14,20 @@ function read(file, limit, digest) {
   const bytes = readDirect(file, limit)
   check(createHash('sha256').update(bytes).digest('hex') === digest)
   return bytes
+}
+
+// Only the XML file belongs to a mapping. A cartridge also owns its full
+// reviewed tree, including empty directories and non-runtime files.
+function checkCopy(folder, original, channels, channel) {
+  const stat = directory(folder)
+  check(!info(path.join(folder, '.git')) && channels.read(folder) === channel)
+  const entry = manifestFor(original.kind)
+  const limit = limitFor(original.kind)
+  if (original.kind === 'game') {
+    read(path.join(folder, entry), limit, original.digest)
+    check(tree(folder, { strict: true, byteLimit: 48 * 1024 ** 2 }).digest === original.content)
+  } else readLocked(folder, { [entry]: original.digest }, limit)
+  directory(folder, stat)
 }
 
 // Resolve a desktop reveal from the active library, never a path from
@@ -37,9 +52,8 @@ function previousCopy(library, item) {
   else check(format === 1 && !before.local && receiptKey(old) === saved.before && follows(old, current))
   const folder = path.join(shelf, current.folder)
   const original = directory(folder)
-  check(base.dev === parent.dev && original.dev === parent.dev && !info(path.join(shelf, '.previous')) &&
-    !info(path.join(folder, '.git')) && channels.read(folder) === (format === 2 ? 'direct' : channelOf(old)))
-  read(path.join(folder, manifestFor(old.kind)), limitFor(old.kind), old.digest)
+  check(base.dev === parent.dev && original.dev === parent.dev && !info(path.join(shelf, '.previous')))
+  checkCopy(folder, old, channels, format === 2 ? 'direct' : channelOf(old))
   directory(root, base)
   directory(shelf, parent)
   directory(folder, original)
@@ -47,4 +61,4 @@ function previousCopy(library, item) {
   return folder
 }
 
-module.exports = { previousCopy }
+module.exports = { previousCopy, checkCopy }

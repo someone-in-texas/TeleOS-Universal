@@ -3,7 +3,8 @@ const path = require('node:path')
 const { isDeepStrictEqual } = require('node:util')
 const { directory, info, portable, readDirect, readLocked } = require('../packages/files.cjs')
 const { location } = require('../packages/installed.cjs')
-const { identity, recheck, tree } = require('../packages/tree.cjs')
+const { identity, recheck } = require('../packages/tree.cjs')
+const { checkCopy } = require('./recovery.cjs')
 const { matchesReceipt } = require('./game-copies.cjs')
 const { channelOf, receipts, receiptKey } = require('../updates/receipts.cjs')
 const { releaseInfo, manifestFor, limitFor } = require('../updates/manifest.cjs')
@@ -100,10 +101,7 @@ async function inspect(library, installed, signal, adoption) {
   function recovered(backup) {
     directory(root, origin)
     directory(backup, stat)
-    check(channels.read(backup) === channel)
-    if (game) {
-      check(tree(backup, { strict: true, byteLimit: 48 * 1024 ** 2 }).digest === installed.content)
-    } else readLocked(backup, { [entry]: manifest }, 65536)
+    checkCopy(backup, installed, channels, channel)
   }
   const target = Object.freeze({ root, origin, folder, stat, view, key, current, recovered, channels, runtime,
     ...(adoption && { local: installed, shared: adoption.shared }) })

@@ -154,6 +154,20 @@ for (const controller of [false, true]) {
     }
     fs.renameSync(moved, folder)
     assert.equal(reveal(), folder)
+    const unrelated = path.join(folder, 'unexpected')
+    fs.writeFileSync(unrelated, 'leave intact')
+    assert.throws(reveal)
+    assert.equal(fs.readFileSync(unrelated, 'utf8'), 'leave intact')
+    fs.unlinkSync(unrelated)
+    if (!controller) {
+      const entry = tree(folder).records.find(([file]) =>
+        path.basename(file) !== 'cartridge.xml' && fs.statSync(file).isFile())[0]
+      const bytes = fs.readFileSync(entry)
+      fs.appendFileSync(entry, 'edited')
+      assert.throws(reveal)
+      fs.writeFileSync(entry, bytes)
+    }
+    assert.equal(reveal(), folder)
     assert.throws(() => previousCopy(h.library, { ...item, commit: installed.commit }))
     const data = h.storage.values.shopReceipts
     const { createHash } = require('node:crypto')
