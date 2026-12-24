@@ -113,6 +113,13 @@ function save(data, directory = root) {
   return path.relative(directory, file)
 }
 
+function summary(data) {
+  const counts = new Map()
+  for (const { status } of data.observations) counts.set(status, (counts.get(status) || 0) + 1)
+  return data.observations.length + ' observations (' +
+    Array.from(counts, ([status, count]) => count + ' ' + status).join(', ') + ')'
+}
+
 function main(args) {
   const request = plan(args)
   if (request.mode === '--plan') {
@@ -127,7 +134,7 @@ function main(args) {
     return run(step)
   }, () => revision(root), osVersion())
   const file = save(data)
-  console.log(data.target, data.revision, data.observations.length, data.observations[0].status, 'observations')
+  console.log(data.target, data.revision, summary(data))
   console.log('Review', file, 'locally before sharing.')
 }
 
@@ -138,4 +145,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { plan, matching, version, revision, records, collect, save }
+module.exports = { plan, matching, version, revision, records, collect, save, summary }

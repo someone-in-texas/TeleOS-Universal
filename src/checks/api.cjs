@@ -127,14 +127,14 @@ async function observe() {
   return result
 }
 
-function check(metadata, trace, messages) {
+function expected(metadata) {
   const valid = metadata.panel === '#devices'
   const panel = [false, 'Manage controllers in TeleOS', 1]
   const original = [true, 'Browser picker', 0]
   const locked = [false, false, false, 'undefined', 'undefined']
   const getter = [true, false, false, 'function', 'undefined']
-  assert.deepEqual(messages, [...(valid ? ['controllers'] : []), 'controllers', 'home', 'players:1'])
-  assert.deepEqual(trace, {
+  const messages = [...(valid ? ['controllers'] : []), 'controllers', 'home', 'players:1']
+  const trace = {
     opening: ['loading', 1, metadata.id, 3, 3],
     api: ['fullscreen', 'getRumbleCapabilities', 'home', 'id', 'maxPlayers', 'playerCount',
       'pollGamepads', 'setPlayerCount', 'showControllers', 'suspended', 'version'],
@@ -150,8 +150,26 @@ function check(metadata, trace, messages) {
     paused: [0, '', 8 * 2 / 7 - 1, true],
     counts: [false, false, false, false, false, true, true, true],
     hidden: [1, null, null]
-  })
+  }
+  return { trace, messages }
+}
+
+function digest({ trace, messages }) {
   return createHash('sha256').update(JSON.stringify([Object.entries(trace).sort(), messages])).digest('hex')
+}
+
+const expectedBridge = Object.freeze(cases.map(metadata => digest(expected(metadata))))
+
+function verifiedBridge(values) {
+  return Array.isArray(values) && values.length === expectedBridge.length &&
+    expectedBridge.every((value, i) => values[i] === value)
+}
+
+function check(metadata, trace, messages) {
+  const target = expected(metadata)
+  assert.deepEqual(messages, target.messages)
+  assert.deepEqual(trace, target.trace)
+  return digest({ trace, messages })
 }
 
 async function bridge(window, open) {
@@ -172,4 +190,4 @@ async function bridge(window, open) {
   return hashes
 }
 
-module.exports = { bridge, cases, html, observe, check }
+module.exports = { bridge, cases, html, observe, check, expectedBridge, verifiedBridge }

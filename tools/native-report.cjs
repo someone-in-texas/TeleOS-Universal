@@ -79,6 +79,9 @@ function report({ target, revision, release, date, official, execution }, { prob
     game.syntheticPads === true && game.idIsolation === true && game.simulatedNetwork === true && game.offline === true)
   check(game.cooperative === true && game.mediaClock === true &&
     require('../src/checks/scheduling.cjs').verifiedSchedules(game.scheduling))
+  check(require('../src/checks/api.cjs').verifiedBridge(game.bridge) &&
+    game.fileGuard === true && game.fileInputs === true && game.fileExports === true &&
+    game.editing === true && game.sourceLog === true)
   const { milliseconds, closeWrite } = game.closeFallback
   check(Number.isInteger(milliseconds) && milliseconds >= 1450 && milliseconds <= 3000 && typeof closeWrite === 'boolean')
   check(Array.isArray(phases) && phases.length === 3 && phases.every((item, index) =>
@@ -92,19 +95,26 @@ function report({ target, revision, release, date, official, execution }, { prob
   const method = 'node tools/native-check.cjs --' + execution + ' ' + target + (official ? ' --bundle official' : '') +
     '. Electron ' + electron + ', Chromium ' + probe.engine + ', hidden views and synthetic data.'
   const observations = []
-  const add = (id, observed) => observations.push({ id, status, method, observed })
+  const add = (id, observed, state = status) => observations.push({ id, status: state, method, observed })
   add('HOME-01', 'The test navigated Home and a long shelf, checked layout and resumed a game. Compare visible layout and artwork with the reference host.')
   add('HOME-05', 'The Chromium accessibility tree identified new, suspended and updated games. Sampled panels kept a named focused action and excluded the shelf. Assistive software and the reference app were not used.')
   add('PAD-13', 'Synthetic sparse inputs, connection edges and frozen snapshots reached the game API. No physical device was used.')
   add('CART-06', 'The disposable probe denied popups and location requests and exposed no Node globals. The game used an isolated view and simulated network requests. No live endpoint was tested.')
   add('WEB-01', 'The first script observed the version 1 page API. Launch and reload saw the current display and gated seat state. Compare with the reference host.')
+  add('WEB-02', 'A replaced controller panel still had one management button. It requested Controllers and left a calibration button intact. A malformed selector left the original controls alone. Check native input separately.')
   add('WEB-03', 'Managed timers and frames waited for resume. Lifecycle events ran in order once. The media clock paused. Compare actual system activation and audible playback separately.')
   add('WEB-04', 'The cooperative test received callbacks while suspended. In both modes two dedicated workers replied, a promise resolved and canceled timers and frames stayed silent. These checks used hidden Chromium views.')
   add('WEB-05', 'The close and pagehide sequence ran. A separate paused listener triggered one fallback after ' +
     milliseconds + ' ms. Its final test write was ' + (closeWrite ? 'observed' : 'absent') + ' on reopen. Power loss remains open.')
+  add('WEB-06', 'Two bridge traces verified full-screen events, restricted controls, download links and restoration of disabled state. Hidden window checks used simulated display transitions.')
+  add('WEB-07', 'Disposable file choices and cancellation reached a game input. Blob and local saves preserved the selected bytes. A refused replacement left the original file intact. Native sheets still need manual checks.')
   add('WEB-08', 'Different IDs were isolated. Three new processes shared a temporary test store. IndexedDB updates and a local storage close marker survived restarts. No existing library was involved.')
-  add('WEB-09', rendering(probe, game.rendering))
+  const rendered = rendering(probe, game.rendering)
+  const unavailable = probe.webgl2 === 'Unavailable' || game.rendering.webgl2Shader === 'unavailable' ||
+    game.rendering.video.mp4 === 'unavailable'
+  add('WEB-09', rendered, unavailable ? 'blocked' : status)
   add('LOG-01', 'The game resumed after testing its separate developer log, navigation and storage isolation. Compare the visible reader and controls separately.')
+  add('LOG-02', 'The reader loaded source HTML and a mounted asset on first open and reload. A second matching bundle selected the compiled log. The game received 404 responses for reader-only files. Check visible link handling separately.')
   if (official) {
     add('BUILD-05', race(game, phases))
     add('BUILD-06', 'The accelerated pilot earned 42 stars on 14 courses, bought 12 upgrades and matched 9875 ghost samples. A sixth flight resumed beside damaged and earlier records. The quota warning appeared and existing stored strings survived. No installed host comparison ran.')

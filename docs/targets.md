@@ -69,7 +69,7 @@ The `syntheticRumble` check exercises the game API across the actual renderer bo
 
 ### Compare the page API in two engines
 
-`npm run play:smoke` uses the built game preload to run [two synthetic documents](../src/checks/api.cjs) on every target. Each document checks the first script, property descriptors, Home and controller routing, valid or malformed selectors, dynamic changes to the device picker and fullscreen controls, lifecycle events and sparse player input. A test clock covers tap ages of 0, 79, 80 and 81 ms. The check restores the original clock before retiring the page.
+`npm run play:smoke` uses the built game preload to run [two synthetic documents](../src/checks/api.cjs) on every target. Each document checks the first script, property descriptors, Home and controller routing, valid or malformed selectors, dynamic changes to the device picker and fullscreen controls, lifecycle events and sparse player input. A test clock covers tap ages of 0, 79, 80 and 81 ms. The check restores the original clock before retiring the page. The launcher and collector require the two trace digests in the same order as the fixtures. The collector also records the controller panel, full-screen controls, synthetic file choices and log source fallback.
 
 On a Mac with the Swift 6 toolchain run `node tests/webkit.cjs`. The [standalone check](../tests/BridgeCheck.swift) injects the [pinned Mac source](../reference/mac/README.md) at document start in WebKit using a [memory-only store](https://developer.apple.com/documentation/webkit/wkwebsitedatastore/nonpersistent%28%29). It loads the same two local pages and records the expected host messages. It uses no application bundle or personal data. Both checks validate the expected values and print the same ordered pair of `bridge` digests when the traces match.
 
@@ -87,7 +87,7 @@ The [rendering check](../src/checks/rendering.cjs) compiles WebGL 2 vertex and f
 
 The [video check](../src/checks/video.cjs) uses a [canvas capture stream](https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/captureStream) and [MediaRecorder](https://developer.mozilla.org/en-US/docs/Web/API/MediaRecorder/isTypeSupported_static) to generate an in-memory H.264 MP4. A new cartridge serves those bytes. Verify a partial request, timeline and dimensions. A complete playback must show red, green and blue frames in order. Use the observed presentation times to seek to red, blue and green and check the pixels again. This exercises both directions even when the recorder spends different amounts of time on each color. `mediaRange` records whether the player itself requested a partial response. Confirm pause and resume. No recording or test media file is committed.
 
-An unavailable WebGL 2 context or MP4 recording or playback capability is reported separately as `unavailable`. A completed smoke run with either observation unavailable leaves that check open. Keep encoder diagnostics with the local log. Never infer licensing, device or codec support for another target from one binary.
+An unavailable WebGL 2 context or MP4 recording or playback capability is reported separately as `unavailable`. The desktop collector marks WEB-09 blocked if the probe, game shader or video check is unavailable. Its summary counts blocked observations separately. A successful command can still report such a gap. Keep encoder diagnostics with the local log. Never infer licensing, device or codec support for another target from one binary.
 
 ### Comet Run 4.0.1
 

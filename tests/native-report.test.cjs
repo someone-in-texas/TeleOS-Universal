@@ -2,6 +2,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { report } = require('../tools/native-report.cjs')
+const { summary } = require('../tools/native-check.cjs')
 const { electron, targets } = require('../targets.json')
 const { expectedTour } = require('../src/checks/comet-tour.cjs')
 
@@ -18,7 +19,8 @@ function sample(target = 'linux-x64', official = false) {
   const game = { target, id, offline: true, version: 1, frozen: true, isolated: true, reload: true, log: true,
     persistent: false, documentStart: true, lifecycle: true, syntheticPads: true, simulatedNetwork: true,
     idIsolation: true, mode: true, closeOrder: true, closeFallback: { milliseconds: 1501, closeWrite: false },
-    cooperative: true, mediaClock: true,
+    cooperative: true, mediaClock: true, fileGuard: true, fileInputs: true, fileExports: true,
+    sourceLog: true, editing: true, bridge: [...require('../src/checks/api.cjs').expectedBridge],
     scheduling: [...require('../src/checks/scheduling.cjs').expectedSchedules],
     rendering, location: 'teleos://example.bench/private' }
   const home = { target, id, temporaryRoot: true, isolated: true, home: true, layout: true, navigation: true,
@@ -48,7 +50,7 @@ test('native observation format covers all development targets and never creates
       assert.equal(data.os, { win32: 'Windows', darwin: 'macOS', linux: 'Linux' }[platform] + ' 6.12.9')
       assert.equal(data.date, '2026-12-01')
       assert.equal(data.execution, 'native')
-      assert.equal(data.observations.length, official ? 13 : 11)
+      assert.equal(data.observations.length, official ? 17 : 15)
       assert.equal(new Set(data.observations.map(item => item.id)).size, data.observations.length)
       assert.ok(data.observations.every(item => item.status === 'partial' && item.method.includes('--native ' + id)))
       assert.doesNotMatch(JSON.stringify(data), /private|teleos:\/\/|"device"|"location"/i)
@@ -65,7 +67,7 @@ for (const mode of ['virtualized', 'emulated']) {
         const request = plan(['--' + mode, id, ...(official ? ['--bundle', 'official'] : [])])
         const data = collect(request, step => inputs[step.key], () => host.revision, host.release)
         assert.equal(data.execution, mode)
-        assert.equal(data.observations.length, official ? 13 : 11)
+        assert.equal(data.observations.length, official ? 17 : 15)
         assert.ok(data.observations.every(item => item.status === mode &&
           item.method.includes('--' + mode + ' ' + id)))
         assert.doesNotMatch(JSON.stringify(data), /private|--native|partial|teleos:\/\//i)
@@ -76,6 +78,19 @@ for (const mode of ['virtualized', 'emulated']) {
     }
   })
 }
+
+test('keep each unavailable rendering check blocked in native and guest reports', () => {
+  for (const execution of ['native', 'virtualized', 'emulated']) for (const missing of ['probe', 'shader', 'video']) {
+    const [host, data] = sample()
+    const status = execution === 'native' ? 'partial' : execution
+    if (missing === 'probe') data.probe.webgl2 = 'Unavailable'
+    if (missing === 'shader') Object.assign(data.game.rendering, { backend: 'unavailable', webgl2Shader: 'unavailable' })
+    if (missing === 'video') data.game.rendering.video = { mp4: 'unavailable' }
+    const result = report({ ...host, execution }, data)
+    for (const item of result.observations) assert.equal(item.status, item.id === 'WEB-09' ? 'blocked' : status)
+    assert.equal(summary(result), '15 observations (14 ' + status + ', 1 blocked)')
+  }
+})
 
 test('unavailable shaders and video remain visible, including a missing final write', () => {
   const [host, data] = sample()
@@ -102,6 +117,16 @@ test('refuse untrusted details, inconsistent targets, missing phases, timing and
     (_, data) => { data.game.comet.pacing.pressure.moving[1] = 'Private' },
     (_, data) => { data.game.comet.tourDigest = '0'.repeat(64) },
     (_, data) => { data.game.closeFallback.milliseconds = 3 },
+    (_, data) => { delete data.game.bridge },
+    (_, data) => { data.game.bridge.reverse() },
+    (_, data) => { data.game.bridge[1] = data.game.bridge[0] },
+    (_, data) => { data.game.bridge[1] = '0'.repeat(64) },
+    (_, data) => { data.game.bridge.push('extra') },
+    (_, data) => { delete data.game.fileGuard },
+    (_, data) => { data.game.fileExports = false },
+    (_, data) => { data.game.fileInputs = 'true' },
+    (_, data) => { delete data.game.sourceLog },
+    (_, data) => { data.game.editing = false },
     (_, data) => { delete data.game.scheduling },
     (_, data) => { data.game.scheduling.reverse() },
     (_, data) => { data.game.scheduling[1] = data.game.scheduling[0] },
