@@ -114,8 +114,16 @@ class PersonalInstall {
     } else {
       const record = receipt(shop, item, checked.digest, checked.runtime)
       const keep = menu.home.game.id
-      publish(result.stage, verify)
-      library.copies.remember(record)
+      let undo
+      try {
+        publish(result.stage, () => {
+          check(verify())
+          undo = library.copies.reserve(record)
+          return true
+        })
+      } finally {
+        if (!result.stage.published) undo?.()
+      }
       library.refresh()
       menu.realign(keep)
       check(menu.games.some(game => game.id === item.id))

@@ -198,3 +198,31 @@ test('SHOP-15 preserve folders created between review and confirmation and repor
   assert.ok(!JSON.stringify(menu.view()).includes(source))
   assert.deepEqual(fs.readdirSync(conflict), ['test'])
 })
+
+test('SHOP-15 a failed registration cannot publish a game and a late file conflict releases its reservation', async t => {
+  const { menu, storage, host, root, click, review } = await setup(t)
+  const file = path.join(root, game, 'cartridge.xml')
+  const copies = host.library.copies
+  const save = copies.storage
+  copies.storage = { ...save, write() { throw new Error('Full volume') } }
+  await click(await review())
+  assert.equal(menu.layer.key, 'problem')
+  assert.deepEqual(fs.readdirSync(root), ['owner'])
+  assert.equal(storage.values.gameCopies, undefined)
+  menu.back()
+  let reserved = false
+  copies.storage = { ...save, write() {
+    save.write()
+    if (storage.values.gameCopies) {
+      assert.equal(fs.existsSync(file), false)
+      fs.writeFileSync(file, 'Other work', { flag: 'wx' })
+      reserved = true
+    }
+  } }
+  await click(await review())
+  assert.equal(reserved, true)
+  assert.equal(menu.layer.key, 'problem')
+  assert.equal(storage.values.gameCopies, undefined)
+  assert.equal(fs.readFileSync(file, 'utf8'), 'Other work')
+  storage.checkCurrent()
+})

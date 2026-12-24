@@ -8,6 +8,7 @@ const { project } = require('../packages/project.cjs')
 const { reviewedGame } = require('./package.cjs')
 const { registration } = require('./local-games.cjs')
 const { receiptKey } = require('../updates/receipts.cjs')
+const { folderEntry } = require('./shops.cjs')
 
 const hash = data => createHash('sha256').update(data).digest('hex')
 const digest = value => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)
@@ -46,7 +47,8 @@ function records(storage) {
 }
 
 function receipt(shop, item, digest, runtime) {
-  check(shop.channel === 'local' && shop.items[item.id] === item && item.kind === 'game' && item.folder &&
+  check((shop.channel === 'local' || folderEntry(shop, item)) && shop.items[item.id] === item &&
+    item.kind === 'game' && item.folder &&
     !item.repository && !item.access && item.packageID === item.id && item.details.network === 'offline')
   return Object.freeze({ id: item.id, shop: shop.key, source: hash(item.entryID),
     manifest: item.details.manifest, digest, runtime })
@@ -92,20 +94,34 @@ class GameCopies {
   }
 
   remember(record) {
+    check(validRecord(record))
+    this.manifest(record)
+    this.reserve(record)
+  }
+
+  // Save immediately before the exclusive manifest link. If the link
+  // fails, drop the reservation and leave unrelated settings untouched.
+  reserve(record) {
     check(validRecord(record) && !record.pin && !record.direct)
     this.available(record.id)
-    this.manifest(record)
     const entries = [...this.records().values(), record]
     const { values } = this.storage
     const before = values.gameCopies
+    function restore() {
+      if (before === undefined) delete values.gameCopies
+      else values.gameCopies = before
+    }
     values.gameCopies = { version: 1, entries, checksum: hash(JSON.stringify(entries)) }
     try {
       this.records()
       this.storage.write()
     } catch (error) {
-      if (before === undefined) delete values.gameCopies
-      else values.gameCopies = before
+      restore()
       throw error
+    }
+    return () => {
+      restore()
+      this.storage.write()
     }
   }
 
