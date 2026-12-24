@@ -18,7 +18,7 @@ APP_FILES = (
     "src/main.cjs", "src/preload.cjs", "src/host/isolation.cjs", "src/host/services.cjs",
     "src/host/transfers.cjs", "src/host/file-dialogs.cjs", "src/host/portable.cjs", "src/host/channels.cjs",
     "src/host/smoke.cjs", "src/probe/index.html", "src/probe/probe.css", "src/probe/probe.js",
-    "src/checks/storage.cjs", "src/checks/comet.cjs", "src/checks/snapshot.cjs", "src/checks/video.cjs",
+    "src/checks/storage.cjs", "src/checks/comet.cjs", "src/checks/starter.cjs", "src/checks/snapshot.cjs", "src/checks/video.cjs",
     "src/checks/pads.cjs", "src/checks/switch.cjs", "src/checks/documents.cjs",
     "src/checks/reader.cjs", "src/checks/files.cjs",
     "src/checks/renderer.cjs", "src/checks/media.cjs", "src/checks/editing.cjs", "src/checks/rendering.cjs",

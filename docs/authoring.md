@@ -58,6 +58,8 @@ The first cross-reader check used the pinned Mac CartridgeKit on 30 disposable p
 
 Change the routes in [circuit.js](../player/harbor/circuit.js) inside your own copy. The [test solver](../tests/harbor.test.cjs) checks that each starting board needs a move and can be solved through its visible ports. A browser preview covers local rendering and basic input. Test the actual cartridge in the console for Home, resume and controller handoff.
 
+To test the full path in a **disposable** console, use `npm run console:smoke -- --snapshot` in a prepared Universal checkout. The launcher creates a fresh starter under a temporary author workspace. The [desktop check](../src/checks/starter.cjs) compares the file fingerprint at review and after removal, plays through the three rounds, suspends and resumes, simulates disconnect and reconnect and retries the game. The regular check injects synthetic gamepad frames. With the [virtual controller service](controllers.md) it uses that service instead. Neither demonstrates a physical controller. A standalone preview omits the creator and its project.
+
 ## Check one project
 
 ```sh

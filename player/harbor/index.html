@@ -20,6 +20,9 @@
       <linearGradient id="deep" x1="0" x2="0" y1="0" y2="1">
         <stop stop-color="#397794"/><stop offset=".55" stop-color="#0e3758"/><stop offset="1" stop-color="#081832"/>
       </linearGradient>
+      <linearGradient id="glow">
+        <stop stop-color="#fff49e"/><stop offset="1" stop-color="#fff7bc" stop-opacity="0"/>
+      </linearGradient>
       <pattern id="stars" width="306" height="212" patternUnits="userSpaceOnUse">
         <path d="M35 26v8m-4-4h8m184 90v12m-6-6h12" stroke="#b6eef9" stroke-width="1.6"/>
         <circle cx="97" cy="111" r="1.8" fill="white"/>
@@ -57,7 +60,7 @@
       <div id="board" role="group" aria-label="Fifteen tiles"></div>
       <svg id="tower" viewBox="0 0 112 190" aria-hidden="true">
         <path id="wire" stroke="#9cbdd3" stroke-width="10" d="M0 50h57"/>
-        <path id="beam" fill="#fff197" opacity=".85" d="m65 48 144-46v75z"/>
+        <path id="beam" fill="url(#glow)" d="m65 48 190-51v101z"/>
         <path fill="#ffeed5" d="m45 73-17 94h62L73 73z"/>
         <path fill="#d45249" d="m39 103 4-19 37 21 4 23zm-8 47 4-23 54 27 1 13H65z"/>
         <path fill="#10284a" d="M48 166v-18a10 10 0 0 1 20 0v18z"/>

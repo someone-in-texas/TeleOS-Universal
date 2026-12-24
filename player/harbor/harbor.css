@@ -44,7 +44,7 @@ h1 {
 }
 #tower { width: 21%; left: 98%; top: 50%; transform: translateY(-26.3158%); overflow: visible }
 #beam { opacity: 0 }
-[data-state="won"] #beam { opacity: .46 }
+[data-state="won"] #beam { opacity: .75 }
 [data-state="won"] #lamp, [data-state="won"] #wire { fill: #fff399; stroke: #ffdf72 }
 #board {
   display: grid;
@@ -103,7 +103,8 @@ footer { font-size: calc(var(--u) * .193); justify-content: space-between; font-
   padding: .31em 1em .36em;
   font-weight: 700;
 }
-.actions button:hover { background: #23496b }
+.actions button:enabled:hover { background: #23496b }
+.actions button:disabled { cursor: default; opacity: .52 }
 #help {
   font-size: calc(var(--u) * .156);
   font-weight: 550;

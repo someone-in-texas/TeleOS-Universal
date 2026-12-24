@@ -101,7 +101,7 @@ function accepted(line, phase) {
     result.syntheticPower && result.toolbar && result.profiles && result.virtualControllers === !!controllerBuild &&
     result.usbReports === !!controllerBuild && typeof result.switchProfiles === 'boolean' &&
     (!result.switchProfiles || controllerBuild) &&
-    result.localReview && result.localResume && result.localRemoval && result.longShelf && result.guide &&
+    result.starterRounds === 3 && result.starterReconnect && result.localReview && result.localResume && result.localRemoval && result.longShelf && result.guide &&
     result.localShop && result.shopReopen && result.shopRemoval && result.independentCopy && result.localMapping &&
     result.developerLinks === 3 &&
     result.updateCheck && result.updateStop && result.updateReminders && result.channelMarkers === !!channelBuild &&
@@ -167,7 +167,7 @@ function preview() {
   const dest = fs.mkdtempSync(path.join(local, 'preview-'))
   const files = consoleMode ? ['home.png', 'details.png', 'stats.png', 'shop.png', 'paused.png', 'settings.png',
     'album.png', 'filter.png', 'battery.png', 'keys.png', 'edge.png', 'reader.png', 'types.png', 'import.png',
-    'selector.png', 'shopPreview.png', 'shopAbout.png', 'trust.png', 'localReview.png', 'longShelf.png',
+    'selector.png', 'shopPreview.png', 'shopAbout.png', 'trust.png', 'localReview.png', 'longShelf.png', 'starter.png', 'beacon.png',
     'consoleLog.png', 'help.png', 'localShop.png', 'manageShop.png', 'copy.png', 'developer.png', 'power.png', 'shutdown.png',
     'updates.png', 'updateItem.png', 'updateReview.png', 'updateBadge.png', 'rankings.png', 'record.png',
     'catalogReview.png', 'catalogChecks.png', 'checkedListing.png',
@@ -196,6 +196,13 @@ function preview() {
 
 async function run() {
   try {
+    if (consoleMode && smoke) {
+      const workspace = path.join(profile, 'Author', 'MyCartridges')
+      fs.mkdirSync(workspace, { recursive: true, mode: 0o700 })
+      const game = path.join(workspace, 'Harbor Lights')
+      require('./create.cjs').create('game', game)
+      env.TELEOS_STARTER_CHECK = require('../src/packages/project.cjs').project(game).fingerprint
+    }
     for (const phase of storage ? ['write', 'read'] : [null]) {
       if (!await launch(phase)) {
         process.exitCode = 1

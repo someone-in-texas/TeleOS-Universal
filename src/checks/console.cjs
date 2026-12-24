@@ -597,8 +597,10 @@ function verifyInstall(desktop) {
   return require('./install.cjs').verifyInstall(desktop, { keys, paint, changed })
 }
 
-function verifyLocalGames(desktop) {
-  return require('./local-games.cjs').verifyLocalGames(desktop, paint)
+async function verifyLocalGames(desktop) {
+  const starter = await require('./starter.cjs').verifyStarter(desktop, { keys, paint })
+  const local = await require('./local-games.cjs').verifyLocalGames(desktop, paint)
+  return { ...starter, ...local }
 }
 
 function verifyStatistics(desktop) {
