@@ -156,6 +156,7 @@ function linkedRepository(spec, details, installed) {
   identity({ source, owner, repository, branch, commit })
   if (installed) {
     const current = fromReceipt(installed)
+    check(!current.privateSource)
     const candidate = { commit, digest, version: details.version, tag: tag ? { name: tag, commit } : undefined }
     check(current.id === expectedID && current.kind === kind && current.source === source &&
       current.owner === owner && current.repository === repository && current.branch === branch &&
@@ -166,6 +167,7 @@ function linkedRepository(spec, details, installed) {
 
 function reviewLinked(spec, event, installed) {
   const { release } = event
+  check(!release.privateSource)
   const { source, kind } = linkedRepository(spec, { version: release.version, manifest: release.digest }, installed)
   check(event.kind === kind && event.source === source && release.id === spec.expectedID &&
     release.owner === spec.identity.owner && release.repository === spec.identity.repository &&

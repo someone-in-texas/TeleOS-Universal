@@ -182,13 +182,17 @@ function describe(menu, layer) {
     case 'profileSource':
       return { title: 'Import Controller', text: 'Choose a trusted source. Only the mapping in Controller.xml is copied.',
         rows: [row('chooseProfile', 'Choose Local…', '', menu.desktopBlocked), github('githubProfile'), cancel] }
-    case 'repository':
+    case 'repository': {
+      const authenticated = layer.kind !== 'shop' && menu.software?.loginEnabled
       return { title: layer.kind === 'shop' ? 'Add Shop from GitHub' :
         layer.kind === 'game' ? 'Add Game from GitHub' : 'Import Controller from GitHub',
         editor: layer.editor, invalid: !!layer.invalid,
-        text: layer.invalid ? 'Enter the public repository URL without a branch, token, query or fragment.' :
-          'Use the project URL without a branch or file path. You can review the address before contacting GitHub.',
+        addressLabel: authenticated ? 'GitHub repository' : 'Public GitHub repository',
+        text: layer.invalid ? 'Enter the repository URL without a branch, token, query or fragment.' :
+          authenticated ? 'Enter a public or private project URL. You can review it before using your GitHub CLI login.' :
+          'Use the public project URL without a branch or file path. You can review the address before contacting GitHub.',
         rows: [cancel] }
+    }
     case 'missingGame':
       return { title: layer.title, detail: layer.id,
         text: 'This game changed, moved or has an ID conflict. Review the folder again or remove the reference.',
@@ -275,7 +279,7 @@ function describe(menu, layer) {
       const issues = home.profileIssues || []
       const detail = menu.controllerMode && menu.profilesChanged ? 'Restart to use the new mappings.' :
         disabled ? 'Import with a keyboard or mouse in a normal window.' :
-          'Add a mapping from a local file or public GitHub repository.'
+          'Add a mapping from a local file or GitHub repository.'
       return { title: 'Controller Types', detail, rows: [
         ...(issues.length ? [row('profileIssues', 'Review Skipped Profiles', String(issues.length))] : []),
         ...profiles.map((p, i) => ({ ...row('profile-' + i, p.name, p.bundled ? 'Built in' : 'Personal'),

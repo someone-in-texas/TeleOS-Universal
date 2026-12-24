@@ -224,6 +224,7 @@ test('SHOP-10 subscriptions remain anonymous while direct imports use the GitHub
   let signed = 0
   const login = { approval: new AbortController().signal, withRepository() { signed++ } }
   const { menu, enter, accept, library } = await setup(t, remote(), login)
+  assert.equal(menu.view().panel.addressLabel, 'Public GitHub repository')
   enter()
   assert.doesNotMatch(JSON.stringify(menu.view()), /GitHub CLI/)
   await accept()

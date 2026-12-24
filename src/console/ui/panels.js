@@ -219,7 +219,7 @@ function orderControl(label) {
 
 function repositoryPanel(panel) {
   const view = element('section', 'sheet repositoryEntry')
-  const label = element('label', 'byline', 'Public GitHub repository')
+  const label = element('label', 'byline', panel.addressLabel)
   const input = element('input')
   input.type = 'text'
   input.id = label.htmlFor = 'repositoryURL'

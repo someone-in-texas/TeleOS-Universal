@@ -427,16 +427,18 @@ require('./owned-update.cjs').exerciseAdoption(build)
 for (const controller of [false, true]) {
   const kind = controller ? 'mapping' : 'game'
 
-  test('UPD-04 direct ' + kind + ' registration, same-version update and recovery stay independent of shops', async t => {
+  for (const visibility of ['public', 'private']) test('UPD-04 direct ' + visibility + ' ' + kind +
+    ' registration, same-version update and recovery stay independent of shops', async t => {
     const h = await fixture(t, controller)
-    const api = repository({ controller })
+    const access = visibility === 'private' ? { revision: { privateSource: true }, authenticated: true } : {}
+    const api = repository({ controller, ...access })
     const first = await api.request()
     const installed = await h.install({ confirm: review =>
       review.fingerprint === reviewRepository(first.event).fingerprint }, first.download, first.event)
     assert.equal(installed.channel, 'repository')
     assert.equal(h.channels.read(h.target), 'repository')
     assert.equal(installed.shopKey, undefined)
-    assert.equal(h.storage.values.shopReceipts.format, 3)
+    assert.equal(h.storage.values.shopReceipts.format, access.authenticated ? 4 : 3)
     h.reopen()
     const scan = () => inventory(h.library, () => { throw new Error('No shop request allowed') })
     const original = scan()
@@ -445,6 +447,7 @@ for (const controller of [false, true]) {
     assert.equal(item.source, api.item.source)
     assert.equal(item.branch, 'main')
     assert.equal(item.direct, receiptKey(installed))
+    assert.equal(item.privateSource, access.authenticated)
     assert.equal(item.pin, undefined)
     assert.equal(item.xmlOnly, controller)
     assert.equal(item.upstream, 'https://github.com/example/elsewhere')
@@ -452,7 +455,7 @@ for (const controller of [false, true]) {
     fs.writeFileSync(progress, 'intact')
     const manifest = Buffer.from(api.bytes.toString().replace(controller ? 'Field Pad' : 'Example',
       controller ? 'Field Pad 2' : 'Example 2'))
-    const next = repository({ installed, manifest })
+    const next = repository({ installed, manifest, ...access })
     const { event, download } = await next.request()
     const target = await verifiedCopy(h.library, installed, h.stop.signal)
     const result = await replaceExport(download, event, installed, target, {
@@ -469,6 +472,7 @@ for (const controller of [false, true]) {
     const [current] = checked.items
     assert.ok(checked.current(current))
     assert.equal(current.key, item.key)
+    assert.equal(current.privateSource, item.privateSource)
     assert.notEqual(current.binding, item.binding)
     assert.equal(current.previous, item.version)
     const previous = previousCopy(h.library, current)

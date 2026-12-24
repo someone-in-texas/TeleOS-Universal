@@ -166,6 +166,7 @@ class RepositoryManager {
       check(original.direct ? installed?.channel === 'repository' : shared && !installed)
       const item = Object.freeze({ source: original.source, kind: original.kind })
       const approval = this.#login?.approval
+      check(!original.privateSource || approval)
       const request = { original, pending, installed, shared, item, reader: this.reader, channels: library.channels, approval }
       this.#registered(request)
       this.#request = request
@@ -206,7 +207,7 @@ class RepositoryManager {
       check(active())
       const reader = send ? (entry, stop) => request.reader(entry, stop, send) : request.reader
       try {
-        await this.#run(request, { reader, signal, active, reviewNetwork: true }, checking)
+        await this.#run(request, { reader, signal, active, reviewNetwork: true, authenticated: !!send }, checking)
       } catch (error) {
         if (error instanceof PackageRequirement) requirement = error.hint
         throw error
@@ -223,7 +224,7 @@ class RepositoryManager {
         requirement ? requirement :
         signal.aborted ? 'The check timed out. Try again later.' : shop ?
           'Check the public shop URL, TeleOS-Shop.xml and saved subscriptions. Each repository can be added only once.' :
-          request.approval ? 'Check your GitHub CLI login, the public source and any previously installed files.' :
+          request.approval ? 'Check your GitHub CLI login, repository visibility and any previously installed files.' :
           request.shared ? 'Couldn’t update. Check for local edits, extra files or a change to the repository.' :
           request.installed ?
           'Couldn’t update. Check the version, installed files and recovery folder.' :

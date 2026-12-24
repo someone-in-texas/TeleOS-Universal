@@ -346,3 +346,63 @@ test('UPD-10 private metadata needs an authenticated selection and cannot replac
   assert.deepEqual(signed.transfers, [])
   assert.deepEqual(other.transfers, [])
 })
+
+test('UPD-02 a locked private game stays playable while public checks continue after reopening', async t => {
+  const { exported } = require('./activate.cjs')
+  const { SoftwareUpdates } = require('../src/updates/software.cjs')
+  const { GitHubAccess, signedReader } = require('../src/host/github-cli.cjs')
+  const { releaseInfo } = require('../src/updates/manifest.cjs')
+  const h = await exported(t)
+  const personal = repository({ authenticated: true, revision: { privateSource: true } })
+  const publicPad = repository({ controller: true })
+  const first = await personal.request()
+  const second = await publicPad.request()
+  const saved = await h.install({}, first.download, first.event)
+  h.reopen()
+  await h.install({}, second.download, second.event)
+  assert.equal(h.storage.values.shopReceipts.format, 4)
+  const calls = []
+  const day = 86400000
+  let now = day, logins = 0
+  const login = new GitHubAccess(() => { logins++; return Buffer.from('test-account') }, assert.fail)
+  function start(provider) {
+    h.reopen()
+    const updates = new SoftwareUpdates(h.library, {
+      login: provider, version: '0.0.0', changed() {}, allowed: () => true, now: () => now,
+      repository(request, signal, send) {
+        calls.push([request.kind, request.privateSource, signedReader(send, request.source)])
+        const api = request.kind === 'game' ? personal : publicPad
+        return { select: () => api.revision, inspect: () => ({ ...api.revision, ...releaseInfo(request.kind, api.bytes) }) }
+      }
+    })
+    assert.equal(updates.items.length, 2)
+    assert.equal(h.library.open(saved.id).metadata.id, saved.id)
+    return updates
+  }
+  let checks = start()
+  const game = checks.items.find(i => i.kind === 'game')
+  assert.ok(game.privateSource && checks.detail(game).needsLogin)
+  assert.ok(!checks.canCheck([game]))
+  assert.equal(checks.review(false, game), undefined)
+  const request = checks.review()
+  assert.equal(request.omitted, 1)
+  assert.deepEqual(request.items.map(i => i.kind), ['controller'])
+  assert.ok(await checks.approve(request))
+  assert.deepEqual(calls.splice(0), [['controller', undefined, false]])
+  await login.enable(new AbortController().signal)
+  checks = start(login)
+  const all = checks.review(true)
+  assert.equal(all.omitted, 0)
+  assert.ok(await checks.approve(all))
+  assert.deepEqual(calls.splice(0), [['game', true, true], ['controller', undefined, true]])
+  assert.ok(checks.items.every(item => !checks.detail(item).issue))
+  assert.equal(logins, 3)
+  login.disable()
+  now += day
+  checks = start(login)
+  assert.ok(await checks.daily())
+  assert.deepEqual(calls.splice(0), [['controller', undefined, false]])
+  assert.equal(logins, 3)
+  assert.ok(checks.automatic)
+  assert.doesNotMatch(JSON.stringify(h.storage.values), /test-account|Authorization/)
+})

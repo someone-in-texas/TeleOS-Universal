@@ -93,7 +93,7 @@ class UpdateManager {
     try {
       const answer = await confirm({
         type: 'question', message: 'Use your GitHub CLI login?',
-        detail: 'Use the active github.com account for direct public imports and updates, including automatic checks if enabled. ' +
+        detail: 'Use the active github.com account for direct public and private imports and updates, including automatic checks if enabled. ' +
           'Universal asks gh for a token when needed and never saves it. Shops stay anonymous. ' +
           'Access ends when you turn it off or quit.',
         buttons: ['Cancel', 'Enable Access'], defaultId: 0, cancelId: 0, noLink: true

@@ -128,7 +128,9 @@ function shopDetails({ revision, publisher, listings }, shops) {
 
 function repositorySource(item, installed, shared, authenticated = false) {
   const name = item.kind === 'game' ? 'cartridge.xml' : 'Controller.xml'
-  const fields = [field('Public GitHub repository', item.source)]
+  const sourceLabel = installed?.privateSource ? 'Private GitHub repository' :
+    authenticated && !installed && !shared ? 'GitHub repository' : 'Public GitHub repository'
+  const fields = [field(sourceLabel, item.source)]
   if (installed) {
     fields.push(field(identity(installed), installed.branch + '  ·  ' + installed.commit))
   }
@@ -153,7 +155,8 @@ function repositoryDetails(plan, installed, view, authenticated = false) {
   const policy = policyLabel(pkg)
   const files = plan.count.toLocaleString('en-US') + (plan.count === 1 ? ' file' : ' files') +
     '  ·  ' + plan.size.toLocaleString('en-US') + ' bytes'
-  const rows = [field('Source', pkg.source), field(identity(pkg), 'Branch  ·  ' + pkg.branch),
+  const rows = [field(pkg.privateSource ? 'Private GitHub repository' : 'Source', pkg.source),
+    field(identity(pkg), 'Branch  ·  ' + pkg.branch),
     field('Package ID', pkg.id), field('Revision', pkg.commit)]
   if (authenticated) rows.splice(1, 0, field('GitHub CLI', 'Download with your active github.com login'))
   if (game && current) rows.splice(1, 0, field('Access', change(accessLabel(current), accessLabel(pkg))))
@@ -174,7 +177,8 @@ function repositoryDetails(plan, installed, view, authenticated = false) {
     installed ? ' The previous files stay in a recovery folder.' : ''
   return { title: current ? game ? 'Update this game?' : 'Update this mapping?' :
     game ? 'Add this game?' : 'Import this controller?', detail,
-    text: risk + copy, fields: rows,
+    text: (pkg.privateSource ? 'Keep the downloaded files and their source details private. ' : '') + risk + copy,
+    fields: rows,
     check: 'I reviewed and trust this GitHub repository URL',
     button: current ? game ? 'Update Game' : 'Update Controller' : game ? 'Install Game' : 'Import Controller' }
 }

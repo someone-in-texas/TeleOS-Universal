@@ -108,9 +108,13 @@ class SoftwareUpdates {
       label = pending.version && pending.version !== item.version ? pending.version : pending.commit.slice(0, 7)
       status = requires ? label + ' needs TeleOS ' + requires : 'Update to ' + label
     }
-    return { label, status, pending, requires, muted, hidden: dismissed, origin,
+    const needsLogin = !this.#accessible(item)
+    const issue = needsLogin ? (this.#login ? 'Enable GitHub CLI access to check this private repository.' :
+      'Restart with the GitHub CLI option to check this private repository.') :
+      checked !== false ? '' : item.privateSource ? 'Check your GitHub CLI login and private repository access.' : unavailable
+    return { label, status, pending, requires, muted, hidden: dismissed, origin, needsLogin, issue,
       visible: !!pending && !muted && !dismissed, policy: policyLabel(item),
-      automatic: this.data.automatic.includes(item.binding), issue: checked === false ? unavailable : '' }
+      automatic: this.data.automatic.includes(item.binding) }
   }
 
   toggle(item, setting) {
@@ -128,12 +132,17 @@ class SoftwareUpdates {
     return this.data && this.#store({ automatic: [] })
   }
 
+  #accessible(item) {
+    return !item?.privateSource || !!(item.direct && this.#login?.approval)
+  }
+
   #valid(items) {
-    return !!this.data && this.canCheck(items) && items.every(item => this.scan.current(item))
+    return !!this.data && this.canCheck(items) && items.every(item => this.#accessible(item) && this.scan.current(item))
   }
 
   canCheck(items) {
-    return items.length > 0 && items.every(item => item && (item.pin ?
+    const eligible = items.filter(item => this.#accessible(item))
+    return eligible.length > 0 && eligible.every(item => item && (item.pin ?
       typeof this.catalog?.reader?.() === 'function' && typeof this.catalog.verify === 'function' :
       typeof this.repository === 'function'))
   }
@@ -147,10 +156,11 @@ class SoftwareUpdates {
   review(automatic = false, only) {
     this.cancel()
     if (this.busy || !this.allowed() || (automatic && only)) return
-    const items = only ? [only] : this.items
+    const items = only ? [only] : this.items.filter(item => this.#accessible(item))
     if (!this.#valid(items)) return
     const approval = this.#approval(items)
-    const request = Object.freeze({ automatic, authenticated: !!approval, items: Object.freeze(items.slice()) })
+    const request = Object.freeze({ automatic, authenticated: !!approval, omitted: only ? 0 : this.items.length - items.length,
+      items: Object.freeze(items.slice()) })
     this.#review = { request, approval }
     return request
   }
@@ -179,7 +189,7 @@ class SoftwareUpdates {
     const now = this.now()
     if (!this.automatic || this.busy || this.#review || now < this.#nextDaily ||
         (this.last !== null && now - this.last < day) || !this.allowed()) return false
-    const selected = this.items.filter(item => this.data.automatic.includes(item.binding))
+    const selected = this.items.filter(item => this.#accessible(item) && this.data.automatic.includes(item.binding))
     if (!this.canCheck(selected)) return false
     if (!this.#valid(selected)) {
       this.refresh()
@@ -225,6 +235,7 @@ class SoftwareUpdates {
           if (item.pin) result = await this.#pinned(item, verified, signal, active)
           else {
             const request = { source: item.source, kind: item.kind }
+            if (item.privateSource) request.privateSource = true
             if (item.tag) request.approved = { ...item.tag, version: item.version }
             const inspect = (send, current) => {
               // Unlocking a credential store can take time. Repeat the

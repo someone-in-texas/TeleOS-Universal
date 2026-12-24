@@ -3,7 +3,8 @@ const { validNetwork } = require('../packages/identity.cjs')
 
 function summary(menu, software) {
   const hint = menu.suspended ? 'You can check while your game is suspended.' :
-    menu.desktopBlocked ? 'Use a mouse or keyboard in a window to review sources.' : 'Check public games and controllers.'
+    menu.desktopBlocked ? 'Use a mouse or keyboard in a window to review sources.' :
+    software.loginEnabled ? 'Direct checks use your GitHub CLI login.' : 'Check public games and controllers.'
   const checked = software.last == null ? 'No checks yet' : 'Last checked ' +
     new Date(software.last).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
   return { detail: software.message || software.badge || hint, text: software.busy ? '' : checked }
@@ -33,7 +34,7 @@ function updatePanel(menu, layer, row) {
     ]
     items.forEach((item, index) => {
       const state = software.detail(item)
-      const note = state.muted ? 'Muted' : state.hidden ? 'Hidden on Home' : state.status
+      const note = state.needsLogin ? 'Login required' : state.muted ? 'Muted' : state.hidden ? 'Hidden on Home' : state.status
       rows.push({ ...row('updItem-' + index, item.title, note), packageKind: item.kind, notice: state.visible })
     })
     if (issues.length) rows.push(row('updIssues', 'Managed Locally', String(issues.length)))
@@ -80,14 +81,16 @@ function updatePanel(menu, layer, row) {
         catalogs.add(item.pin.source)
         sources.push({ title: 'Shop catalog', source: item.pin.source })
       }
-      sources.push({ title: item.title, source: item.source })
+      sources.push({ title: (item.privateSource ? 'Private  ·  ' : '') + item.title, source: item.source })
     }
     const count = sources.length
     const title = request.automatic ? 'Check daily on Home?' : 'Check GitHub now?'
     const timing = request.automatic ? 'Now and daily on Home' : 'One check only'
-    return { title, detail: timing + '  ·  ' + count + (count === 1 ? ' public source' : ' public sources'),
+    const visibility = request.items.some(item => item.privateSource) ? '' : ' public'
+    return { title, detail: timing + '  ·  ' + count + visibility + (count === 1 ? ' source' : ' sources'),
       text: request.authenticated ?
         'GitHub receives repository names. Direct checks use your GitHub CLI login. Shop checks stay anonymous. Nothing is installed.' :
+        request.omitted ? 'GitHub receives public repository names. Private sources are skipped while GitHub CLI access is off.' :
         'GitHub will receive the repository names. Universal reads version details without signing in or installing software.',
       sources,
       rows: [row('back', 'Cancel'), row(layer.action, request.automatic ? 'Enable Daily Checks' : 'Check Now', '',
@@ -100,7 +103,8 @@ function updatePanel(menu, layer, row) {
   const { pending, hidden, muted, origin, requires, policy, status, issue } = state
   const kind = item.kind === 'game' ? 'Game' : 'Controller'
   const version = item.version ? 'Installed ' + item.version : 'No version'
-  const channel = item.direct ? 'GitHub  ·  ' + policy : !item.pin && item.policy ? 'Shared copy  ·  ' + policy : policy
+  const channel = item.direct ? (item.privateSource ? 'Private GitHub' : 'GitHub') + '  ·  ' + policy :
+    !item.pin && item.policy ? 'Shared copy  ·  ' + policy : policy
   const text = [issue || (requires ? 'Version ' + status + ' or later.' :
     status === 'Installed' ? item.commit ? 'Revision ' + item.commit.slice(0, 7) : '' : status)]
   if (pending) {
@@ -112,7 +116,7 @@ function updatePanel(menu, layer, row) {
   if (pending) {
     const shop = item.pin && menu.shops.source(item.pin.shopKey)
     const card = shop?.items[item.id]
-    const reason = requires ? 'Unavailable' : blocked ? 'Windowed desktop only' :
+    const reason = requires ? 'Unavailable' : state.needsLogin ? 'Login required' : blocked ? 'Windowed desktop only' :
       !validNetwork(item.kind, pending.network) ? 'Unsupported network request' :
         item.direct || software.scan?.project(item) || software.scan?.owned(item) ? menu.repositories?.reason ?? 'Unavailable' :
           !card || card.commit !== pending.commit || !menu.packages ? 'Unavailable' : menu.packages.status(card, shop).reason
