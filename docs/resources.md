@@ -108,6 +108,20 @@ The [catalog reader](../src/packages/catalog.cjs) validates the format, stable s
 
 The [shop music reader](../src/packages/music.cjs) accepts 12 MiB or less of mono or stereo audio at 8–96 kHz, up to 180 seconds. It checks [PCM WAV structure](https://www.mmsp.ece.mcgill.ca/Documents/AudioFormats/WAVE/WAVE.html), walks [MPEG Layer III frame headers](https://teslabs.com/openplayer/docs/docs/specs/mp3_structure2.pdf) and skips a bounded [ID3 header](https://id3.org/id3v2.4.0-structure). The supported subset excludes free bitrate frames, changing channel counts, extensible WAV and unusual trailing metadata. Duration includes complete compressed frames before any decoder trimming. Playback of reviewed tracks requires a separate decoder check.
 
+### Compare the Mac validators
+
+On a development Mac with the macOS SDK, set `PUBLIC_MAC` to an independent Git copy of the [public Mac reference](https://github.com/someone-in-texas/TeleOS-for-Mac/tree/fc3e814f16f52e65c06a2c87944fab8f150630aa). Use a new ignored directory. The committed snapshot is the only reference input.
+
+```sh
+mkdir -p .local/inputs
+mkdir .local/inputs/validators && git -C "$PUBLIC_MAC" archive fc3e814f16f52e65c06a2c87944fab8f150630aa -- LICENSE NOTICE Sources/CartridgeKit Sources/TeleOS/TeleOSApp.swift Shops Controllers | tar -xf - -C .local/inputs/validators
+node tests/mac-validation.cjs
+```
+
+The [comparison](../tests/mac-validation.cjs) checks shop summaries, controller names, decoded buttons and axes, host buttons and exit codes. The [test compiler](../tests/mac-readers.cjs) verifies all 79 paths and digests before compiling CartridgeKit and the two offline methods from TeleOSApp in a private temporary directory. It never runs the app or a device diagnostic. No executable, source export or media is added to Universal's payload. The validators read local packages and treat remote sources as unchecked.
+
+With Orbit Arcade and the official selection already staged as described above, run `node tests/mac-validation.cjs --bundled` to compare the two Universal shortcuts as well. On Apple Silicon the expanded run agreed on 11 shop summaries, 11 controller samples and 28 invalid selections. The two additional [report parsing cases](controllers.md#input-report-checks) document a difference. Both readers accept a shop without collections and reject a named collection without members.
+
 ### Local shop records
 
 The [subscription reader](../src/packages/subscription.cjs) binds a local shop to its selected folder. It keeps the accepted XML and a history of package sources, kinds, IDs and pins. The personal registration file can hold 24 subscriptions and up to 16 MiB. The checksum detects accidental changes. It grants no trust. A copy of the included Gallery in another folder is a separate shop.
