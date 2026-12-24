@@ -14,7 +14,7 @@ function player(desktop, changed) {
   const tap = (bit, key) => { set(1 << bit, key); set(0, key) }
   const open = async (hold = false, updating = false) => {
     assert.equal(menu.layer.key, 'listing')
-    if (!menu.pad) await wait(940)
+    await changed(function readyForPad() { return hub.now() >= hub.priority.desktopUntil })
     // A canceled transfer or a switch to full screen can move focus
     // to About. Navigate back to Install through the pad itself.
     tap(11)

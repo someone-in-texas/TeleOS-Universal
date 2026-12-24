@@ -187,6 +187,7 @@ async function verifyControllers(desktop) {
   const tap = (key, bit) => { set(key, 1 << bit); set(key) }
   const panel = key => changed(() => menu.layer?.key === key, key)
   const focus = key => changed(() => (menu.layer?.focus || menu.focus) === key, key)
+  const readyForPad = () => changed(() => hub.now() >= hub.priority.desktopUntil, 'end of desktop priority')
   const shot = async name => {
     await wait(120)
     await panelControls(contents, name)
@@ -209,7 +210,7 @@ async function verifyControllers(desktop) {
   desktop.power.receive({ kind: 'desktop' })
   assert.equal(desktop.power.warnings.current, null)
   await desktop.dispatch('hover-game')
-  await wait(920) // Allow the previous desktop action to yield priority.
+  await readyForPad()
   assert.equal(menu.focus, 'game')
   const pulses = []
   controllers.inspectMotor = event => {
@@ -298,7 +299,7 @@ async function verifyControllers(desktop) {
     await desktop.dispatch('shop')
     await desktop.dispatch('click-store-0')
     await desktop.dispatch('shelf-0')
-    await wait(920)
+    await readyForPad()
     if (menu.shops.shelves.length > 1) {
       tap(2, 10)
       await changed(() => menu.layer.shelf === 1, 'shoulder selected next shelf')
@@ -316,7 +317,7 @@ async function verifyControllers(desktop) {
   }
   await desktop.dispatch('hover-controllers')
   assert.equal(hub.haptics, false)
-  await wait(920)
+  await readyForPad()
   controllers.inspectMotor = event => {
     if (event.low || event.high) pulses.push([event.key, event.low, event.high])
   }
