@@ -63,6 +63,17 @@ async function verifyMembership(desktop, { paint, changed, keys }) {
   await click('shops')
   if (files) {
     assert.ok(shops.gallery && gallerySeed(shops.gallery))
+    const home = openHome(desktop.root, menu.target)
+    const occupied = Array.from({ length: 24 }, (_, i) => ({ id: 'example.full' + i, channel: 'included' }))
+    home.shops.push(...occupied)
+    const full = new LocalShops(home, storage)
+    await full.open()
+    try {
+      assert.equal(galleryStore(full, storage).registered, false)
+      assert.equal(home.localShops.count, 24)
+      assert.equal(home.localShops.canAdd, false)
+      assert.ok(occupied.every(shop => home.shops.includes(shop)))
+    } finally { full.close() }
     await remove()
     await click('shops')
   }

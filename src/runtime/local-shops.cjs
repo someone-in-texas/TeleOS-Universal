@@ -48,6 +48,12 @@ class LocalShops {
       this.#book = null
     }
     this.public = new PublicShops(this.storage, () => this.#publish(), () => this.canAdd)
+    // An existing library may already have 24 subscriptions from a build
+    // without the Gallery. Never displace a user's shop for a new default.
+    if (this.storage.values.galleryMembership === undefined &&
+        this.included.length + this.#entries.size + this.public.size > limit) {
+      this.included = this.included.filter(shop => !gallerySeed(shop))
+    }
     this.#publish()
   }
 
