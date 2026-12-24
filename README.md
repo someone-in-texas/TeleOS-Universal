@@ -33,6 +33,8 @@ The check uses a temporary library and exits on its own. After it passes, start 
 npm run console
 ```
 
+On Linux, start your screen reader first. If it only announces the window, quit and run `npm run console -- --screen-reader`. See [screen reader setup](docs/console.md#screen-readers-on-linux).
+
 Open **Signal Bench**. Press Enter twice to reach **Pulse 2**. Press **Ctrl+Enter** to go Home, select the game again and press Enter once more. You should see **Pulse 3**. On a Mac, use **⌘Return** to go Home.
 
 ## Make Your First Game

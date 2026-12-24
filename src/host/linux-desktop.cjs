@@ -1,6 +1,6 @@
 'use strict'
 const fs = require('node:fs')
-const { execFile } = require('node:child_process')
+const { execFile, spawnSync } = require('node:child_process')
 
 function systemTool(file) {
   try {
@@ -15,6 +15,24 @@ function systemTool(file) {
 
 function wayland(platform = process.platform, env = process.env) {
   return platform === 'linux' && (!!env.WAYLAND_DISPLAY || env.XDG_SESSION_TYPE === 'wayland')
+}
+
+// Electron needs the switch before ready. Read just the screen reader
+// preference, without changing the desktop or starting a separate bus.
+function screenReaderEnabled({ env = process.env, available = systemTool, query = spawnSync } = {}) {
+  const file = '/usr/bin/gdbus'
+  const address = env.DBUS_SESSION_BUS_ADDRESS
+  if (typeof address !== 'string' || address.length > 512 ||
+      !/^unix:(?:path|abstract)=\/[A-Za-z0-9_./-]+(?:,guid=[a-fA-F0-9]{32})?$/.test(address) ||
+      !available(file)) return false
+  try {
+    const result = query(file, [
+      'call', '--session', '--dest', 'org.a11y.Bus', '--object-path', '/org/a11y/bus',
+      '--method', 'org.freedesktop.DBus.Properties.Get', 'org.a11y.Status', 'ScreenReaderEnabled'
+    ], { env: { DBUS_SESSION_BUS_ADDRESS: address, LC_ALL: 'C' }, cwd: '/', encoding: 'utf8',
+      timeout: 350, killSignal: 'SIGKILL', maxBuffer: 256, stdio: ['ignore', 'pipe', 'ignore'] })
+    return !result.error && !result.signal && result.status === 0 && result.stdout === '(<true>,)\n'
+  } catch { return false }
 }
 
 function localX11(platform = process.platform, env = process.env) {
@@ -42,4 +60,4 @@ async function activeX11(handle, { env = process.env, available = systemTool, qu
   }).catch(() => false)
 }
 
-module.exports = { systemTool, localX11, activeX11, wayland }
+module.exports = { systemTool, localX11, activeX11, wayland, screenReaderEnabled }

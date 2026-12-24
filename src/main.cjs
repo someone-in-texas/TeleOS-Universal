@@ -16,6 +16,10 @@ const smoke = process.argv.includes('--smoke')
 const play = process.argv.includes('--play')
 const consoleMode = !!preview || process.argv.includes('--console')
 const storage = smoke && process.argv.includes('--storage')
+if (consoleMode && !smoke && target.platform === 'linux' &&
+    (process.argv.includes('--screen-reader') || require('./host/linux-desktop.cjs').screenReaderEnabled())) {
+  app.commandLine.appendSwitch('force-renderer-accessibility')
+}
 if (preview && smoke && process.env.TELEOS_PREVIEW_CHECK !== '1') {
   throw new Error('Use the preview checker to run in a disposable home')
 }

@@ -13,6 +13,7 @@ const snapshot = args.includes('--snapshot')
 const play = args.includes('--play')
 const storage = args.includes('--storage')
 const consoleMode = args.includes('--console')
+const screenReader = args.includes('--screen-reader')
 const theme = args.includes('--theme')
 const orbit = args.includes('--orbit')
 const padFlag = smoke ? '--virtual-controllers' : '--controllers'
@@ -63,10 +64,13 @@ if ((play || storage || consoleMode) && args.includes('--bundle')) {
 const targets = args.filter(s => !s.startsWith('--'))
 const [requested] = targets
 if (targets.length > 1 || new Set(args).size !== args.length ||
-    args.some(a => a !== requested && !['--smoke', '--snapshot', '--built', '--play', '--storage', '--console', '--theme', '--orbit'].includes(a)) ||
+    args.some(a => a !== requested && !['--smoke', '--snapshot', '--built', '--play', '--storage', '--console',
+      '--screen-reader', '--theme', '--orbit'].includes(a)) ||
+    (screenReader && (!consoleMode || smoke || process.platform !== 'linux')) ||
     (snapshot && !smoke) || ((theme || orbit) && !consoleMode) || (storage && (!smoke || snapshot)) ||
     [storage, play, consoleMode].filter(Boolean).length > 1) {
-  throw new Error('Usage: node tools/run.cjs [--smoke] [--snapshot] [--built] [--play | --storage | --console [--theme] [--orbit] [--channels BUILD_ID' +
+  throw new Error('Usage: node tools/run.cjs [--smoke] [--snapshot] [--built] [--play | --storage | --console' +
+    (process.platform === 'linux' && !smoke ? ' [--screen-reader]' : '') + ' [--theme] [--orbit] [--channels BUILD_ID' +
     (smoke ? '' : ' [--github-cli EXECUTABLE CONFIG_DIRECTORY]') + '] [--power BUILD_ID] [' +
     padFlag + ' BUILD_ID' + (smoke ? '' : ' [--bluetooth BUILD_ID] [--usb-profile SHA256]') + ']] [--bundle label] [target]')
 }
@@ -103,6 +107,7 @@ if (smoke && process.platform === 'darwin') options.push('-ApplePersistenceEnabl
 if (smoke) options.push('--smoke')
 if (play) options.push('--play')
 if (consoleMode) options.push('--console')
+if (screenReader) options.push('--screen-reader')
 if (channelBuild) options.push('--channels=' + channelBuild)
 if (powerBuild) options.push('--power=' + powerBuild)
 if (controllerBuild) options.push(padFlag + '=' + controllerBuild)

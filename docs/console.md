@@ -2,6 +2,14 @@
 
 From a checkout with the [native dependencies](../README.md#how-to-install), run `npm run console`. The first launch needs the locked Electron archive. The included Signal Bench runs offline. After [preparing the pinned resources](resources.md), use `npm run console -- --bundle official --theme` for Comet Run 4.0.1 and the optional Mac presentation. Each build includes one reviewed offline cartridge. You can use either presentation with either selection.
 
+## Screen readers on Linux
+
+Turn on the screen reader before opening Universal. When the desktop reports an active reader at startup, Universal requests Chromium’s accessibility tree. If the console announces only a window title, quit and relaunch with `npm run console -- --screen-reader`. For a standalone Linux preview, add `--screen-reader` to the preview command. This option lasts one session and skips automatic detection.
+
+On Home, listen for the selected game’s name and player count. Press **I** to open Game Details. Focus should move to Play Game or Resume Game. Press **Escape** to return to the selected game. On Linux, **Shift+F10** opens the selected cover’s menu.
+
+The [Linux desktop adapter](../src/host/linux-desktop.cjs) reads the `ScreenReaderEnabled` property of `org.a11y.Status` on a local session bus through an optional system copy of `/usr/bin/gdbus`. It waits up to 350 ms for that command. Missing or unrecognized replies leave Chromium’s defaults in place. The console never writes the setting. The automatic check runs only at launch and skips smoke tests. Each game supplies its own accessible content.
+
 ## Playing
 
 | Intent | Keys |

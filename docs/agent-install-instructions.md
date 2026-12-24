@@ -24,6 +24,6 @@ If the check fails, stop before opening persistent storage. Check the desktop, t
 
 ## Play together
 
-With the player ready, run `npm run console`. Use the launcher each time. On a Mac let the player choose whether to continue testing Universal. Start **Signal Bench**, press Enter twice and check for **Pulse 2**. Press **Ctrl+Enter** (Mac **⌘Return**), select the suspended game and press Enter again. Check for **Pulse 3**.
+With the player ready, run `npm run console`. Use the launcher each time. If a Linux screen reader announces only the window, quit and try `npm run console -- --screen-reader`. Leave desktop settings alone. On a Mac let the player choose whether to continue testing Universal. Start **Signal Bench**, press Enter twice and check for **Pulse 2**. Press **Ctrl+Enter** (Mac **⌘Return**), select the suspended game and press Enter again. Check for **Pulse 3**.
 
 Return Home and use **Power Off TeleOS** to quit. If a game is open, let the player decide whether to close it. Explain how to relaunch and where [local data](console.md#data-and-limits) lives. Keep `.local/console-v1/` and its contents private. Leave existing saves, installed games and unrelated software alone. Report which edition ran, the check result and any remaining problem in plain language.
