@@ -66,11 +66,17 @@ function profileSummary(args) {
   const lines = [[profile.name, profile.id, profile.driver, 'v' + profile.version].join(' · ')]
   if (args.length === 3) {
     const { reader } = new Profiles().addPersonal(profile)
-    // Character.isWhitespace in the Mac reader includes NEXT LINE but
-    // excludes a byte order mark. Keep the input itself hexadecimal.
+    // The offline Mac validator removes whitespace (including NEXT LINE,
+    // excluding a byte order mark), then parses each pair as UInt8.
     const hex = args[2].replace(/\p{White_Space}+/gu, '')
-    check(reader && hex.length === reader.bytes * 2 && /^[0-9a-fA-F]+$/.test(hex))
-    const state = reader.decode(reader.id, Buffer.from(hex, 'hex'))
+    check(reader && hex.length === reader.bytes * 2)
+    const bytes = Buffer.alloc(reader.bytes)
+    for (let i = 0; i < bytes.length; i++) {
+      const pair = hex.slice(i * 2, i * 2 + 2)
+      check(/^(?:[0-9a-fA-F]{2}|\+[0-9a-fA-F]|-0)$/.test(pair))
+      bytes[i] = Number.parseInt(pair, 16)
+    }
+    const state = reader.decode(reader.id, bytes)
     check(state)
     lines.push('Buttons ' + JSON.stringify(state.buttons), 'Axes ' + JSON.stringify(state.axes),
       'Home ' + state.home + ' · Capture ' + state.capture)

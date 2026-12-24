@@ -66,13 +66,13 @@ readers(({ home, env, compile }) => {
   const validator = path.resolve(__dirname, '../tools/validate.cjs')
   const guard = process.allowedNodeEnvironmentFlags.has('--permission') ? '--permission' : '--experimental-permission'
   const options = [guard, '--allow-fs-read=*', '--require', path.join(__dirname, 'offline-check.cjs'), validator]
-  const counts = { shops: 0, controllers: 0, invalid: 0, differences: 0 }
+  const counts = { shops: 0, controllers: 0, invalid: 0 }
   function invoke(command, args, code) {
     const result = spawnSync(command, args, { cwd: home, env, timeout: 15000, maxBuffer: 1024 ** 2,
       stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8' })
     if (result.error) throw result.error
     assert.equal(result.status, code, 'Unexpected validator status for ' + path.basename(command) + ' in case ' +
-      (counts.shops + counts.controllers + counts.invalid + counts.differences + 1))
+      (counts.shops + counts.controllers + counts.invalid + 1))
     if (code === 64) {
       assert.ok(result.stderr.trim())
       return []
@@ -152,13 +152,16 @@ readers(({ home, env, compile }) => {
   }
   for (const args of [[], [keys, '--report', '010708FF'], [sample, '--report'], ['missing'],
     ['Controllers/Nintendo Switch Pro Controller'], ['Controllers/Wireless HORIPAD']]) compare(pad, args, 64)
-  // The pinned Swift numeric conversion tolerates signed input. Keep
-  // the documented two-hex-digit restriction in Universal.
-  for (const text of ['01+108ff', '01-008ff']) {
-    const args = [pad, sample, '--report', text]
-    invoke(exe, args, 0)
-    invoke(process.execPath, [...options, ...args], 64)
-    counts.differences++
+  // Swift converts each two-byte slice independently with UInt8(radix: 16).
+  for (const report of ['01+108ff', '01-008ff', '+1+7+8fF', '01+F-0+0']) {
+    compare(pad, [sample, '--report', report])
+  }
+  for (const digit of '0123456789abcdefABCDEF') {
+    compare(pad, [sample, '--report', '+1 +' + digit + ' -0 00'])
+  }
+  for (const report of ['01-108ff', '01-f08ff', '01++0800', '010+0800', '01+x0100',
+    '01\u2212008ff', '01\uff0b708ff', '+0+108ff', '01+108f', '010x08ff']) {
+    compare(pad, [sample, '--report', report], 64)
   }
   console.log(JSON.stringify(counts))
 })

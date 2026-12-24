@@ -99,6 +99,11 @@ test('PAD-02 report validation reads only an XML mapping and synthetic hex bytes
   const folder = path.join(fixtures, 'Pad')
   const capture = validate(pad, [folder, '--report', ' 01 07 08 fF '])
   assert.deepEqual(validate(pad, [folder, '--report', '01\u008507\u00a008\r\nff']), capture)
+  assert.deepEqual(validate(pad, [folder, '--report', '+1+7+8fF']), capture)
+  for (const digit of '0123456789abcdefABCDEF') {
+    const canonical = validate(pad, [folder, '--report', '010' + digit + '0000'])
+    assert.deepEqual(validate(pad, [folder, '--report', '+1 +' + digit + ' -0 00']), canonical)
+  }
   assert.match(capture[0], /example.test-pad · hid/)
   assert.match(capture[1], /^Buttons \[1,0/)
   assert.equal(capture[2], 'Axes [1,0,0,0]')
@@ -107,7 +112,8 @@ test('PAD-02 report validation reads only an XML mapping and synthetic hex bytes
   assert.deepEqual(validate(pad, [path.join(folder, 'Controller.xml')]), [capture[0], capture[4]])
   assert.equal(validate(pad, [path.join(fixtures, 'Keys')]).length, 1)
   for (const bad of ['00 00 00 00', '01', '01 02 03', '01020304ff', '01 07 08 zx',
-    '01 +1 01 00', '01 -0 01 00', '01\ufeff07 08 ff']) {
+    '01 -1 01 00', '01 -f 00 00', '01++0800', '010+0800', '01 +x 01 00', '01\ufeff07 08 ff',
+    '01\u2212008ff', '01\uff0b708ff', '+0+108ff', '01+108f', '01 0x 08 ff']) {
     assert.throws(() => validate(pad, [folder, '--report', bad]))
   }
   assert.equal(run(pad, 'Keys', '--report', '01020304').status, 64)
