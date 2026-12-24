@@ -3,6 +3,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { target: native, issuer, sha } = require('./distribution.cjs')
 const { scratch } = require('../tools/scratch.cjs')
+const { openStorage } = require('../src/console/storage.cjs')
 const { version } = require('../package.json')
 const { electron } = require('../targets.json')
 
@@ -89,4 +90,24 @@ function packageAt(base, { target = native, revision = 1, source = issuer(), edi
   return { signed, release, archive, root, entry, binary, file, extract, folder }
 }
 
-module.exports = { home, packageAt }
+function installHome(t) {
+  const base = home(t)
+  const storage = openStorage(base)
+  storage.values.settings = { label: 'Disposable library' }
+  storage.write()
+  storage.close()
+  const library = path.join(base, 'console-v1')
+  const root = path.join(base, 'Selected installation')
+  const source = issuer()
+  const make = (revision, args) => packageAt(base, { source, revision, ...args })
+  const initial = make(1)
+  const { key, source: url, target } = initial.signed.trust
+  const trust = Object.freeze({ key, source: url, target })
+  const input = (pkg = initial, action = 'install') => ({
+    root, library, action, archive: pkg.archive, url: pkg.release.url,
+    signature: pkg.signed.signature, bytes: pkg.signed.bytes
+  })
+  return { root, library, base, trust, initial, input, make }
+}
+
+module.exports = { home, packageAt, installHome }
