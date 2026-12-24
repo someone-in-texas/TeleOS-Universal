@@ -101,3 +101,30 @@ test('SHOP-04 cache recovery checks the independent host digest, source history,
     assert.throws(() => decodeGallery(bad, hash, next.revision))
   }
 })
+
+test('SHOP-11 a manual Gallery review and confirmation both start from the shipped branch and seed', async () => {
+  const { reviewGallery, confirmGallery } = require('../src/updates/gallery.cjs')
+  const api = publicFiles()
+  const next = await reviewGallery(api)
+  assert.equal(next.tip, commit)
+  assert.equal(next.shop.name, 'Test Gallery')
+  assert.equal(next.revision.owner, seed.owner)
+  assert.equal(next.revision.repository, seed.repository)
+  await confirmGallery(next.tip, api)
+  assert.deepEqual(api.checked, ['shop', 'shop'])
+  assert.deepEqual(api.reads, [manifest, 'art.png', 'shot.png'])
+  assert.deepEqual(api.requests, Array(2).fill({ source: seed.source, owner: seed.owner, repository: seed.repository,
+    branch: seed.branch, previous: seed.commit, kind: 'shop' }))
+  for (const bad of [{ origin: { owner: '77' } }, { fail: 'shop' }, { origin: { tag: 'v1' } },
+    { origin: { source } }, { origin: { repository: '321' } }, { origin: { branch: 'copy' } }]) {
+    await assert.rejects(reviewGallery(publicFiles(bad)))
+    await assert.rejects(confirmGallery(next.tip, publicFiles(bad)))
+  }
+  await assert.rejects(confirmGallery(next.tip, publicFiles({ commit: revised })))
+  for (const bad of [{ commit: seed.commit }, { xml: xml('1.1.0') }, { xml: xml(seed.version) },
+    { xml: xml('1.4.0', pin, '<access type="purchase" url="https://example.org/buy"/>') }]) {
+    const invalid = publicFiles(bad)
+    await assert.rejects(reviewGallery(invalid))
+    assert.deepEqual(invalid.reads, [manifest])
+  }
+})

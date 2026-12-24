@@ -4,7 +4,7 @@ const { isDeepStrictEqual } = require('node:util')
 const { catalog } = require('../packages/catalog.cjs')
 const { readShop } = require('../packages/shop.cjs')
 const { compareVersions } = require('../packages/identity.cjs')
-const { seed, origin, edition, freeCatalog, artwork, reconcile } = require('../packages/gallery.cjs')
+const { seed, origin, edition, freeCatalog, artwork, included, reconcile } = require('../packages/gallery.cjs')
 const { publicSnapshot } = require('./github.cjs')
 const { loadPreview } = require('./preview.cjs')
 
@@ -46,15 +46,59 @@ function sameContent(a, b) {
   return ['manifest', 'artwork', 'background', 'logo', 'music'].every(key => a[key] === b[key])
 }
 
+async function opened(previous, reader, signal) {
+  signal?.throwIfAborted()
+  const { source, owner, repository, branch } = seed
+  const live = await reader({ source, owner, repository, branch, kind: 'shop', previous }, signal)
+  origin(live.revision)
+  return live
+}
+
+async function media(live, shop, bytes, signal) {
+  const files = new Map([[manifest, bytes]])
+  let budget = 32 * MiB
+  for (const [name, limit] of paths(shop)) {
+    signal?.throwIfAborted()
+    const data = await live.file(name, Math.min(budget, limit))
+    budget -= data.length
+    check(budget >= 0)
+    files.set(name, data)
+  }
+  return files
+}
+
+// Even a manually added Gallery must descend from the shipped revision.
+// A documentation-only change can leave that exact edition on a later
+// branch tip. Bind the review to both, keeping the shipped content stamp.
+async function reviewGallery({ reader, signal }) {
+  const live = await opened(seed.commit, reader, signal)
+  const bytes = await live.file(manifest, 256 * 1024)
+  const shop = catalog(bytes)
+  freeCatalog(shop)
+  const order = compareVersions(seed.version, shop.version)
+  check(order < 0 ? live.revision.commit !== seed.commit : order === 0 && seed.manifest === shop.manifest)
+  const files = await media(live, shop, bytes, signal)
+  const candidate = readShop(files)
+  const revision = stamp(order < 0 ? live.revision : included(candidate), candidate)
+  check(edition(revision) !== 'previous')
+  const { history } = reconcile(candidate)
+  check(isDeepStrictEqual(await live.recheck(), live.revision))
+  signal?.throwIfAborted()
+  return { files, revision, history, tip: live.revision.commit, shop: candidate }
+}
+
+async function confirmGallery(tip, { reader, signal }) {
+  const live = await opened(seed.commit, reader, signal)
+  check(live.revision.commit === tip && isDeepStrictEqual(await live.recheck(), live.revision))
+  signal?.throwIfAborted()
+}
+
 // The caller owns consent and the previous history. Resolve changed pins
 // only within that consent. A failed check never edits the current catalog.
 async function refreshGallery(previous, { signal, reader = publicSnapshot, permit = () => false, verify = false } = {}) {
   const { revision: prior, history } = previous
   check(edition(prior) !== 'previous')
-  signal?.throwIfAborted()
-  const { source, owner, repository, branch } = seed
-  const live = await reader({ source, owner, repository, branch, kind: 'shop', previous: prior.commit }, signal)
-  origin(live.revision)
+  const live = await opened(prior.commit, reader, signal)
   if (live.revision.commit === prior.commit) {
     await live.recheck()
     signal?.throwIfAborted()
@@ -70,15 +114,7 @@ async function refreshGallery(previous, { signal, reader = publicSnapshot, permi
   const next = reconcile(shop, history)
   check(next.changed.every(({ item }) => permit(item) === true))
 
-  const files = new Map([[manifest, bytes]])
-  let budget = 32 * MiB
-  for (const [name, limit] of paths(shop)) {
-    signal?.throwIfAborted()
-    const bytes = await live.file(name, Math.min(budget, limit))
-    budget -= bytes.length
-    check(budget >= 0)
-    files.set(name, bytes)
-  }
+  const files = await media(live, shop, bytes, signal)
   const candidate = readShop(files)
   const revision = stamp(live.revision, candidate)
   if (order === 0) check(sameContent(prior, revision))
@@ -106,7 +142,7 @@ function encodeGallery(snapshot) {
 function decodeGallery(bytes, digest, expected) {
   check(Buffer.isBuffer(bytes) && bytes.length <= maximum && checksum(bytes) === digest)
   const { format, revision, history, entries } = JSON.parse(bytes)
-  check(format === 1 && isDeepStrictEqual(revision, expected) && edition(revision) === 'newer' &&
+  check(format === 1 && isDeepStrictEqual(revision, expected) && edition(revision) !== 'previous' &&
     Array.isArray(entries) && entries.length > 0 && entries.length <= 4096)
   const files = new Map()
   for (const row of entries) {
@@ -119,10 +155,12 @@ function decodeGallery(bytes, digest, expected) {
   const parsed = catalog(files.get(manifest))
   freeCatalog(parsed)
   check(files.size === paths(parsed).size + 1)
-  const fresh = stamp(revision, readShop(files))
+  const shop = readShop(files)
+  if (revision.commit === seed.commit) included(shop)
+  const fresh = stamp(revision, shop)
   check(isDeepStrictEqual(fresh, revision))
   const restored = reconcile(parsed, history, true)
   return { revision: fresh, history: restored.history, files }
 }
 
-module.exports = { refreshGallery, encodeGallery, decodeGallery, maximum, shopPaths: paths }
+module.exports = { reviewGallery, confirmGallery, refreshGallery, encodeGallery, decodeGallery, maximum, shopPaths: paths }
