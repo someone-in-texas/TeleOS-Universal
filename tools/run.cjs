@@ -219,7 +219,7 @@ function preview() {
     'contrastHome.png', 'contrastSettings.png', 'contrastStats.png', 'forcedHome.png', 'forcedSettings.png', 'forcedStats.png',
     'contrastManager.png', 'forcedManager.png', 'homeReminder.png',
     'contrastSelector.png', 'forcedSelector.png', 'contrastShop.png', 'forcedShop.png', 'wishlist.png', 'emptyWishlist.png',
-    'consoleLog.png', 'help.png', 'localShop.png', 'manageShop.png', 'copy.png', 'developer.png', 'power.png', 'shutdown.png',
+    'consoleLog.png', 'settingsEnd.png', 'help.png', 'localShop.png', 'manageShop.png', 'copy.png', 'developer.png', 'power.png', 'shutdown.png',
     'updates.png', 'updateItem.png', 'updateReview.png', 'updateBadge.png', 'rankings.png', 'record.png',
     'catalogReview.png', 'catalogChecks.png', 'checkedListing.png', 'search.png', 'paired.png',
     'packageSource.png', 'padAccess.png', 'packageReview.png', 'packageChecked.png', 'trustedGame.png',

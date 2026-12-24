@@ -44,9 +44,11 @@ Choose **Settings → Reduce motion** to stop the moving lights and focus transi
 
 ### Check Home audio
 
-With the optional [Home theme](resources.md) installed, run `npm run console -- --theme` and select Signal Bench. Set **Settings → Home music** to Off and leave **Sound effects** on. Press Enter to launch, Ctrl+Enter to return Home and Enter again to resume. Listen for the launch chime, Home sound and shorter selection sound. Ctrl+Shift+S in the game should play the shutter sound on a successful capture.
+In **Settings**, use the minus and plus buttons, Left and Right, or the shoulder buttons on **Home music**. Each step stops at Off or 5. Select the row itself to cycle through all six levels. On Home, click the speaker to mute or restore the last audible level.
 
-Turn off **Sound effects** to silence those cues. Raise **Home music** to hear the loop again. To compare the two [example shops](resources.md#optional-offline-shop-example), start with `npm run console -- --bundle official --theme --orbit` after preparing all three exports. In Discover, switch shops quickly and listen for the last selection after the fade. Press M to mute just that shop. Return Home and check that the loop resumes where it left off.
+With the optional [Home theme](resources.md) installed, run `npm run console -- --theme` and select Signal Bench. Set **Settings → Home music** to Off and leave **Menu sounds** on. Press Enter to launch, Ctrl+Enter to return Home and Enter again to resume. Listen for the launch chime, Home sound and shorter selection sound. Ctrl+Shift+S in the game should play the shutter sound on a successful capture.
+
+Turn off **Menu sounds** to silence those cues. Raise **Home music** to hear the loop again. To compare the two [example shops](resources.md#optional-offline-shop-example), start with `npm run console -- --bundle official --theme --orbit` after preparing all three exports. In Discover, switch shops quickly and listen for the last selection after the fade. Press M to mute just that shop. Return Home and check that the loop resumes where it left off.
 
 ### Add a local game
 
@@ -110,7 +112,7 @@ After [preparing the optional Orbit Arcade export](resources.md#optional-offline
 - Use brackets or shoulder buttons to change the preview without leaving the current action. You can also click a thumbnail. Choose **Previews** or click the large image to enlarge it. Use the arrows to cycle through the pictures. Return closes the preview.
 - Choose **About** to read the description, requirements and package source. Turn pages with the arrows, brackets or shoulder buttons. Return or Escape goes back. Click **Discover** in the heading to go straight to the shop selector.
 - When your library has a managed copy, **About** identifies its update source. Finding the same game in another catalog leaves your original update settings intact. A private source is labeled **Private repository**.
-- Press M or use the speaker control to mute one catalog. Each remembers its choice. Wishlist and Manage Shops are quiet. Home volume applies to all music. Sound effects have their own switch. Automatic alerts and manual unread reminders are independent.
+- Press M or use the speaker control to mute one catalog. Each remembers its choice. Wishlist and Manage Shops are quiet. Home volume applies to all music. **Menu sounds** has its own switch. Automatic alerts and manual unread reminders are independent.
 
 ### Manage shops
 

@@ -219,7 +219,7 @@ async function guide(desktop) {
   const row = menu.view().panel.rows.at(-1)
   assert.equal(row.key, 'consoleLog')
   const manifest = readFileSync(path.join(desktop.root, '..', 'build.json'))
-  assert.equal(row.value, 'Version ' + require('../../package.json').version + '  ·  Build ' +
+  assert.equal(row.detail, 'Version ' + require('../../package.json').version + '  ·  Build ' +
     createHash('sha256').update(manifest).digest('hex').slice(0, 16))
   await desktop.dispatch('click-consoleLog')
   await until(contents, function history() {
@@ -235,7 +235,19 @@ async function guide(desktop) {
   await paint(contents, 'consoleLog')
   await desktop.dispatch('back', true)
   assert.equal(menu.layer.focus, 'consoleLog')
-  await desktop.dispatch('select')
+  await until(contents, function lastSettingVisible() {
+    const button = document.activeElement
+    if (button.dataset.id !== 'consoleLog') return false
+    const list = button.closest('.choices').getBoundingClientRect()
+    const row = button.getBoundingClientRect()
+    return row.top >= list.top - 1 && row.bottom <= list.bottom + 1 && row.bottom < innerHeight
+  })
+  await paint(contents, 'settingsEnd')
+  await pointer(contents, function openLog() {
+    const { x, y, width, height } = document.activeElement.getBoundingClientRect()
+    return { x: Math.round(x + width / 2), y: Math.round(y + height / 2) }
+  })
+  await changed(function reopenedLog() { return menu.layer.key === 'consoleLog' })
   await desktop.dispatch('select')
   assert.equal(menu.layer.key, 'settings')
   assert.equal(menu.layer.focus, 'consoleLog')
@@ -717,6 +729,23 @@ async function verifyConsole(desktop) {
   await paint(contents, 'settings')
   await accessibleHome(contents, 'settings', 'Settings')
   await contrast(contents, 'Settings')
+  for (const [name, expected] of [['Louder', 3], ['Quieter', 2]]) {
+    await pointer(contents, function adjust(name) {
+      const step = document.querySelector('.volumeStep[aria-label="' + name + '"]')
+      const { x, y, width, height } = step.getBoundingClientRect()
+      return { x: Math.round(x + width / 2), y: Math.round(y + height / 2) }
+    }, name)
+    await changed(function adjusted() { return storage.values.settings?.music === expected })
+    assert.deepEqual(await read(contents, async function level() {
+      await new Promise(requestAnimationFrame)
+      const button = document.activeElement
+      return [button.dataset.id, button.getAttribute('aria-label'), document.querySelector('.volumeRow .value').textContent]
+    }), ['music', 'Home music, ' + expected + ' / 5', expected + ' / 5'])
+  }
+  await desktop.dispatch('down')
+  await desktop.dispatch('right')
+  assert.equal(menu.layer.focus, 'chimes')
+  await desktop.dispatch('up')
   keys(contents, 'Left')
   await changed(function volume() { return storage.values.settings?.music === 1 })
   await verifyShortcuts(desktop, command)
@@ -732,6 +761,10 @@ async function verifyConsole(desktop) {
       !document.querySelector('#stars').clientHeight && !document.querySelector('.halo').clientHeight &&
       getComputedStyle(cover, '::after').opacity === '0.76' && !document.getAnimations().length
   })
+  await desktop.dispatch('mute')
+  assert.equal(storage.values.settings.music, 0)
+  await desktop.dispatch('mute')
+  assert.equal(storage.values.settings.music, 1)
   const shops = await require('./shops.cjs').verifyShops(desktop, { keys, paint, changed, pointer })
   assert.equal(await desktop.dispatch('capture'), undefined)
   await until(contents, function returned() { return document.activeElement.dataset.id === 'game' })

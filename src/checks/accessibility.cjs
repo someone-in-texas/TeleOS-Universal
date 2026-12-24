@@ -62,7 +62,7 @@ async function contrast(contents, screen) {
             const ring = getComputedStyle(node, '::before')
             return ring.borderLeftStyle === 'solid' && parseFloat(ring.borderLeftWidth) >= 3 && ring.maskImage === 'none'
           }
-          const style = getComputedStyle(node)
+          const style = getComputedStyle(node.closest('.volumeRow') || node)
           return style.outlineStyle === 'solid' && parseFloat(style.outlineWidth) >= 3 &&
             getComputedStyle(document.querySelector('#home')).visibility === 'hidden'
         }, name, value)

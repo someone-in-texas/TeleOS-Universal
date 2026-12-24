@@ -91,11 +91,11 @@ test('MENU-02 separate the current build from the Mac release log and preserve p
     go(menu, 'settings')
     const rows = menu.view().panel.rows
     assert.deepEqual(rows.slice(-5).map(item => item.key), ['keys', 'shops', 'updates', 'help', 'consoleLog'])
-    assert.equal(rows.at(-1).value, 'Version ' + require('../package.json').version + '  ·  Build ' + menu.home.buildID)
+    assert.equal(rows.at(-1).detail, 'Version ' + require('../package.json').version + '  ·  Build ' + menu.home.buildID)
     go(menu, 'click-consoleLog')
     const log = menu.view().panel
     assert.equal(log.title, 'TeleOS Developer Log')
-    assert.ok(log.detail.includes(rows.at(-1).value))
+    assert.ok(log.detail.includes(rows.at(-1).detail))
     assert.equal(log.releases.length, 20)
     assert.deepEqual(log.releases.map(row => row[1]), Array.from({ length: 20 }, (_, i) => 20 - i))
     assert.equal(log.releases[0][0], '2.1.0')
@@ -261,6 +261,43 @@ test('PAD-09 order selects sparse sources, all destinations and cancels an inter
   go(menu, 'select')
   assert.match(menu.view().panel.detail, /wake a paired controller/)
   assert.equal(menu.layer.focus, 'back')
+})
+
+test('MENU-01 separate music buttons adjust one step only on Settings and the main label cycles', () => {
+  const values = {}
+  const menu = build('linux-arm64', values)
+  go(menu, 'click-quieter', 'settings')
+  assert.equal(menu.view().panel.rows[0].value, '2 / 5')
+  go(menu, 'down', 'right', 'left', 'next')
+  assert.equal(menu.layer.focus, 'chimes')
+  go(menu, 'click-louder')
+  assert.equal(menu.layer.focus, 'music')
+  assert.equal(menu.settings.music, 3)
+  go(menu, 'previous', 'click-quieter', 'click-quieter', 'click-quieter')
+  assert.equal(menu.view().panel.rows[0].value, 'Off')
+  go(menu, ...Array(6).fill('click-louder'))
+  assert.equal(menu.settings.music, 5)
+  go(menu, 'select')
+  assert.equal(menu.settings.music, 0)
+  menu.action('click-louder', true)
+  assert.equal(menu.settings.music, 0)
+  go(menu, 'click-keys', 'click-louder')
+  assert.equal(menu.settings.music, 0)
+  const reopened = build('linux-arm64', values)
+  go(reopened, 'mute')
+  assert.equal(reopened.settings.music, 5)
+})
+
+test('HOME-08 side presses cannot move a vertical confirmation away from Cancel', () => {
+  const menu = build()
+  for (const page of ['confirmClose', 'confirmSwitch', 'quit', 'power']) {
+    menu.show(page, { action: 'confirmPower-1' })
+    assert.equal(menu.layer.focus, 'back')
+    go(menu, 'right', 'next', 'right')
+    assert.equal(menu.layer.focus, 'back')
+    go(menu, 'select')
+    assert.equal(menu.layer, undefined)
+  }
 })
 
 test('MENU-01 volume, restore and toggles respect defaults, bounds and persistence', () => {

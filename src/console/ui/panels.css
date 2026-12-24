@@ -14,14 +14,12 @@ h2 { flex: 1; font-size: 3.4rem; font-weight: 700; line-height: 1.16; letter-spa
 .description img { width: 14rem; height: 14rem; object-fit: cover; border-radius: 1.5rem }
 .description p { overflow-wrap: anywhere; white-space: pre-line }
 .description p + p { margin-top: 1rem }
-:is([data-panel="shops"], [data-panel="publicShop"], [data-panel="localShop"]) .description {
+[data-panel="localShop"] .description {
   flex-shrink: 0; scrollbar-width: thin;
 }
-:is([data-panel="shops"], [data-panel="publicShop"], [data-panel="localShop"]) .choices {
+[data-panel="localShop"] .choices {
   grid-template-columns: minmax(0, 1fr);
 }
-[data-panel="shops"] .choice { min-height: 5.1rem }
-[data-panel="shops"] .choice .value { flex-shrink: 0 }
 .byline { color: var(--ice); font-weight: 630; font-size: 1.95rem }
 .instructions, .sub { font-size: 1.85rem; color: var(--mist) }
 .developerAddress {
@@ -42,8 +40,6 @@ h2 { flex: 1; font-size: 3.4rem; font-weight: 700; line-height: 1.16; letter-spa
 .choice svg { width: 3.2rem; height: 2.5rem; color: var(--mist) }
 .bullet { width: .86rem; height: .86rem; border-radius: 50%; margin: 0 1.17rem; background: #cce0ff80 }
 .choice .value { color: var(--mist); font-size: 1.8rem; font-variant-numeric: tabular-nums }
-.choice .adjust::before { content: "‹"; margin-right: 1.3rem }
-.choice .adjust::after { content: "›"; margin-left: 1.3rem }
 .arrow { font: 600 2.5rem system-ui; opacity: .56 }
 .choice.danger { color: #ffaebf }
 .choice.danger .bullet { background: currentColor }
@@ -52,9 +48,21 @@ h2 { flex: 1; font-size: 3.4rem; font-weight: 700; line-height: 1.16; letter-spa
 }
 .current:is([aria-pressed="true"],.choice:not(.danger)) .bullet { background: var(--ice) }
 .current :is(svg,.value), .choice[aria-pressed="true"] .value { color: var(--ice) }
-[data-panel="settings"] .choice { min-height: 4.9rem }
-[data-panel="settings"] .choices { gap: .5rem; max-height: 60rem }
-.choice.hasUpdate :is(svg,.value), [data-id="updates"] .value { color: var(--amber) }
+[data-panel="settings"] .choice { min-height: 5rem }
+[data-panel="settings"] .choice.twoLines { min-height: 6.6rem }
+[data-panel="settings"] .choices { gap: .5rem; grid-template-columns: minmax(0, 1fr) }
+.volumeRow {
+  display: flex; align-items: center; gap: .6rem; padding-right: 1rem; border-radius: 1.5rem;
+  background: #ffffff11;
+}
+.volumeRow:hover { background: #ffffff19 }
+.volumeRow:has(.current) { box-shadow: inset 0 0 0 .24rem var(--ice); background: #73faff24 }
+.volumeRow .choice, .volumeRow .choice:enabled { flex: 1; min-width: 0; background: none; box-shadow: none }
+.volumeRow .value { font-size: 1.8rem; min-width: 6rem; text-align: center; font-variant-numeric: tabular-nums }
+.volumeStep { height: 4.4rem; width: 4.4rem; color: var(--mist); border-radius: 50% }
+.volumeStep svg { width: 3rem; height: 3rem; stroke-width: 2.9 }
+.volumeStep:hover, .volumeStep:focus-visible { color: var(--ice); background: #73faff24 }
+.choice.hasUpdate :is(svg,.value) { color: var(--amber) }
 [data-panel^="update"] .sheet, [data-panel^="catalog"] .sheet { width: 77rem }
 [data-panel^="update"] .choice .value {
   max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -106,10 +114,6 @@ h2 { flex: 1; font-size: 3.4rem; font-weight: 700; line-height: 1.16; letter-spa
 [data-panel="packagePad"] .choice .name { margin: 0 }
 [data-panel="packagePad"] .choice :is(.bullet,.arrow) { display: none }
 [aria-checked="true"] .sourceCheck { color: #112142; border-color: var(--ice); background: var(--ice) }
-[data-id="consoleLog"] .name { flex: none }
-[data-id="consoleLog"] .value {
-  max-width: 27rem; font-size: 1.62rem; line-height: 1.16; text-align: right; white-space: pre-line;
-}
 [data-panel="controllers"] .sheet { padding: 2.8rem }
 [data-panel="controllers"] .choices { gap: .4rem; max-height: 70vh }
 [data-panel="controllers"] .choice { min-height: 4.2rem }

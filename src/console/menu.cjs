@@ -254,11 +254,13 @@ class ConsoleMenu {
       return
     }
     if (this.browsing && this.shops.move(action)) return
-    if (horizontal && layer.focus === 'music') {
-      this.volume(clamp(this.settings.music + delta, 5))
+    if (horizontal) {
+      if (layer.key === 'library') return this.sort(delta)
+      if (layer.focus === 'music') this.volume(clamp(this.settings.music + delta, 5))
+      // Vertical lists reserve Left and Right for adjustable rows. In
+      // particular, a side press must leave a confirmation on Cancel.
       return
     }
-    if (horizontal && layer.key === 'library') return this.sort(delta)
     const keys = this.items.map(item => item.key)
     layer.focus = keys[clamp(keys.indexOf(layer.focus) + delta, keys.length - 1)]
   }
@@ -538,6 +540,10 @@ class ConsoleMenu {
     }
     if (command.startsWith('click-')) {
       const key = command.slice(6)
+      if (!pad && layer?.key === 'settings' && (key === 'quieter' || key === 'louder')) {
+        if (this.point('music')) this.movePanel(key === 'quieter' ? 'left' : 'right')
+        return
+      }
       if (key === 'updateBadge' && !layer && !pad && this.software?.badge) {
         this.show('settings')
         if (this.point('updates')) this.activate('updates')
@@ -581,8 +587,8 @@ class ConsoleMenu {
       return
     }
     if (this.browsing && this.shops.shortcut(command)) return
-    if (layer?.key === 'library' && ['next', 'previous'].includes(command)) {
-      return this.sort(command === 'next' ? 1 : -1)
+    if (layer && ['library', 'settings'].includes(layer.key) && ['next', 'previous'].includes(command)) {
+      return this.movePanel(command === 'next' ? 'right' : 'left')
     }
     if (command === 'log' && layer?.key !== 'gameAccess' && this.contextGame?.hasLog) return 'log'
     if (layer) return

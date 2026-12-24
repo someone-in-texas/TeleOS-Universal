@@ -99,7 +99,7 @@ On Home in a window, press **P** or click the power icon. The prompt starts on *
 
 ## On a TV
 
-Choose **Full Screen** on Home. In **Settings**, try **Scale games for TV** and **Start full screen**. Set up local games and controllers in a window before settling in to play.
+Choose **Full Screen** on Home. In **Settings**, try **TV scaling** and **Start in full screen**. Set up local games and controllers in a window before settling in to play.
 
 ## Games and logs
 

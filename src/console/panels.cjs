@@ -218,13 +218,16 @@ function describe(menu, layer) {
         rows: [cancel, row(layer.action, 'Remove from Library', '', menu.desktopBlocked)] }
     case 'settings':
       return { title: 'Settings', rows: [
-        row('music', 'Home music', settings.music ? settings.music + ' of 5' : 'Off'),
-        row('chimes', 'Sound effects', onOff(settings.chimes)), row('haptics', 'Menu haptics', onOff(settings.haptics)),
-        row('tvScale', 'Scale games for TV', onOff(settings.tvScale)),
-        row('fullAtLaunch', 'Start full screen', onOff(settings.fullAtLaunch)),
+        row('music', 'Home music', settings.music ? settings.music + ' / 5' : 'Off'),
+        row('chimes', 'Menu sounds', onOff(settings.chimes)), row('haptics', 'Menu haptics', onOff(settings.haptics)),
+        { ...row('tvScale', 'TV scaling', onOff(settings.tvScale)),
+          detail: 'Enlarge menus in compatible games on big displays.' },
+        row('fullAtLaunch', 'Start in full screen', onOff(settings.fullAtLaunch)),
         row('reduced', 'Reduce motion', onOff(settings.reduced)),
-        row('keys', 'Keyboard & Mouse'), row('shops', 'Manage Shops'), row('updates', 'Updates', menu.software?.badge),
-        row('help', helpTitle(mac)), row('consoleLog', 'TeleOS Developer Log', buildLabel(menu))
+        row('keys', 'Keyboard & Mouse'),
+        { ...row('shops', 'Manage Shops'), detail: 'Choose which shops you trust for games.' },
+        row('updates', 'Updates', menu.software?.badge || 'GitHub'),
+        row('help', helpTitle(mac)), { ...row('consoleLog', 'TeleOS Developer Log'), detail: buildLabel(menu) }
       ] }
     case 'keys': {
       const { shortcuts, recording } = menu

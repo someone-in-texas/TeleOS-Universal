@@ -52,13 +52,29 @@ function titleBar(title, withClose = true) {
   return row
 }
 
+function volumeControl(choice, value) {
+  const group = element('div', 'volumeRow')
+  const adjust = (key, label, symbol) => {
+    const step = button('click-' + key, '', 'volumeStep', true)
+    step.setAttribute('aria-label', label)
+    step.title = label
+    step.append(icon(symbol))
+    return step
+  }
+  const level = element('span', 'value', value)
+  level.setAttribute('aria-live', 'polite')
+  choice.setAttribute('aria-label', 'Home music, ' + value)
+  group.append(choice, adjust('quieter', 'Quieter', 'minusCircle'), level, adjust('louder', 'Louder', 'plusCircle'))
+  return group
+}
+
 function panelRows(panel) {
   const list = element('div', 'choices')
   const icons = new Map(Object.entries({
     power: 'power', confirmQuit: 'power', library: 'grid', controllers: 'pad', keys: 'keys', test: 'pad',
     types: 'pad', gallery: 'photos', stats: 'bars', gameStats: 'bars', shop: 'compass',
     settings: 'gear', add: 'plus', music: 'music', chimes: 'volume', full: 'expand', tvScale: 'television',
-    fullAtLaunch: 'expand', reduced: 'motion', haptics: 'haptic', shops: 'store', updates: 'update',
+    fullAtLaunch: 'expand', reduced: 'motion', haptics: 'haptic', shops: 'shield', updates: 'update',
     help: 'question', consoleLog: 'book', log: 'book', updCheck: 'update', updHelp: 'question',
     play: 'startGame', go: 'goHome', mark: 'envelope', revealGame: 'folder', close: 'stop',
     forgetGame: 'minusCircle', back: 'returnArrow',
@@ -104,12 +120,16 @@ function panelRows(panel) {
       choice.append(label)
       choice.setAttribute('aria-label', [row.label, 'Updated', row.value].filter(Boolean).join(', '))
     } else choice.append(element('span', 'name', row.label))
+    if (row.key === 'music') {
+      list.append(volumeControl(choice, row.value))
+      continue
+    }
     if (row.value) {
-      const value = element('span', 'value', row.key === 'consoleLog' ? row.value.replace('  ·  ', '\n') : row.value)
+      const value = element('span', 'value', row.value)
       if (row.value === 'On' || row.value === 'Off') {
         choice.setAttribute('aria-pressed', row.value === 'On' ? 'true' : 'false')
       }
-      if (row.key === 'music') value.classList.add('adjust')
+      if (row.key === 'updates' && row.value !== 'GitHub') choice.classList.add('hasUpdate')
       choice.append(value)
     } else if (!row.disabled && row.checked === undefined) {
       const tail = element('span', 'arrow', '›')
