@@ -23,7 +23,7 @@ function recheck(records) {
 // Pinned Mac LocalShopInstall.PackageTree hashes type, normalized path,
 // size and actual bytes in sorted depth-first order. Empty files and
 // directories matter. Hidden working files never enter a staged copy.
-function tree(folder, { strict = false, copy, manifest, canceled } = {}) {
+function tree(folder, { strict = false, copy, manifest, canceled, byteLimit = 2048 * MiB } = {}) {
   const hash = createHash('sha256')
   const records = []
   const block = Buffer.allocUnsafe(MiB)
@@ -67,6 +67,7 @@ function tree(folder, { strict = false, copy, manifest, canceled } = {}) {
   function read(file, relative, stat) {
     check(stat.isFile() && stat.nlink === 1n, invalid)
     check(stat.size >= 0n && stat.size <= 512n * 1024n ** 2n && size + Number(stat.size) <= 2048 * MiB, oversized)
+    check(size + Number(stat.size) <= byteLimit, changed)
     const stamp = identity(stat)
     records.push([file, stamp])
     size += Number(stat.size)

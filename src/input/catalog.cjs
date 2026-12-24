@@ -82,6 +82,16 @@ class ProfileCatalog {
     return { root: this.#check(profile, staged), profile }
   }
 
+  checkReplacement(bytes, folder, installed) {
+    const profile = personalProfile(bytes)
+    const { root, names, rules, result } = this.#scan(folder)
+    if (profile.id !== installed.id || !portable(profile.name) || path.join(root, installed.folder) !== folder ||
+        names.some(name => alias(name) === alias(profile.name)) || result.profileIssues.length ||
+        rules + profile.matches.length > 256) throw new Error('Check the installed controller profiles')
+    result.inputProfiles.addPersonal(profile)
+    return profile
+  }
+
   preview(input, expected) {
     this.cancel()
     const { profile } = selection(input)

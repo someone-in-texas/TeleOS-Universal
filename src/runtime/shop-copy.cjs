@@ -37,7 +37,7 @@ function inspectExport({ stage, files, hashes, id, manifest }, canceled) {
 
 // Never execute or return source code from the worker. The review covers
 // all visible files, even when importing only a controller manifest.
-function inspect({ folder, id, kind, manifest, review, root, origin }, canceled) {
+function inspect({ folder, id, kind, manifest, review, root, origin, pinned }, canceled) {
   check(kind === 'game' || kind === 'controller')
   if (kind === 'game' && review) {
     check(root && origin && review.runtime)
@@ -51,8 +51,10 @@ function inspect({ folder, id, kind, manifest, review, root, origin }, canceled)
       throw error
     }
   }
-  const { digest, count, size, records } = tree(folder, { canceled })
+  const { digest, count, size, records } = tree(folder, pinned ?
+    { canceled, strict: true, byteLimit: 48 * 1024 ** 2 } : { canceled })
   const result = { digest, count, size }
+  if (pinned) result.records = records
   if (kind === 'game') result.runtime = runtime(folder, id, manifest, canceled)
   else {
     const profile = personalProfile(readDirect(path.join(folder, 'Controller.xml'), 65536))

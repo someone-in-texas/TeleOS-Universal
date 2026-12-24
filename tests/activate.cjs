@@ -16,13 +16,23 @@ const extra = '<repository>https://github.com/example/other</repository>'
 
 async function exported(t, controller = false, config = {}) {
   const base = fs.mkdtempSync(path.join(scratch().temp, 'received-'))
-  const marked = new Map()
+  const inode = dir => fs.statSync(dir, { bigint: true }).ino
+  const marked = new Set()
   const channels = {
     mark(dir) {
       if (fs.readdirSync(dir).length) throw new Error('Not empty')
-      marked.set(dir, fs.statSync(dir, { bigint: true }).ino)
+      marked.add(inode(dir))
     },
-    read(dir) { return marked.get(dir) === fs.statSync(dir, { bigint: true }).ino ? 'pinned' : 'direct' }
+    read(dir) { return marked.has(inode(dir)) ? 'pinned' : 'direct' },
+    // Test directories only. The real host uses its native exchange helper.
+    exchange(live, backup, before, after) {
+      if (inode(live) !== before.ino || inode(backup) !== after.ino ||
+          channels.read(live) !== 'pinned' || channels.read(backup) !== 'pinned') throw new Error('Changed')
+      const held = path.join(path.dirname(backup), '.previous')
+      fs.renameSync(live, held)
+      fs.renameSync(backup, live)
+      fs.renameSync(held, backup)
+    }
   }
   const home = { game: { id: 'example.bench' }, profiles: [], media: new Map() }
   let storage, library, profiles

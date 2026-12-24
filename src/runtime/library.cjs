@@ -27,6 +27,10 @@ function unused(storage, home, id, reviewingLocal = false) {
       games.some(item => item.id === id && (!reviewingLocal || !item.external))) return false
   if (!reviewingLocal && storage.values.localGames &&
       new LocalGames(storage).records().some(item => item.id === id)) return false
+  return noOtherCopy(storage, id)
+}
+
+function noOtherCopy(storage, id, original) {
   let budget = 32 * 1024 ** 2
   for (const [root, name, max] of [[storage.cartridgeFolder(), 'cartridge.xml', 8 * 1024 ** 2],
     [storage.controllerFolder(), 'Controller.xml', 65536]]) {
@@ -34,6 +38,8 @@ function unused(storage, home, id, reviewingLocal = false) {
     for (const folder of folders(root)) {
       if (!portable(folder)) return false
       const parent = path.join(root, folder)
+      if (parent === original) continue
+      if (original && parent.normalize().toLowerCase() === original.normalize().toLowerCase()) return false
       directory(parent)
       const file = path.join(parent, name)
       if (!info(file)) continue
@@ -164,4 +170,4 @@ class GameLibrary {
   }
 }
 
-module.exports = { GameLibrary, unused, relayID, relayPrefix, gameLock }
+module.exports = { GameLibrary, unused, noOtherCopy, relayID, relayPrefix, gameLock }
