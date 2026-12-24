@@ -17,6 +17,10 @@ h2 { flex: 1; font-size: 3.4rem; font-weight: 700; line-height: 1.16; letter-spa
 .description p + p { margin-top: 1rem }
 .byline { color: var(--ice); font-weight: 630; font-size: 1.95rem }
 .instructions, .sub { font-size: 1.85rem; color: var(--mist) }
+.developerAddress {
+  font-size: 1.85rem; color: #def5ff; background: #04102f80;
+  border-radius: .9rem; padding: .65rem 1.2rem; unicode-bidi: isolate;
+}
 .choices {
   overflow-y: auto; max-height: 67vh; display: grid; gap: .7rem; padding-block: .2rem;
   scrollbar-width: thin; scrollbar-color: #9ab3dc80 transparent;

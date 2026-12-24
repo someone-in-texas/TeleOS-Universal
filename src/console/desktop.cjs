@@ -77,7 +77,8 @@ class Desktop {
     this.gamesManager = new GameManager(this, choose, smoke ? null : file => shell.showItemInFolder(file))
     this.shopManager = new ShopManager(this)
     this.management = new ShopManagement(this, subscriptions, choose,
-      smoke ? null : options => this.withSheet(() => dialog.showMessageBox(this.window, options)))
+      smoke ? null : options => this.withSheet(() => dialog.showMessageBox(this.window, options)),
+      smoke ? null : { open: url => shell.openExternal(url), copy: url => require('electron').clipboard.writeText(url) })
     this.controllers = new Controllers(this)
     this.power = new Power(this)
     this.live = null
@@ -630,6 +631,7 @@ class Desktop {
       case 'addLocalShop':
       case 'refreshLocalShop':
       case 'removeLocalShop':
+      case 'site':
         await this.management.action(effect)
         break
       case 'importProfile':

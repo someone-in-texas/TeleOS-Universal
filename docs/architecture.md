@@ -38,6 +38,12 @@ SDL provides event pumping, consistent mappings and [ordinary rumble](https://wi
 
 Keep a future Linux appliance behind the same unprivileged game interface. Session startup, network configuration, pairing, display selection, audio routing, power and recovery are separate operator-only services. Check availability in the trusted host and provide an unavailable state on the desktop. Never forward system command strings, paths, addresses or credentials into game APIs. A missing service must leave ordinary play intact. This scaffold includes no kiosk, network configurator or privileged process.
 
+## Developer site handoff
+
+The [developer-site review](../src/console/developer-site.cjs) accepts a validated access declaration from the selected listing. The sandboxed renderer can request a review but cannot supply its destination. The main process repeats the hostname and address in a [native confirmation](https://www.electronjs.org/docs/latest/api/dialog#dialogshowmessageboxwindow-options) with Cancel as default and escape. It checks the active listing, foreground window, navigation generation and local source before and after the decision.
+
+Follow Electron’s [guidance on external URLs](https://www.electronjs.org/docs/latest/tutorial/security#15-do-not-use-shellopenexternal-with-untrusted-content). Only an explicit browser choice can reach [the desktop URL handler](https://www.electronjs.org/docs/latest/api/shell#shellopenexternalurl-options). That handoff requires a plain HTTPS DNS name and a simple path that round-trips through the URL parser. Reject alternate protocols, credentials, ports, numeric addresses, queries, fragments, encoded characters and normalization changes. International domain encodings or unusual path punctuation may be copied as text after review. No popup or game navigation uses this route.
+
 ## Personal game copies
 
 The [local package worker](../src/runtime/shop-copy.cjs) reads the complete visible source tree using the pinned Mac digest order. It accepts up to 30,000 entries, 512 MiB per file and 2 GiB in all. During a game install it streams a new inactive copy, verifies that copy against the reviewed package and checks the runtime fingerprint using the prospective manifest. The smaller runtime budgets still apply. Cancellation is cooperative between reads. A worker relinquishes a stage only on successful handoff. The host waits for cleanup before shutdown. For a controller the worker checks the whole source while the host publishes only validated XML.

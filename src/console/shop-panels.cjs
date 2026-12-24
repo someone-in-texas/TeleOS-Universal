@@ -1,6 +1,7 @@
 'use strict'
 const { installed } = require('./discovery.cjs')
 const { localOffer, personalOffer } = require('../runtime/shops.cjs')
+const { developerSite } = require('./developer-site.cjs')
 
 const row = (key, label, value = '', disabled = false) => ({ key, label, value, disabled })
 const done = row('back', 'Done')
@@ -80,13 +81,16 @@ function listing(menu, layer) {
   const reason = offer?.reason || (menu.suspended ? 'Close the game first' : menu.desktopBlocked ? 'Windowed desktop only' : '')
   const count = item.screenshots?.length || 0
   const state = local ? 'In your library' : item.repository ? 'Unchecked repository' : 'Local package'
+  const site = !local && developerSite(item)
   return { title: item.label, detail: detail([summary(item), state]), text: item.description, cover: item.cover,
+    address: site?.url,
     controls: item.note && item.description !== item.note ? item.note : undefined,
     rows: [
       ...(game ? [row('play', local.id === menu.suspendedID ? 'Resume' : 'Play')] : []),
       ...(available ? [row('reviewShop', layer.working ? 'Checking files…' : 'Review Installation…',
         reason, !!reason || !!layer.working)] : []),
-      ...(!local && item.access ? [row('site', 'Developer site', 'Offline', true)] : []),
+      ...(!local && item.access ? [row('site', site ? site.title + '…' : 'Developer site',
+        !site ? 'Check address' : menu.desktopBlocked ? 'Windowed desktop only' : '', !site || menu.desktopBlocked)] : []),
       row('shopAbout', 'About'), ...(count ? [row('shopPreview', 'Previews', (layer.photo + 1) + ' / ' + count)] : []),
       ...(game && local.hasLog ? [row('log', 'Developer Log')] : []),
       row('wish', saved ? 'Remove from Wishlist' : 'Add to Wishlist', '', data.readOnly), done] }

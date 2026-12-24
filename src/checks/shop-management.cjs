@@ -7,6 +7,13 @@ const { encode } = require('../photos/pixels.cjs')
 const { read, until } = require('./renderer.cjs')
 const { LocalShops } = require('../runtime/local-shops.cjs')
 
+const gates = ['purchase', 'age-check', 'account']
+const address = gate => 'https://developer.example.org/' + gate
+const gated = gates.map(gate => '<cartridge id="sample.' + gate + '">' +
+  '<repository>https://github.com/example/' + gate + '</repository><label>Field Pass</label>' +
+  '<description>Contact the developer for access.</description>' +
+  '<access type="' + gate + '" url="' + address(gate) + '"/></cartridge>').join('')
+
 function project(folder) {
   const manifest = path.join(folder, 'TeleOS-Shop.xml')
   const game = path.join(folder, 'Planets')
@@ -39,7 +46,7 @@ function project(folder) {
     '<name>Lantern Press</name><publisher>Lantern Studio</publisher><description>Offline field guides</description>' +
     '<version>' + version + '</version><theme><logo>Cover.png</logo><music>Theme.wav</music></theme>' +
     '<collection name="Field guides"><cartridge><folder>Planets</folder></cartridge>' +
-    '<controller><folder>Guide</folder></controller></collection></shop>')
+    '<controller><folder>Guide</folder></controller>' + gated + '</collection></shop>')
   write(1)
   return { manifest, write }
 }
@@ -88,6 +95,52 @@ async function install(desktop, folder, paint) {
   assert.ok(menu.home.profiles.some(item => item.id === 'sample.guide'))
   await press('back')
   await press('back')
+}
+
+async function verifySites(desktop, paint) {
+  const { menu, management, contents } = desktop
+  const { confirm } = management
+  const press = key => desktop.dispatch(key)
+  const dialogs = [], calls = []
+  assert.ok(desktop.smoke && !management.external)
+  management.external = { open: async url => calls.push(['open', url]), copy: url => calls.push(['copy', url]) }
+  let response = 0
+  management.confirm = options => desktop.withSheet(async () => {
+    dialogs.push(options)
+    return { response }
+  })
+  try {
+    for (const [index, gate] of gates.entries()) {
+      await press('click-item-' + (index + 2))
+      await until(contents, function visit() {
+        return document.activeElement.dataset.id === 'site' && !document.querySelector('[data-id="reviewShop"]')
+      })
+      assert.deepEqual(await read(contents, function destination() {
+        const page = document.querySelector('.developerAddress')
+        return [page.textContent, page.dir, page.scrollWidth <= page.clientWidth, !!page.closest('a')]
+      }), [address(gate), 'ltr', true, false])
+      if (!index) await paint(contents, 'developer')
+      await press('click-shopAbout')
+      assert.ok(menu.layer.pages.flat().join(' ').includes(address(gate)))
+      await press('back')
+      await desktop.dispatch('click-site', true)
+      assert.equal(dialogs.length, 0)
+      response = index
+      await press('click-site')
+      const sheet = dialogs.pop()
+      assert.equal(sheet.defaultId, 0)
+      assert.equal(sheet.cancelId, 0)
+      assert.ok(sheet.detail.includes(address(gate)) && !sheet.detail.includes('github.com'))
+      assert.equal(menu.layer.key, 'listing')
+      assert.equal(menu.shops.trust.trusted(menu.shop), false)
+      await press('back')
+    }
+    assert.deepEqual(calls, [['copy', address('age-check')], ['open', address('account')]])
+    await press('hover-item-0')
+  } finally {
+    management.confirm = confirm
+    management.external = null
+  }
 }
 
 async function verifyManagement(desktop, paint) {
@@ -146,6 +199,7 @@ async function verifyManagement(desktop, paint) {
   desktop.present()
   await paint(contents, 'localShop')
   await press('select')
+  await verifySites(desktop, paint)
   await press('details')
   const id = menu.shop.key
   assert.ok(menu.shops.matches.some(item => item.shop?.key === id))
@@ -186,7 +240,8 @@ async function verifyManagement(desktop, paint) {
     return document.body.textContent
   }), 'sample.planets')
   await desktop.stop()
-  return { localShop: true, shopReopen: true, shopRemoval: true, independentCopy: true, localMapping: true }
+  return { localShop: true, shopReopen: true, shopRemoval: true, independentCopy: true, localMapping: true,
+    developerLinks: gates.length }
 }
 
 module.exports = { verifyManagement }

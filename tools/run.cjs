@@ -95,6 +95,7 @@ function accepted(line, phase) {
     (!result.switchProfiles || controllerBuild) &&
     result.localReview && result.localResume && result.localRemoval && result.longShelf && result.guide &&
     result.localShop && result.shopReopen && result.shopRemoval && result.independentCopy && result.localMapping &&
+    result.developerLinks === 3 &&
     result.updateCheck && result.updateStop && result.updateReminders &&
     result.rankedStats && result.sortOrders === 8 &&
     result.shutdown && result.manualControllers === (controllerBuild ? 5 : 0) &&
@@ -155,7 +156,7 @@ function preview() {
   const files = consoleMode ? ['home.png', 'details.png', 'stats.png', 'shop.png', 'paused.png', 'settings.png',
     'album.png', 'filter.png', 'battery.png', 'keys.png', 'edge.png', 'reader.png', 'types.png', 'import.png',
     'selector.png', 'shopPreview.png', 'shopAbout.png', 'trust.png', 'localReview.png', 'longShelf.png',
-    'consoleLog.png', 'help.png', 'localShop.png', 'manageShop.png', 'copy.png', 'power.png', 'shutdown.png',
+    'consoleLog.png', 'help.png', 'localShop.png', 'manageShop.png', 'copy.png', 'developer.png', 'power.png', 'shutdown.png',
     'updates.png', 'updateItem.png', 'updateReview.png', 'updateBadge.png', 'rankings.png', 'record.png',
     ...(orbit ? ['orbit.png', 'install.png', 'shelf.png', 'library.png', 'switchGame.png', 'relay.png'] : []),
     ...(controllerBuild ? ['controllers.png', 'order.png', 'tester.png', 'usb.png', 'wireless.png'] : [])]

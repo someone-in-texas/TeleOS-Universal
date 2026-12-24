@@ -35,14 +35,17 @@ function theme(node) {
 function access(node) {
   if (!node) return
   structure(node, ['type', 'url'])
-  const type = field(node, 'type'), url = field(node, 'url', 512)
-  check(['purchase', 'age-check', 'account'].includes(type) &&
+  return accessPage(field(node, 'type'), field(node, 'url', 512))
+}
+
+function accessPage(type, url) {
+  check(['purchase', 'age-check', 'account'].includes(type) && typeof url === 'string' && url.length <= 512 &&
     /^https:\/\/[A-Za-z0-9.-]+(?:\/[A-Za-z0-9._~!$&'()*+,;=:/-]*)?$/.test(url), 'Invalid access declaration')
   const host = url.slice(8).split('/')[0].toLowerCase()
   check(host.length <= 253 && host.includes('.') && /[a-z]$/.test(host) &&
     !/\.(?:local|localhost)$/.test(host) && host.split('.').every(label =>
       label.length && label.length <= 63 && !/^-|-$/.test(label)), 'Invalid access host')
-  return { type, url }
+  return Object.freeze({ type, url })
 }
 
 function identity(node) {
@@ -169,4 +172,4 @@ function catalog(bytes) {
     manifest: digest(bytes), collectionRevision: digest(membership) }
 }
 
-module.exports = { catalog }
+module.exports = { catalog, accessPage }

@@ -1,5 +1,6 @@
 'use strict'
 const { pickerOptions } = require('./profile-manager.cjs')
+const { developerSite, sitePrompt } = require('./developer-site.cjs')
 
 const actions = new Map([
   ['addLocalShop', 'add'], ['refreshLocalShop', 'refresh'], ['removeLocalShop', 'remove']
@@ -32,11 +33,12 @@ function confirmation(review) {
 class ShopManagement {
   #work
 
-  constructor(host, library, choose, confirm) {
+  constructor(host, library, choose, confirm, external) {
     this.host = host
     this.library = library
     this.choose = choose
     this.confirm = confirm
+    this.external = external
   }
 
   current(job) {
@@ -50,6 +52,7 @@ class ShopManagement {
   }
 
   cancel() {
+    this.#work?.controller?.abort()
     this.#work = undefined
     this.library.cancel()
   }
@@ -77,7 +80,48 @@ class ShopManagement {
     }
   }
 
+  async visit() {
+    const { host, external } = this
+    const { menu, navigation, profiles } = host
+    const { layer, shops } = menu
+    if (this.#work || !this.confirm || !external || host.sheetOpen || layer?.key !== 'listing' ||
+        layer.focus !== 'site' || !profiles.available(layer) || !menu.items.some(row => row.key === 'site')) return
+    const { current: shop, selected: item } = shops
+    const site = developerSite(item)
+    if (!site || !['local', 'included', 'example'].includes(shop?.channel)) return
+    const job = this.#work = { layer, focus: 'site', navigation, controller: new AbortController() }
+    const active = () => this.current(job) && !host.sheetOpen && shops.current === shop &&
+      shops.selected === item && shops.detail === layer && site.url === item.access?.url &&
+      site.type === item.access?.type && menu.items.some(row => row.key === 'site')
+    const verify = async () => {
+      if (shop.channel === 'local') await this.library.check(shop, job.controller.signal)
+    }
+    try {
+      if (!active()) return
+      await verify()
+      if (!active()) return
+      const choice = (await this.confirm(sitePrompt(site)))?.response
+      if (!active() || (choice !== 1 && !(choice === 2 && site.browser))) return
+      await verify()
+      if (!active()) return
+      // A renderer action can only request the native confirmation.
+      // Consume it before handing off the exact host-selected address.
+      this.#work = undefined
+      try {
+        if (choice === 1) {
+          external.copy(site.url)
+          host.toast('Developer address copied')
+        } else await external.open(site.browser)
+      } catch { host.toast('Developer site unavailable. Check the address in About.') }
+    } catch {
+      if (active()) menu.problem('Check the developer site', 'Refresh the shop and review the listing again.')
+    } finally {
+      if (this.#work === job) this.cancel()
+    }
+  }
+
   async action(effect) {
+    if (effect === 'site') return this.visit()
     const kind = actions.get(effect)
     const { host } = this
     const { menu, navigation, profiles } = host

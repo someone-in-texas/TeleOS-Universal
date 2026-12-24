@@ -7,6 +7,7 @@ const { openStorage } = require('../src/console/storage.cjs')
 const { ConsoleMenu } = require('../src/console/menu.cjs')
 const { ProfileManager } = require('../src/console/profile-manager.cjs')
 const { ShopManagement, options } = require('../src/console/shop-management.cjs')
+const { developerSite, sitePrompt } = require('../src/console/developer-site.cjs')
 const { LocalShops } = require('../src/runtime/local-shops.cjs')
 const { snapshot } = require('../src/runtime/shop-project.cjs')
 const { Discovery } = require('../src/console/discovery.cjs')
@@ -40,6 +41,109 @@ async function setup(t) {
   await click('shops')
   return { file, folder, home, menu, host, management, click, dialogs, storage }
 }
+
+const address = 'https://Shop.Example.org/tickets'
+
+async function gated(t, type = 'account', url = address) {
+  const context = await setup(t)
+  const { management, click, file, menu, dialogs } = context
+  const listing = '<cartridge id="sample.remote"><repository>https://github.com/example/remote</repository>' +
+    '<label>Ticket Office</label><access type="' + type + '" url="' + url + '"/></cartridge>'
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replaceAll(
+    '<cartridge id="example.bench"><folder>Bench</folder></cartridge>', listing))
+  await click('addLocalShop')
+  await click('store-0')
+  await click('item-0')
+  assert.equal(menu.layer.key, 'listing')
+  dialogs.length = 0
+  const calls = []
+  management.external = { copy: url => calls.push(['copy', url]), open: async url => calls.push(['open', url]) }
+  return { ...context, calls }
+}
+
+test('SHOP-14 restrict system handoff to canonical HTTPS pages and keep special addresses copy-only', () => {
+  const page = url => developerSite({ repository: 'https://github.com/example/source', access: { type: 'account', url } })
+  assert.equal(page('https://Example.org').browser, 'https://example.org/')
+  for (const value of ['https://localhost', 'https://app.local', 'https://app.localhost/', 'file:///tmp',
+    'mailto:invalid', 'http://example.org', 'https://0x7f.0xff', 'https://127.0.0.1/',
+    'https://example.org/../x', 'https://u:@example.org', 'https://example.org/?id=2', 'https://example.org/#a',
+    'https://example.org:443/', 'https://example.org/%40', 'https://example.org/' + 'a'.repeat(512)]) {
+    assert.equal(page(value), undefined)
+  }
+  for (const value of ['https://example.org//x', 'https://example.org/a+b', 'https://xn--bcher-kva.example/']) {
+    assert.equal(page(value).browser, null)
+    assert.deepEqual(sitePrompt(page(value)).buttons, ['Cancel', 'Copy Address'])
+  }
+})
+
+test('SHOP-14 each kind has a separate Cancel-first desktop review and no grant from a site visit', async t => {
+  for (const [type, title] of [['purchase', 'Purchase on developer site'], ['account', 'Visit developer site'],
+    ['age-check', 'Check age on developer site']]) {
+    const { menu, management, click, calls, dialogs, storage } = await gated(t, type)
+    assert.equal(menu.items[0].label, title + '…')
+    assert.equal(menu.action('click-site', true), undefined)
+    assert.ok(menu.items.every(row => row.key !== 'site'))
+    menu.pad = false
+    menu.full = true
+    await click('site')
+    assert.deepEqual(dialogs, [])
+    menu.full = false
+    const before = JSON.stringify(storage.values)
+    for (const response of [undefined, 0, 3, '2', 1, 2]) {
+      management.confirm = async options => { dialogs.push(options); return { response } }
+      await click('site')
+    }
+    assert.equal(dialogs.length, 6)
+    const sheet = dialogs[0]
+    assert.equal(sheet.message, title + '?')
+    assert.equal(sheet.defaultId, 0)
+    assert.equal(sheet.cancelId, 0)
+    assert.deepEqual(sheet.buttons, ['Cancel', 'Copy Address', 'Open in Browser'])
+    assert.ok(sheet.detail.includes(address))
+    assert.deepEqual(calls, [['copy', address], ['open', address.toLowerCase()]])
+    management.external.open = async () => { throw new Error('private browser message') }
+    await click('site')
+    assert.equal(menu.toast, 'Developer site unavailable. Check the address in About.')
+    assert.equal(JSON.stringify(storage.values), before)
+    assert.equal(menu.layer.key, 'listing')
+    assert.ok(!menu.items.some(row => row.key === 'reviewShop'))
+  }
+})
+
+test('SHOP-14 expire approval on controller, activation, selection, catalog and window changes', async t => {
+  const { host, menu, file, management, calls, click } = await gated(t)
+  for (const invalidate of [
+    () => { host.navigation++ }, () => { host.active = false }, () => { host.transitioning = true },
+    () => { menu.full = true }, () => { menu.pad = true }, () => { menu.point('shopAbout') },
+    () => { host.sheetOpen = true }, () => { host.profiles.busy = true }
+  ]) {
+    management.confirm = async () => { invalidate(); return { response: 2 } }
+    await click('site')
+    Object.assign(host, { active: true, transitioning: false, sheetOpen: false })
+    host.profiles.busy = menu.full = menu.pad = false
+  }
+  management.confirm = async () => {
+    await management.action('site')
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replaceAll(address, 'https://other.example.org/'))
+    return { response: 2 }
+  }
+  await click('site')
+  assert.equal(menu.layer.key, 'problem')
+  assert.deepEqual(calls, [])
+})
+
+test('SHOP-14 never forward a missing button, a renderer-supplied URL or a failing browser response', async t => {
+  const { menu, management, calls, click } = await gated(t, 'purchase', 'https://shop.example.org/a+b')
+  management.confirm = async () => ({ response: 2 })
+  await click('site')
+  await click('site-https://other.example.org/')
+  assert.equal(menu.layer.key, 'listing')
+  assert.deepEqual(calls, [])
+  management.confirm = async () => ({ response: 1 })
+  management.external.copy = () => { throw new Error('private detail') }
+  await click('site')
+  assert.equal(menu.toast, 'Developer site unavailable. Check the address in About.')
+})
 
 test('SHOP-10 require an explicit, single windowed selection and a fresh confirmation', async t => {
   assert.deepEqual(options('darwin').properties, ['openFile', 'openDirectory', 'noResolveAliases'])

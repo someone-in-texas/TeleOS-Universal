@@ -58,6 +58,12 @@ After [preparing the optional Orbit Arcade export](resources.md#optional-offline
 
 The verified included Gallery has game trust on by default. In **Manage Shops** you can turn that preference off while offline. Restoring trust needs a separate desktop confirmation in a normal window. This applies only to games and never approves drivers or system actions. The current build cannot install from a remote listing regardless of this setting. Orbit Arcade always requires a local desktop review.
 
+### Developer sites
+
+Some listings direct you to a developer for a purchase, age check or account. Check the HTTPS address on the listing and in About. In a normal window, select the developer action with a mouse or keyboard. The desktop confirmation repeats the destination and starts on **Cancel**. **Copy Address** copies only the displayed URL. **Open in Browser** sends a reviewed HTTPS page to your default browser. Some links are copy-only.
+
+Opening a site may share browser cookies with that site. TeleOS takes no payment, account or age information and receives no callback. A visit never installs a game, grants GitHub access or authorizes a download. A changed local shop needs a fresh review.
+
 ### Add a local shop
 
 Open **Discover → Manage Shops → Add Local Shop…** with a keyboard or mouse in a normal window. Select `TeleOS-Shop.xml` or, on Mac, the project folder. For an example, use `vendor/contract/fixtures/TeleOS-Shop.xml`. Check the source, publisher, ID, version and listing count in the desktop dialog. Cancel has focus first. Switching windows, changing display mode or navigating away during review cancels the pending change.

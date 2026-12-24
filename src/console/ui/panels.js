@@ -195,6 +195,11 @@ function basicPanel(panel) {
     if (panel.cover) head.append(picture(panel.cover))
     const body = element('div')
     if (panel.detail) body.append(element('p', 'byline', panel.detail))
+    if (panel.address) {
+      const address = element('p', 'developerAddress', panel.address)
+      address.dir = 'ltr'
+      body.append(address)
+    }
     if (panel.text) body.append(element('p', '', panel.text))
     if (panel.controls) body.append(element('p', 'instructions', panel.controls))
     if (panel.sources) {

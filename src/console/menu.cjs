@@ -398,6 +398,7 @@ class ConsoleMenu {
       case 'reviewAgain':
       case 'forgetGame':
       case 'reviewShop':
+      case 'site':
       case 'addLocalShop':
       case 'refreshLocalShop':
       case 'removeLocalShop':
