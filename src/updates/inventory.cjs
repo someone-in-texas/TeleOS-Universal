@@ -44,37 +44,40 @@ function inventory(library, lookup) {
   } catch { issues.push('Check the saved locations of original game folders.') }
   let remaining = 32 * 1024 ** 2
 
-  function include(view, kind) {
+  function plan(view, kind) {
     const entry = location(view)
     if (!entry) return // Build resources travel with the host.
-    const { folder, manifest, repository: upstream } = entry
-    const game = kind === 'game'
-    const name = game ? view.title : view.name
+    const { folder, repository: upstream } = entry
+    const name = kind === 'game' ? view.title : view.name
     const id = view.id
     try {
-      if (!folderReady(folder)) {
-        issues.push(name + ' · Manage this checkout locally.')
-        return
-      }
+      if (!folderReady(folder)) return { issue: name + ' · Manage this checkout locally.' }
       const receipt = book.get(id)
       const channel = receipt ? channelOf(receipt) : 'direct'
-      const managed = channel === 'repository'
       const route = channel === 'pinned' ? lookup?.(id, receipt.shopKey) : undefined
-      if (copies.get(id)?.direct && !managed) {
-        issues.push(name + ' · Check the original repository receipt.')
-        return
+      if (copies.get(id)?.direct && channel !== 'repository') {
+        return { issue: name + ' · Check the original repository receipt.' }
       }
       if ((channel === 'pinned' || copies.get(id)?.pin) && !route) {
-        issues.push(name + ' · Check for updates in the original shop.')
-        return
+        return { issue: name + ' · Check for updates in the original shop.' }
       }
       const source = receipt?.source ?? upstream
       if (!source) return
-      if (!library.channels) {
-        issues.push(name + ' · Use the update channel helper to check this folder.')
-        return
-      }
-      const marker = library.channels.read(folder)
+      if (!library.channels) return { issue: name + ' · Use the update channel helper to check this folder.' }
+      return { view, kind, name, entry, receipt, channel, route, source }
+    } catch {
+      return { issue: name + ' · Check the original folder and refresh the library.' }
+    }
+  }
+
+  function include({ view, kind, name, entry, receipt, channel, route, source }, markers) {
+    const { folder, manifest, repository: upstream } = entry
+    const game = kind === 'game'
+    const managed = channel === 'repository'
+    const id = view.id
+    try {
+      const marker = markers ? markers.get(folder) : library.channels.read(folder)
+      check(['direct', 'pinned', 'repository'].includes(marker))
       if (marker !== channel) {
         issues.push(name + (managed || marker === 'repository' ? ' · Check the original repository receipt.' :
           ' · This copy needs its original shop for updates.'))
@@ -162,8 +165,20 @@ function inventory(library, lookup) {
     }
   }
 
-  for (const game of home.games) include(game, 'game')
-  for (const profile of home.profiles) include(profile, 'controller')
+  // Group the display scan only. current() always inspects the folder
+  // again before trusting a choice made from this list.
+  const plans = [...home.games.map(game => plan(game, 'game')),
+    ...home.profiles.map(profile => plan(profile, 'controller'))].filter(Boolean)
+  const folders = plans.filter(row => row.entry).map(row => row.entry.folder)
+  let markers
+  if (folders.length > 1 && library.channels.scan) {
+    markers = library.channels.scan(folders)
+    check(markers instanceof Map)
+  }
+  for (const row of plans) {
+    if (row.issue) issues.push(row.issue)
+    else include(row, markers)
+  }
   items.sort((a, b) => a.kind === b.kind ? a.title.localeCompare(b.title, undefined, { numeric: true }) :
     a.kind === 'game' ? -1 : 1)
   check(new Set(items.map(item => item.key)).size === items.length)

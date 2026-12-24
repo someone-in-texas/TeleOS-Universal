@@ -99,3 +99,60 @@ test('UPD-08 refuse a direct update when a shop receipt is lost or the channel c
   assert.deepEqual(visited, [folder, path.dirname(padFile)])
   assert.deepEqual(selected.items.map(item => item.id), [gameID])
 })
+
+test('UPD-08 group eligible marker reads for display and recheck each action independently', t => {
+  const { library, folder, padFile } = libraryFixture(t)
+  const controller = path.dirname(padFile)
+  const markers = new Map([[folder, 'direct'], [controller, 'direct']])
+  const groups = [], reads = []
+  library.channels.scan = folders => {
+    groups.push(folders)
+    return new Map(markers)
+  }
+  library.channels.read = name => {
+    reads.push(name)
+    return markers.get(name)
+  }
+  const first = inventory(library)
+  assert.deepEqual(groups, [[folder, controller]])
+  assert.deepEqual(reads, [])
+  assert.equal(first.items.length, 2)
+  markers.set(folder, 'pinned')
+  assert.equal(first.current(first.items[0]), false)
+  assert.equal(first.current(first.items[1]), true)
+  assert.deepEqual(reads, [folder, controller])
+  const second = inventory(library)
+  assert.deepEqual(second.items.map(item => item.kind), ['controller'])
+  assert.match(second.issues.join(), /original shop/)
+  assert.equal(groups.length, 2)
+  markers.delete(controller)
+  const missing = inventory(library)
+  assert.deepEqual(missing.items, [])
+  assert.equal(missing.issues.length, 2)
+  assert.match(missing.issues[1], /original folder/)
+  assert.deepEqual(reads, [folder, controller])
+})
+
+test('UPD-08 exclude checkouts and games with no update source from marker requests', t => {
+  for (const reference of [null, source]) {
+    const { folder, library, padFile } = libraryFixture(t, reference)
+    if (reference) fs.mkdirSync(path.join(folder, '.git'))
+    const calls = []
+    library.channels.scan = folders => { calls.push(...folders); return new Map(folders.map(f => [f, 'direct'])) }
+    library.channels.read = name => { calls.push(name); return 'direct' }
+    assert.equal(inventory(library).items.length, 1)
+    assert.deepEqual(calls, [path.dirname(padFile)])
+  }
+})
+
+test('UPD-08 never infer a direct update from a failed or incomplete group response', t => {
+  const { library, folder } = libraryFixture(t)
+  library.channels.scan = () => { throw new Error('unavailable') }
+  assert.throws(() => inventory(library))
+  library.channels.scan = () => undefined
+  assert.throws(() => inventory(library))
+  library.channels.scan = () => new Map([[folder, 'direct']])
+  const result = inventory(library)
+  assert.deepEqual(result.items.map(item => item.id), [gameID])
+  assert.match(result.issues.join(), /original folder/)
+})
