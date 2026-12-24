@@ -44,6 +44,8 @@ The first launch downloads the pinned native Electron ZIP. Subsequent launches c
 
 The smoke command starts a hidden sandboxed page, exercises the status button twice including its initial request, checks the renderer boundary, popup and location denials, and reports a WebGL 2 pixel separately. An unavailable GPU is unverified. An incorrect pixel fails. Add `-- --snapshot` to save just this window in a fresh ignored preview folder. Use `npm run smoke -- windows-arm64` on that native target, substituting any ID from `npm run targets`.
 
+If you see `Runtime output stayed open after exit`, the runtime stopped but another process kept its output open for more than two seconds. The launcher closes its end and reports failure. Repeat the check in a fresh desktop session and investigate any helper still running. A delayed output stream cannot count as a passing check.
+
 ## Build the probe
 
 Use `npm run build -- all` for the six deterministic application payloads and `npm run smoke -- --built` to exercise the current native payload. See the [target and packaging matrix](targets.md) and [architecture decision](architecture.md). A payload is a development input to the launcher. No installer or release is published.

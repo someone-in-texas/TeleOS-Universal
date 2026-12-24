@@ -4,6 +4,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { verifyDependencies, host, select } = require('./targets.cjs')
+const { guardRuntime } = require('./runtime-guard.cjs')
 
 const root = path.resolve(__dirname, '..')
 const args = process.argv.slice(2)
@@ -191,10 +192,7 @@ function launch(phase) {
     const args = phase ? [...options, '--' + phase] : options
     child = spawn(electron, args, { cwd: root, env, stdio: ['ignore', 'pipe', 'inherit'] })
     let passed = false
-    const limit = smoke && setTimeout(() => {
-      console.error('Native smoke test timed out')
-      child.kill('SIGKILL')
-    }, consoleMode ? 90000 : play ? 60000 : 30000)
+    const expired = guardRuntime(child, smoke && (consoleMode ? 90000 : play ? 60000 : 30000))
     const lines = require('node:readline').createInterface({ input: child.stdout })
     lines.on('line', line => {
       console.log(line)
@@ -203,11 +201,10 @@ function launch(phase) {
     child.on('error', error => console.error('Could not start the runtime:', error.code))
     child.on('close', (code, signal) => {
       child = null
-      if (limit) clearTimeout(limit)
       if (signal) console.error('Runtime stopped by', signal)
       else if (code !== 0) console.error('Runtime exited with status', code)
       else if (smoke && !passed) console.error('Missing or incomplete smoke result')
-      resolve(!interrupted && code === 0 && (!smoke || passed))
+      resolve(!interrupted && !expired() && code === 0 && (!smoke || passed))
     })
   })
 }
