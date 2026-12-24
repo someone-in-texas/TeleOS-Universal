@@ -128,6 +128,12 @@ With the same export, run `node tests/mac-cartridges.cjs`. The [comparison](../t
 
 The local reader trims surrounding whitespace from installed-game attributes before resolving paths and comparing IDs. It retains a digest of the original bytes. The shop and release readers still require exact paths. A declaration of HTTPS access always needs a separate player decision.
 
+### Compare play history and the library
+
+With the same source export, run `node tests/mac-history.cjs` on a Mac. The [comparison](../tests/mac-history.cjs) sends nine synthetic sessions through Universal and a [Swift test harness](../tests/HistoryCheck.swift) using the pinned Mac play clock. It checks day boundaries in six time zones, both daylight-saving transitions in Chicago, a half-hour change on Lord Howe Island, a repeated checkpoint, a clock correction and a renamed game removed from the shelf. All dates are read back in UTC.
+
+The comparison covers eight library orders, 70 six-week grids, 210 summaries and 22 duration labels. The inputs include tied durations, unknown dates and numeric titles. This exercises calculations independently from the window focus and keyboard tests. It opens no existing library, saves or preferences.
+
 ### Compare cartridge requests
 
 With the same source export, run `node tests/mac-assets.cjs` on a Mac. The [request check](../tests/mac-assets.cjs) runs the pinned Swift cartridge and asset readers on a temporary game. Universal serves the same bytes from a memory snapshot. It compares bodies, status, content headers, HTML policy, range handling and rejected requests. A thrown Swift error maps to an empty 403 or 404 response. The first Apple Silicon run covered 152 requests, including empty files, GET, HEAD, single decoding, overflow, leading zeros and invalid origins.
