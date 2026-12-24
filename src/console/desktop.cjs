@@ -38,7 +38,7 @@ const { RepositoryManager } = require('./repository-manager.cjs')
 const { publicRepository, publicSnapshot, repositorySnapshot, shopSnapshot } = require('../updates/github.cjs')
 const { Power } = require('./power.cjs')
 const { initialSize, layout, DisplayRequests } = require('./window.cjs')
-const { watchDisplays, restoreX11 } = require('./displays.cjs')
+const { watchDisplays, restoreX11, showConsole } = require('./displays.cjs')
 const { Toolbar } = require('./toolbar.cjs')
 const { Menus } = require('./menus.cjs')
 const { enabled } = require('./commands.cjs')
@@ -202,8 +202,7 @@ class Desktop {
   }
 
   async open() {
-    const { contents, window, menu } = this
-    this.displays?.restore()
+    const { contents, menu } = this
     this.resize()
     const ready = new Promise(resolve => {
       protocol.listen(contents, key => {
@@ -234,9 +233,7 @@ class Desktop {
       return this.updates.daily()
     }), 20000)
     if (!this.smoke) {
-      window.show()
-      contents.focus()
-      this.active = window.isFocused()
+      showConsole(this)
       if (menu.settings.fullAtLaunch) await this.toggleFull()
       this.run(() => this.updates.daily())
     }

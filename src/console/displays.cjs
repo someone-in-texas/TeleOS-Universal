@@ -120,6 +120,17 @@ function watchDisplays(host, screen, power, { move = movable(), schedule = setTi
   }
 }
 
+function showConsole(host) {
+  // The saved frame includes the native menu. Installing it after
+  // placement can grow the window by one menu height on every launch.
+  host.menus.sync()
+  host.displays.restore()
+  host.resize()
+  host.window.show()
+  host.contents.focus()
+  host.active = host.window.isFocused()
+}
+
 // A restored BaseWindow can leave its children in the hidden page
 // lifecycle state. Republish visibility without changing which child is
 // shown. Keep the suspended game hidden and let the OS decide activation.
@@ -142,4 +153,4 @@ async function restoreX11(host, active = activeX11, delay = wait) {
   if (current() && await active(window.getNativeWindowHandle()) && current()) target.focus()
 }
 
-module.exports = { constrain, movable, watchDisplays, restoreX11 }
+module.exports = { constrain, movable, watchDisplays, restoreX11, showConsole }

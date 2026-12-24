@@ -2,7 +2,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { EventEmitter } = require('node:events')
-const { constrain, movable, watchDisplays } = require('../src/console/displays.cjs')
+const { constrain, movable, watchDisplays, showConsole } = require('../src/console/displays.cjs')
 
 const main = { x: 0, y: 24, width: 1440, height: 850 }
 const tv = { x: -1920, y: -170, width: 1920, height: 1080 }
@@ -138,4 +138,33 @@ test('HOST-03 let Wayland manage placement while maintaining display refresh and
   assert.deepEqual(events, ['resize', 'present'])
   assert.deepEqual(moves, [])
   assert.deepEqual(records, [])
+})
+
+test('HOST-03 repeated launches restore the saved frame including any native menu', t => {
+  for (const extra of [0, 27, 32]) {
+    let saved
+    for (let i = 0; i < 4; i++) {
+      const { host, window, watcher, storage, displays } = fixture(t)
+      displays[0] = { x: 0, y: 0, width: 1600, height: 1000 }
+      const custom = { x: 50, y: 30, width: 1000, height: 610 }
+      storage.values.windowBounds = saved
+      let frame = { x: 96, y: 104, width: 1408, height: 792 }
+      const expected = saved || { ...frame, height: frame.height + extra }
+      let ready = false, shown = false
+      host.menus = { sync() { frame = { ...frame, height: frame.height + extra } } }
+      window.getNormalBounds = window.getBounds = () => frame
+      window.setBounds = next => { frame = next }
+      host.displays = watcher
+      host.resize = () => { assert.deepEqual(frame, expected); ready = true }
+      window.show = () => { assert.ok(ready); shown = true }
+      window.isFocused = () => shown
+      host.contents = { focus() { assert.ok(shown) } }
+      showConsole(host)
+      assert.equal(host.active, true)
+      if (i === 2) window.setBounds(custom)
+      watcher.save()
+      saved = storage.values.windowBounds
+      assert.deepEqual(saved, i >= 2 ? custom : expected)
+    }
+  }
 })
