@@ -7,6 +7,7 @@ const { deadline } = require('../runtime/session.cjs')
 const { pad } = require('./pads.cjs')
 const { read, until } = require('./renderer.cjs')
 const { open } = require('./documents.cjs')
+const { completeTour, checkTour } = require('./comet-tour.cjs')
 
 function pixels() {
   const canvas = document.querySelector('canvas')
@@ -89,17 +90,7 @@ async function campaign(game) {
   })
   assert.equal(result[0], 'Test flight')
   assert.ok(result[1] > 0 && result[2] > 1 && result[3])
-  // Exercise the cartridge's own simulation and replay decoder on a second
-  // synthetic pilot. Keep the first checkpoint entirely game-authored.
-  assert.ok(await read(contents, function ghost() {
-    const pilot = Circuit.pilot('Replay')
-    const run = Circuit.create('tour', pilot, { seed: 15 })
-    Circuit.tick(run, run.seconds, [0], () => {})
-    Circuit.finish(run, pilot)
-    localStorage.setItem(Circuit.slotKey(1), JSON.stringify(pilot))
-    return pilot.ghosts[0]?.lanes.length > 1
-  }))
-  return result[1]
+  return { checkpoint: result[1], scores: await completeTour(contents) }
 }
 
 async function verifyComet(game, { window, view, appDir, target }) {
@@ -110,7 +101,7 @@ async function verifyComet(game, { window, view, appDir, target }) {
   window.setSize(...bounds)
   await until(game.contents, function restoredViewport() { return innerWidth > 900 })
   await race(game)
-  const checkpoint = await campaign(game)
+  const { checkpoint, scores } = await campaign(game)
   const old = game.contents
   const done = once(old, 'destroyed')
   window.contentView.removeChildView(view)
@@ -119,6 +110,7 @@ async function verifyComet(game, { window, view, appDir, target }) {
   const cartridge = openCartridge(appDir, target)
   const second = open(window, cartridge)
   await second.game.load()
+  await checkTour(second.contents, scores)
   const saved = await read(second.contents, function restored() {
     const pilot = Circuit.readPilot(localStorage.getItem(Circuit.slotKey(0)))
     const replay = Circuit.readPilot(localStorage.getItem(Circuit.slotKey(1)))
@@ -133,7 +125,8 @@ async function verifyComet(game, { window, view, appDir, target }) {
   assert.deepEqual(saved, [checkpoint, true, 'flight', true])
   await until(second.contents, pixels)
   await second.close()
-  return { canvas: true, resize: true, players: 4, campaign: true, replay: true, resourcesIntact: true }
+  return { canvas: true, resize: true, players: 4, campaign: true, replay: true,
+    courses: scores.length, stars: 42, upgrades: 12, ghosts: scores.length, resourcesIntact: true }
 }
 
 module.exports = { verifyComet, startFlight }
