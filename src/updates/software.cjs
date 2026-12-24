@@ -168,8 +168,7 @@ class SoftwareUpdates {
         return false
       }
       for (const [key, value] of checked) this.#checked.set(key, value)
-      this.message = [...checked.values()].includes(false) ? 'Some sources couldn’t be checked.' :
-        this.badge || 'Check complete. No new reminders.'
+      this.message = [...checked.values()].includes(false) ? 'Some sources couldn’t be checked.' : ''
       return true
     } finally {
       if (this.#job === job) {

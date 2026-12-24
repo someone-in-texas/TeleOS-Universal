@@ -14,13 +14,15 @@ function project(folder) {
   fs.mkdirSync(mapping)
   fs.writeFileSync(path.join(mapping, 'Controller.xml'),
     '<controller schema="1" id="sample.guide" name="Guide Pad" version="2.1" driver="gamecontroller" ' +
-    'layout="standard"><match vendor="Guide Field Pad"/><axes leftY="-leftY"/></controller>')
+    'layout="standard"><match vendor="Guide Field Pad"/><axes leftY="-leftY"/>' +
+    '<repository>https://github.com/example/guide</repository></controller>')
   fs.writeFileSync(path.join(mapping, 'README'), 'Original companion')
   fs.mkdirSync(game)
   fs.writeFileSync(path.join(game, 'NOTICE'), 'Keep the credit line.')
   fs.writeFileSync(path.join(game, 'cartridge.xml'),
     '<cartridge schema="1" id="sample.planets"><title>Planet Chart</title>' +
-    '<developer>Lantern Press</developer><version>1</version><runtime type="web"/></cartridge>')
+    '<developer>Lantern Press</developer><version>1</version><runtime type="web"/>' +
+    '<repository>https://github.com/example/planets</repository></cartridge>')
   fs.writeFileSync(path.join(game, 'index.html'),
     '<!doctype html><title>Chart</title><body><script>document.body.textContent=TeleOS.id</script>')
   const rgba = Buffer.alloc(32 * 32 * 4)

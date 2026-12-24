@@ -602,6 +602,10 @@ function verifyManagement(desktop) {
   return require('./shop-management.cjs').verifyManagement(desktop, paint)
 }
 
+function verifyUpdates(desktop) {
+  return require('./updates.cjs').verifyUpdates(desktop, { paint, changed, pointer })
+}
+
 // Last check. Confirm against the disposable game installed from the test
 // shop. Exercise real game close, renderer retirement and window teardown.
 async function verifyShutdown(desktop) {
@@ -690,4 +694,4 @@ async function verifyShutdown(desktop) {
   return { shutdown: true, manualControllers: count }
 }
 
-module.exports = { verifyConsole, verifyInstall, verifyLocalGames, verifyManagement, verifyShutdown }
+module.exports = { verifyConsole, verifyInstall, verifyLocalGames, verifyManagement, verifyUpdates, verifyShutdown }

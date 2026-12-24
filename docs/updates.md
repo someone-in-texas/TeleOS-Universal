@@ -4,6 +4,7 @@ These checks compare rules with the [pinned Mac implementation](https://github.c
 
 ```sh
 node --test tests/update-history.test.cjs tests/releases.test.cjs tests/resolver.test.cjs tests/update.test.cjs tests/approvals.test.cjs tests/update-manifest.test.cjs tests/github.test.cjs
+node --test tests/update-inventory.test.cjs tests/update-preferences.test.cjs tests/software.test.cjs tests/update-menu.test.cjs
 ```
 
 ## Public metadata
@@ -26,7 +27,7 @@ A local Apple Silicon comparison with the pinned Swift reader agreed on 3,835 of
 
 [Release selection](../src/updates/releases.cjs) reads up to four pages of 30 releases, then tries at most six stable candidate names in descending numeric order. Skip drafts, prereleases and unpublished entries. Match tag and manifest with identical build suffixes even though suffixes do not affect precedence. Follow at most four tag annotations and require the final commit on the selected history. Check an existing approval for tag movement even when a newer tag is available. Check it again before activation. A curated pin can name an older published release on the same history.
 
-A verified release name alone cannot establish repository, owner, branch, package identity, minimum host version or install consent. Keep this policy separate from the console build until those boundaries and native recovery are verified.
+A verified release name alone cannot establish repository, owner, branch, package identity, minimum host version or install consent. The console can display an offer. Any eventual activation needs fresh checks of the installed and proposed packages, a separate review and tested recovery.
 
 ## Existing installations
 
@@ -34,7 +35,13 @@ The [resolver](../src/updates/resolver.cjs) uses the installed declaration throu
 
 The [offline decision tests](../tests/update.test.cjs) supply a fake repository service to the [source checks](../src/updates/check.cjs). They verify owner and repository numbers, the selected branch, package kind and ID. A shop update also needs the same shop and subdirectory, a forward revision, and a higher package version. A matching shared digest can establish a baseline without accepting a new version. Incompatible offers retain their minimum requirement. A separate recheck compares the installation and offer again. Neither an observation nor an offer is install consent.
 
-The tests supply the installed identity, manifest digest, markers and receipt evidence directly. They do not inspect an actual checkout, discover operating system file attributes, contact a repository, store a receipt or update software. A real service still needs independent verification of every input and of the staged package, including recovery after interruption.
+The [inventory](../src/updates/inventory.cjs) reads only personal entries from the loaded library. It checks the manifest against the digest recorded during that read. For a local game it also checks the registration or local copy receipt. A Git marker prevents switching to the XML upstream. Checkout origins and export attributes are outside this path. The reader checks up to 32 MiB of declarations per scan.
+
+The [check coordinator](../src/updates/software.cjs) accepts a one-use review in a normal window. Automatic access starts off. Enabling it separately records the exact approved installation digests and checks now, then at most daily on Home. Check Now can also check an individual package. The coordinator reads sources sequentially with a two-minute limit for the group. An interrupted check discards results. A completed check clears stale notices for unavailable sources. The same source must still match its observed owner, repository and branch.
+
+[Library preferences](../src/updates/preferences.cjs) store a notice pointer, observations, reminder keys, daily approvals and last check time in Universal’s own settings. A missing initialized record or failed checksum disables checks. Keep backups of the original settings. The checksum detects damage and provides no proof of identity. Universal reads no Mac preferences or legacy receipts. A moved library requires fresh consent for automatic checks.
+
+The [hidden desktop test](../src/checks/updates.cjs) checks two disposable installed packages while a game is suspended. It verifies cancellation, a minimum-version lock, the Settings badge, separate dismissal and mute controls, and resume of the original game. The reader and clipboard are substitutes in this test. No real repository or installation changes.
 
 ## Individual controller approvals
 

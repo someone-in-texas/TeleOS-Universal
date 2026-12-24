@@ -43,6 +43,17 @@ h2 { flex: 1; font-size: 3.4rem; font-weight: 700; line-height: 1.16; letter-spa
 .current :is(svg,.value), .choice[aria-pressed="true"] .value { color: var(--ice) }
 [data-panel="settings"] .choice { min-height: 4.9rem }
 [data-panel="settings"] .choices { gap: .5rem; max-height: 60rem }
+.choice.hasUpdate :is(svg,.value), [data-id="updates"] .value { color: var(--amber) }
+[data-panel^="update"] .sheet { width: 77rem }
+[data-panel^="update"] .choice .value {
+  max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+[data-panel^="update"] .description > div { width: 100%; min-width: 0 }
+[data-panel="updateReview"] .description { max-height: 48vh; scrollbar-width: thin }
+.updateSources { padding: 0; list-style: none; margin: 1.4rem 0 0; overflow-wrap: anywhere }
+.updateSources li { display: grid; gap: .3rem; padding: 1rem 0; border-top: .1rem solid #ffffff26 }
+.updateSources b { font-size: 2rem }
+.updateSources span { color: var(--mist); font-size: 1.8rem }
 [data-id="consoleLog"] .name { flex: none }
 [data-id="consoleLog"] .value {
   max-width: 27rem; font-size: 1.62rem; line-height: 1.16; text-align: right; white-space: pre-line;

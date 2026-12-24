@@ -80,7 +80,13 @@ Use arrows for days and weeks, brackets for months, T for today, Enter to cycle 
 
 ### Update checks
 
-This build stays offline. The [update policy tests](updates.md) use synthetic histories and release records. No updater service is active.
+Choose **Settings → Updates** in a normal window. A personal game or controller with a declared public GitHub repository can appear here. Local Git checkouts remain under **Managed Locally**. Bundled packages update with the host. Neither shops nor the console itself receive online checks here.
+
+- Choose **Check Now** for all eligible items or open an item and check just that one. Review the repository names with a mouse or keyboard. GitHub receives those names. Cancel has focus first. **Stop Checking** retains your previous reminders.
+- **Automatic checks** starts off. Turning it on requires a separate review and starts a check. The same approved packages can be checked again after 24 hours while you are on Home. Changed installations and new sources need another review. Turn the setting off and on to revise the list.
+- Open an item to see its installed version, reminder policy, last verified branch and any required host upgrade. **Copy Repository URL** uses the desktop clipboard. Hide a single update or mute future alerts for that item. You can always return here to see the status. The dot on Settings indicates visible reminders.
+
+You can check with a game suspended. Playing or leaving the window cancels a pending check. This development build has no GitHub login or remote activation. An alert leaves the current game playable. The [metadata reader and policies](updates.md) preserve the reviewed source separately from installation permission. The smoke test uses simulated responses and a substitute clipboard.
 
 ### Desktop menus
 

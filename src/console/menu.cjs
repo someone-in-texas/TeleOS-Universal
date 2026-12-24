@@ -104,6 +104,7 @@ class ConsoleMenu {
       [name, this.shortcuts.values[name] ? this.shortcuts.hint(name) : null]))
     return { phase: this.phase, card: this.card, cards, focus: this.focus, game, suspended: this.suspended, full: this.full,
       browsing: this.browsing, shopMusic: shopMusic || null, shopNotice: this.shops.data.notice, shortcuts,
+      updateNotice: this.software?.badge || null,
       status: this.history.status(this.home.game), settings: this.settings, theme: this.home.media.has('Mark.png'),
       mac: this.mac, toast: this.toast, panel, pad: this.pad, players: this.players }
   }
@@ -311,6 +312,9 @@ class ConsoleMenu {
   activate(key) {
     const layer = this.layer
     if (layer && !this.items.some(item => item.key === key)) return
+    if (['updates', 'updateItem', 'updateReview'].includes(layer?.key) && key.startsWith('upd')) {
+      return { type: 'update', key }
+    }
     if (layer?.key === 'keys') {
       if (key === 'restoreShortcuts') {
         this.shortcuts.resetAll()
@@ -444,7 +448,7 @@ class ConsoleMenu {
       return
     }
     this.pad = pad
-    if (pad && ['importReview', 'shopReview', 'trustReview', 'localReview', 'forgetGame'].includes(this.layer?.key)) {
+    if (pad && ['importReview', 'shopReview', 'trustReview', 'updateReview', 'localReview', 'forgetGame'].includes(this.layer?.key)) {
       return this.back()
     }
     if (this.phase !== 'home') {

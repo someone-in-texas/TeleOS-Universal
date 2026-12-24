@@ -1,0 +1,73 @@
+'use strict'
+
+function summary(menu, software) {
+  const hint = menu.suspended ? 'You can check while your game is suspended.' :
+    menu.desktopBlocked ? 'Use a mouse or keyboard in a window to review sources.' : 'Check public games and controllers.'
+  const checked = software.last == null ? 'No checks yet' : 'Last checked ' +
+    new Date(software.last).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+  return { detail: software.message || software.badge || hint, text: software.busy ? '' : checked }
+}
+
+function updatePanel(menu, layer, row) {
+  const software = menu.software
+  const done = row('back', 'Done')
+  if (!software) return { title: 'Updates', text: 'The update service is unavailable.', rows: [done] }
+  const { items, issues, busy, automatic } = software
+  const blocked = menu.desktopBlocked
+  const check = busy ? row('updStop', 'Stop Checking') :
+    row('updCheck', 'Check Now', '', blocked || !items.length || !software.repository)
+  if (layer.key === 'updates') {
+    const rows = [
+      check,
+      row('updDaily', 'Automatic checks', automatic ? 'On' : 'Off',
+        blocked || busy || (!automatic && (!items.length || !software.repository))),
+      row('updLogin', 'GitHub CLI access', 'Unavailable', true)
+    ]
+    items.forEach((item, index) => {
+      const state = software.detail(item)
+      const note = state.muted ? 'Muted' : state.hidden ? 'Hidden on Home' : state.status
+      rows.push({ ...row('updItem-' + index, item.title, note), packageKind: item.kind, notice: state.visible })
+    })
+    if (issues.length) rows.push(row('updIssues', 'Managed Locally', String(issues.length)))
+    if (!items.length) rows.push(row('updHelp', 'Where are my updates?'))
+    rows.push(row('about', 'About TeleOS Universal'))
+    return { title: 'Updates', ...summary(menu, software), rows }
+  }
+
+  if (layer.key === 'updateReview') {
+    const { request } = layer
+    const count = request.items.length
+    const title = request.automatic ? 'Check daily on Home?' : 'Check GitHub now?'
+    const timing = request.automatic ? 'Now and daily on Home' : 'One check only'
+    return { title, detail: timing + '  ·  ' + count + (count === 1 ? ' public source' : ' public sources'),
+      text: 'GitHub will receive the repository names. Universal reads version details without signing in or installing software.',
+      sources: request.items.map(item => ({ title: item.title, source: item.source })),
+      rows: [row('back', 'Cancel'), row(layer.action, request.automatic ? 'Enable Daily Checks' : 'Check Now', '',
+        busy || blocked)] }
+  }
+
+  const { item } = layer
+  const state = software.detail(item)
+  if (!state) return { title: 'Updates', text: 'This installation changed. Check the library again.', rows: [done] }
+  const { pending, hidden, muted, origin, requires, policy, status, issue } = state
+  const kind = item.kind === 'game' ? 'Game' : 'Controller'
+  const version = item.version ? 'Installed ' + item.version : 'No version'
+  const channel = item.policy ? 'Shared copy  ·  ' + policy : policy
+  const text = [issue || (requires ? 'Version ' + status + ' or later.' : status)]
+  if (pending) {
+    if ((pending.policy ?? undefined) !== item.policy) text.push('The update changes the reminder policy.')
+    if (pending.network !== item.network) text.push('The update changes network access.')
+  }
+  const rows = []
+  if (pending) {
+    rows.push(row('updInstall', requires ? 'Requires TeleOS ' + requires : 'Review & Install', 'Unavailable', true),
+      row('updHide', hidden ? 'Show This Version on Home' : 'Hide This Version on Home', '', busy))
+  }
+  rows.push(row('updMute', muted ? 'Allow Update Reminders' : 'Mute All Updates for This Item', '', busy),
+    check, row('updCopy', 'Copy Repository URL', '', blocked))
+  const branch = origin ? 'Branch ' + origin.branch + '  ·  ' : ''
+  return { title: item.title, detail: [kind, version, channel].join('  ·  '),
+    text: text.join(' '), controls: branch + (state.automatic ? 'Daily' : 'Manual') + '\n' + item.source, rows }
+}
+
+module.exports = { updatePanel }

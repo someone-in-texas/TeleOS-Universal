@@ -142,12 +142,16 @@ function renderShelf(view) {
   const shop = home.querySelector('[data-id=shop]')
   shop.classList.toggle('hasNotice', !!view.shopNotice)
   shop.setAttribute('aria-label', view.shopNotice ? 'Discover, ' + view.shopNotice : 'Discover')
+  const gear = home.querySelector('[data-id=settings]')
+  gear.classList.toggle('hasNotice', !!view.updateNotice)
+  gear.setAttribute('aria-label', view.updateNotice ? 'Settings, ' + view.updateNotice : 'Settings')
   for (const [id, name] of [['full', 'fullScreen'], ['controllers', 'controllers'], ['shop', 'shops'],
     ['settings', 'settings']]) {
     const node = home.querySelector('[data-id=' + id + ']')
     const shortcut = view.shortcuts[name]
     node.title = node.textContent + (shortcut ? '  ·  ' + shortcut : '')
     if (node === shop && view.shopNotice) node.title += '  ·  ' + view.shopNotice
+    if (node === gear && view.updateNotice) node.title += '  ·  ' + view.updateNotice
   }
   $('[data-action=details]').hidden = adding
   $('[data-action=details] kbd').textContent = pad ? 'X' : 'I'

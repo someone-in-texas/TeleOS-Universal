@@ -52,9 +52,9 @@ test('PHOTO-02 blocks capture in Discover and its exit grace, drops stale frames
   const contents = { capturePage() { shots++; return Promise.resolve(image) } }
   const photos = { request: async () => { writes++; throw new Error('full') } }
   const gate = new Capture(photos, '0', () => ({ contents, serial }), (...args) => feedback.push(args), () => now)
-  gate.browsing(true)
+  gate.protect(true)
   await gate.take()
-  gate.browsing(false)
+  gate.protect(false)
   now += 299
   await gate.take()
   assert.equal(shots, 0)

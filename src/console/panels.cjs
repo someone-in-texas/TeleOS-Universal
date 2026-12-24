@@ -3,6 +3,7 @@ const { actions, label } = require('./shortcuts.cjs')
 const { duration, summary, orders, calendar, dateKey, noon } = require('./history.cjs')
 const { controllerPanel } = require('./controller-panels.cjs')
 const { shopPanel } = require('./shop-panels.cjs')
+const { updatePanel } = require('./update-panels.cjs')
 const { releases, buildLabel, guide, helpTitle } = require('./guide.cjs')
 const row = (key, label, value = '', disabled = false) => ({ key, label, value, disabled })
 const onOff = flag => flag ? 'On' : 'Off'
@@ -130,7 +131,7 @@ function describe(menu, layer) {
         row('tvScale', 'Scale games for TV', onOff(settings.tvScale)),
         row('fullAtLaunch', 'Start full screen', onOff(settings.fullAtLaunch)),
         row('reduced', 'Reduce motion', onOff(settings.reduced)),
-        row('keys', 'Keyboard & Mouse'), row('shops', 'Manage Shops'), row('updates', 'Updates'),
+        row('keys', 'Keyboard & Mouse'), row('shops', 'Manage Shops'), row('updates', 'Updates', menu.software?.badge),
         row('help', helpTitle(mac)), row('consoleLog', 'TeleOS Developer Log', buildLabel(menu))
       ] }
     case 'keys': {
@@ -161,9 +162,8 @@ function describe(menu, layer) {
         rows: [row('consoleLog', 'TeleOS Developer Log'),
           ...(mac ? [row('getMac', 'Get TeleOS for Mac', '↗', menu.desktopBlocked)] : []), done] }
     case 'updates':
-      return { title: 'Updates', detail: 'Offline development build',
-        text: 'This checkout uses a pinned runtime and a reviewed catalog. Automatic updates are off.',
-        rows: [row('about', 'About TeleOS Universal'), done] }
+    case 'updateItem':
+    case 'updateReview': return updatePanel(menu, layer, row)
     case 'shops':
     case 'localShop':
     case 'shop':

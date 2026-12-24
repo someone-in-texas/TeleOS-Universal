@@ -50,12 +50,16 @@ function panelRows(panel) {
     types: 'pad', gallery: 'photos', stats: 'bars', gameStats: 'bars', shop: 'compass',
     settings: 'gear', add: 'plus', music: 'music', chimes: 'volume', full: 'expand', tvScale: 'television',
     fullAtLaunch: 'expand', reduced: 'motion', haptics: 'haptic', shops: 'store', updates: 'update',
-    help: 'question', consoleLog: 'book', log: 'book'
+    help: 'question', consoleLog: 'book', log: 'book', updCheck: 'update', updHelp: 'question',
+    updDaily: 'calendar', updLogin: 'keys', updCopy: 'copy', updStop: 'stop', updInstall: 'update'
   }))
   for (const row of panel.rows) {
     const choice = button(row.key, '', 'choice')
     choice.disabled = row.disabled
-    if (Number.isInteger(row.seat)) {
+    if (row.packageKind) {
+      choice.append(icon(row.packageKind === 'game' ? 'television' : 'pad'))
+      choice.classList.toggle('hasUpdate', !!row.notice)
+    } else if (Number.isInteger(row.seat)) {
       choice.dataset.seat = row.seat
       choice.append(icon('pad'))
     } else if (row.cover) choice.append(picture(row.cover))
@@ -154,6 +158,15 @@ function basicPanel(panel) {
     if (panel.detail) body.append(element('p', 'byline', panel.detail))
     if (panel.text) body.append(element('p', '', panel.text))
     if (panel.controls) body.append(element('p', 'instructions', panel.controls))
+    if (panel.sources) {
+      const sources = element('ul', 'updateSources')
+      for (const item of panel.sources) {
+        const source = element('li')
+        source.append(element('b', '', item.title), element('span', '', item.source))
+        sources.append(source)
+      }
+      body.append(sources)
+    }
     head.append(body)
     view.append(head)
   }

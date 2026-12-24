@@ -29,17 +29,17 @@ class Capture {
     this.notify = notify
     this.clock = clock
     this.after = 0
-    this.shop = false
+    this.blocked = false
     this.pending = new Set()
   }
 
-  browsing(now) {
-    if (this.shop && !now) this.after = this.clock() + 300
-    this.shop = now
+  protect(now) {
+    if (this.blocked && !now) this.after = this.clock() + 300
+    this.blocked = now
   }
 
   permitted() {
-    if (this.closed || this.shop || this.clock() < this.after) return
+    if (this.closed || this.blocked || this.clock() < this.after) return
     return this.target()
   }
 

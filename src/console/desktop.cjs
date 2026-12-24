@@ -24,6 +24,8 @@ const { ProfileManager } = require('./profile-manager.cjs')
 const { GameManager } = require('./game-manager.cjs')
 const { ShopManager } = require('./shop-manager.cjs')
 const { ShopManagement } = require('./shop-management.cjs')
+const { UpdateManager } = require('./update-manager.cjs')
+const { publicRepository } = require('../updates/github.cjs')
 const { Power } = require('./power.cjs')
 const { initialSize, layout, DisplayRequests } = require('./window.cjs')
 const { Toolbar } = require('./toolbar.cjs')
@@ -69,6 +71,8 @@ class Desktop {
     this.profiles = new ProfileManager(this, choose,
       smoke ? null : folder => shell.openPath(folder))
     this.library = new GameLibrary(this.root, target.id, storage, home)
+    this.updates = new UpdateManager(this, smoke ? null : publicRepository,
+      smoke ? null : url => require('electron').clipboard.writeText(url))
     home.game = this.menu.games[0]
     this.gamesManager = new GameManager(this, choose, smoke ? null : file => shell.showItemInFolder(file))
     this.shopManager = new ShopManager(this)
@@ -169,12 +173,16 @@ class Desktop {
     })
     await deadline(Promise.all([contents.loadURL(protocol.entry), this.toolbar.open(), ready]), 15000, 'Home did not start')
     await Promise.all([this.controllers.open(), this.power.start()])
-    this.checkpoint = setInterval(() => this.run(() => menu.history.checkpoint()), 20000)
+    this.checkpoint = setInterval(() => this.run(() => {
+      menu.history.checkpoint()
+      return this.updates.daily()
+    }), 20000)
     if (!this.smoke) {
       window.show()
       contents.focus()
       this.active = window.isFocused()
       if (menu.settings.fullAtLaunch) await this.toggleFull()
+      this.run(() => this.updates.daily())
     }
     this.present()
   }
@@ -209,10 +217,13 @@ class Desktop {
     this.gamesManager.sync()
     this.shopManager.sync()
     this.management.sync()
+    this.updates.sync()
     this.controllers.sync()
-    const leavingShop = this.capture.shop && !menu.browsing
-    this.capture.browsing(!!menu.browsing)
-    if (leavingShop) {
+    const protectedScreen = !!menu.browsing || ['updateReview', 'updateItem', 'importReview', 'localReview',
+      'forgetGame'].includes(menu.layer?.key)
+    const leavingProtectedScreen = this.capture.blocked && !protectedScreen
+    this.capture.protect(protectedScreen)
+    if (leavingProtectedScreen) {
       clearTimeout(this.menuTimer)
       this.menuTimer = setTimeout(() => this.run(() => this.menus.sync()), 320)
     }
@@ -590,6 +601,7 @@ class Desktop {
     const effect = command && key === 'refresh' ? 'refresh' : menu.action(key, pad)
     if (menu.toast && previousToast !== menu.toast) this.toast(menu.toast)
     if (effect?.type === 'reorder') this.controllers.reorder(effect.from, effect.to)
+    if (effect?.type === 'update') this.updates.action(effect.key)
     if (pad && key === 'down' && !previous) this.controllers.hub.release()
     if (pad && previous?.key === 'order' && menu.layer !== previous) this.controllers.hub.release()
     switch (effect) {
@@ -711,6 +723,7 @@ class Desktop {
   async quit() {
     if (this.ending) return
     this.ending = true
+    this.updates.software.stop()
     this.management.close()
     const copy = this.shopManager.close()
     this.toolbar.close()
@@ -751,6 +764,7 @@ async function checkConsole(desktop, target) {
   if (result.orbit) Object.assign(result, await checks.verifyInstall(desktop))
   Object.assign(result, await checks.verifyLocalGames(desktop))
   Object.assign(result, await checks.verifyManagement(desktop))
+  Object.assign(result, await checks.verifyUpdates(desktop))
   Object.assign(result, await checks.verifyShutdown(desktop))
   console.log('TELEOS_CONSOLE ' + JSON.stringify({ ...result, target: target.id }))
 }
