@@ -140,6 +140,14 @@ The [comparison](../tests/mac-validation.cjs) checks shop summaries, controller 
 
 With Orbit Arcade and the official selection already staged as described above, run `node tests/mac-validation.cjs --bundled` to compare the two Universal shortcuts as well. On Apple Silicon the expanded run agreed on 11 shop summaries, 38 controller samples and 40 invalid selections. These include the [offline report parser's](controllers.md#input-report-checks) handling of Unicode whitespace and signed hexadecimal pairs. Both readers accept a shop without collections and reject a named collection without members.
 
+### Compare personal controller profiles
+
+Run `node tests/mac-profiles.cjs` with the same source export. The [profile comparison](../tests/mac-profiles.cjs) covers 2,151 controller declarations. The readers accepted 1,027 and rejected 1,124 on Apple Silicon. It also compares 4,187 synthetic report cases and 2,314 remapping samples, including all signed stick permutations, mixed byte orders, dead zones and reserved buttons. No hardware is required.
+
+The Mac reader accepts a sign after a hexadecimal prefix. Universal now reads these values and counts accented names in user-perceived characters. Keep authored numbers simple, such as `-128` or `0x7f`. Names must fit 240 UTF-8 bytes and device labels and matching rules must fit 480 bytes. A game-facing identifier, including any device prefix, must fit 160 UTF-16 code units.
+
+The [recorded checks](../reference/mac/README.md#run-the-recorded-mac-comparisons) replay this comparison and the shop catalog cases below on every test host.
+
 ### Compare shop catalogs
 
 With the same source export, run `node tests/mac-shops.cjs`. This [offline comparison](../tests/mac-shops.cjs) gives each reader identical shop XML. No shop is contacted and no package is downloaded. Both readers accepted 254 catalogs with matching fields and rejected the other 255 on Apple Silicon. The checks cover the 256 KiB limit, 4,096 XML nodes, 32 collections, 512 placements, 128 sources, eight screenshots, numeric identities, access pages and repeated entries.

@@ -50,6 +50,16 @@ test('STAT-01 through STAT-03 reproduce split days, ordering, calendars and rank
   assert.equal(process.env.TZ, zone)
 })
 
+test('PAD-02 through PAD-04 reproduce personal profile parsing, remapping and HID decoding', () => {
+  assert.deepEqual(require('./mac-profiles.cjs')(), {
+    accepted: 1027, rejected: 1124, reports: 4187, samples: 2314
+  })
+})
+
+test('SHOP-01 and SHOP-02 reproduce the recorded catalog fields, grouping and rejections', () => {
+  assert.deepEqual(require('./mac-shops.cjs')(), { accepted: 254, rejected: 255 })
+})
+
 test('missing cases or disagreement with a live reader cannot establish a reference', () => {
   const cases = { quiet: ['message'] }
   const actual = { quiet: [true] }

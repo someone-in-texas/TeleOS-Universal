@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict')
 const { spawnSync } = require('node:child_process')
 const { readers } = require('./mac-readers.cjs')
+const { checkResults } = require('./recorded.cjs')
 const { catalog } = require('../src/packages/catalog.cjs')
 
 // Keep the shop tree empty. Repository listings describe data only.
@@ -213,26 +214,33 @@ function summary(shop) {
   }
 }
 
-const reference = readers(({ home, env, compile }) => {
-  const exe = compile(swift)
-  const result = spawnSync(exe, [], {
-    cwd: home, env, input: cases.map(data => data.toString('base64')).join('\n') + '\n',
-    encoding: 'utf8', timeout: 30000, maxBuffer: 8 * 1024 ** 2, killSignal: 'SIGKILL',
-    stdio: ['pipe', 'pipe', 'inherit']
+function reference() {
+  return readers(({ home, env, compile }) => {
+    const exe = compile(swift)
+    const result = spawnSync(exe, [], {
+      cwd: home, env, input: cases.map(data => data.toString('base64')).join('\n') + '\n',
+      encoding: 'utf8', timeout: 30000, maxBuffer: 8 * 1024 ** 2, killSignal: 'SIGKILL',
+      stdio: ['pipe', 'pipe', 'inherit']
+    })
+    if (result.error) throw result.error
+    assert.equal(result.status, 0)
+    return result.stdout.trimEnd().split('\n').map(line => JSON.parse(line))
   })
-  if (result.error) throw result.error
-  assert.equal(result.status, 0)
-  return result.stdout.trimEnd().split('\n').map(line => JSON.parse(line))
-})
-
-assert.equal(reference.length, cases.length)
-const counts = { accepted: 0, rejected: 0 }
-for (const [i, bytes] of cases.entries()) {
-  let shop
-  try { shop = catalog(bytes) } catch (error) { assert.equal(error.constructor, Error) }
-  const observed = shop ? summary(shop) : null
-  assert.deepEqual(observed, reference[i], 'Shop fields in case ' + (i + 1))
-  counts[observed ? 'accepted' : 'rejected']++
 }
-assert.deepEqual(counts, { accepted: 254, rejected: 255 })
-console.log(JSON.stringify(counts))
+
+function check(live = false) {
+  const catalogs = cases.map(bytes => {
+    let shop
+    try { shop = catalog(bytes) } catch (error) { assert.equal(error.constructor, Error) }
+    return shop ? summary(shop) : null
+  })
+  // No collections is distinct from a supplied but empty collection.
+  assert.deepEqual(catalogs[0].shelves, [])
+  assert.equal(catalogs[1], null)
+  checkResults('shops', [...examples], { catalogs }, live ? { catalogs: reference() } : undefined)
+  const accepted = catalogs.filter(Boolean).length
+  return { accepted, rejected: cases.length - accepted }
+}
+
+if (require.main === module) console.log(JSON.stringify(check(true)))
+module.exports = () => check()

@@ -130,5 +130,27 @@
       "rows": 1411,
       "sha256": "7ab98cb1b962f697a07297843ac7367eef287f5cee77b90e2bd5660c21ecc6b4"
     }
+  },
+  "profiles": {
+    "inputs": "c840ed303cfe455e4745e9488bae139bb5577c4e1346b2dece2d02077905b044",
+    "profiles": {
+      "rows": 2151,
+      "sha256": "fd4b208ae6db230ab2ec3ff7fed6166e93946a3d3dab91c7f0071426371d9900"
+    },
+    "reports": {
+      "rows": 4187,
+      "sha256": "7bc9d24def14bba573ecb4b3aae63dff6e61a4da5aba2e3d52d0dbfc1a05188b"
+    },
+    "samples": {
+      "rows": 2314,
+      "sha256": "fbf6bc0fef375d804d6a43b76d35cd7789ed1c1f2f8730340e37740a50db25f5"
+    }
+  },
+  "shops": {
+    "inputs": "848d10bb70ef01b8cfb1adba6cc333efaa89b55f9d1f8ebb464e1c6c3ce88947",
+    "catalogs": {
+      "rows": 509,
+      "sha256": "4e2cc81dd55b91000e2c7da2d6fbd7502bca13f1b9571568896ab0afc20797e1"
+    }
   }
 }
