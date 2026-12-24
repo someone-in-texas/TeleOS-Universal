@@ -35,6 +35,12 @@ Only a match number, positional values, power indicators, process-local connecti
 
 The [shutdown routine](../src/input/shutdown.cjs) stops input and motor effects. It tracks original connections, including waiting controllers, and counts only actual removals. With the current SDL service all connected devices need manual attention. [Simulated backend tests](../tests/shutdown.test.cjs) exercise sleep, a connection-specific disconnect fallback after four seconds and a six-second deadline. Neither a recognized label nor a personal mapping authorizes those commands.
 
+## Bluetooth report checks
+
+The [Switch decoder](../src/input/switch.cjs) compares all 170 bytes of the Bluetooth descriptor by digest and requires the reviewed bundled profile, USB vendor and product IDs, product name and gamepad usage. A matching SDL alias alone cannot open it. The [synthetic reports](../tests/switch.test.cjs) cover the 12-byte simple and 49-byte full formats, battery bands, subcommand replies and separate factory and user calibration for each Pro stick. Addresses and serial numbers are unnecessary.
+
+The desktop uses SDL for real Bluetooth controllers. These protocol checks do not access Bluetooth, request permissions, change pairing or operate a controller.
+
 ## Personal profiles
 
 In a normal window, open **Controllers → Controller Types → Import Controller…** with a keyboard or mouse. Choose a local Controller.xml, up to 64 KiB. On Mac the [file picker](https://www.electronjs.org/docs/latest/api/dialog#dialogshowopendialogwindow-options) also accepts the containing folder. Review the name, version and ID before selecting Import. A bad mapping can interfere with input. Use Cancel to leave the library alone.

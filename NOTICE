@@ -6,8 +6,10 @@ delivered with the runtime and review platform-specific notices before
 distribution. Check each game, profile, catalog and media license separately.
 A fork must not imply official approval or endorsement.
 
-The game bridge includes MIT-licensed code from Resources/Bridge.js in
-TeleOS for Mac, copyright (c) 2026 someone-in-texas. See LICENSE.
+The game bridge includes Resources/Bridge.js from TeleOS for Mac.
+The Switch input protocol and tests adapt its CartridgeKit Gamepad,
+PadBattery and SwitchPad code. Copyright (c) 2026 someone-in-texas.
+See LICENSE for the MIT terms.
 
 The optional controller helper uses Simple DirectMedia Layer (SDL),
 copyright (C) 1997-2026 Sam Lantinga. Preserve the zlib license in the
