@@ -1,13 +1,30 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { PowerReadings, Warnings, severity, lowPad, hostPower } = require('../src/host/power.cjs')
+const { PowerReadings, Warnings, severity, indicator, lowPad, hostPower } = require('../src/host/power.cjs')
 
 const battery = percent => ({ kind: 'battery', percent })
 const external = { kind: 'external', percent: 11, charging: false }
 const missing = { kind: 'unknown' }
 const empty = [null, null, null, null]
 const pad = (token, percent, status = 1) => ({ token, power: { status, percent } })
+
+test('HOME-03 unknown supplies, external power and charging stay distinct with or without a level', () => {
+  for (const percent of [-1, 101, null, 0.5, undefined, '75']) {
+    assert.equal(indicator(battery(percent)), null)
+    assert.equal(indicator({ ...external, percent }).percent, null)
+  }
+  assert.equal(indicator(missing), null)
+  const plug = { source: 'external', severity: 'normal', percent: null, fill: null }
+  assert.deepEqual(indicator({ kind: 'desktop', percent: 100 }), plug)
+  assert.deepEqual(indicator(external), { ...plug, percent: 11 })
+  assert.deepEqual(indicator({ ...external, percent: null, charging: true }), { ...plug, source: 'charging' })
+  assert.deepEqual(indicator({ ...external, percent: 0, charging: true }), { ...plug, source: 'charging', percent: 0 })
+  for (let percent = 0; percent <= 100; percent++) {
+    const fill = Math.floor((percent + 12) / 25) * 25
+    assert.deepEqual(indicator(battery(percent)), { source: 'battery', percent, severity: severity(battery(percent)), fill })
+  }
+})
 
 test('HOST-07 the active supply, first internal pack, UPS and failed inventory remain distinct', () => {
   const ups = { type: 'ups' }

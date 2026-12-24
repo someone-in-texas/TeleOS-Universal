@@ -53,6 +53,10 @@
       <g fill="currentColor"><ellipse cx="8" cy="24" rx="4.2" ry="3.2"/><ellipse cx="23" cy="20" rx="4.2" ry="3.2"/></g>
     </symbol>
     <symbol id="bolt" viewBox="0 0 32 32"><path d="m19 3-13 15h9l-2 11 13-16h-9Z" fill="currentColor"/></symbol>
+    <symbol id="plug" viewBox="0 0 32 32">
+      <g transform="rotate(45 16 16)"><path d="M11 3v7m10-7v7M16 21v8"/>
+        <path d="M8 10h16v4a8 8 0 0 1-16 0Z" fill="currentColor"/></g>
+    </symbol>
     <symbol id="bluetooth" viewBox="0 0 32 32">
       <path d="m7 8 17 15-8 6V3l8 6L7 24"/>
     </symbol>
@@ -162,7 +166,7 @@
           <svg><use href="#pad"/></svg><span><b></b><b></b><b></b><b></b></span>
         </button>
         <span class="charge" role="img" hidden>
-          <i aria-hidden="true"><b></b></i><span></span>
+          <i aria-hidden="true"><b></b></i><svg aria-hidden="true"><use href="#plug"/></svg><span></span>
         </span>
         <time id="clock"></time>
         <button class="power" data-action="power" aria-label="Power off TeleOS"><svg><use href="#power"/></svg></button>

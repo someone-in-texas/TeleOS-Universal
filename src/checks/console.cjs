@@ -69,7 +69,9 @@ async function verifyPower({ contents, power }) {
   host(15)
   await until(contents, function threshold() {
     const node = document.querySelector('.charge')
-    return !node.hidden && node.dataset.level === 'amber' && node.getAttribute('aria-label') === 'On battery, 15%'
+    return !node.hidden && node.dataset.level === 'amber' && node.getAttribute('aria-label') === 'On battery, 15%' &&
+      node.querySelector('b').style.width === '25%' && node.querySelector('i').clientWidth > 0 &&
+      node.querySelector('svg').clientWidth === 0
   })
   assert.ok(!power.notice.visible)
   host(14)
@@ -78,15 +80,33 @@ async function verifyPower({ contents, power }) {
   assert.equal(await read(power.notice.window.webContents, function chargeNow() {
     return document.querySelector('p[role="status"]').textContent
   }), '14% battery  ·  Connect to power')
-  assert.equal(await read(contents, function warning() { return document.querySelector('.charge').dataset.level }), 'red')
+  await until(contents, function warning() {
+    const cell = document.querySelector('.charge')
+    return cell.dataset.level === 'red' && cell.getAttribute('aria-label') === 'Battery low, 14%'
+  })
   await paint(contents, 'battery')
   ac(false)
   assert.ok(!power.notice.visible)
-  await until(contents, function pluggedIn() { return document.querySelector('.charge').title === 'Connected to power' })
+  await until(contents, function pluggedIn() {
+    const cell = document.querySelector('.charge')
+    return cell.title === 'Connected to power' && cell.querySelector('use').getAttribute('href') === '#plug' &&
+      cell.querySelector('i').clientWidth === 0 && cell.querySelector('svg').clientWidth > 0
+  })
   ac(true)
-  await until(contents, function charging() { return document.querySelector('.charge').title === 'Charging' })
+  await until(contents, function charging() {
+    const cell = document.querySelector('.charge')
+    return cell.title === 'Charging' && cell.querySelector('use').getAttribute('href') === '#bolt' &&
+      cell.getAttribute('aria-label') === 'Charging, 13%' && cell.querySelector('span').textContent === '13%'
+  })
+  await paint(contents, 'charging')
   power.receive({ kind: 'desktop' })
-  await until(contents, function desktop() { return document.querySelector('.charge').hidden })
+  await until(contents, function desktop() {
+    const cell = document.querySelector('.charge')
+    return !cell.hidden && cell.getAttribute('aria-label') === 'Connected to power' &&
+      cell.querySelector('span').textContent === '' && cell.querySelector('use').getAttribute('href') === '#plug'
+  })
+  power.receive({ kind: 'unknown' })
+  await until(contents, function unknown() { return document.querySelector('.charge').hidden })
 }
 
 async function verifyShortcuts(desktop, command) {
@@ -448,12 +468,17 @@ async function verifyConsole(desktop) {
   assert.equal(menu.layer.key, 'power')
   await desktop.display(false, true)
   assert.equal(menu.layer, undefined)
+  await until(contents, function disabledPower() { return document.querySelector('.power').disabled })
   assert.equal(desktop.captureTarget(), undefined)
   assert.equal(desktop.menus.main.getMenuItemById('home').enabled, false)
   await desktop.dispatch('select')
   assert.equal(menu.phase, 'home')
   assert.equal(await read(game.contents, function changing() { return TeleOS.suspended && TeleOS.fullscreen }), true)
   await desktop.display(true)
+  await until(contents, function visiblePower() {
+    const button = document.querySelector('.power')
+    return button.disabled && button.clientWidth > 0 && button.title.includes('windowed')
+  })
   assert.deepEqual(await read(game.contents, function mode() {
     return [typeof consoleMenu, TeleOS.suspended, TeleOS.fullscreen]
   }), ['undefined', true, true])
@@ -461,7 +486,9 @@ async function verifyConsole(desktop) {
   assert.equal(await read(game.contents, function leaving() { return TeleOS.suspended && TeleOS.fullscreen }), true)
   await desktop.display(false)
   assert.equal(await read(game.contents, function normal() { return TeleOS.suspended && !TeleOS.fullscreen }), true)
-  await until(contents, function resumedLabel() { return document.getElementById('primary').textContent === 'Resume' })
+  await until(contents, function resumedLabel() {
+    return document.getElementById('primary').textContent === 'Resume' && !document.querySelector('.power').disabled
+  })
   await pointer(contents, function play() {
     const { x, y, width, height } = document.querySelector('.game').getBoundingClientRect()
     return { x: Math.floor(x + width / 2), y: Math.floor(y + height / 2) }

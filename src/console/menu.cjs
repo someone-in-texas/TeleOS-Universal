@@ -108,7 +108,7 @@ class ConsoleMenu {
       [name, this.shortcuts.values[name] ? this.shortcuts.hint(name) : null]))
     return { phase: this.phase, card: this.card, cards, focus: this.focus, game, suspended: this.suspended, full: this.full,
       browsing: this.browsing, shopMusic: shopMusic || null, shopNotice: this.shops.data.notice, shortcuts,
-      updateNotice: this.software?.badge || null,
+      updateNotice: this.software?.badge || null, changing: this.changing,
       status: this.history.status(this.home.game), settings: this.settings, theme: this.home.media.has('Mark.png'),
       mac: this.mac, toast: this.toast, panel, pad: this.pad, players: this.players }
   }

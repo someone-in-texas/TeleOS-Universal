@@ -1,6 +1,6 @@
 'use strict'
 const { powerMonitor } = require('electron')
-const { PowerReadings, Warnings, severity, watchPower } = require('../host/power.cjs')
+const { PowerReadings, Warnings, indicator, watchPower } = require('../host/power.cjs')
 const { Notice } = require('./notice.cjs')
 const { entry } = require('./protocol.cjs')
 const { deadline } = require('../runtime/session.cjs')
@@ -89,7 +89,7 @@ class Power {
         this.dismiss = setTimeout(expire, 4000)
       }
     }
-    return Number.isInteger(host.percent) ? { ...host, severity: severity(host) } : null
+    return indicator(host)
   }
 
   close() {

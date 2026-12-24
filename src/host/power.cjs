@@ -5,6 +5,22 @@ function severity(reading) {
   return reading.percent < 15 ? 'red' : reading.percent === 15 ? 'amber' : 'normal'
 }
 
+// An AC supply can be known without a readable pack. Only a battery
+// gets a meter. The reference rounds its fill to the nearest quarter
+// while preserving the exact percentage in the text.
+function indicator(reading) {
+  const { kind, percent, charging } = reading
+  const level = Number.isInteger(percent) && percent >= 0 && percent <= 100 ? percent : null
+  if (kind === 'battery' && level !== null) {
+    return { source: 'battery', severity: severity(reading), percent: level, fill: Math.round(level / 25) * 25 }
+  }
+  if (kind === 'external' || kind === 'desktop') {
+    return { source: kind === 'external' && charging === true ? 'charging' : 'external',
+      severity: 'normal', percent: kind === 'desktop' ? null : level, fill: null }
+  }
+  return null
+}
+
 // The active supply and the internal battery are independent. A UPS
 // contributes no host percentage. Keep the first internal pack in the
 // provider's order, even when its capacity is currently unreadable.
@@ -118,4 +134,4 @@ class Warnings {
   }
 }
 
-module.exports = { PowerReadings, Warnings, severity, lowPad, hostPower, watchPower }
+module.exports = { PowerReadings, Warnings, severity, indicator, lowPad, hostPower, watchPower }

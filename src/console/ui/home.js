@@ -115,16 +115,16 @@ function renderShelf(view) {
   indicators(view.players)
   const battery = $('.charge')
   battery.hidden = !view.power
-  if (view.power) {
-    const { kind, charging, severity, percent } = view.power
-    const status = kind === 'battery' ? 'On battery' : charging ? 'Charging' : 'Connected to power'
-    battery.dataset.level = severity
-    battery.dataset.source = charging ? 'charging' : kind
-    battery.querySelector('b').style.width = percent + '%'
-    battery.querySelector('span').textContent = percent + '%'
-    battery.title = status
-    battery.setAttribute('aria-label', status + ', ' + percent + '%')
-  }
+  const { source, percent, severity, fill } = view.power || {}
+  const status = source === 'battery' ? (severity === 'red' ? 'Battery low' : 'On battery') :
+    source === 'charging' ? 'Charging' : source === 'external' ? 'Connected to power' : ''
+  battery.dataset.level = severity || ''
+  battery.dataset.source = source || ''
+  battery.querySelector('use').setAttribute('href', source === 'charging' ? '#bolt' : '#plug')
+  battery.querySelector('b').style.width = (fill || 0) + '%'
+  battery.querySelector('span').textContent = percent == null ? '' : percent + '%'
+  battery.title = status
+  battery.setAttribute('aria-label', status + (percent == null ? '' : ', ' + percent + '%'))
   const adding = card === 'add'
   const title = adding ? 'Add Game' : game.title
   if ($('#title').textContent !== title) $('#title').textContent = title
@@ -135,7 +135,10 @@ function renderShelf(view) {
   showArt($('#mark'), view.theme && 'Mark.png')
   $('#volumeButton use').setAttribute('href', settings.music ? '#volume' : '#muted')
   $('#volumeButton').setAttribute('aria-label', (settings.music ? 'Mute' : 'Unmute') + ' Home music')
-  $('.power').hidden = full
+  const power = $('.power')
+  power.disabled = full || view.changing
+  power.classList.toggle('dim', pad)
+  power.title = power.disabled ? 'Available in windowed mode' : 'Power Off TeleOS…  ·  P'
   $('[data-id=full]').lastChild.textContent = full ? 'Windowed' : 'Full Screen'
   $('[data-id=full] use').setAttribute('href', full ? '#shrink' : '#expand')
   $('[data-id=full]').disabled = pad
