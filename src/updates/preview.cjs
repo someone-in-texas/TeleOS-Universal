@@ -10,8 +10,9 @@ const { packageVersion } = require('../packages/identity.cjs')
 const { identity, packageInfo } = require('./check.cjs')
 const { verifiedTag } = require('./releases.cjs')
 const { validCommit } = require('./history.cjs')
-const { manifestFor, releaseInfo } = require('./manifest.cjs')
+const { manifestFor, limitFor, releaseInfo } = require('./manifest.cjs')
 const { pinnedListing } = require('./listing.cjs')
+const { repositoryListing } = require('./repository.cjs')
 
 const MiB = 1024 ** 2
 function check(ok) {
@@ -22,7 +23,8 @@ function previewKey(item) {
   const { kind, expectedID, repository, identity, commit, subdirectory, cover, screenshots, previews } = item
   check(!item.access && !item.folder && repository && expectedID && identity && validCommit(commit))
   return createHash('sha256').update(JSON.stringify([kind, expectedID, repository, identity.owner,
-    identity.repository, commit, subdirectory, cover, screenshots, previews])).digest('hex')
+    identity.repository, commit, subdirectory, cover, screenshots, previews,
+    ...(item.rolling ? ['repository'] : [])])).digest('hex')
 }
 
 // A shop can supply its own screenshots or point at the repository root.
@@ -65,7 +67,7 @@ function renderPreview(item, record, now = Date.now()) {
   check(key === previewKey(item) && current(date, now) && (details === undefined || current(details, now)))
   identity(release)
   packageInfo(release)
-  packageVersion(release.version)
+  if (!item.rolling) packageVersion(release.version)
   const expected = describe(item, manifest, release.branch, release.tag)
   check(isDeepStrictEqual(release, expected))
   if (release.policy === 'release') verifiedTag(release.tag, item.commit, release.version)
@@ -101,7 +103,7 @@ async function branchArt(item, pin, previous, now, signal) {
   const { snapshot, prefix } = pin
   const head = snapshot.head
   const date = now()
-  if (item.cover?.mode === 'override' || head.commit === item.commit) return { date }
+  if (item.rolling || item.cover?.mode === 'override' || head.commit === item.commit) return { date }
   try {
     identity(head)
     check(isDeepStrictEqual(head, { ...snapshot.revision, commit: head.commit }))
@@ -118,9 +120,57 @@ async function branchArt(item, pin, previous, now, signal) {
   }
 }
 
-async function loadPreview(item, { reader, signal, details = false, previous, previousCommit, now = Date.now } = {}) {
-  const key = previewKey(item)
+async function loadPreview(item, options = {}) {
+  const { reader, signal, previousCommit } = options
+  check(!item.rolling)
+  previewKey(item)
   const pin = await pinnedListing(item, { reader, signal, previous: previousCommit })
+  return previewFiles(item, pin, options)
+}
+
+// Only the explicit desktop preview calls this path. Bind omitted values
+// to the selected GitHub revision. A branch or release is a cache key,
+// never a curator's pin or authority for automatic checks.
+function bind(item, revision, id) {
+  identity(revision)
+  const { source, owner, repository, commit } = revision
+  check(source === item.repository && (!item.commit || item.commit === commit) &&
+    (!item.expectedID || item.expectedID === id) &&
+    (!item.identity || item.identity.owner === owner && item.identity.repository === repository))
+  return Object.freeze({ ...item, expectedID: id, commit, identity: Object.freeze({ owner, repository }),
+    ...(!item.commit && { rolling: true }) })
+}
+
+async function resolvePreview(item, options) {
+  const { repository: source, kind, expectedID, commit, subdirectory } = item
+  const { reader, repositories, signal, now } = options
+  check(!item.access && !item.folder && !item.rolling && source &&
+    (kind === 'game' || kind === 'controller') && (!subdirectory || commit && expectedID))
+  signal.throwIfAborted()
+  if (commit) {
+    check(validCommit(commit) && !(expectedID && item.identity))
+    const origin = item.identity ?? {}
+    const snapshot = await reader({ source, kind, pin: commit, owner: origin.owner, repository: origin.repository }, signal)
+    signal.throwIfAborted()
+    const { revision } = snapshot
+    identity(revision)
+    check(revision.source === source && revision.commit === commit &&
+      (!item.identity || origin.owner === revision.owner && origin.repository === revision.repository))
+    const id = expectedID ?? releaseInfo(kind, await snapshot.file(manifestFor(kind), limitFor(kind))).id
+    const spec = bind(item, revision, id)
+    const preview = await loadPreview(spec, { reader: () => snapshot, signal, details: true, now })
+    return { spec, preview }
+  }
+  const selected = await repositoryListing({ source, kind }, { reader: repositories, signal })
+  const { release, bytes } = selected
+  const spec = bind(item, release, release.id)
+  const pin = { ...selected, release: describe(spec, bytes, release.branch, release.tag) }
+  const preview = await previewFiles(spec, pin, { signal, details: true, now })
+  return { spec, preview }
+}
+
+async function previewFiles(item, pin, { signal, details = false, previous, now = Date.now }) {
+  const key = previewKey(item)
   const { snapshot, bytes: manifest, release, prefix } = pin
   const { pages, icons, icon: path, images: frames } = plan(item, manifest)
   const prior = previous?.record
@@ -186,4 +236,4 @@ function decodePreview(item, bytes, digest, now) {
     details, images: images.map(data), log }, now)
 }
 
-module.exports = { previewKey, loadPreview, renderPreview, encodePreview, decodePreview, maximum }
+module.exports = { previewKey, loadPreview, resolvePreview, renderPreview, encodePreview, decodePreview, maximum }
