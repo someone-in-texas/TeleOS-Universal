@@ -85,3 +85,18 @@ node --test tests/preview-log.test.cjs tests/shop-preview.test.cjs tests/preview
 The [snapshot reader](../src/updates/github.cjs) also has a separate file operation for games with a known public numeric identity and a reviewed commit. It combines the repository slug, the exact commit and an encoded file path from the checked Git tree. The fixed host is `raw.githubusercontent.com`. See GitHub's [repository contents response](https://docs.github.com/en/rest/repos/contents#get-repository-content) and [permanent links](https://docs.github.com/en/repositories/working-with-files/using-files/getting-permanent-links-to-files). The reader never follows a returned URL.
 
 Each response must match the expected size and Git blob ID. This operation has a separate budget of 256 requests and 48 MiB in total within the snapshot lifetime. The tree reader's 12 MiB single-file limit still applies. Metadata checks, controller reviews and preview refreshes never request a game export.
+
+## Shop markers
+
+The [channel helper](../native/channels.c) uses only OS APIs and a C11 compiler. It runs as the current user. Its only operations are reading a channel and creating a new empty marker in a fresh empty staging directory. It accepts no package bytes, scripts, source names or update locations. The [host](../src/host/channels.cjs) checks the helper against an explicitly selected local build, rejects links and verifies the directory identity again after use.
+
+On macOS it uses the same `com.someoneintexas.TeleOS.shop-pin` [extended attribute](https://developer.apple.com/library/archive/documentation/System/Conceptual/ManPages_iPhoneOS/man2/setxattr.2.html) as TeleOS for Mac. On Linux it uses the [user namespace](https://man7.org/linux/man-pages/man2/setxattr.2.html) with the same suffix. The host passes an open directory descriptor. On Windows the proposed equivalent is an empty NTFS [named data stream](https://learn.microsoft.com/en-us/windows/win32/fileio/file-streams) on the directory. A nonempty marker, an unsupported volume or an unreadable channel is an error. A marker prevents changing channels. It cannot supply a missing receipt. A copy or archive that loses directory metadata can strip a marker. Preserve receipts and original folders.
+
+From Universal, with a native C compiler, build locally and test on a disposable folder. Use the matching MSVC Developer Prompt and `py -3` on Windows. Replace BUILD_ID with the exact digest printed by the first command.
+
+```sh
+python3 -I tools/channels.py
+node tools/check-channels.cjs BUILD_ID
+```
+
+The test covers exclusive creation, link rejection, keeping an unrelated file, an unchanged empty listing, moving the folder on the same volume, and a fresh folder with the old name. Repeat on both CPU architectures for each target OS. Windows and Linux stream or attribute behavior still requires native results.
