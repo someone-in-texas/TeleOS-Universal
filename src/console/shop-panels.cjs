@@ -62,13 +62,14 @@ function browse(menu, layer) {
   for (let i = start; i < Math.min(total, start + 5); i++) {
     if (wishlist) {
       const { shop, listing, item } = matches[i]
-      cards.push(listing ? card(menu, shop, listing, i) : { id: item.id, key: 'item-' + i,
-        label: item.title, saved: true, description: 'This listing is unavailable. Your bookmark is still saved.' })
+      cards.push(listing ? { ...card(menu, shop, listing, i), source: shop.name, kind: listing.kind } :
+        { key: 'item-' + i, label: item.title, kind: item.kind, saved: true, missing: true })
     } else cards.push(card(menu, current, current.items[ids[i]], i))
   }
   const music = menu.shopTrack ? !menu.shopMuted : null
   return { title: wishlist ? 'Wishlist' : current.name, detail: wishlist ? 'Saved in this library' : current.publisher,
-    shop: { art: wishlist ? {} : current.art, cards, music, total, selected, start, shelf,
+    shop: { art: wishlist ? {} : current.art, cards, music, total, selected, start, shelf, pad: menu.pad,
+      readOnly: data.readOnly,
       shelves: wishlist ? [] : shelves.map(item => item.name), wishlist, wishCount: data.wishlist.size,
       version: wishlist ? null : current.version },
     rows: [...Array.from({ length: total }, (_, i) => row('item-' + i, 'Listing ' + (i + 1))),
@@ -282,9 +283,6 @@ function shopPanel(menu, layer) {
           row(layer.review.key, layer.working ? 'Installing…' : install,
             '', !!layer.working || menu.desktopBlocked || menu.suspended)] }
     }
-    case 'missingWish':
-      return { title: layer.title, detail: 'Listing unavailable', text: 'The saved shop or package identity could not be matched.',
-        rows: [done, row('removeWish', 'Remove from Wishlist', '', pages.data.readOnly)] }
     case 'shopPreview': {
       const { photo } = pages.detail
       const item = pages.card

@@ -268,7 +268,6 @@ function describe(menu, layer) {
     case 'listing':
     case 'browseShop':
     case 'shopWishes':
-    case 'missingWish':
     case 'shopPreview':
     case 'shopReview':
     case 'trustReview':

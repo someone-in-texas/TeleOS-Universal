@@ -8,7 +8,7 @@ async function snapshot(contents, name, rectangle) {
   const home = process.env.TELEOS_PROBE_HOME
   const allowed = ['game', 'race', 'home', 'log', 'details', 'stats', 'shop', 'paused', 'settings', 'album', 'filter',
     'captureNotice', 'emptyGallery', 'photo', 'filterPad', 'albumPad', 'selector', 'shopPreview', 'shopAbout', 'trust', 'orbit',
-    'install', 'shelf', 'library', 'libraryActions', 'switchGame', 'relay', 'shopDetails',
+    'install', 'shelf', 'library', 'libraryActions', 'switchGame', 'relay', 'shopDetails', 'wishlist', 'emptyWishlist',
     'controllers', 'order', 'tester', 'battery', 'keys', 'reader', 'edge', 'types', 'import', 'localReview', 'longShelf',
     'consoleLog', 'help', 'localShop', 'manageShop', 'copy', 'power', 'shutdown', 'catalogReview', 'catalogChecks',
     'updates', 'updateItem', 'updateReview', 'updateBadge', 'rankings', 'record', 'usb', 'wireless', 'developer',

@@ -73,7 +73,7 @@ class ShopPages {
 
   get track() {
     if (!this.active || ['shops', 'localShop', 'publicShop', 'repository', 'repositoryReview',
-      'shopWishes', 'missingWish', 'shopReview', 'trustReview',
+      'shopWishes', 'shopReview', 'trustReview',
       'catalogChecks', 'catalogReview', 'packageReview', 'packagePad']
       .includes(this.menu.layer?.key)) return
     return this.current?.art.music
@@ -171,7 +171,6 @@ class ShopPages {
 
   leaving(layer) {
     if (layer?.key === 'browseShop' || (layer?.key === 'listing' && layer.fromWishlist)) this.visit()
-    if (layer?.key === 'shopWishes') this.index = layer.origin
     if (layer?.key === 'listing' && layer.fromUpdates) this.index = layer.origin
   }
 
@@ -189,7 +188,8 @@ class ShopPages {
 
   wishes() {
     if (this.menu.layer.key === 'browseShop') this.menu.back()
-    this.menu.show('shopWishes', { origin: this.index })
+    this.wishCursor = 0
+    this.menu.show('shopWishes')
   }
 
   openUpdate(shop, item) {
@@ -203,8 +203,21 @@ class ShopPages {
     if (layer.key === 'shopWishes') {
       const match = this.matches[index]
       if (!match) return
-      if (!match.listing) return this.menu.show('missingWish', { id: match.item.id, title: match.item.title })
+      if (!match.listing) {
+        this.menu.toast = 'Unavailable. Reconnect the shop or remove this saved item.'
+        return
+      }
       this.index = this.stores.indexOf(match.shop)
+      this.save(() => this.data.enter(match.shop))
+      // Returning through Wishlist keeps the original bookmark selected.
+      // The shop itself reopens on the listing's first collection.
+      const shelf = this.shelves.find(s => s.ids.includes(match.listing.id))
+      if (shelf) {
+        const position = this.positions.get(match.shop) || { choices: new Map() }
+        position.key = shelf.key
+        position.choices.set(shelf.key, match.listing.id)
+        this.positions.set(match.shop, position)
+      }
       this.menu.show('listing', { id: match.listing.id, photo: 0, fromWishlist: true })
     } else {
       const id = this.shelves[layer.shelf]?.ids[index]
@@ -221,11 +234,13 @@ class ShopPages {
     }
   }
 
-  remove(id) {
+  remove(index) {
+    const id = this.matches[index]?.item.id
     if (!id || !this.save(() => this.data.remove(id))) return
-    if (this.menu.layer.key === 'missingWish') this.menu.back()
     const size = this.data.wishlist.size
-    this.menu.point(size ? 'item-' + clamp(this.wishCursor, size) : 'back')
+    this.wishCursor = clamp(index, size)
+    this.menu.point(size ? 'item-' + this.wishCursor : 'back')
+    this.menu.toast = 'Removed from Wishlist'
   }
 
   photo(delta) {
@@ -254,15 +269,19 @@ class ShopPages {
     }
   }
 
-  // These pointer targets do not take the D-pad cursor away from
-  // the action grid. Accept only an index into the current listing.
-  detailClick(key) {
+  // Header and thumbnail clicks leave the action cursor alone.
+  // Removal is available only on a currently displayed bookmark.
+  shopClick(key) {
     const { menu } = this
     const page = menu.layer?.key
-    if (!['listing', 'shopPreview', 'shopAbout'].includes(page)) return false
+    if (!['listing', 'shopPreview', 'shopAbout', 'shopWishes', 'browseShop'].includes(page)) return false
     if (key === 'discover') {
       while (['shopAbout', 'shopPreview', 'listing', 'browseShop', 'shopWishes'].includes(menu.layer?.key)) menu.back()
       if (menu.layer?.key !== 'shop') menu.show('shop')
+    } else if (page === 'shopWishes' && /^unwish-(0|[1-9]\d{0,3})$/.test(key)) {
+      const { start, cards } = shopPanel(menu, menu.layer).shop
+      const index = cursor(key)
+      if (!this.data.readOnly && index >= start && index < start + cards.length) this.remove(index)
     } else if (page === 'listing' && key === 'wish') {
       if (!this.data.readOnly) this.toggle()
     } else if (page === 'listing' && key === 'enlarge') {
@@ -330,7 +349,7 @@ class ShopPages {
     if (command === 'details') {
       if (layer.key === 'shop') this.wishes()
       else if (['browseShop', 'listing'].includes(layer.key)) this.toggle()
-      else if (layer.key === 'shopWishes') this.remove(this.matches[this.wishCursor]?.item.id)
+      else if (layer.key === 'shopWishes') this.remove(this.wishCursor)
       return true
     }
     return false

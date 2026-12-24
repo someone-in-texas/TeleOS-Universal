@@ -91,10 +91,11 @@ function shopSelector(panel) {
 
 function shopPanel(panel) {
   const { shop } = panel
+  if (shop.wishlist) return wishPanel(panel)
   const { page, view, bar } = market(shop.art, panel.title)
   if (shop.art.logo) bar.prepend(picture(shop.art.logo))
   if (shop.music !== null) bar.append(musicControl(shop.music))
-  if (!shop.wishlist) bar.append(button('wishlist', '♡  Wishlist  ' + shop.wishCount, 'pill'))
+  bar.append(button('wishlist', '♡  Wishlist  ' + shop.wishCount, 'pill'))
   bar.append(button('back', 'Back', 'pill'))
   const shelves = element('div', 'shelves')
   for (const [i, label] of shop.shelves.entries()) {
@@ -102,7 +103,6 @@ function shopPanel(panel) {
     if (shop.shelf === i) shelf.setAttribute('aria-current', 'true')
     shelves.append(shelf)
   }
-  if (shop.wishlist) shelves.append(element('h3', '', 'Saved in this library'))
   const navigation = element('div', 'shelfNavigation')
   navigation.append(shelves)
   if (shop.shelves.length > 5) {
@@ -121,16 +121,15 @@ function shopPanel(panel) {
       element('span', 'installed', 'In your library'))
     cards.append(card)
   }
-  if (!shop.cards.length) cards.append(element('h3', 'empty', shop.wishlist ? 'Your wishlist is empty.' : 'No listings yet.'))
+  if (!shop.cards.length) cards.append(element('h3', 'empty', 'No listings yet.'))
   const copy = element('div', 'shopCopy')
   copy.append(element('b', 'byline'), element('p'))
   copy.setAttribute('aria-live', 'polite')
   const tail = element('div', 'shopMeta')
-  tail.append(element('span', 'source', shop.wishlist ? 'Offline wishlist' :
-    'Offline catalog  ·  ' + panel.detail + '  ·  v' + shop.version))
+  tail.append(element('span', 'source', 'Offline catalog  ·  ' + panel.detail + '  ·  v' + shop.version))
   if (shop.total > 5) tail.append(arrowButton('left', 'Previous listing', 'pill'),
     element('span', 'source', (shop.selected + 1) + ' / ' + shop.total), arrowButton('right', 'Next listing', 'pill'))
-  if (shop.total) tail.append(button('details', shop.wishlist ? 'Remove from Wishlist' : '♡  Save or remove', 'pill', true))
+  if (shop.total) tail.append(button('details', '♡  Save or remove', 'pill', true))
   view.append(navigation, cards, copy, tail)
   return page
 }
@@ -142,6 +141,8 @@ function fitShopText(layer) {
   for (const node of story.querySelectorAll('.listingTitle h3')) fitLabel(node, 66, true)
   for (const node of story.querySelectorAll('.readerHead h3')) fitLabel(node, 62)
   for (const node of story.querySelectorAll('.shopText p')) fitLabel(node, 57)
+  for (const node of story.querySelectorAll('.wishRow b')) fitLabel(node, 75, true)
+  for (const node of story.querySelectorAll('.wishPublisher')) fitLabel(node, 80, true)
 }
 
 function shopHint(action, key, title) {
@@ -156,6 +157,72 @@ function shopBack(direct) {
   return back
 }
 
+function discoverLink() {
+  const discover = button('click-discover', '', 'discover', true)
+  discover.append(icon('compass'), element('span', '', 'Discover'))
+  discover.title = 'View all shops'
+  return discover
+}
+
+function wishPanel({ shop, title, detail }) {
+  const { page, view, bar } = market({}, title)
+  const { total, pad, readOnly } = shop
+  page.classList.add('shopStory', 'wishPage')
+  bar.firstChild.prepend(icon('heart'))
+  bar.prepend(discoverLink())
+  bar.append(shopBack(!!total))
+  const list = element('div', 'wishList')
+  const hints = element('div', 'shopHints')
+  hints.classList.toggle('pad', pad)
+  hints.append(element('span', 'shopMessage', readOnly ? 'Saved shop preferences unavailable' : 'Private  ·  Available offline'))
+  if (!total) {
+    list.classList.add('emptyWishes')
+    list.append(icon('heart'), element('h3', '', 'Save something for later'),
+      element('p', '', 'Use ' + (pad ? 'X' : 'I') + ' or the heart on a listing to keep it here.'))
+  } else {
+    const heading = element('div', 'wishTitle')
+    heading.append(element('h3', '', detail), shopCount(shop.selected, total))
+    if (total > 5) heading.append(verticalArrow('up', 'Previous item'), verticalArrow('down', 'Next item'))
+    list.append(heading)
+    for (const [i, card] of shop.cards.entries()) {
+      const row = element('div', 'wishRow')
+      const visit = button(card.key, '', 'visitWish')
+      visit.append(card.cover ? picture(card.cover) : icon(card.kind === 'controller' ? 'pad' : 'television'),
+        element('b', '', card.label))
+      if (card.missing) {
+        visit.append(element('span', 'wishPublisher unavailable', 'Unavailable'),
+          element('span', '', 'Check the original shop'))
+      } else {
+        const kind = card.kind === 'controller' ? 'Controller' : 'Game'
+        visit.append(element('span', 'wishPublisher', card.source),
+          element('span', card.installed ? 'wishInstalled' : '', card.installed ? '✓  Installed' : kind), icon('chevronLeft'))
+      }
+      const remove = button('click-unwish-' + (shop.start + i), '', 'circle wish', true)
+      remove.append(icon('heart'))
+      remove.setAttribute('aria-label', 'Remove ' + card.label + ' from Wishlist')
+      remove.disabled = readOnly
+      row.append(visit, remove)
+      list.append(row)
+    }
+    const remove = shopHint('details', pad ? 'X' : 'I', 'Remove')
+    remove.disabled = readOnly
+    hints.append(shopHint('down', '↑↓', 'Item'), remove)
+  }
+  hints.append(shopHint('back', pad ? 'B' : 'Esc', 'Back'))
+  if (total) hints.append(shopHint('select', pad ? 'A' : '↵', 'Details'))
+  view.append(list, hints)
+  return page
+}
+
+function verticalArrow(action, title, disabled = false) {
+  const arrow = button(action, '', 'circle vertical', true)
+  arrow.setAttribute('aria-label', title)
+  arrow.title = title
+  arrow.disabled = disabled
+  arrow.append(icon('chevronLeft'))
+  return arrow
+}
+
 function shopStory(panel) {
   const { store, listing, frame, page: text } = panel
   const { page, view, bar } = market(store.art, store.name)
@@ -166,10 +233,7 @@ function shopStory(panel) {
     bar.classList.add('hiddenTitle')
   } else {
     heading.removeAttribute('id')
-    const discover = button('click-discover', '', 'discover', true)
-    discover.append(icon('compass'), element('span', '', 'Discover'))
-    discover.title = 'View all shops'
-    bar.prepend(discover)
+    bar.prepend(discoverLink())
     if (store.art.logo) heading.prepend(picture(store.art.logo))
     if (store.official) bar.append(element('span', 'shopBadge', '✓  Official'))
     if (store.music !== null) bar.append(musicControl(store.music, true))

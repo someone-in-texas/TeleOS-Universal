@@ -51,14 +51,17 @@ async function verifyTrust(desktop, paint) {
   return true
 }
 
-async function verifyDetail(desktop, { pointer, changed, paint }, index, expected, count) {
-  const { menu, contents } = desktop
-  const click = selector => pointer(contents, function center(selector) {
+function pointerClick(contents, pointer) {
+  return selector => pointer(contents, function center(selector) {
     const node = document.querySelector(selector)
     if (!node?.matches(':enabled')) throw new Error('No active control at ' + selector)
     const box = node.getBoundingClientRect()
     return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }
   }, selector)
+}
+
+async function verifyDetail(desktop, { click, changed, paint }, index, expected, count) {
+  const { menu, contents } = desktop
   await until(contents, function detail() {
     return document.querySelector('.enlarge img')?.naturalWidth > 0 &&
       document.activeElement?.matches('.listingAction.current:enabled')
@@ -98,6 +101,7 @@ async function verifyDetail(desktop, { pointer, changed, paint }, index, expecte
 
 async function verifyShops(desktop, { keys, paint, changed, pointer }) {
   const { menu, contents, storage } = desktop
+  const click = pointerClick(contents, pointer)
   const dispatch = key => desktop.dispatch(key)
   const stores = menu.home.shops
   const catalog = !!stores.length
@@ -169,7 +173,7 @@ async function verifyShops(desktop, { keys, paint, changed, pointer }) {
     await dispatch('click-item-' + (example ? 0 : 4))
     const expected = example ? 'Orbit Relay' : 'Sustain'
     assert.equal(menu.view().panel.title, expected)
-    await verifyDetail(desktop, { pointer, changed, paint }, i, expected, example ? 2 : 4)
+    await verifyDetail(desktop, { click, changed, paint }, i, expected, example ? 2 : 4)
     await dispatch('click-shopAbout')
     await until(contents, function textShown() { return !!document.querySelector('.shopText') })
     assert.ok(menu.layer.pages.flat().join(' ').includes(example ? 'packages/Orbit Relay' : 'https://github.com/'))
@@ -205,6 +209,27 @@ async function verifyShops(desktop, { keys, paint, changed, pointer }) {
     assert.equal(menu.view().panel.title, expected)
     await dispatch('back')
     assert.equal(menu.layer.key, 'shopWishes')
+    assert.equal(menu.layer.focus, 'item-' + i)
+    if (i === stores.length - 1) {
+      await until(contents, function wishes() { return document.activeElement?.matches('.visitWish.current') })
+      assert.deepEqual(await read(contents, function bookmark() {
+        const row = document.activeElement
+        return [row.querySelector('b').textContent, row.querySelector('.wishPublisher').textContent,
+          row.nextElementSibling.getAttribute('aria-label'), document.querySelectorAll('.wishRow').length]
+      }), [expected, shop.name, 'Remove ' + expected + ' from Wishlist', i + 1])
+      await paint(contents, 'wishlist')
+      await click('.wishRow .wish')
+      await changed(function removed() { return menu.shops.data.wishlist.size === i })
+      if (i) {
+        assert.equal(menu.shops.matches[0].listing.label, expected)
+        await dispatch('details')
+      }
+      await until(contents, function emptyWishlist() {
+        return document.querySelector('.emptyWishes')?.textContent.includes('Save something for later') &&
+          document.activeElement?.dataset.id === 'back'
+      })
+      await paint(contents, 'emptyWishlist')
+    }
     await dispatch('back')
     assert.equal(menu.shop.id, shop.id)
     desktop.toast('')

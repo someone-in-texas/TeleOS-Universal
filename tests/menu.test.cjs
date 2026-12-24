@@ -359,7 +359,9 @@ test('SHOP-05 repeated listings, local wishes, empty states and no unbundled lau
   assert.equal(next.view().panel.shop.cards.length, 1)
   go(next, 'select', 'click-wish', 'back')
   assert.equal(next.view().panel.shop.cards.length, 0)
-  go(next, 'back', 'select', 'select')
+  go(next, 'back', 'select')
+  assert.equal(next.layer.focus, 'item-1')
+  go(next, 'left', 'select')
   assert.equal(next.action('click-play'), 'play')
   next.home.shops = []
   next.shelf()

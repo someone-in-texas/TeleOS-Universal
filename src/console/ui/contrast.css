@@ -11,8 +11,10 @@
     background: none; mask: none; border: max(3px, .44rem) solid var(--selection);
   }
   .tools .current:enabled span { outline: var(--ring) solid var(--selection) }
-  .listingAction, .shopStory .circle, .shopStory .pill, .shopReader { border: max(1px, .16rem) solid currentColor }
-  .listingAction.current, .thumbnail[aria-pressed=true] { outline: var(--ring) solid var(--selection); outline-offset: .4rem }
+  .listingAction, .visitWish, .shopStory .circle, .shopStory .pill, .shopReader { border: max(1px, .16rem) solid currentColor }
+  .listingAction.current, .visitWish.current, .thumbnail[aria-pressed=true] {
+    outline: var(--ring) solid var(--selection); outline-offset: .4rem;
+  }
   .listingAction:disabled { opacity: 1; border-style: dashed }
   .choice.current:enabled, .auxiliary.current, button.date.current, .testDone.current,
   .sheet input:focus, .binding button.current, .sheet button:focus-visible:not([data-id]) {

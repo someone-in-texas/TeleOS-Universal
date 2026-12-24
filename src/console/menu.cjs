@@ -478,7 +478,6 @@ class ConsoleMenu {
         this.shops.save(() => this.shops.data.mark(this.shop))
         return
       case 'wishlist': return this.shops.wishes()
-      case 'removeWish': return this.shops.remove(layer.id)
       case 'shopAbout': {
         const pages = about(this)
         return this.show('shopAbout', { page: 0, count: pages.length, pages })
@@ -544,7 +543,7 @@ class ConsoleMenu {
       if (key === 'shopMute' && !pad && ['listing', 'shopPreview', 'shopAbout'].includes(layer?.key)) {
         return this.toggleShopMusic()
       }
-      if (!pad && this.shops.detailClick(key)) return
+      if (!pad && this.shops.shopClick(key)) return
       if (this.point(key)) return this.activate(key)
       return
     }

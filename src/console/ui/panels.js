@@ -461,7 +461,7 @@ function panelRenderer(layer) {
           : panel.listing ? shopListing(panel) : panel.frame || panel.page ? shopMedia(panel) : basicPanel(panel)
       layer.dataset.panel = panel.key
       layer.replaceChildren(view)
-      if (panel.store) fitShopText(layer)
+      if (panel.store || panel.shop?.wishlist) fitShopText(layer)
       if (top) layer.querySelector('.choices').scrollTop = top
       if (rankingTop) view.querySelector('.rankings').scrollTop = rankingTop
       if (position && check === view.querySelector('[role=checkbox]')?.dataset.id) {
@@ -482,15 +482,17 @@ function panelRenderer(layer) {
     if (panel.editor) return layer.contains(document.activeElement) ? document.activeElement : layer.querySelector('input')
     if (panel.gallery) return layer.querySelector('.album .current') || layer.querySelector('.album button:enabled')
     if (panel.calendar) return layer.querySelector('.date.current')
-    if (panel.shop) {
+    if (panel.shop?.wishlist) {
+      const count = layer.querySelector('.wishTitle .byline')
+      if (count) setText(count, (panel.shop.selected + 1) + ' / ' + panel.shop.total)
+    } else if (panel.shop) {
       const item = panel.shop.cards.find(item => item.key === 'item-' + panel.shop.selected)
       setText(layer.querySelector('.shopCopy p'), item?.description || '')
-      setText(layer.querySelector('.shopCopy b'), item?.genre || (panel.shop.wishlist
-        ? 'Wishlist' : panel.shop.shelves[panel.shop.shelf] || ''))
+      setText(layer.querySelector('.shopCopy b'), item?.genre || panel.shop.shelves[panel.shop.shelf] || '')
       const counter = layer.querySelector('.shopMeta span:nth-child(3)')
       if (counter) counter.textContent = (panel.shop.selected + 1) + ' / ' + panel.shop.total
       const action = layer.querySelector('.shopMeta [data-action="details"]')
-      if (action && !panel.shop.wishlist) action.textContent = item?.saved ? '♥  Remove from Wishlist' : '♡  Add to Wishlist'
+      if (action) action.textContent = item?.saved ? '♥  Remove from Wishlist' : '♡  Add to Wishlist'
     }
     return markSelection(layer, focus)
   }
