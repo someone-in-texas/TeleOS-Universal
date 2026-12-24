@@ -40,6 +40,18 @@ test('UPD-04 read the same game and profile declarations without fetching or exe
   assert.throws(() => releaseInfo('controller', Buffer.alloc(limitFor('controller') + 1)))
 })
 
+test('CART-02, UPD-04 blank game labels keep the legacy shared copy behavior', () => {
+  const game = read('game').toString().replace('<version>1.0.0</version>', '<version> \n </version>')
+    .replace('<developer>TeleOS</developer>', '<developer/><genre> </genre><updated/>')
+  const item = releaseInfo('game', Buffer.from(game))
+  assert.equal(item.version, undefined)
+  assert.equal(policyLabel(item), 'Shared copy default')
+  for (const label of ['<minimumTeleOSVersion/>', '<repository/>', '<updatePolicy/>',
+    '<updatePolicy>version</updatePolicy>', '<version/>', '<controls/>']) {
+    assert.throws(() => releaseInfo('game', Buffer.from(game.replace('</cartridge>', label + '</cartridge>'))))
+  }
+})
+
 test('UPD-06, UPD-09 retain a future minimum and upstream without enabling that channel', () => {
   const xml = read('game').toString().replace('offline" suspension', 'https" suspension').replace('</cartridge>',
     '<repository>' + source + '.git</repository><minimumTeleOSVersion>2.10+one</minimumTeleOSVersion>' +
