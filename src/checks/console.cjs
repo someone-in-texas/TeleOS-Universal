@@ -63,20 +63,29 @@ async function paint(contents, name, bounds) {
   }
 }
 
-async function coverMenu({ menus, contents }, index = 0) {
-  const point = await read(contents, async function coverPoint(index) {
+// Home may still be displaying the previous panel when a host command
+// resolves. Wait for the current navigation and hit test the target
+// before sending exactly one mouse press and release.
+async function homeClick({ contents, navigation }, selector, index, button) {
+  const point = await read(contents, async function homePoint(selector, index, navigation) {
     const start = performance.now()
     do {
       await new Promise(requestAnimationFrame)
-      const card = document.querySelectorAll('.game')[index]
-      if (!card || document.getElementById('home').inert) continue
-      const { left, top, width, height } = card.getBoundingClientRect()
+      if (!state?.foreground || state.navigation !== navigation || document.getElementById('home').inert) continue
+      const target = document.querySelectorAll(selector)[index]
+      if (!target || target.disabled) continue
+      const { left, top, width, height } = target.getBoundingClientRect()
       const x = Math.round(left + width / 2), y = Math.round(top + height / 2)
-      if (document.elementFromPoint(x, y)?.closest('.game') === card) return { x, y }
+      if (document.elementFromPoint(x, y)?.closest('button') === target) return { x, y }
     } while (performance.now() - start < 4000)
-  }, index)
-  assert.ok(point, 'Expected the cover to receive a right click')
-  for (const type of ['mouseDown', 'mouseUp']) contents.sendInputEvent({ ...point, type, button: 'right', clickCount: 1 })
+  }, selector, index, navigation)
+  assert.ok(point, 'Expected the Home control to accept a click on ' + selector)
+  for (const type of ['mouseDown', 'mouseUp']) contents.sendInputEvent({ ...point, type, button, clickCount: 1 })
+}
+
+async function coverMenu(desktop, index = 0) {
+  const { menus } = desktop
+  await homeClick(desktop, '.game', index, 'right')
   await changed(function contextMenu() { return !!menus.context })
   return menus.context.popup
 }
@@ -582,10 +591,7 @@ async function verifyConsole(desktop) {
   await until(contents, function resumedLabel() {
     return document.getElementById('primary').textContent === 'Resume' && !document.querySelector('.power').disabled
   })
-  await pointer(contents, function play() {
-    const { x, y, width, height } = document.querySelector('.game').getBoundingClientRect()
-    return { x: Math.floor(x + width / 2), y: Math.floor(y + height / 2) }
-  })
+  await homeClick(desktop, '.game', 0, 'left')
   await changed(function playing() { return menu.phase === 'playing' && !game.suspended })
   assert.equal(menu.view().status.unplayed, false)
   assert.equal(contents.isAudioMuted(), true)
@@ -793,10 +799,7 @@ async function verifyShutdown(desktop) {
   await send('back')
   await desktop.withSheet(async () => { await send('power') })
   assert.ok(!menu.layer)
-  await pointer(contents, function powerButton() {
-    const box = document.querySelector('.power').getBoundingClientRect()
-    return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }
-  })
+  await homeClick(desktop, '.power', 0, 'left')
   await changed(function powerConfirmation() { return menu.layer?.key === 'power' })
   assert.equal(menu.layer.focus, 'back')
   if (controllers.mode === 'virtual') {
