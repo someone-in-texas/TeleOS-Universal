@@ -38,11 +38,73 @@ test('CART-03 only XML whitespace may surround a minimum version', () => {
   }
 })
 
+test('CART-02 flatten installed display text in document order and hash the original manifest', () => {
+  const xml = add('<custom/><developer>A <i>Test</i></developer><genre>2<sup>D</sup></genre>' +
+    '<description>First\r\nSecond<![CDATA[\r\n<fly> &amp;]]></description>' +
+    '<controls>Up&#x9;Down\n<b>A</b> &amp; B</controls>')
+    .replace('Moon', 'Moon <b>&amp; <em>Stars</em></b> <![CDATA[<Sky> &]]> Light')
+  const files = packageFiles(xml)
+  const game = readGame(files)
+  assert.equal(game.info.title, 'Moon & Stars <Sky> & Light')
+  assert.equal(game.metadata.title, game.info.title)
+  assert.equal(game.info.description, 'First\nSecond\r\n<fly> &amp;')
+  assert.equal(game.info.controls, 'Up\tDown\nA & B')
+  assert.equal(game.info.developer, 'A Test')
+  assert.equal(game.info.genre, '2D')
+  assert.equal(game.manifest, createHash('sha256').update(xml).digest('hex'))
+  assert.equal(reviewedGame(files).metadata.title, game.info.title)
+  assert.equal(game.network, 'offline')
+  assert.equal(parse(text.replace('Moon', 'a<![CDATA[]]><br/>b')).info.title, 'ab')
+})
+
+test('CART-02 installed display syntax never reaches a shop, preview or release declaration', () => {
+  for (const xml of [add('<custom/>'), text.replace('Moon', '<![CDATA[Moon]]>'),
+    text.replace('Moon', '<b>Moon</b>'), add('<controls>A\nB</controls>'),
+    add('<genre>Space <em>Flight</em></genre>')]) {
+    const files = packageFiles(xml)
+    assert.equal(parse(xml).info.title, 'Moon')
+    assert.throws(() => declaration(data(xml)))
+    assert.throws(() => readGame(files, { shop: true }))
+    assert.throws(() => gameListing(files, () => true))
+  }
+})
+
+test('CART-02 keep inline text out of policy, source, structure and asset declarations', () => {
+  for (const field of [
+    '<custom location="private"/>', '<custom>ignored</custom>', '<custom><runtime type="web"/></custom>',
+    '<custom><!-- no --></custom>', '<custom/><runtime/>', '<custom/><title/>', '<custom/><input bad="1"/>',
+    '<minimumTeleOSVersion/>', '<minimumTeleOSVersion><b>2</b></minimumTeleOSVersion>',
+    '<minimumTeleOSVersion><![CDATA[2.1.0]]></minimumTeleOSVersion>',
+    '<version><![CDATA[2]]></version>', '<updatePolicy><![CDATA[commit]]></updatePolicy>',
+    '<icon encoding="base64"><![CDATA[AA==]]></icon>', '<runtime><![CDATA[]]></runtime>',
+    '<repository><span>https://github.com/example/game</span></repository>',
+    '<shopListing><description><b>Text</b></description></shopListing>'
+  ]) assert.throws(() => parse(add(field)))
+  for (const title of [
+    'A<b class="red">B</b>', 'A<runtime type="web"/>B', 'A<custom/>B', '<script>Title</script>',
+    'A<em><!-- note -->Title</em>', 'A<i><version>1</version></i>', '<b></b>', 'A\nB',
+    'A<![CDATA[missing end', 'A<![CDATA[bad ]]>]]>', 'A<![CDATA[<!DOCTYPE demo>]]>',
+    'A<![CDATA[<?unsafe?>]]>', 'A<![CDATA[<!ENTITY test "text">]]>', 'A<![CDATA[B]]>&unknown;',
+    'A' + '<![CDATA[]]>'.repeat(4094), '<i>'.repeat(15) + 'A' + '</i>'.repeat(15),
+    'A<![CDATA[' + 'x'.repeat(80) + ']]>', 'A<b>' + 'x'.repeat(80) + '</b>'
+  ]) assert.throws(() => parse(text.replace('Moon', title)))
+  assert.throws(() => parse(add('<description>A&#x85;B</description>')))
+  assert.throws(() => parse(add('<controls>A&#x202E;B</controls>')))
+  assert.throws(() => reviewedGame(packageFiles(runtime('network="https"')
+    .replace('Moon', '<![CDATA[Offline]]>'))), /separate review/)
+})
+
 test('WEB-02 bound the UTF-8 input selectors passed to the preload', () => {
   for (const key of ['controllerPanel', 'windowedOnly']) {
-    const selector = 'é'.repeat(512)
-    assert.doesNotThrow(() => parse(add('<input ' + key + '="' + selector + '"/>')))
-    assert.throws(() => parse(add('<input ' + key + '="' + selector + 'A"/>')), /selector/)
+    const field = value => add('<input ' + key + '="' + value + '"/>')
+    const local = 'é'.repeat(2048)
+    const remote = 'é'.repeat(512)
+    assert.equal(parse(field(local)).metadata[key === 'controllerPanel' ? 'panel' : key], local)
+    assert.throws(() => parse(field(local + 'A')), /selector/)
+    assert.doesNotThrow(() => declaration(data(field(remote))))
+    assert.throws(() => declaration(data(field(remote + 'A'))), /selector/)
+    assert.throws(() => readGame(packageFiles(field(remote + 'A')), { shop: true }), /selector/)
+    assert.throws(() => gameListing(packageFiles(field(remote + 'A')), () => true), /selector/)
   }
 })
 

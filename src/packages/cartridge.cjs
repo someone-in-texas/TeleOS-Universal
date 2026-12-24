@@ -6,6 +6,13 @@ const { mediaPath, packageListing } = require('./listing.cjs')
 const { artInfo } = require('./art.cjs')
 
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
+const gameFields = ['title', 'developer', 'version', 'updated', 'genre', 'description',
+  'controls', 'players', 'runtime', 'input', 'developerLog', 'icon', 'repository', 'updatePolicy',
+  'minimumTeleOSVersion', 'shopListing']
+const display = {
+  fields: new Set(['title', 'developer', 'genre', 'description', 'controls']),
+  inline: new Set(['b', 'i', 'u', 'em', 'strong', 'span', 'br', 'sub', 'sup', 'small', 'code'])
+}
 
 function gameID(value) {
   return typeof value === 'string' && value.length <= 120 && value.split('.').every(part =>
@@ -22,14 +29,22 @@ function decimal(text, min, max) {
   return Number(text)
 }
 
-// This is a private parse tree. Trim installed-game attributes only.
+// This is a private parse tree. Normalize installed games only.
 // Shop snapshots and release declarations continue to require exact
 // asset paths. Always hash the original bytes, never a rewritten XML file.
-function installedAttributes(root) {
+function installedFields(root) {
   function normalize(node) {
     for (const key of Object.keys(node.attrs)) node.attrs[key] = trimmed(node.attrs[key])
   }
   normalize(root)
+  // The Mac reader ignores extensions. Accept only empty markers at
+  // the root. Never strip a recognized field, including an empty one.
+  root.children = root.children.filter(child => {
+    if (gameFields.includes(child.tag)) return true
+    structure(child)
+    check(!child.comments && !child.text)
+    return false
+  })
   for (const child of root.children) {
     if (['players', 'input', 'runtime', 'icon', 'developerLog'].includes(child.tag)) normalize(child)
     if (child.tag === 'developerLog') {
@@ -43,11 +58,15 @@ function installedAttributes(root) {
 
 // Older cartridges can leave display fields blank. This does not apply
 // to a repository, policy, minimum version or package listing.
-function label(root, tag, limit, allowBlank = true) {
+function label(root, tag, limit, { allowBlank = true, multiline = false } = {}) {
   const field = single(root, tag)
   if (!field) return
   check(!field.children.length && !field.comments && !Object.keys(field.attrs).length)
   const value = trimmed(field.text.replace(/^\uFEFF/, ''))
+  if (multiline && value) {
+    plain(value.replace(/[\t\r\n]/g, ' '), limit)
+    return value
+  }
   return value || !allowBlank ? plain(value, limit) : undefined
 }
 
@@ -84,13 +103,11 @@ function cover(icon) {
 // An update check reads the declaration alone. It does not fetch artwork,
 // open the game or confer permission to run it.
 function declaration(bytes, { installed = false } = {}) {
-  const root = parse(bytes, 8 * 1024 ** 2)
-  if (installed) installedAttributes(root)
+  const root = parse(bytes, 8 * 1024 ** 2, installed ? display : undefined)
+  if (installed) installedFields(root)
   const { id } = root.attrs
   check(root.tag === 'cartridge' && root.attrs.schema === '1' && gameID(id), 'Invalid cartridge identity')
-  structure(root, ['id', 'schema'], ['title', 'developer', 'version', 'updated', 'genre', 'description',
-    'controls', 'players', 'runtime', 'input', 'developerLog', 'icon', 'repository', 'updatePolicy',
-    'minimumTeleOSVersion', 'shopListing'])
+  structure(root, ['id', 'schema'], gameFields)
   const title = label(root, 'title', 80)
   const runtime = single(root, 'runtime')
   check(title && runtime?.attrs.type === 'web', 'A title and web runtime are required')
@@ -111,10 +128,10 @@ function declaration(bytes, { installed = false } = {}) {
   if (input) structure(input, ['gamepads', 'controllerPanel', 'windowedOnly'])
   const { gamepads = 'standard', controllerPanel, windowedOnly } = input?.attrs || {}
   check(['standard', 'horipad-native'].includes(gamepads))
-  // These two values travel in the renderer's startup arguments. Bound
-  // the encoded size as well as the size of the XML they came from.
+  // Bound the UTF-8 selectors sent in the initial game IPC response.
+  // The narrower limit for shop listings and release offers still applies.
   for (const selector of [controllerPanel, windowedOnly]) {
-    check(!selector || Buffer.byteLength(selector) <= 1024, 'Input selector is too long')
+    check(!selector || Buffer.byteLength(selector) <= (installed ? 4096 : 1024), 'Input selector is too long')
   }
   const players = single(root, 'players')
   if (players) structure(players, ['min', 'max'])
@@ -129,11 +146,11 @@ function declaration(bytes, { installed = false } = {}) {
   const version = label(root, 'version', 32)
   const minimum = minimumVersion(root)
   if (minimum) packageVersion(minimum)
-  const repository = label(root, 'repository', 240, false)
+  const repository = label(root, 'repository', 240, { allowBlank: false })
   const info = Object.freeze({
     id, title, version, minPlayers, maxPlayers, updated, developer: label(root, 'developer', 100),
-    genre: label(root, 'genre', 40), description: label(root, 'description', 480),
-    controls: label(root, 'controls', 360), hasLog: !!log
+    genre: label(root, 'genre', 40), description: label(root, 'description', 480, { multiline: installed }),
+    controls: label(root, 'controls', 360, { multiline: installed }), hasLog: !!log
   })
   const metadata = Object.freeze({
     id, title, version, minPlayers, maxPlayers, managed: suspension === 'managed', rawHoripad: gamepads === 'horipad-native',
@@ -142,7 +159,7 @@ function declaration(bytes, { installed = false } = {}) {
   })
   return { id, info, metadata, entry, log, source, prefix, network, minimum, playersDeclared: !!players,
     manifest: digest(bytes), repository: repository && githubSource(repository).url,
-    policy: updatePolicy(label(root, 'updatePolicy', 16, false), version), listing: packageListing(root),
+    policy: updatePolicy(label(root, 'updatePolicy', 16, { allowBlank: false }), version), listing: packageListing(root),
     icon: cover(single(root, 'icon')) }
 }
 

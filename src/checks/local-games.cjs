@@ -28,6 +28,12 @@ async function verifyPersonal(desktop, root, paint) {
   const { storage, menu, library, contents } = desktop
   const first = sample(storage.cartridgeFolder(), 7)
   const second = sample(storage.cartridgeFolder(), 8)
+  // Exercise the installed display grammar, unchanged through discovery,
+  // consent and launch. Use a selector at the UTF-8 byte limit.
+  const manifest = fs.readFileSync(second.manifest, 'utf8')
+    .replace(second.title, 'Sky <b>Survey</b> <![CDATA[8]]>')
+    .replace('</cartridge>', '<custom/><input controllerPanel="#' + 'x'.repeat(4095) + '"/></cartridge>')
+  fs.writeFileSync(second.manifest, manifest)
   const dispatch = key => desktop.dispatch(key)
   const before = menu.games.length
   await dispatch('library')
@@ -46,11 +52,22 @@ async function verifyPersonal(desktop, root, paint) {
   await dispatch('select')
   assert.throws(() => library.open(first.id))
   await dispatch('click-found-1')
+  assert.equal(menu.layer.review.title, second.title)
   await dispatch('click-' + menu.layer.action)
   assert.equal(menu.contextGame.id, second.id)
+  assert.equal(menu.contextGame.title, second.title)
   assert.equal(menu.games.length, before + 1)
   await dispatch('select')
   assert.equal(await read(desktop.live.game.contents, function played() { return document.body.textContent }), second.id)
+  await read(desktop.live.game.contents, function addPanel() {
+    const panel = document.createElement('aside')
+    panel.id = 'x'.repeat(4095)
+    document.body.append(panel)
+  })
+  await until(desktop.live.game.contents, function controllerPanel() {
+    return document.querySelectorAll('aside button').length === 1 &&
+      document.querySelector('aside button').textContent === 'Manage controllers in TeleOS'
+  })
   await desktop.stop()
   await dispatch('details')
   await dispatch('click-forgetGame')
@@ -58,6 +75,7 @@ async function verifyPersonal(desktop, root, paint) {
   assert.equal(menu.games.length, before)
   assert.equal(menu.home.pendingGames.length, 2)
   assert.equal(fs.readFileSync(second.page, 'utf8'), second.html)
+  assert.equal(fs.readFileSync(second.manifest, 'utf8'), manifest)
   for (const item of [first, second]) fs.renameSync(item.folder, path.join(root, '.reviewed-' + item.id))
   await dispatch('refresh')
   assert.equal(menu.home.pendingGames.length, 0)

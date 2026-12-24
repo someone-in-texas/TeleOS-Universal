@@ -48,6 +48,15 @@ for (const value of [
   field('<repository>&#xFEFF;https://github.com/example/flight</repository>'),
   field('<developer>&#x200B;Studio&#x85;</developer>'),
   field('<version>2.0</version><updatePolicy>&#x85;version&#x200B;</updatePolicy>'),
+  field('<custom/>'), manifest.replace('Flight', '<![CDATA[Flight]]>'),
+  manifest.replace('Flight', '<b>Flight</b>'), field('<input controllerPanel="' + 'a'.repeat(1025) + '"/>'),
+  field('<input windowedOnly="' + 'é'.repeat(2048) + '"/>'),
+  manifest.replace('Flight', '<![CDATA[A &amp; <B>]]>'),
+  manifest.replace('Flight', '<![CDATA[A &]]> <b>B <em>C</em> D</b> E'),
+  field('<developer>A <i>Studio</i></developer><genre>2<sup>D</sup></genre>'),
+  field('<description>First\r\nSecond<![CDATA[\r\n<fly> &amp;]]></description>'),
+  field('<controls>Up&#x9;Down\n<b>A</b> &amp; B</controls>'),
+  field('<controls>Move<br/>Sideways</controls>'), manifest.replace('Flight', 'A<![CDATA[]]>B'),
   manifest.padEnd(8 * 1024 ** 2)
 ]) check(value, true)
 
@@ -57,6 +66,10 @@ for (const value of [
   ...['', 'Example', '.a', 'a.', 'a..b', 'a.b-', '0', 'a.1', 'a._', 'a/b', 'a'.repeat(64),
     'a'.repeat(63) + '.' + 'b'.repeat(57)].map(identify),
   manifest.replace('Flight', ' '), manifest.replace('Flight', 'a'.repeat(81)), field('<title>Again</title>'),
+  manifest.replace('Flight', '<i></i>'), manifest.replace('Flight', 'a<![CDATA[' + 'b'.repeat(80) + ']]>'),
+  manifest.replace('Flight', 'A<b>' + 'x'.repeat(80) + '</b>'),
+  field('<description>' + 'x'.repeat(480) + '\nA</description>'),
+  field('<controls><![CDATA[' + 'x'.repeat(361) + ']]></controls>'),
   manifest.replace('<runtime type="web"/>', ''), manifest.replace('web', 'native'), field('<runtime type="web"/>'),
   field('<developerLog src="index.html"/>'), field('<developerLog src="gone.html"/>'),
   field('<developerLog src="log.htm"><source html="../index.html"/></developerLog>'),
@@ -77,11 +90,12 @@ for (const value of [
     'viewportWidth="3841"', 'viewportWidth="1.5"'].map(web), manifest.padEnd(8 * 1024 ** 2 + 1)
 ]) check(value, false)
 
-// The standalone Mac reader tolerates these forms. Universal uses a
-// restricted manifest grammar for files that can become install offers.
+// Keep configuration and extension data out of the local display grammar.
+// Check a selector beyond the installed reader's separate IPC budget.
 for (const value of [
-  field('<custom/>'), manifest.replace('Flight', '<![CDATA[Flight]]>'),
-  manifest.replace('Flight', '<b>Flight</b>'), field('<input controllerPanel="' + 'a'.repeat(1025) + '"/>')
+  field('<custom name="ignored"/>'), manifest.replace('Flight', '<span lang="en">Flight</span>'),
+  manifest.replace('Flight', '<runtime type="web"/>Flight'), field('<version><![CDATA[1.0]]></version>'),
+  field('<input controllerPanel="' + 'a'.repeat(4097) + '"/>')
 ]) check(value, false, true)
 
 const reference = readers(({ home, env, compile }) => {

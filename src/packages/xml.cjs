@@ -1,9 +1,9 @@
 'use strict'
 
 // Deliberately small manifest grammar. Read only captured UTF-8 bytes. No
-// namespace bindings, DTD, CDATA, external entities, stylesheets, resource
-// fetching or execution. Schema readers must still check every field.
-const header = /^<\?xml[ \t\n]+version[ \t\n]*=[ \t\n]*(["'])1\.0\1(?:[ \t\n]+encoding[ \t\n]*=[ \t\n]*(["'])[uU][tT][fF]-8\2)?(?:[ \t\n]+standalone[ \t\n]*=[ \t\n]*(["'])(?:yes|no)\3)?[ \t\n]*\?>/
+// namespace bindings, DTD, external entities, stylesheets, resource fetching
+// or execution. Schema readers must still check every field.
+const header = /^<\?xml[ \t\r\n]+version[ \t\r\n]*=[ \t\r\n]*(["'])1\.0\1(?:[ \t\r\n]+encoding[ \t\r\n]*=[ \t\r\n]*(["'])[uU][tT][fF]-8\2)?(?:[ \t\r\n]+standalone[ \t\r\n]*=[ \t\r\n]*(["'])(?:yes|no)\3)?[ \t\r\n]*\?>/
 const forbidden = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff\uD800-\uDFFF]/u
 const literals = new Map([['lt', '<'], ['gt', '>'], ['amp', '&'], ['quot', '"'], ['apos', "'"]])
 
@@ -23,12 +23,14 @@ function decode(value) {
   })
 }
 
-function parse(bytes, limit) {
+function parse(bytes, limit, display) {
   check(bytes instanceof Uint8Array && bytes.byteLength && bytes.byteLength <= limit, 'Invalid manifest size')
-  const source = new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/\r\n?/g, '\n')
+  const source = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
   check(!forbidden.test(source) && !/<!\s*(?:DOCTYPE|ENTITY)/i.test(source))
-  let pos = header.exec(source.slice(0, 256))?.[0].length ?? 0
-  check(!source.includes('<?', pos) && !source.includes('<![CDATA['))
+  const declaration = header.exec(source.slice(0, 512))?.[0] ?? ''
+  check(declaration.replace(/\r\n/g, '\n').length <= 256)
+  let pos = declaration.length
+  check(!source.includes('<?', pos) && (display || !source.includes('<![CDATA[')))
   let count = 0
   const token = /[a-zA-Z][a-zA-Z0-9_-]{0,63}/y
   function take(literal) {
@@ -38,7 +40,7 @@ function parse(bytes, limit) {
   }
   function space() {
     const start = pos
-    while (source[pos] === ' ' || source[pos] === '\t' || source[pos] === '\n') pos++
+    while (source[pos] === ' ' || source[pos] === '\t' || source[pos] === '\n' || source[pos] === '\r') pos++
     return pos !== start
   }
   function name() {
@@ -58,9 +60,13 @@ function parse(bytes, limit) {
   function padding() {
     do { space() } while (comment())
   }
-  function element(depth) {
+  function element(depth, inline = false) {
     check(depth <= 16 && ++count <= 4096 && take('<'))
     const tag = name()
+    // Only the caller's named, direct children can start display text.
+    // Flatten a small set of unstyled spans in order. No nested element
+    // can introduce an attribute, executable markup or a schema field.
+    const label = inline || (depth === 2 && display?.fields.has(tag) === true)
     const attrs = Object.create(null)
     const node = { tag, attrs, children: [], text: '', comments: false }
     let fields = 0
@@ -79,20 +85,30 @@ function parse(bytes, limit) {
       check(end >= pos)
       const value = source.slice(pos, end)
       check(!value.includes('<'))
-      attrs[key] = decode(value.replace(/[\t\n]/g, ' '))
+      attrs[key] = decode(value.replace(/\r\n|[\t\r\n]/g, ' '))
       pos = end + 1
     }
     while (!take('</')) {
       if (comment()) {
         node.comments = true
+      } else if (label && take('<![CDATA[')) {
+        const end = source.indexOf(']]>', pos)
+        check(++count <= 4096 && end >= pos)
+        // CartridgeKit leaves these characters and line endings literal.
+        node.text += source.slice(pos, end)
+        pos = end + 3
       } else if (source[pos] === '<') {
-        node.children.push(element(depth + 1))
+        const child = element(depth + 1, label)
+        if (label) {
+          check(display.inline.has(child.tag) && !child.comments && !Object.keys(child.attrs).length)
+          node.text += child.text
+        } else node.children.push(child)
       } else {
         const end = source.indexOf('<', pos)
         check(end > pos)
         const text = source.slice(pos, end)
         check(!text.includes(']]>'))
-        node.text += decode(text)
+        node.text += decode(text.replace(/\r\n?/g, '\n'))
         pos = end
       }
     }
@@ -120,7 +136,7 @@ function single(node, tag) {
 }
 
 function plain(value, limit = 120) {
-  check(typeof value === 'string' && value && [...value].length <= limit &&
+  check(typeof value === 'string' && value && value.length <= limit * 2 && [...value].length <= limit &&
     !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value), 'Expected a single line of text')
   return value
 }

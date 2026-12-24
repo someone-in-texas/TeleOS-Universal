@@ -36,6 +36,15 @@ test('PAD-02 reject ambiguous documents, invalid UTF-8, declarations, attributes
   }
 })
 
+test('PAD-02 normalize XML line endings before counting headers, attributes and character references', () => {
+  const prefix = '<?xml version="1.0"'
+  const header = prefix + '\r\n'.repeat(254 - prefix.length) + '?>'
+  const root = read(header + '\r\n<test\rname="a\r\nb\rc&#13;d">A\r\nB\rC&#13;D</test>')
+  assert.equal(root.attrs.name, 'a b c\rd')
+  assert.equal(root.text, 'A\nB\nC\rD')
+  assert.throws(() => read(header.replace('?>', ' ?>') + '<test/>'))
+})
+
 test('SHOP-01 apply structural budgets during the read', () => {
   const nested = n => '<a>'.repeat(n) + '</a>'.repeat(n)
   const repeated = n => '<a>' + '<b/>'.repeat(n) + '</a>'

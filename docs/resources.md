@@ -124,9 +124,11 @@ With Orbit Arcade and the official selection already staged as described above, 
 
 ### Compare cartridge manifests
 
-With the same export, run `node tests/mac-cartridges.cjs`. The [comparison](../tests/mac-cartridges.cjs) reads temporary manifests, pages and logs. It checks defaults, paths, the entry digest, player limits, network declarations, selectors, scheduling and version requirements. On Apple Silicon the readers agreed on the fields of 36 accepted games and rejected the same 59 invalid packages. Universal rejects four more cases involving unknown tags, CDATA, nested title markup and oversized selectors.
+With the same export, run `node tests/mac-cartridges.cjs`. The [comparison](../tests/mac-cartridges.cjs) reads temporary manifests, pages and logs. It checks defaults, paths, the entry digest, player limits, network declarations, selectors, scheduling and version requirements. On Apple Silicon the readers agreed on the fields of 48 accepted games and rejected the same 64 invalid packages. Universal rejects five more cases involving extension data, inline attributes, a runtime inside a title, CDATA in a version or a selector over 4,096 bytes.
 
-The local reader trims surrounding whitespace from installed-game attributes before resolving paths and comparing IDs. It retains a digest of the original bytes. The shop and release readers still require exact paths. A declaration of HTTPS access always needs a separate player decision.
+The local reader trims surrounding whitespace from installed-game attributes before resolving paths and comparing IDs. It retains a digest of the original bytes. For installed games, titles, developer names, genres, descriptions and controls can include literal CDATA and simple inline tags without attributes. The reader takes only their text, in order. Descriptions and controls can span lines. Empty, unrecognized top-level elements without attributes or content are ignored.
+
+Use plain text and standard XML escapes for distribution. Shop and release declarations still require exact paths, known fields and plain text. They limit each input selector to 1,024 UTF-8 bytes. The installed reader accepts up to 4,096 bytes per selector. A declaration of HTTPS access always needs a separate player decision.
 
 ### Compare play history and the library
 
