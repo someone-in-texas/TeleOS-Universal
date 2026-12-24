@@ -57,15 +57,63 @@ function recovery(root, previous, record) {
   return path.dirname(file)
 }
 
+async function notice(desktop, api, target, version, changed, paint) {
+  const { menu, contents } = desktop
+  const software = menu.software
+  const index = software.items.findIndex(item => item.id === target.id)
+  assert.ok(index >= 0, software.issues.join(' '))
+  assert.equal(software.detail(software.items[index]).pending, null)
+  const click = key => desktop.dispatch('click-' + key)
+  await desktop.dispatch('home')
+  await desktop.dispatch('settings')
+  await click('updates')
+  await click('updItem-' + index)
+  const selected = menu.layer.item
+  assert.equal(selected.pin.source, gallerySeed(menu.shops.gallery).source)
+  assert.equal(selected.commit, target.commit)
+  const count = api.requests.length
+  await click('updCheck')
+  assert.equal(menu.layer.key, 'updateReview')
+  assert.equal(menu.layer.focus, 'back')
+  assert.deepEqual(menu.view().panel.sources.map(row => row.source), [selected.pin.source, target.source])
+  assert.equal(api.requests.length, count)
+  await click(menu.layer.action)
+  await changed(() => !software.busy)
+  assert.equal(software.detail(selected).pending?.version, version)
+  assert.equal(software.detail(selected).automatic, false)
+  assert.deepEqual(api.requests.slice(count).map(req => req.kind), ['shop', selected.kind])
+  assert.equal(api.downloads.length, 0)
+  assert.equal(menu.layer.key, 'updateItem')
+  if (target === pad) {
+    await until(contents, function offer() {
+      return document.querySelector('#panelTitle')?.textContent === 'Trail Pad' &&
+        document.querySelector('.description')?.textContent.includes('Update to 1.4') &&
+        !document.querySelector('[data-id="updInstall"]')?.disabled
+    })
+    await paint(contents, 'shopOffer')
+    const size = api.requests.length
+    await desktop.dispatch('click-updInstall', true)
+    assert.equal(menu.layer.key, 'updateItem')
+    assert.equal(api.requests.length, size)
+    await click('updInstall')
+    assert.equal(menu.layer.focus, 'back')
+    assert.equal(menu.layer.key, 'packageReview')
+    assert.equal(menu.shops.selected.id, target.id)
+    assert.ok(menu.browsing && !desktop.capture.permitted())
+    assert.equal(api.requests.length, size)
+  }
+}
+
 async function verifyUpdates(desktop, { changed, listing, choose, paint, virtual }) {
   const { menu, contents, storage, library } = desktop
   const click = key => desktop.dispatch('click-' + key)
   const book = receipts(storage)
   const api = await advance(desktop, changes, false)
-  await listing(5)
+  await notice(desktop, api, game, '1.3', changed, paint)
+  await click('updMute')
+  await notice(desktop, api, pad, '1.4', changed, paint)
   assert.ok(!menu.packages.status(menu.shops.selected).saved)
   assert.ok(!menu.items.some(item => item.key === 'pkgApprove'))
-  await click('pkgUpdate')
   await choose()
   const review = menu.layer
   assert.equal(review.focus, 'back')
@@ -87,6 +135,11 @@ async function verifyUpdates(desktop, { changed, listing, choose, paint, virtual
   assert.deepEqual(fs.readdirSync(previous), ['Controller.xml'])
   assert.equal(library.channels.read(previous), 'pinned')
   assert.equal(api.downloads.length, 0)
+  await desktop.dispatch('back')
+  assert.equal(menu.layer.key, 'updateItem')
+  assert.equal(menu.layer.item.version, '1.4')
+  assert.equal(menu.software.detail(menu.layer.item).pending, null)
+  assert.ok(!menu.items.some(item => item.key === 'updInstall'))
   await listing(0)
   await click('pkgUpdate')
   await choose()
@@ -118,6 +171,7 @@ async function verifyUpdates(desktop, { changed, listing, choose, paint, virtual
   incompatible.set(game.id, { version: '9.0', commit: '9'.repeat(40),
     extra: '<minimumTeleOSVersion>9.0</minimumTeleOSVersion>' })
   const blocked = await advance(desktop, incompatible, true)
+  assert.ok(menu.software.items.filter(item => item.pin).every(item => !menu.software.detail(item).pending))
   await listing(0)
   await click('pkgUpdate')
   await choose()

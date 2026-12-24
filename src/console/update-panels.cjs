@@ -15,12 +15,12 @@ function updatePanel(menu, layer, row) {
   const { items, issues, busy, automatic } = software
   const blocked = menu.desktopBlocked
   const check = busy ? row('updStop', 'Stop Checking') :
-    row('updCheck', 'Check Now', '', blocked || !items.length || !software.repository)
+    row('updCheck', 'Check Now', '', blocked || !software.canCheck(layer.item ? [layer.item] : items))
   if (layer.key === 'updates') {
     const rows = [
       check,
       row('updDaily', 'Automatic checks', automatic ? 'On' : 'Off',
-        blocked || busy || (!automatic && (!items.length || !software.repository))),
+        blocked || busy || (!automatic && !software.canCheck(items))),
       row('updLogin', 'GitHub CLI access', 'Unavailable', true)
     ]
     items.forEach((item, index) => {
@@ -31,17 +31,28 @@ function updatePanel(menu, layer, row) {
     if (issues.length) rows.push(row('updIssues', 'Managed Locally', String(issues.length)))
     if (!items.length) rows.push(row('updHelp', 'Where are my updates?'))
     rows.push(row('about', 'About TeleOS Universal'))
-    return { title: 'Updates', ...summary(menu, software), rows }
+    const notice = summary(menu, software)
+    if (software.changedSources && !busy) notice.text += '\nSources changed. Turn automatic checks off and on to review them again.'
+    return { title: 'Updates', ...notice, rows }
   }
 
   if (layer.key === 'updateReview') {
     const { request } = layer
-    const count = request.items.length
+    const sources = []
+    const catalogs = new Set()
+    for (const item of request.items) {
+      if (item.pin && !catalogs.has(item.pin.source)) {
+        catalogs.add(item.pin.source)
+        sources.push({ title: 'Shop catalog', source: item.pin.source })
+      }
+      sources.push({ title: item.title, source: item.source })
+    }
+    const count = sources.length
     const title = request.automatic ? 'Check daily on Home?' : 'Check GitHub now?'
     const timing = request.automatic ? 'Now and daily on Home' : 'One check only'
     return { title, detail: timing + '  ·  ' + count + (count === 1 ? ' public source' : ' public sources'),
       text: 'GitHub will receive the repository names. Universal reads version details without signing in or installing software.',
-      sources: request.items.map(item => ({ title: item.title, source: item.source })),
+      sources,
       rows: [row('back', 'Cancel'), row(layer.action, request.automatic ? 'Enable Daily Checks' : 'Check Now', '',
         busy || blocked)] }
   }
@@ -52,7 +63,7 @@ function updatePanel(menu, layer, row) {
   const { pending, hidden, muted, origin, requires, policy, status, issue } = state
   const kind = item.kind === 'game' ? 'Game' : 'Controller'
   const version = item.version ? 'Installed ' + item.version : 'No version'
-  const channel = item.policy ? 'Shared copy  ·  ' + policy : policy
+  const channel = !item.pin && item.policy ? 'Shared copy  ·  ' + policy : policy
   const text = [issue || (requires ? 'Version ' + status + ' or later.' : status)]
   if (pending) {
     if ((pending.policy ?? undefined) !== item.policy) text.push('The update changes the reminder policy.')
@@ -60,14 +71,19 @@ function updatePanel(menu, layer, row) {
   }
   const rows = []
   if (pending) {
-    rows.push(row('updInstall', requires ? 'Requires TeleOS ' + requires : 'Review & Install', 'Unavailable', true),
+    const card = item.pin && menu.shops.gallery?.items[item.id]
+    const reason = !card || card.commit !== pending.commit || !menu.packages || requires ? 'Unavailable' :
+      blocked ? 'Windowed desktop only' : pending.network !== 'offline' ? 'Requires network access' :
+        menu.packages.status(card).reason
+    rows.push(row('updInstall', requires ? 'Requires TeleOS ' + requires : 'Review & Install', reason, !!reason),
       row('updHide', hidden ? 'Show This Version on Home' : 'Hide This Version on Home', '', busy))
   }
   rows.push(row('updMute', muted ? 'Allow Update Reminders' : 'Mute All Updates for This Item', '', busy),
     check, row('updCopy', 'Copy Repository URL', '', blocked))
-  const branch = origin ? 'Branch ' + origin.branch + '  ·  ' : ''
+  const branch = item.branch || origin?.branch
+  const mode = (branch ? 'Branch ' + branch + '  ·  ' : '') + (state.automatic ? 'Daily' : 'Manual')
   return { title: item.title, detail: [kind, version, channel].join('  ·  '),
-    text: text.join(' '), controls: branch + (state.automatic ? 'Daily' : 'Manual') + '\n' + item.source, rows }
+    text: text.join(' '), controls: mode + '\n' + item.source, rows }
 }
 
 module.exports = { updatePanel }

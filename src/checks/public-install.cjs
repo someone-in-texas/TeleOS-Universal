@@ -155,7 +155,7 @@ async function verifyExports(desktop, { paint, keys, changed }) {
   if (virtual) await require('./package-pad.cjs').trustedExport(desktop, { changed, listing, paint })
   await require('./package-update.cjs').verifyUpdates(desktop, { changed, listing, choose, paint, virtual })
   checks.reader = null
-  return { pinnedGame: true, pinnedController: true, padInstalls: virtual, pinnedUpdates: true }
+  return { pinnedGame: true, pinnedController: true, padInstalls: virtual, pinnedUpdates: true, shopOffers: true }
 }
 
 module.exports = { verifyExports }

@@ -4,7 +4,7 @@ const { ShopTrust } = require('./shop-trust.cjs')
 const { gallerySeed } = require('../runtime/shops.cjs')
 
 const clamp = (i, length) => Math.max(0, Math.min(i, length - 1))
-const browsing = new Set(['shop', 'browseShop', 'shopWishes', 'shops'])
+const browsing = new Set(['shop', 'browseShop', 'shopWishes', 'shops', 'listing'])
 const cursor = value => Number(value.slice(value.lastIndexOf('-') + 1))
 
 class ShopPages {
@@ -112,10 +112,12 @@ class ShopPages {
   leaving(layer) {
     if (layer?.key === 'browseShop' || (layer?.key === 'listing' && layer.fromWishlist)) this.visit()
     if (layer?.key === 'shopWishes') this.index = layer.origin
+    if (layer?.key === 'listing' && layer.fromUpdates) this.index = layer.origin
   }
 
   close() {
     if (this.menu.layers.some(l => l.key === 'browseShop' || (l.key === 'listing' && l.fromWishlist))) this.visit()
+    if (this.detail?.fromUpdates) this.index = this.detail.origin
   }
 
   browse(index) {
@@ -128,6 +130,12 @@ class ShopPages {
   wishes() {
     if (this.menu.layer.key === 'browseShop') this.menu.back()
     this.menu.show('shopWishes', { origin: this.index })
+  }
+
+  openUpdate(shop, item) {
+    const origin = this.index
+    this.index = this.stores.indexOf(shop)
+    this.menu.show('listing', { id: item.id, photo: 0, origin, fromUpdates: true })
   }
 
   open(index) {

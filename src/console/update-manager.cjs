@@ -1,5 +1,6 @@
 'use strict'
 const { SoftwareUpdates } = require('../updates/software.cjs')
+const { gallerySeed, galleryEntry } = require('../runtime/shops.cjs')
 const { version } = require('../../package.json')
 
 class UpdateManager {
@@ -11,9 +12,31 @@ class UpdateManager {
     const { menu, library } = host
     this.games = menu.home.games
     this.profiles = menu.home.profiles
+    this.shop = this.gallery
+    const catalog = {
+      lookup: id => {
+        const shop = this.gallery
+        const item = shop?.items[id]
+        const spec = galleryEntry(shop, item)
+        if (spec) return { spec, revision: gallerySeed(shop), listing: item.entryID }
+      },
+      reader: () => this.gallery && !menu.catalogChecks.busy && !menu.packages?.busy ?
+        menu.catalogChecks.reader : undefined,
+      verify: (item, options) => {
+        const shop = this.gallery
+        if (!shop || gallerySeed(shop).source !== item.pin.source) throw new Error('Check the catalog again')
+        return menu.catalogChecks.store.verify(shop, options)
+      }
+    }
     this.software = menu.software = new SoftwareUpdates(library, {
-      version, repository, allowed: () => this.allowed(), changed: () => host.present()
+      version, repository, catalog, allowed: () => this.allowed(), changed: () => host.present()
     })
+  }
+
+  get gallery() {
+    const { shops, catalogChecks, home } = this.host.menu
+    if (!catalogChecks || catalogChecks.blocked || home.localShops?.blocked) return
+    if (shops.gallery === catalogChecks.store.shop) return shops.gallery
   }
 
   allowed() {
@@ -25,11 +48,13 @@ class UpdateManager {
   sync() {
     const { menu } = this.host
     const { games, profiles } = menu.home
-    const changed = this.games !== games || this.profiles !== profiles
+    const shop = this.gallery
+    const changed = this.games !== games || this.profiles !== profiles || this.shop !== shop
     const software = this.software
     if (changed) {
       this.games = games
       this.profiles = profiles
+      this.shop = shop
       software.refresh()
     }
     if (menu.layer?.key === 'updateReview') {
@@ -40,6 +65,10 @@ class UpdateManager {
     } else software.cancel()
     if (software.busy && !this.allowed()) software.stop()
     const layer = menu.layer
+    if (layer?.key === 'updateItem' && !software.items.includes(layer.item)) {
+      const replacement = software.items.find(item => item.key === layer.item.key)
+      if (replacement) layer.item = replacement
+    }
     if (['updates', 'updateItem'].includes(layer?.key) && !menu.items.some(item => item.key === layer.focus)) {
       layer.focus = menu.items[0]?.key
     }
@@ -83,6 +112,18 @@ class UpdateManager {
       return
     }
     if (menu.desktopBlocked) return
+    if (!listing && key === 'updInstall' && item.pin) {
+      const shop = this.gallery, card = shop?.items[item.id]
+      const { pending, requires } = software.detail(item)
+      if (!card || requires || !pending || pending.commit !== card.commit ||
+          menu.packages?.status(card).reason || !menu.packages?.update(card)) return
+      try {
+        if (software.scan.route(item) !== galleryEntry(shop, card)) return this.unavailable()
+      } catch { return this.unavailable() }
+      menu.shops.openUpdate(shop, card)
+      if (menu.point('pkgUpdate')) menu.packages.action('pkgUpdate')
+      return
+    }
     if (key === 'updCopy' && !listing) {
       if (!this.copy || !software.scan.current(item)) return this.unavailable()
       try {

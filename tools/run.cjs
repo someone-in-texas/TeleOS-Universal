@@ -113,6 +113,7 @@ function accepted(line, phase) {
       (result.id === 'teleos.comet-run' && result.liveFlight && result.galleryTrust && result.catalogRefresh &&
         result.featuredPreviews === 4 && result.listingPreview && result.pinnedGame === !!channelBuild &&
         result.pinnedController === !!channelBuild && !!result.pinnedUpdates === !!channelBuild &&
+        !!result.shopOffers === !!channelBuild &&
         !!result.padInstalls === !!(channelBuild && controllerBuild)))
   if (result.persistent !== false) return false
   if (!play) return result.replies === 2
@@ -172,7 +173,7 @@ function preview() {
     'catalogReview.png', 'catalogChecks.png', 'checkedListing.png',
     'packageSource.png', 'padAccess.png', 'packageReview.png', 'packageChecked.png', 'trustedGame.png',
     'padGame.png', 'padConfirm.png', 'padSource.png', 'padUpdate.png',
-    'mappingUpdate.png', 'gameUpdate.png', 'requiredVersion.png',
+    'mappingUpdate.png', 'gameUpdate.png', 'shopOffer.png', 'requiredVersion.png',
     ...(orbit ? ['orbit.png', 'install.png', 'shelf.png', 'library.png', 'switchGame.png', 'relay.png'] : []),
     ...(controllerBuild ? ['controllers.png', 'order.png', 'tester.png', 'usb.png', 'wireless.png'] : [])]
     : play ? ['game.png', 'log.png', 'race.png'] : ['probe.png']
@@ -181,7 +182,7 @@ function preview() {
     if (['race.png', 'selector.png', 'shopPreview.png', 'shopAbout.png', 'trust.png', 'wireless.png',
       'packageSource.png', 'padAccess.png', 'packageReview.png', 'packageChecked.png', 'trustedGame.png',
       'padGame.png', 'padConfirm.png', 'padSource.png', 'padUpdate.png',
-      'mappingUpdate.png', 'gameUpdate.png', 'requiredVersion.png',
+      'mappingUpdate.png', 'gameUpdate.png', 'shopOffer.png', 'requiredVersion.png',
       'catalogReview.png', 'catalogChecks.png', 'checkedListing.png'].includes(file) &&
         !fs.existsSync(source)) continue
     const stat = fs.lstatSync(source)
