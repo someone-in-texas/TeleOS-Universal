@@ -124,9 +124,9 @@ With Orbit Arcade and the official selection already staged as described above, 
 
 ### Compare shop catalogs
 
-With the same source export, run `node tests/mac-shops.cjs`. This [offline comparison](../tests/mac-shops.cjs) gives each reader identical shop XML. No shop is contacted and no package is downloaded. Both readers accepted 246 catalogs with matching fields and rejected the other 249 on Apple Silicon. The checks cover the 256 KiB limit, 4,096 XML nodes, 32 collections, 512 placements, 128 sources, eight screenshots, numeric identities, access pages and repeated entries.
+With the same source export, run `node tests/mac-shops.cjs`. This [offline comparison](../tests/mac-shops.cjs) gives each reader identical shop XML. No shop is contacted and no package is downloaded. Both readers accepted 254 catalogs with matching fields and rejected the other 255 on Apple Silicon. The checks cover the 256 KiB limit, 4,096 XML nodes, 32 collections, 512 placements, 128 sources, eight screenshots, numeric identities, access pages and repeated entries.
 
-Canonically equivalent accents can describe the same entry on multiple shelves. File reads use the exact spelling of the first declaration of each path. The manifest digest still covers the original bytes, including any repeated declarations.
+Canonically equivalent accents can describe the same entry on multiple shelves. Discover groups equivalent spellings of a genre and shows the first spelling. A curated shelf replaces an automatic one only when their titles match without case and list the same items in the same order. File reads use the exact spelling of the first declaration of each path. The manifest digest still covers the original bytes, including any repeated declarations.
 
 ### Compare cartridge manifests
 

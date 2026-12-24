@@ -140,7 +140,8 @@ for (const suffix of ['/', '.git', '/Sub', '?query', '#frag', '%2F', '.', '--', 
 for (const commit of ['0'.repeat(40), 'a'.repeat(39), 'a'.repeat(41), 'AB'.repeat(20), '07'.repeat(20)]) {
   add(listing(item(source + copy('commit', commit))))
 }
-for (const pair of [['abc', 'ABC'], ['É', 'E\u0301'], ['café', 'CAFE'], ['Σ', 'σ'], ['SS', 'ß']]) {
+for (const pair of [['abc', 'ABC'], ['É', 'E\u0301'], ['café', 'CAFE'], ['Σ', 'σ'], ['SS', 'ß'],
+  ['ΟΣ', 'οσ'], ['ΟΣ', 'ος'], ['ΣΣ', 'σσ'], ['İ', 'i\u0307'], ['I', 'ı'], ['ẞ', 'ss'], ['ς', 'Σ']]) {
   add(doc(group(game, pair[0]) + group(game, pair[1])))
   add(card(preview(pair[0]) + preview(pair[1])))
 }
@@ -233,5 +234,5 @@ for (const [i, bytes] of cases.entries()) {
   assert.deepEqual(observed, reference[i], 'Shop fields in case ' + (i + 1))
   counts[observed ? 'accepted' : 'rejected']++
 }
-assert.deepEqual(counts, { accepted: 246, rejected: 249 })
+assert.deepEqual(counts, { accepted: 254, rejected: 255 })
 console.log(JSON.stringify(counts))

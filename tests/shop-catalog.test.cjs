@@ -72,6 +72,14 @@ test('SHOP-02 keep the first equivalent spelling and hash the original manifest 
   bad(doc(group(one + variant('CAFÉ'))))
 })
 
+test('SHOP-02 collection names use context-independent lowercase and canonical equality', () => {
+  const pair = (a, b) => doc(group(item(source), a) + group(item(source), b))
+  for (const [a, b] of [['ΟΣ', 'οσ'], ['ΣΣ', 'σσ'], ['İ', 'i\u0307'], ['É', 'e\u0301']]) bad(pair(a, b))
+  for (const [a, b] of [['ΟΣ', 'ος'], ['ß', 'ss'], ['I', 'ı']]) {
+    assert.deepEqual(read(pair(a, b)).shelves.map(s => s.name), [a, b])
+  }
+})
+
 test('SHOP-02 match shelf order and the Swift membership digest independently of repeated placements and pins', () => {
   const shop = catalog(fixture)
   assert.equal(shop.collectionRevision, 'd947925f2d41902f5bf029fe68a6c55c1e64fe6a3ff25cf217b349e165e355cc')

@@ -9,7 +9,9 @@ const { controllerID } = require('../input/profiles.cjs')
 const { mediaPath, imagePath } = require('./listing.cjs')
 
 const digest = value => createHash('sha256').update(value).digest('hex')
-const key = value => value.normalize().toLowerCase()
+// Swift lowercased() maps each scalar independently. Whole-string
+// JavaScript casing would turn a final Greek sigma into a different key.
+const key = value => Array.from(value, scalar => scalar.toLowerCase()).join('').normalize()
 
 // XMLDocument consumes one leading byte order mark when returning
 // stringValue. A trailing mark is still a forbidden format character.

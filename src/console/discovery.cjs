@@ -9,6 +9,13 @@ function membership(shop) {
   return Object.values(shop.items).map(item => hash(sourceID(item)))
 }
 
+// The Mac selector compares row titles without case, preserving accents
+// and width. Fold one scalar at a time so a final sigma and sharp S can
+// match, keeping the Unicode distinction between dotted and dotless I.
+function titleKey(value) {
+  return Array.from(value.normalize('NFD'), c => c === 'ı' ? c : c.toLowerCase().toUpperCase()).join('').normalize()
+}
+
 function record(shop) {
   return { key: shopKey(shop), visited: membership(shop), quiet: false, reminder: false }
 }
@@ -148,23 +155,34 @@ class Discovery {
 
   shelves(shop, updates = new Set(), display = item => item) {
     const result = []
+    const labels = new Map()
     function add(key, name, ids) {
-      if (!ids.length || result.some(s => s.key === key ||
-        (s.name.toLowerCase() === name.toLowerCase() && s.ids.length === ids.length &&
-          s.ids.every((id, i) => id === ids[i])))) return
+      if (!ids.length || result.some(s => s.key === key)) return
+      const label = titleKey(name)
+      const rows = labels.get(label) ?? []
+      if (rows.some(row => row.length === ids.length && row.every((id, i) => id === ids[i]))) return
+      rows.push(ids)
+      labels.set(label, rows)
       result.push({ key, name, ids })
     }
     const items = Object.values(shop.items).map(display)
     const ids = entries => entries.map(item => item.id)
-    for (const shelf of shop.shelves) add('shelf/' + shelf.name, shelf.name, shelf.ids)
+    for (const shelf of shop.shelves) add('shelf/' + shelf.name.normalize(), shelf.name, shelf.ids)
     add('filter/new', 'New arrivals', ids(this.arrivals(shop)))
     add('filter/updates', 'Updates', ids(items.filter(item => updates.has(item.id))))
     add('filter/installed', 'Installed', ids(items.filter(item => installed(this.home, item))))
     add('filter/multi', 'Multiplayer', ids(items.filter(item => item.details?.maxPlayers > 1)))
     add('filter/controllers', 'Controllers', ids(items.filter(item => item.kind === 'controller')))
-    const genres = new Set(items.map(item => item.genre).filter(Boolean))
-    for (const genre of [...genres].sort((a, b) => Buffer.compare(Buffer.from(a.normalize()), Buffer.from(b.normalize())))) {
-      add('genre/' + genre, genre, ids(items.filter(item => item.genre === genre)))
+    const genres = new Map()
+    for (const item of items) {
+      if (!item.genre) continue
+      const key = item.genre.normalize()
+      if (!genres.has(key)) genres.set(key, { name: item.genre, ids: [] })
+      genres.get(key).ids.push(item.id)
+    }
+    for (const key of [...genres.keys()].sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)))) {
+      const genre = genres.get(key)
+      add('genre/' + key, genre.name, genre.ids)
     }
     return result
   }

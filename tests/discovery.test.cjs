@@ -144,6 +144,38 @@ test('SHOP-06 preserve curated shelves followed by nonempty categories and sorte
   assert.equal(catalog.items[two.id].genre, 'Arcade')
 })
 
+test('SHOP-06 group equivalent genres and keep the first spelling and the original game order', () => {
+  const one = { ...local('a'), genre: 'Cafe\u0301' }
+  const two = { ...local('b'), genre: 'Café' }
+  const three = { ...local('c'), genre: 'Cafe' }
+  const store = shop('first', one, two, three)
+  const { home, storage } = setup(store)
+  const state = new Discovery(home, storage)
+  assert.deepEqual(state.shelves(store).slice(1), [
+    { key: 'genre/Cafe', name: 'Cafe', ids: ['c'] },
+    { key: 'genre/Café', name: 'Cafe\u0301', ids: ['a', 'b'] }
+  ])
+  store.shelves.push({ name: 'CAFÉ', ids: ['a', 'b'] })
+  assert.equal(state.shelves(store).length, 3)
+  store.shelves[1].ids.reverse()
+  assert.equal(state.shelves(store).length, 4)
+})
+
+test('SHOP-06 suppress a duplicate genre shelf only for equivalent names and the same titles', () => {
+  const game = local('game')
+  const store = shop('first', game)
+  const { home, storage } = setup(store)
+  const state = new Discovery(home, storage)
+  for (const [shelf, genre, same] of [
+    ['É', 'e\u0301', true], ['É', 'e', false], ['Straße', 'STRASSE', true], ['ß', 'ẞ', true],
+    ['ı', 'i', false], ['I', 'İ', false], ['Σ', 'ς', true], ['ﬀ', 'ff', true], ['FF', 'ＦＦ', false]
+  ]) {
+    store.shelves[0].name = shelf
+    game.genre = genre
+    assert.equal(state.shelves(store).length, same ? 1 : 2, shelf)
+  }
+})
+
 test('SHOP-09 keep changes in one library, preserve prior data on rejection and block malformed state', () => {
   const item = remote()
   const first = shop('first', item), second = shop('second')
