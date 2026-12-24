@@ -8,7 +8,7 @@ const windows = process.platform === 'win32'
 const { verify: verifyChannels, prepare } = nativeHelper('channel')
 
 function check(ok) {
-  if (!ok) throw new Error('Could not verify the shop update channel on this volume')
+  if (!ok) throw new Error('Could not verify the update channel on this volume')
 }
 
 function channels(root, id, scratch) {
@@ -45,12 +45,13 @@ function channels(root, id, scratch) {
     const dot = path.join(folder, '.git')
     const clone = checkout && directory(dot)
     if (!checkout) check(!info(dot))
-    if (create) check(!fs.readdirSync(folder).length)
-    const value = invoke([create ? 'mark' : 'read'], [[folder, stat]])
+    if (create) check(['pinned', 'repository'].includes(create) && !fs.readdirSync(folder).length)
+    const action = create === 'pinned' ? 'mark' : create || 'read'
+    const value = invoke([action], [[folder, stat]])
     directory(folder, stat)
     if (checkout) directory(dot, clone)
     else check(!info(dot))
-    check(value === 'pinned' || (!create && value === 'direct'))
+    check(create ? value === create : ['pinned', 'repository', 'direct'].includes(value))
     return value
   }
 
@@ -75,11 +76,15 @@ function channels(root, id, scratch) {
   }
 
   return Object.freeze({
-    mark(folder) { inspect(folder, true) },
+    mark(folder, channel = 'pinned') {
+      check(channel === 'pinned' || channel === 'repository')
+      inspect(folder, channel)
+    },
     read(folder) { return inspect(folder, false) },
     checkout(folder) {
       const marker = path.join(folder, '.git', 'teleos-shop-pin')
       const value = inspect(folder, false, true)
+      check(value !== 'repository')
       if (!info(marker)) return value
       check(readDirect(marker, 0, true).length === 0)
       return 'pinned'

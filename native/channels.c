@@ -1,13 +1,26 @@
-// Preserve the shop channel outside the package. Exchange can only swap
-// a marked installation and its marked sibling in a recovery directory.
+// Preserve each managed update channel outside the package. Only swap a
+// marked installation with a recovery folder from the same channel.
 #ifdef __linux__
 #define _GNU_SOURCE
 #endif
 #include <stdio.h>
 #include <string.h>
 
-enum status { UNKNOWN, DIRECT, PINNED };
-#define MARK "com.someoneintexas.TeleOS.shop-pin"
+enum status { UNKNOWN, DIRECT, PINNED, REPOSITORY };
+
+// DIRECT means neither marker is present. A conflicting or unreadable
+// pair may never fall back to an upstream suggested by the package.
+static enum status classify(enum status shop, enum status repository)
+{
+    if (shop == DIRECT) return repository;
+    if (repository == DIRECT) return shop;
+    return UNKNOWN;
+}
+
+static int compatible(enum status live, enum status staged)
+{
+    return (live == PINNED || live == REPOSITORY) && live == staged;
+}
 
 #ifdef _WIN32
 #ifndef _WIN32_WINNT
@@ -17,7 +30,7 @@ enum status { UNKNOWN, DIRECT, PINNED };
 #include <windows.h>
 #include <wchar.h>
 
-static enum status stream(const wchar_t *path, HANDLE folder, int create)
+static enum status stream(const wchar_t *path, HANDLE folder, enum status kind, int create)
 {
     DWORD flags = 0;
     wchar_t fs[32];
@@ -40,12 +53,22 @@ static enum status stream(const wchar_t *path, HANDLE folder, int create)
         parent.nFileIndexHigh == item.nFileIndexHigh && parent.nFileIndexLow == item.nFileIndexLow &&
         GetFileSizeEx(marker, &size) && size.QuadPart == 0;
     if (!CloseHandle(marker) || !matches) return UNKNOWN;
-    return PINNED;
+    return kind;
 }
 
-static enum status inspect(const wchar_t *root, int create)
+static enum status markers(wchar_t *path, size_t offset, HANDLE folder, enum status create)
 {
-    static const wchar_t suffix[] = L":com.someoneintexas.TeleOS.shop-pin:$DATA";
+    static const wchar_t shop[] = L":com.someoneintexas.TeleOS.shop-pin:$DATA";
+    static const wchar_t project[] = L":org.teleos.universal.repository:$DATA";
+    memcpy(path + offset, shop, sizeof(shop));
+    enum status a = stream(path, folder, PINNED, create == PINNED);
+    memcpy(path + offset, project, sizeof(project));
+    enum status b = stream(path, folder, REPOSITORY, create == REPOSITORY);
+    return classify(a, b);
+}
+
+static enum status inspect(const wchar_t *root, enum status create)
+{
     size_t count = wcslen(root);
     if (count < 4 || count > 4000 || root[1] != L':' || root[2] != L'\\' ||
         wcschr(root + 2, L':')) return UNKNOWN;
@@ -54,9 +77,11 @@ static enum status inspect(const wchar_t *root, int create)
     HANDLE folder = CreateFileW(path, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE,
         NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, NULL);
     if (folder == INVALID_HANDLE_VALUE) return UNKNOWN;
-    memcpy(path + 4 + count, suffix, sizeof(suffix));
-    enum status result = stream(path, folder, create);
-    if (create && result == PINNED) result = stream(path, folder, 0);
+    enum status result = markers(path, 4 + count, folder, UNKNOWN);
+    if (create) {
+        if (result != DIRECT || markers(path, 4 + count, folder, create) != create) result = UNKNOWN;
+        else result = markers(path, 4 + count, folder, UNKNOWN);
+    }
     if (!CloseHandle(folder)) return UNKNOWN;
     return result;
 }
@@ -81,7 +106,7 @@ static int exchange(const wchar_t *root, const wchar_t *name, const wchar_t *she
         swprintf(parent, 4096, L"%ls\\%ls", root, shelf) < 0 ||
         swprintf(backup, 4096, L"%ls\\%ls", parent, name) < 0 ||
         swprintf(held, 4096, L"%ls\\.previous", parent) < 0 ||
-        !direct(parent) || inspect(live, 0) != PINNED || inspect(backup, 0) != PINNED) return 1;
+        !direct(parent) || !compatible(inspect(live, UNKNOWN), inspect(backup, UNKNOWN))) return 1;
     if (!MoveFileExW(live, held, 0)) return 1;
     if (!MoveFileExW(backup, live, 0)) {
         MoveFileExW(held, live, 0);
@@ -96,7 +121,8 @@ int wmain(int argc, wchar_t *argv[])
 {
     if (argc == 5 && !wcscmp(argv[1], L"exchange")) return exchange(argv[4], argv[2], argv[3]);
     if (argc != 3) return 64;
-    int create = !wcscmp(argv[1], L"mark");
+    enum status create = !wcscmp(argv[1], L"mark") ? PINNED :
+        !wcscmp(argv[1], L"repository") ? REPOSITORY : UNKNOWN;
     if (!create && wcscmp(argv[1], L"read")) return 64;
     enum status result = inspect(argv[2], create);
 #else
@@ -107,22 +133,44 @@ int wmain(int argc, wchar_t *argv[])
 #include <unistd.h>
 
 // The host passes its already validated open directory on descriptor 3.
-static enum status inspect(int fd, int create)
+#ifdef __linux__
+#define PREFIX "user."
+#else
+#define PREFIX ""
+#endif
+#define SHOP PREFIX "com.someoneintexas.TeleOS.shop-pin"
+#define PROJECT PREFIX "org.teleos.universal.repository"
+
+static enum status marker(int fd, const char *key, enum status kind, int create)
 {
-    struct stat st;
-    if (fstat(fd, &st) != 0 || !S_ISDIR(st.st_mode)) return UNKNOWN;
 #ifdef __APPLE__
-    if (create && fsetxattr(fd, MARK, NULL, 0, 0, XATTR_CREATE) != 0) return UNKNOWN;
-    ssize_t length = fgetxattr(fd, MARK, NULL, 0, 0, 0);
+    if (create && fsetxattr(fd, key, NULL, 0, 0, XATTR_CREATE) != 0) return UNKNOWN;
+    ssize_t length = fgetxattr(fd, key, NULL, 0, 0, 0);
     if (!create && length < 0 && errno == ENOATTR) return DIRECT;
 #elif defined(__linux__)
-    if (create && fsetxattr(fd, "user." MARK, NULL, 0, XATTR_CREATE) != 0) return UNKNOWN;
-    ssize_t length = fgetxattr(fd, "user." MARK, NULL, 0);
+    if (create && fsetxattr(fd, key, NULL, 0, XATTR_CREATE) != 0) return UNKNOWN;
+    ssize_t length = fgetxattr(fd, key, NULL, 0);
     if (!create && length < 0 && errno == ENODATA) return DIRECT;
 #else
 #error Unsupported host
 #endif
-    return length == 0 ? PINNED : UNKNOWN;
+    return length == 0 ? kind : UNKNOWN;
+}
+
+static enum status markers(int fd)
+{
+    return classify(marker(fd, SHOP, PINNED, 0), marker(fd, PROJECT, REPOSITORY, 0));
+}
+
+static enum status inspect(int fd, enum status create)
+{
+    struct stat st;
+    if (fstat(fd, &st) != 0 || !S_ISDIR(st.st_mode)) return UNKNOWN;
+    enum status result = markers(fd);
+    if (!create) return result;
+    if (result != DIRECT ||
+        marker(fd, create == PINNED ? SHOP : PROJECT, create, 1) != create) return UNKNOWN;
+    return markers(fd);
 }
 
 static int matches(int parent, const char *name, int fd)
@@ -141,7 +189,7 @@ static int exchange(const char *name, const char *shelf)
         strncmp(shelf, ".teleos-recovery-", 17) || strlen(shelf) != 53 ||
         strspn(shelf + 17, "0123456789abcdef-") != 36 ||
         !matches(3, shelf, 4) || !matches(3, name, 5) || !matches(4, name, 6) ||
-        inspect(5, 0) != PINNED || inspect(6, 0) != PINNED) return 1;
+        !compatible(inspect(5, UNKNOWN), inspect(6, UNKNOWN))) return 1;
 #ifdef __APPLE__
     return renameatx_np(3, name, 4, name, RENAME_SWAP) != 0;
 #elif defined(__linux__)
@@ -153,10 +201,12 @@ int main(int argc, char *argv[])
 {
     if (argc == 4 && !strcmp(argv[1], "exchange")) return exchange(argv[2], argv[3]);
     if (argc != 2) return 64;
-    int create = !strcmp(argv[1], "mark");
+    enum status create = !strcmp(argv[1], "mark") ? PINNED :
+        !strcmp(argv[1], "repository") ? REPOSITORY : UNKNOWN;
     if (!create && strcmp(argv[1], "read")) return 64;
     enum status result = inspect(3, create);
 #endif
-    if (result == UNKNOWN) return 1;
-    return puts(result == PINNED ? "pinned" : "direct") < 0 ? 1 : 0;
+    if (result == UNKNOWN || (create && result != create)) return 1;
+    const char *label = result == PINNED ? "pinned" : result == REPOSITORY ? "repository" : "direct";
+    return puts(label) < 0 ? 1 : 0;
 }

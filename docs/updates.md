@@ -96,6 +96,8 @@ The [channel helper](../native/channels.c) uses only OS APIs and a C11 compiler.
 
 On macOS it uses the same `com.someoneintexas.TeleOS.shop-pin` [extended attribute](https://developer.apple.com/library/archive/documentation/System/Conceptual/ManPages_iPhoneOS/man2/setxattr.2.html) as TeleOS for Mac. On Linux it uses the [user namespace](https://man7.org/linux/man-pages/man2/setxattr.2.html) with the same suffix. The host passes an open directory descriptor. On Windows the proposed equivalent is an empty NTFS [named data stream](https://learn.microsoft.com/en-us/windows/win32/fileio/file-streams) on the directory. A nonempty marker, an unsupported volume or an unreadable channel is an error. A marker prevents changing channels. It cannot supply a missing receipt. A copy or archive that loses directory metadata can strip a marker. Preserve receipts and original folders.
 
+The helper reserves a separate empty `org.teleos.universal.repository` marker for Universal-managed direct imports. It follows the same rules on each platform. An ordinary local folder has neither marker. The native helper rejects a conflicting pair, a nonempty value or an exchange between different channels. A repository marker also blocks a later checkout from taking over that installation. These markers belong only to the selected Universal library. Universal does not mark existing installations or worktrees.
+
 From Universal, with a native C compiler, build locally and test on a disposable folder. Use the matching MSVC Developer Prompt and `py -3` on Windows. Replace BUILD_ID with the exact digest printed by the first command.
 
 ```sh
