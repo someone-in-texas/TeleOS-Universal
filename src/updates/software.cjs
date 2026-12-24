@@ -16,11 +16,13 @@ const unavailable = 'Couldn’t verify the public repository, branch or package.
 class SoftwareUpdates {
   #job
   #review
+  #login
   #nextDaily = 0
   #checked = new Map()
 
-  constructor(library, { version, repository, catalog, allowed, changed, now = Date.now }) {
+  constructor(library, { version, repository, catalog, allowed, changed, login, now = Date.now }) {
     this.library = library
+    this.#login = login
     this.version = version
     this.repository = repository
     this.catalog = catalog
@@ -60,6 +62,7 @@ class SoftwareUpdates {
   }
 
   get busy() { return !!this.#job }
+  get loginEnabled() { return this.#login && !!this.#login.approval }
   get automatic() { return !!this.data?.automatic.length }
   get changedSources() {
     return this.automatic && this.data.automatic.some(key => !this.items.some(item => item.binding === key))
@@ -135,13 +138,20 @@ class SoftwareUpdates {
       typeof this.repository === 'function'))
   }
 
+  // Catalogs and their pinned listings keep the public reader even when
+  // the same check includes an independently approved direct package.
+  #approval(items) {
+    return items.some(item => !item.pin) ? this.#login?.approval : undefined
+  }
+
   review(automatic = false, only) {
     this.cancel()
     if (this.busy || !this.allowed() || (automatic && only)) return
     const items = only ? [only] : this.items
     if (!this.#valid(items)) return
-    const request = Object.freeze({ automatic, items: Object.freeze(items.slice()) })
-    this.#review = request
+    const approval = this.#approval(items)
+    const request = Object.freeze({ automatic, authenticated: !!approval, items: Object.freeze(items.slice()) })
+    this.#review = { request, approval }
     return request
   }
 
@@ -159,9 +169,10 @@ class SoftwareUpdates {
   async approve(request) {
     const pending = this.#review
     this.cancel()
-    if (!request || pending !== request || this.busy || !this.allowed() || !this.#valid(request.items)) return false
+    if (!request || pending?.request !== request || this.busy || !this.allowed() ||
+        pending.approval !== this.#approval(request.items) || !this.#valid(request.items)) return false
     if (request.automatic && !this.#store({ automatic: request.items.map(item => item.binding) })) return false
-    return this.#run(request.items)
+    return this.#run(request.items, pending.approval)
   }
 
   async daily() {
@@ -174,7 +185,7 @@ class SoftwareUpdates {
       this.refresh()
       return false
     }
-    return this.#run(selected)
+    return this.#run(selected, this.#approval(selected))
   }
 
   // Verify one accepted catalog per check. Neither a new shop head nor
@@ -197,12 +208,12 @@ class SoftwareUpdates {
     return { release, available: true, reminder: reminder({ ...item, policy: 'version' }, release) }
   }
 
-  async #run(items) {
+  async #run(items, approval) {
     const job = new AbortController()
     this.#job = job
     this.#nextDaily = this.now() + day
     const signal = AbortSignal.any([job.signal, AbortSignal.timeout(120000)])
-    const active = () => this.#job === job && !signal.aborted && this.allowed()
+    const active = () => this.#job === job && !signal.aborted && this.allowed() && approval === this.#approval(items)
     const rows = [], checked = new Map(), verified = new Map()
     try {
       for (const item of items) {
@@ -215,8 +226,15 @@ class SoftwareUpdates {
           else {
             const request = { source: item.source, kind: item.kind }
             if (item.tag) request.approved = { ...item.tag, version: item.version }
-            const service = this.repository(request, signal)
-            result = await checkUpdate(item, service, { ...history(this.data, item), hostVersion: this.version, signal })
+            const inspect = (send, current) => {
+              // Unlocking a credential store can take time. Repeat the
+              // selection check before issuing the first signed request.
+              if (!active() || (approval && !this.scan.current(item))) return
+              const service = this.repository(request, current, send)
+              return checkUpdate(item, service, { ...history(this.data, item), hostVersion: this.version, signal: current })
+            }
+            result = approval ? await this.#login.withRepository(item.source, approval, signal, inspect) :
+              await inspect(undefined, signal)
           }
         } catch { /* Keep paths, response bodies and transport errors out of the UI. */ }
         if (!active()) return false

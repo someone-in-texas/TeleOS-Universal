@@ -9,7 +9,7 @@ const { game } = require('./public-gallery.cjs')
 const next = 'd'.repeat(40)
 const day = 86400000
 
-async function session(t, controller = false) {
+async function session(t, controller = false, login) {
   const h = await exported(t, controller)
   const installed = await h.install()
   h.reopen()
@@ -37,7 +37,7 @@ async function session(t, controller = false) {
     }
   }
   const start = () => new SoftwareUpdates(h.library, { version: '0.0.0', now: () => state.now,
-    repository() { state.direct++ }, catalog, allowed: () => true, changed() {} })
+    repository() { state.direct++ }, login, catalog, allowed: () => true, changed() {} })
   const software = start()
   return { ...h, installed, software, item: software.items[0], api, start, state, supply }
 }
@@ -153,5 +153,28 @@ test('SHOP-07 a checked recommendation can show a direct update on the shelf wit
     h.channels.read = () => 'pinned'
     software.refresh()
     assert.equal(software.shopOffer(spec, details), undefined)
+  }
+})
+
+test('UPD-02 never use a GitHub CLI approval for a shop or its pinned packages', async t => {
+  for (const controller of [false, true]) {
+    let signed = 0
+    const login = { approval: new AbortController().signal, withRepository() { signed++ } }
+    const { software, state, api } = await session(t, controller, login)
+    assert.ok(software.loginEnabled)
+    const request = software.review(true)
+    assert.equal(request.authenticated, false)
+    assert.ok(await software.approve(request))
+    state.now += day
+    assert.ok(await software.daily())
+    assert.equal(signed, 0)
+    assert.equal(state.direct, 0)
+    assert.equal(state.verified, 2)
+    assert.equal(api.requests.length, 2)
+    for (const call of api.requests) {
+      assert.equal(call.send, undefined)
+      assert.equal(call.login, undefined)
+      assert.equal(call.pin, next)
+    }
   }
 })

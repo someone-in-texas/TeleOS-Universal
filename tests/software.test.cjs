@@ -3,25 +3,27 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const { SoftwareUpdates } = require('../src/updates/software.cjs')
+const { GitHubAccess } = require('../src/host/github-cli.cjs')
 const { libraryFixture, source, padSource } = require('./update-fixture.cjs')
 
 const day = 86400000
 const tip = 'c'.repeat(40)
 
-function session(t) {
+function session(t, login) {
   const fixture = libraryFixture(t)
   const { storage, library } = fixture
   const state = { now: day, home: true, attempts: 0, changes: 0, responses: { game: {}, controller: {} } }
   const calls = []
   const options = {
+    login,
     version: '0.0.0',
     now: () => state.now,
     changed() { state.changes++ },
     allowed: () => state.home,
-    repository(selected, signal) {
+    repository(selected, signal, send) {
       const { kind, source } = selected
       const branch = { owner: '32', repository: '78', branch: 'main', source, commit: tip }
-      calls.push({ ...selected, signal })
+      calls.push({ ...selected, signal, ...(send && { signed: true }) })
       const item = state.software.items.find(i => i.kind === kind)
       return {
         select: () => branch,
@@ -197,4 +199,81 @@ test('UPD-02 failures remove stale offers and display only fixed diagnostics', a
   assert.match(broken.message, /records/)
   assert.ok(!await broken.daily())
   assert.equal(storage.values.updates.checksum, '')
+})
+
+test('UPD-02 approvals cannot switch identity between review and check, or survive access revocation', async t => {
+  const signal = new AbortController().signal
+  const login = new GitHubAccess(() => Buffer.from('test-login'), assert.fail)
+  const { software, calls, storage } = session(t, login)
+  const prior = software.review()
+  assert.equal(prior.authenticated, false)
+  await login.enable(signal)
+  assert.equal(await software.approve(prior), false)
+  const signed = software.review(true)
+  assert.equal(signed.authenticated, true)
+  login.disable()
+  assert.equal(await software.approve(signed), false)
+  assert.equal(software.automatic, false)
+  await login.enable(signal)
+  const original = software.review()
+  await login.enable(signal)
+  assert.equal(await software.approve(original), false)
+  assert.equal(calls.length, 0)
+  assert.ok(await software.approve(software.review()))
+  assert.equal(calls.length, 2)
+  assert.ok(calls.every(c => c.signed && c.signal.aborted))
+  assert.doesNotMatch(JSON.stringify(storage.values), /test-login|authenticated|authorization/i)
+  login.disable()
+  assert.ok(await software.approve(software.review()))
+  assert.equal(calls.length, 4)
+  assert.ok(calls.slice(2).every(c => !c.signed))
+})
+
+test('UPD-02 automatic checks and CLI access remain independent and failed login never retries anonymously', async t => {
+  const credentials = [true, true, false, true, true]
+  const login = new GitHubAccess(() => Buffer.from(credentials.shift() ? 'test-login' : ''), assert.fail)
+  const { software, calls, state, storage } = session(t, login)
+  assert.ok(await software.approve(software.review(true)))
+  assert.equal(calls.length, 2)
+  assert.ok(calls.every(c => !c.signed))
+  await login.enable(new AbortController().signal)
+  assert.equal(await software.daily(), false)
+  state.now += day
+  assert.ok(await software.daily())
+  assert.equal(calls.length, 3)
+  assert.ok(calls[2].signed)
+  assert.match(software.message, /couldn’t be checked/)
+  assert.doesNotMatch(JSON.stringify(storage.values), /test-login/)
+  assert.ok(await software.approve(software.review()))
+  assert.ok(calls.slice(2).every(c => c.signed))
+  assert.equal(credentials.length, 0)
+  login.disable()
+  assert.ok(software.automatic)
+  state.now += day
+  assert.ok(await software.daily())
+  assert.equal(calls.length, 7)
+  assert.ok(calls.slice(-2).every(c => !c.signed))
+})
+
+test('UPD-02 Stop or revocation during CLI lookup makes no request or partial change', async t => {
+  for (const revoke of [true, false]) {
+    let finish
+    let waiting = false
+    const login = new GitHubAccess(() => waiting ? new Promise(resolve => { finish = resolve }) :
+      Buffer.from('test-login'), assert.fail)
+    await login.enable(new AbortController().signal)
+    const { software, calls, storage } = session(t, login)
+    const before = JSON.stringify(storage.values)
+    waiting = true
+    const job = software.approve(software.review())
+    if (revoke) login.disable()
+    else software.stop()
+    const bytes = Buffer.from('test-login')
+    finish(bytes)
+    assert.equal(await job, false)
+    assert.ok(bytes.every(c => !c))
+    assert.equal(calls.length, 0)
+    assert.equal(software.last, null)
+    assert.equal(JSON.stringify(storage.values), before)
+  }
 })
