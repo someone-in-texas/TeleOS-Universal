@@ -217,6 +217,7 @@ function preview() {
     'selector.png', 'shopPreview.png', 'shopDetails.png', 'shopAbout.png', 'trust.png', 'localReview.png', 'gameAccess.png',
     'longShelf.png', 'starter.png', 'beacon.png', 'charging.png', 'allGames.png', 'smallHome.png',
     'contrastHome.png', 'contrastSettings.png', 'contrastStats.png', 'forcedHome.png', 'forcedSettings.png', 'forcedStats.png',
+    'contrastShop.png', 'forcedShop.png',
     'consoleLog.png', 'help.png', 'localShop.png', 'manageShop.png', 'copy.png', 'developer.png', 'power.png', 'shutdown.png',
     'updates.png', 'updateItem.png', 'updateReview.png', 'updateBadge.png', 'rankings.png', 'record.png',
     'catalogReview.png', 'catalogChecks.png', 'checkedListing.png', 'search.png', 'paired.png',
@@ -233,7 +234,8 @@ function preview() {
     : play ? ['game.png', 'log.png', 'race.png'] : ['probe.png']
   for (const file of files) {
     const source = path.join(profile, file)
-    if (['race.png', 'selector.png', 'shopPreview.png', 'shopDetails.png', 'shopAbout.png', 'trust.png', 'wireless.png', 'player.png',
+    if (['race.png', 'selector.png', 'shopPreview.png', 'shopDetails.png', 'shopAbout.png', 'trust.png',
+      'contrastShop.png', 'forcedShop.png', 'wireless.png', 'player.png',
       'packageSource.png', 'padAccess.png', 'packageReview.png', 'packageChecked.png', 'trustedGame.png',
       'finishMapping.png', 'finishGame.png',
       'padGame.png', 'padConfirm.png', 'padSource.png', 'padUpdate.png',

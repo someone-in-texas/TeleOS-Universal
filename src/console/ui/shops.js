@@ -174,7 +174,8 @@ function shopStory(panel) {
     if (store.official) bar.append(element('span', 'shopBadge', '✓  Official'))
     if (store.music !== null) bar.append(musicControl(store.music, true))
     if (listing) {
-      const wish = button('click-wish', listing.saved ? '♥' : '♡', 'wish pill', true)
+      const wish = button('click-wish', '', 'wish pill', true)
+      wish.append(icon('heart'))
       wish.setAttribute('aria-label', listing.saved ? 'Remove from Wishlist' : 'Add to Wishlist')
       wish.setAttribute('aria-pressed', listing.saved)
       wish.disabled = listing.readOnly

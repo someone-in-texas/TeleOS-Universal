@@ -46,6 +46,15 @@ async function contrast(contents, screen) {
           if (!matchMedia('(' + name + ': ' + value + ')').matches || document.querySelector('.sky').clientHeight) return false
           const node = document.activeElement
           if (!node.matches('.current')) return false
+          if (node.matches('.listingAction')) {
+            const labels = document.querySelectorAll('.listingAction span')
+            for (const label of labels) {
+              if (!label.clientWidth || label.scrollWidth > label.clientWidth) {
+                throw new Error('Clipped shop action under ' + name + ': ' + label.parentElement.dataset.id +
+                  ' (' + label.scrollWidth + ' in ' + label.clientWidth + ')')
+              }
+            }
+          }
           if (node.matches('.cover')) {
             const ring = getComputedStyle(node, '::before')
             return ring.borderLeftStyle === 'solid' && parseFloat(ring.borderLeftWidth) >= 3 && ring.maskImage === 'none'

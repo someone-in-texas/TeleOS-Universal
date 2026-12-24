@@ -105,6 +105,7 @@ body:has(.storefront) #message { top: auto; bottom: .9rem; left: 50%; transform:
   box-shadow: inset 0 0 0 .14rem #ffffff52; font-size: 3.4rem; font-weight: 600;
 }
 .shopStory :is(.discover, .pill, .circle, .shopHints button):hover:enabled, .wish[aria-pressed=true] { color: var(--ice) }
+.wish[aria-pressed=true] svg { fill: currentColor }
 .shopStory .titleBar .pill:first-of-type, .shopStory .titleBar :not(.pill) + .pill { margin-left: auto }
 .shopStory .titleBar .pill:last-child {
   width: auto; height: 4.8rem; padding: 0 2.1rem; font-size: 2rem; font-weight: 700; gap: 1.3rem; border-radius: 3rem;
@@ -157,7 +158,8 @@ body:has(.storefront) #message { top: auto; bottom: .9rem; left: 50%; transform:
 }
 .listingAction {
   gap: 1rem; height: 5.5rem; font-size: 2.1rem; font-weight: 700; border-radius: 1.7rem;
-  background: #ffffff1f; box-shadow: inset 0 0 0 .13rem #ffffff33; padding-inline: 1.7rem;
+  /* Reserve the contrast border before measuring long button labels. */
+  background: #ffffff1f; border: max(1px, .16rem) solid #ffffff33; padding-inline: 1.1rem;
 }
 .listingAction svg { width: 2.35rem; height: 2.35rem }
 .listingAction span { font-size: calc(2.1rem * var(--fit, 1)) }

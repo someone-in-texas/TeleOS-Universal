@@ -19,7 +19,8 @@ async function snapshot(contents, name, rectangle) {
     'folderPackage', 'personalGames', 'identityPreview', 'linkedReview', 'linkedUpdate', 'externalUpdate',
     'ownedGame', 'ownedMapping', 'restoreGame', 'restoreMapping', 'finishGame', 'finishMapping',
     'gameAccess', 'charging', 'allGames', 'smallHome',
-    'contrastHome', 'contrastSettings', 'contrastStats', 'forcedHome', 'forcedSettings', 'forcedStats']
+    'contrastHome', 'contrastSettings', 'contrastStats', 'contrastShop',
+    'forcedHome', 'forcedSettings', 'forcedStats', 'forcedShop']
   if (app.getPath('temp') !== home || !allowed.includes(name)) {
     throw new Error('Invalid diagnostic preview location')
   }

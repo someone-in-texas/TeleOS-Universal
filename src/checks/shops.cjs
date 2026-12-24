@@ -1,6 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
 const { read, until, wheel } = require('./renderer.cjs')
+const { contrast } = require('./accessibility.cjs')
 const { orbitID, gallerySeed } = require('../runtime/shops.cjs')
 const { ShopTrust } = require('../console/shop-trust.cjs')
 
@@ -75,7 +76,10 @@ async function verifyDetail(desktop, { pointer, changed, paint }, index, expecte
       first.right < second.left && first.top === second.top && copy.bottom < hints.top,
       getComputedStyle(current.querySelector('svg')).color === ink && getComputedStyle(current).backgroundColor !== ink]
   }), [expected, count, true, true, true, true])
-  if (!index) await paint(contents, 'shopDetails')
+  if (!index) {
+    await paint(contents, 'shopDetails')
+    await contrast(contents, 'Shop')
+  }
   await click('.thumbnail[aria-pressed=false]')
   await changed(function selectThumbnail() { return menu.layer.photo === 1 && menu.layer.focus === focus })
   await until(contents, function changedPreview() {
