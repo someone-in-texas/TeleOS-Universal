@@ -157,6 +157,50 @@ for (const controller of [false, true]) {
     }
   })
 
+  test('UPD-08 settle either missing ' + kind + ' name during a forward or reverse three-step move', async t => {
+    for (const swapped of [false, true]) for (const missing of ['live', 'backup']) {
+      const { h, pending, backup, preserved, original } = await interrupted(t, controller, swapped)
+      const held = path.join(path.dirname(backup), '.previous')
+      const vacant = missing === 'live' ? h.target : backup
+      const inspect = () => reviewExchange(h.library, h.profiles)
+      const restore = row => restoreExchange(row, h.library, h.profiles, () => true)
+      const stale = inspect()
+      fs.renameSync(vacant, held)
+      assert.throws(() => restore(stale))
+      h.reopen()
+      const plan = inspect()
+      assert.equal(plan.moved, swapped || missing === 'live')
+      fs.mkdirSync(vacant)
+      assert.throws(() => restore(plan))
+      assert.throws(inspect)
+      assert.deepEqual(fs.readdirSync(vacant), [])
+      fs.rmdirSync(vacant)
+      const { settle, exchange } = h.channels
+      h.channels.settle = () => { throw new Error('Move unavailable') }
+      assert.throws(() => restore(inspect()))
+      assert.equal(fs.existsSync(vacant), false)
+      h.channels.settle = (...args) => {
+        assert.equal(args[0], 'exchange')
+        assert.equal(args[1], missing)
+        settle(...args)
+        throw new Error('Lost move reply')
+      }
+      if (swapped) {
+        h.channels.exchange = () => { throw new Error('Exchange stopped') }
+        assert.throws(() => restore(inspect()))
+        assert.equal(fs.existsSync(held), false)
+        assert.deepEqual(pendingExchange(h.storage), pending)
+        assert.deepEqual(fs.readFileSync(path.join(backup, path.basename(h.file))), original)
+        h.channels.exchange = exchange
+        h.reopen()
+      }
+      assert.equal(restore(inspect()), true)
+      assert.equal(fs.existsSync(held), false)
+      assert.ok(fs.existsSync(backup))
+      preserved()
+    }
+  })
+
   test('UPD-08 preserve a changed ' + kind + ' or failed recovery and require a fresh review', async t => {
     const { h, original, preserved, pending, backup } = await interrupted(t, controller)
     const review = () => reviewExchange(h.library, h.profiles)

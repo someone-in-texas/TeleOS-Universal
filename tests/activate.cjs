@@ -24,6 +24,18 @@ function testChannels() {
       marked.set(inode(dir), channel)
     },
     read(dir) { return marked.get(inode(dir)) ?? 'direct' },
+    settle(action, gap, live, backup, current, prepared) {
+      const held = path.join(path.dirname(backup), '.previous')
+      const first = gap === 'live' ? held : live, second = gap === 'backup' ? held : backup
+      const target = gap === 'live' ? live : backup
+      const a = channels.read(first), b = channels.read(second)
+      const allowed = action === 'exchange' ? a !== 'direct' && a === b :
+        action === 'adopt' ? a === 'direct' && b === 'repository' :
+        action === 'undo-adoption' && a === 'repository' && b === 'direct'
+      if (!allowed || inode(first) !== current.ino || inode(second) !== prepared.ino ||
+          fs.lstatSync(target, { throwIfNoEntry: false })) throw new Error('Changed')
+      fs.renameSync(held, target)
+    },
     // Test directories only. The real host uses its native exchange helper.
     exchange(live, backup, before, after) {
       const marker = channels.read(live)
