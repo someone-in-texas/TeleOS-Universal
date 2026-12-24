@@ -5,12 +5,13 @@ const { isDeepStrictEqual } = require('node:util')
 const time = Object.freeze({ now: () => performance.now(), wait })
 
 function inspectStart(handle, expected, pid) {
-  let reply
-  try { reply = handle.inspect() } catch { return 'pending' }
-  if (reply?.pid !== pid || handle.pid !== pid) return 'pending'
-  if (reply.state === 'exited') return 'exited'
-  if (reply.state === 'ready') return isDeepStrictEqual(reply.proof, expected) ? 'ready' : 'pending'
-  return reply.state === 'starting' ? 'starting' : 'pending'
+  try {
+    const reply = handle.inspect()
+    if (reply?.pid !== pid || handle.pid !== pid) return 'pending'
+    if (reply.state === 'exited') return 'exited'
+    if (reply.state === 'ready') return isDeepStrictEqual(reply.proof, expected) ? 'ready' : 'pending'
+    return reply.state === 'starting' ? 'starting' : 'pending'
+  } catch { return 'pending' }
 }
 
 // The native launcher owns the process handle and authenticates its

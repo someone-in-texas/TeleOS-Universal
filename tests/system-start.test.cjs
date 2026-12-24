@@ -37,6 +37,9 @@ test('UPD-12 distinguish an authenticated ready process from an unrelated, dead 
   }
   assert.equal((await run(() => ({ ...ready(), pid: pid + 5 }))).status, 'pending')
   assert.equal((await run(() => { throw new Error('lost status') })).status, 'pending')
+  assert.equal((await run(() => ({ state: 'ready', get proof() { throw new Error('lost proof') } }))).status, 'pending')
+  const lost = { get pid() { throw new Error('lost ID') }, inspect: () => ({ state: 'exited', pid }) }
+  assert.equal(await waitForStart(lost, proof, undefined, pid), 'pending')
 })
 
 test('UPD-12 poll every 100 ms up to 20 seconds and preserve a slow live launch at the boundary', async () => {

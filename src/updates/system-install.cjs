@@ -111,8 +111,7 @@ function systemInstaller({ key, source, target, signer, host, clock }) {
     const { application, target, version, build, identity } = release
     const proof = Object.freeze({ application, target, version, build, identity, library: slot.where.scope,
       entry: image.entry, binary: image.binary, challenge: randomUUID() })
-    const handle = await host.launch(proof, library)
-    return { state, slot, image, handle, proof, pid: handle?.pid }
+    return { state, slot, image, proof }
   }
 
   // A slow or unidentifiable process is never killed. Keep its exclusive
@@ -126,10 +125,11 @@ function systemInstaller({ key, source, target, signer, host, clock }) {
   async function settle(context) {
     const { state, slot, image, handle, proof, pid, blocked } = context
     const status = await waitForStart(handle, proof, clock, pid)
-    if (status === 'exited' || status === 'invalid') {
+    if (status === 'exited') {
       slot.release()
       return Object.freeze({ status })
     }
+    if (status === 'invalid') return Object.freeze({ status })
     if (blocked || status !== 'ready') return hold(context, blocked)
     try {
       const lock = processLock(state.plan.library, pid)
@@ -167,7 +167,18 @@ function systemInstaller({ key, source, target, signer, host, clock }) {
       slot.release()
       throw error
     }
-    return settle(context)
+    // From this point an app may own the candidate and its library.
+    // A rejected launch promise or unusable monitor cannot prove exit.
+    // Leave the reservation intact for an independent review.
+    let handle, pid
+    try {
+      handle = await host.launch(context.proof, state.plan.library)
+      pid = handle?.pid ?? null
+    } catch (cause) {
+      throw new Error('Could not confirm launch. Keep both copies and check the application before retrying.',
+        { cause })
+    }
+    return settle({ ...context, handle, pid })
   }
 
   return Object.freeze({ review, current, install, resume })

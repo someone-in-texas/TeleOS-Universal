@@ -173,7 +173,7 @@ test('UPD-12 an unrelated ready signal, missing monitor or malformed handle cann
     if (scenario === 'unknown') state.inspect = () => { throw new Error('Unavailable') }
     if (scenario === 'crash') state.afterLaunch = end
     const job = install(update())
-    if (scenario === 'no launch') await assert.rejects(job, /Launch failed/)
+    if (scenario === 'no launch') await assert.rejects(job, /Could not confirm launch/)
     else {
       const result = await job
       if (scenario === 'invalid') assert.equal(result.status, 'invalid')
@@ -184,7 +184,34 @@ test('UPD-12 an unrelated ready signal, missing monitor or malformed handle cann
         assert.equal((await service.resume(result)).status, 'exited')
       }
     }
-    assert.deepEqual(current(), { selected: before, previous: undefined, pending: false })
+    const pending = scenario === 'invalid' || scenario === 'no launch'
+    assert.deepEqual(current(), { selected: before, previous: undefined, pending })
+  }
+})
+
+test('UPD-12 retain the reservation when a launcher loses the monitor after a child takes the library', async t => {
+  for (const mode of ['rejected', 'bad monitor', 'no PID', 'bad PID']) {
+    const { start, update, host, service, install, end, lock, current } = trial(t)
+    const original = await start()
+    const launch = host.launch
+    host.launch = async (...args) => {
+      const child = launch(...args)
+      if (mode === 'rejected') throw new Error('Lost contact')
+      if (mode === 'bad monitor') return { get pid() { throw new Error('No monitor') } }
+      if (mode === 'no PID') return undefined
+      return { ...child, pid: 0 }
+    }
+    const request = update()
+    const job = install(request)
+    if (mode === 'no PID' || mode === 'bad PID') assert.equal((await job).status, 'invalid')
+    else await assert.rejects(job, /Could not confirm launch/)
+    const held = { selected: original, previous: undefined, pending: true }
+    assert.equal(fs.existsSync(lock), true)
+    assert.deepEqual(current(), held)
+    assert.throws(() => service.review(request))
+    end()
+    assert.deepEqual(current(), held)
+    assert.throws(() => service.review(request))
   }
 })
 
