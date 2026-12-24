@@ -82,7 +82,7 @@ function write(store, frames) {
   fs.writeFileSync(path.join(samples, 'invalid.png'), 'Synthetic invalid frame', { flag: 'wx' })
   return frames.map((frame, n) => {
     const at = Date.UTC(2024, 1, 28 + n, 23, 59, 59, 123)
-    const origin = n ? { source: 'Game', title: ['', 'Orbit 2', 'Orbit 10', '星 & Moon'][n],
+    const origin = n ? { source: 'Game', title: ['', 'Orbit 2', 'Orbit 10', '星 & Moon' + 'e\u0301👩‍👧'.repeat(36)][n],
       gameID: 'example.photo' + n, version: '1', screen: 'Game' }
       : { source: 'TeleOS', title: 'TeleOS', version: '0.0.0', screen: 'Home' }
     const original = store.capture(encode(frame), origin, '0.0.0', at, [0, 20700, -21600, 3600][n])

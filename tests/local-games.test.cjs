@@ -33,6 +33,18 @@ function setup(t, id = 'demo.road') {
   return { id, root, storage, home, library, local, folder, manifest, script, xml, valid, register }
 }
 
+test('CART-02 preserve a composed title in the active library and its saved reference', t => {
+  const { storage, home, id, library, register, manifest, xml } = setup(t)
+  const title = 'e\u0301👩‍👧'.repeat(40)
+  fs.writeFileSync(manifest, xml.replace('Signal Bench', title))
+  register()
+  assert.equal(home.games.find(game => game.id === id).title, title)
+  assert.equal(library.open(id).metadata.title, title)
+  assert.equal(new LocalGames(storage).records()[0].title, title)
+  storage.values.localGames.entries[0].title = title + 'x'
+  assert.throws(() => new LocalGames(storage).records())
+})
+
 test('HOME-13 approve one exact source once and expose no path or package bytes to Home', async t => {
   const { home, id, folder, manifest, script, valid, library, local, storage } = setup(t)
   const approved = local.preview(manifest)

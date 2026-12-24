@@ -267,7 +267,7 @@ mkdir .local/inputs/photos && git -C "$PUBLIC_MAC" archive fc3e814f16f52e65c06a2
 node tests/mac-photos.cjs
 ```
 
-The [test](../tests/mac-photos.cjs) verifies both source hashes, compiles a [small Swift program](../tests/PhotoCheck.swift) in disposable storage and generates four opaque sRGB frames. Neither console app starts. Each store reads the other's images with TeleOS Photo 1 metadata. The test checks all six sort orders, skips an invalid file and traces copies made in both directions to the same original. It never takes a library path.
+The [test](../tests/mac-photos.cjs) verifies both source hashes, compiles a [small Swift program](../tests/PhotoCheck.swift) in disposable storage and generates four opaque sRGB frames. Neither console app starts. Each store reads the other's images with TeleOS Photo 1 metadata. One game title combines accents and joined emoji and exceeds 128 Unicode code points while staying within 128 displayed characters. The round trip preserves the title. The test checks all six sort orders, skips an invalid file and traces copies made in both directions to the same original. It never takes a library path.
 
 Compare the printed mean absolute difference and largest difference on the 0–255 scale per RGB channel. The regression limits are specific to these synthetic images. An Apple Silicon run compared 1,028,802 pixels per filter. Six filters differed by at most two steps. Neon Glow averaged 0.22 with a peak of 33. Instant averaged 2.34 with a peak of 23. Test other color profiles, screen captures, locale settings and displays separately.
 

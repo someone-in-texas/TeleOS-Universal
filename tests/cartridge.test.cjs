@@ -30,6 +30,24 @@ test('CART-02 validate cartridge label and manifest bounds before opening files'
     '<!DOCTYPE cartridge>' + text, text.padEnd(8 * 1024 ** 2 + 1)]) assert.throws(() => parse(input))
 })
 
+test('CART-02 installed text counts visible characters and bounds combining sequences', () => {
+  for (const symbol of ['e\u0301', '🎮️', '👨‍👩‍👧‍👦', '🇨🇦', '🏌🏽‍♀️']) {
+    const title = symbol.repeat(80)
+    const xml = text.replace('Moon', title)
+    assert.equal(parse(xml).info.title, title)
+    assert.throws(() => parse(text.replace('Moon', title + 'x')))
+    assert.throws(() => declaration(data(xml)))
+    assert.throws(() => readGame(packageFiles(xml), { shop: true }))
+  }
+  const long = 'e\u0301'.repeat(480)
+  assert.equal(parse(add('<description>' + long + '</description>')).info.description, long)
+  assert.throws(() => parse(add('<description>' + long + 'A</description>')))
+  for (const unsafe of ['A\u200DB', 'A\u202EB', 'a\u2066b', 'B\u200C', 'x\u200By',
+    'a' + '\u0301'.repeat(1280), '👩‍👧\u200D', '🔴\u200DA']) {
+    assert.throws(() => parse(text.replace('Moon', unsafe)))
+  }
+})
+
 test('CART-03 only XML whitespace may surround a minimum version', () => {
   const version = value => parse(add('<minimumTeleOSVersion>' + value + '</minimumTeleOSVersion>')).minimum
   assert.equal(version('\t 1.2.3&#13;\n'), '1.2.3')

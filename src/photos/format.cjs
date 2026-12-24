@@ -1,5 +1,6 @@
 'use strict'
 const { randomUUID } = require('node:crypto')
+const { fits } = require('../packages/characters.cjs')
 
 const effects = ['Original', 'Sepia', 'B&W', 'Wireframe', 'Neon Glow', 'Pixel', 'Twilight', 'Halftone', 'Instant']
 const orders = ['Newest first', 'Oldest first', 'Game', 'Time of day', 'Last saved', 'Filter']
@@ -10,7 +11,7 @@ const uuid = () => randomUUID().toUpperCase()
 const isID = value => typeof value === 'string' && /^[0-9A-F]{8}(?:-[0-9A-F]{4}){3}-[0-9A-F]{12}$/i.test(value)
 const bounded = (n, low, high) => Number.isInteger(n) && n >= low && n <= high
 const date = n => Number.isFinite(n) && n >= 0 && n <= 253402300799000
-const string = (s, max) => typeof s === 'string' && !s.includes('\0') && [...s].length <= max
+const string = (s, max) => fits(s, max) && !s.includes('\0')
 
 function check(valid) {
   if (!valid) throw new Error('Invalid TeleOS screenshot')

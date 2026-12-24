@@ -44,6 +44,17 @@ test('PHOTO-03 Home and game records, offsets, Unicode and copy lineage', () => 
   for (const size of [[8000, 6001], [0, 1], [1, 16385], [1.2, 100]]) assert.throws(() => dimensions(...size))
 })
 
+test('PHOTO-03 preserve extended characters in PNG metadata within the character and byte limits', () => {
+  const title = 'e\u0301👩‍👧'.repeat(64)
+  const origin = { ...flight, title, screen: '🇨🇦'.repeat(80) }
+  const meta = original(origin, '0.0.0', 2, 1, time)
+  const png = annotate(encode(frame), meta)
+  assert.deepEqual(inspect(png).metadata.origin, origin)
+  for (const invalid of [title + 'a', 'e' + '\u0301'.repeat(2048), 'A\0B', 'a\uD800']) {
+    assert.throws(() => original({ ...flight, title: invalid }, '0.0.0', 2, 1, time))
+  }
+})
+
 test('read Apple ImageIO EXIF language alternatives and compressed comments with strict bounds', () => {
   const png = encode(frame)
   const meta = testPhoto()

@@ -25,6 +25,10 @@ for (const value of [
   identify('a'.repeat(63) + '.' + 'b'.repeat(56)),
   manifest.replace('Flight', ' Sky &amp; Water &#x2605; '),
   manifest.replace('Flight', '舞'.repeat(80)), manifest.replace('Flight', '🐈'.repeat(80)),
+  ...['a\u0301', '👩‍👧', '🇨🇦', '🏌🏽‍♀️', '👨‍👩‍👧‍👦'].map(s => manifest.replace('Flight', s.repeat(80))),
+  field('<developer>' + 'a\u0301'.repeat(100) + '</developer><genre>' + '👩‍👧'.repeat(40) + '</genre>'),
+  field('<description>' + 'e\u0301'.repeat(480) + '</description><controls>' +
+    '🎮️'.repeat(360) + '</controls>'),
   field('<players max="4"/><input gamepads="standard"/>'),
   field('<players min="3" max="4"/><input gamepads="horipad-native" controllerPanel="#test" windowedOnly=".file"/>'),
   field('<version> 1.2.0 </version><developer>Sender</developer><genre>Sky</genre>' +
@@ -66,6 +70,9 @@ for (const value of [
   ...['', 'Example', '.a', 'a.', 'a..b', 'a.b-', '0', 'a.1', 'a._', 'a/b', 'a'.repeat(64),
     'a'.repeat(63) + '.' + 'b'.repeat(57)].map(identify),
   manifest.replace('Flight', ' '), manifest.replace('Flight', 'a'.repeat(81)), field('<title>Again</title>'),
+  ...['a\u0301', '👩‍👧', '🇨🇦', '🏌🏽‍♀️', '👨‍👩‍👧‍👦'].map(s => manifest.replace('Flight', s.repeat(81))),
+  field('<genre>' + 'a\u0301'.repeat(41) + '</genre>'),
+  field('<description>' + 'a\u0301'.repeat(481) + '</description>'),
   manifest.replace('Flight', '<i></i>'), manifest.replace('Flight', 'a<![CDATA[' + 'b'.repeat(80) + ']]>'),
   manifest.replace('Flight', 'A<b>' + 'x'.repeat(80) + '</b>'),
   field('<description>' + 'x'.repeat(480) + '\nA</description>'),

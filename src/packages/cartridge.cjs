@@ -4,6 +4,7 @@ const { parse, check, single, structure, plain, minimumVersion } = require('./xm
 const { packageVersion, githubSource, updatePolicy, trimmed } = require('./identity.cjs')
 const { mediaPath, packageListing } = require('./listing.cjs')
 const { artInfo } = require('./art.cjs')
+const { displayText } = require('./characters.cjs')
 
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
 const gameFields = ['title', 'developer', 'version', 'updated', 'genre', 'description',
@@ -58,16 +59,15 @@ function installedFields(root) {
 
 // Older cartridges can leave display fields blank. This does not apply
 // to a repository, policy, minimum version or package listing.
-function label(root, tag, limit, { allowBlank = true, multiline = false } = {}) {
+function label(root, tag, limit, { allowBlank = true, installed = false } = {}) {
   const field = single(root, tag)
   if (!field) return
   check(!field.children.length && !field.comments && !Object.keys(field.attrs).length)
   const value = trimmed(field.text.replace(/^\uFEFF/, ''))
-  if (multiline && value) {
-    plain(value.replace(/[\t\r\n]/g, ' '), limit)
-    return value
-  }
-  return value || !allowBlank ? plain(value, limit) : undefined
+  if (!value && allowBlank) return
+  if (!installed || !display.fields.has(tag)) return plain(value, limit)
+  check(displayText(value, limit, tag === 'description' || tag === 'controls'), 'Invalid cartridge text')
+  return value
 }
 
 function logSource(log) {
@@ -108,7 +108,8 @@ function declaration(bytes, { installed = false } = {}) {
   const { id } = root.attrs
   check(root.tag === 'cartridge' && root.attrs.schema === '1' && gameID(id), 'Invalid cartridge identity')
   structure(root, ['id', 'schema'], gameFields)
-  const title = label(root, 'title', 80)
+  const detail = (tag, limit) => label(root, tag, limit, { installed })
+  const title = detail('title', 80)
   const runtime = single(root, 'runtime')
   check(title && runtime?.attrs.type === 'web', 'A title and web runtime are required')
   structure(runtime, ['type', 'root', 'entry', 'network', 'suspension', 'viewportWidth'])
@@ -148,9 +149,9 @@ function declaration(bytes, { installed = false } = {}) {
   if (minimum) packageVersion(minimum)
   const repository = label(root, 'repository', 240, { allowBlank: false })
   const info = Object.freeze({
-    id, title, version, minPlayers, maxPlayers, updated, developer: label(root, 'developer', 100),
-    genre: label(root, 'genre', 40), description: label(root, 'description', 480, { multiline: installed }),
-    controls: label(root, 'controls', 360, { multiline: installed }), hasLog: !!log
+    id, title, version, minPlayers, maxPlayers, updated, developer: detail('developer', 100),
+    genre: detail('genre', 40), description: detail('description', 480),
+    controls: detail('controls', 360), hasLog: !!log
   })
   const metadata = Object.freeze({
     id, title, version, minPlayers, maxPlayers, managed: suspension === 'managed', rawHoripad: gamepads === 'horipad-native',

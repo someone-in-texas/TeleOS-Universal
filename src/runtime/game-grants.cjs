@@ -1,6 +1,7 @@
 'use strict'
 const path = require('node:path')
-const { check, plain } = require('../packages/xml.cjs')
+const { check } = require('../packages/xml.cjs')
+const { displayText } = require('../packages/characters.cjs')
 const { gameID } = require('../packages/cartridge.cjs')
 const { directory, info, folders, separateProject } = require('../packages/files.cjs')
 const { gameFolderName } = require('../packages/project.cjs')
@@ -34,7 +35,7 @@ function records(storage) {
     for (const entry of value.entries) {
       check(entry && gameID(entry.id) && !ids.has(entry.id) && digest(entry.fingerprint) &&
         digest(entry.manifest) && Object.keys(entry).length === 5)
-      plain(entry.title, 80)
+      check(displayText(entry.title, 80))
       if (personal) check(entry.folder === '' || gameFolderName(entry.folder))
       const folder = personal ? path.join(root, entry.folder) : entry.folder
       check(relative(root, folder) === (personal ? entry.folder : undefined) && !roots.has(fold(folder)))
