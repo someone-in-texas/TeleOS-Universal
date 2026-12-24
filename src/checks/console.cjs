@@ -591,7 +591,8 @@ async function verifyConsole(desktop) {
   await require('./profiles.cjs').verifyProfiles(desktop)
   return { temporaryRoot: true, isolated: true, home: true, layout: true, guide: true, navigation: true, resume: true, profiles: true,
     confirm: true, reader: true, toolbar: true, stats: true, theme: themed, ...shops, edition: storage.values.edition || 'native',
-    id: menu.home.game.id, images, music, liveFlight: comet, photos: true, syntheticPower: true, powerAPI }
+    id: menu.home.game.id, images, music, liveFlight: comet, photos: true, syntheticPower: true, powerAPI,
+    nativePower: desktop.power.nativeStatus }
 }
 function verifyInstall(desktop) {
   return require('./install.cjs').verifyInstall(desktop, { keys, paint, changed })

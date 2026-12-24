@@ -1,6 +1,6 @@
 'use strict'
 const { powerMonitor } = require('electron')
-const { PowerReadings, Warnings, severity } = require('../host/power.cjs')
+const { PowerReadings, Warnings, severity, watchPower } = require('../host/power.cjs')
 const { Notice } = require('./notice.cjs')
 const { entry } = require('./protocol.cjs')
 const { deadline } = require('../runtime/session.cjs')
@@ -13,36 +13,42 @@ async function status() {
 }
 
 class Power {
-  constructor(desktop) {
+  constructor(desktop, native) {
     this.desktop = desktop
+    this.native = native
     this.readings = new PowerReadings()
     this.warnings = new Warnings()
     this.host = { kind: 'unknown' }
-    this.revision = 0
     this.notice = new Notice(desktop.window, desktop.contents.session, desktop.smoke, 'power')
-    this.refresh = () => this.sample().catch(desktop.fail)
   }
 
   async start() {
-    if (this.desktop.smoke) return
-    for (const event of ['on-ac', 'on-battery', 'resume', 'unlock-screen']) powerMonitor.on(event, this.refresh)
-    this.timer = setInterval(this.refresh, 10000)
-    await this.sample()
+    const { desktop } = this
+    if (desktop.smoke) {
+      // Keep actual readings out of screenshots and reports. An explicit
+      // check can record whether this desktop returned an internal level.
+      this.nativeStatus = 'off'
+      if (this.native) this.nativeStatus = Number.isInteger((await this.native()).percent) ? 'available' : 'hidden'
+      return
+    }
+    this.watcher = watchPower(powerMonitor, this.native || (() => this.sample()), value => {
+      if (!desktop.ending) this.receive(value)
+    }, desktop.fail)
+    await this.watcher.initial
   }
 
   async sample() {
-    const { contents, smoke, ending } = this.desktop
-    if (smoke || ending || contents.isDestroyed() || contents.getURL() !== entry) return
-    const revision = ++this.revision
+    const { contents, ending } = this.desktop
+    if (ending || contents.isDestroyed() || contents.getURL() !== entry) return { kind: 'unknown' }
     let reading, source
     try {
       const js = '(' + status.toString() + ')()'
       reading = await deadline(contents.executeJavaScriptInIsolatedWorld(1002, [{ code: js }]), 1500,
         'Battery unavailable')
     } catch { /* No browser provider. Keep the status indicator hidden. */ }
-    if (revision !== this.revision || this.desktop.ending || contents.isDestroyed() || contents.getURL() !== entry) return
+    if (this.desktop.ending || contents.isDestroyed() || contents.getURL() !== entry) return { kind: 'unknown' }
     try { source = powerMonitor.isOnBatteryPower() } catch { /* Unknown supply. */ }
-    this.receive(this.readings.sample(reading, source))
+    return this.readings.sample(reading, source)
   }
 
   receive(host) {
@@ -87,10 +93,8 @@ class Power {
   }
 
   close() {
-    this.revision++
+    this.watcher?.close()
     clearTimeout(this.dismiss)
-    clearInterval(this.timer)
-    for (const event of ['on-ac', 'on-battery', 'resume', 'unlock-screen']) powerMonitor.off(event, this.refresh)
     this.notice.close()
   }
 }

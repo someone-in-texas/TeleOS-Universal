@@ -188,6 +188,23 @@ The interactive host checks [Electron power events](https://www.electronjs.org/d
 
 The indicator turns amber at 15% and red below it while on battery. During a discharge a lower percentage can trigger another warning. Connecting power resets the threshold. When several batteries run low, warnings for controllers appear before the next host warning. A discharging controller at 10% or less gets a single alert until it recovers or charges. Alerts last four seconds, never take focus and recheck queued readings. Smoke tests use synthetic readings and report API presence separately.
 
+### Optional native reader
+
+From the checkout, use a native C compiler to build the read-only helper. On Windows use `py -3` from a native Visual Studio tools shell. Replace `POWER_ID` with the full digest printed by the build.
+
+```sh
+python3 -I tools/power.py
+node tools/check-power.cjs POWER_ID
+npm run console:smoke -- --power POWER_ID
+npm run console -- --power POWER_ID
+```
+
+The helper receives no arguments. The host checks its source, executable, target and private copy. With this option the console uses the native supply and internal pack instead of the browser estimate. It drops obsolete samples after a supply change or wake. A failed read hides the percentage. Smoke checks report only whether an internal level was available. The UI tests still use synthetic levels, including in screenshots. Portable previews reject the helper option.
+
+- On Windows [system battery status](https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-system_power_status) is combined with [power capabilities](https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-system_power_capabilities). An attached UPS or short-term battery suppresses the aggregate percentage.
+- On Linux the reader uses the [power supply class](https://docs.kernel.org/power/power_supply_class.html) and its [attributes](https://www.kernel.org/doc/Documentation/ABI/testing/sysfs-class-power). It ignores device batteries and chooses the first available system pack by name. Without scope information it accepts battery names like `BAT0` and `CMB0`. Missing charge and uncertain supply stay hidden. On a Mac or Linux development host, `python3 -I tests/power_sources.py` compiles this backend against a disposable set of synthetic files.
+- On macOS [IOKit power sources](https://developer.apple.com/documentation/iokit/iopowersources_h) supply the first present internal battery and the current source. A full battery on AC may show a level even when the browser cannot distinguish it from a desktop.
+
 ## Data and limits
 
 The checkout launcher uses a marked `.local/console-v1/` and holds a single-writer lock while running. Preferences, local wishes and history use a small state file. Each game has a separate Chromium storage directory keyed by its stable cartridge ID. Reopening an unchanged ID can restore game-owned progress. The suspended document lasts only within a session. Close confirms before discarding it. A reader never inherits game or console storage. The host never looks for a TeleOS for Mac installation.

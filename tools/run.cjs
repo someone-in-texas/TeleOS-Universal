@@ -15,6 +15,13 @@ const consoleMode = args.includes('--console')
 const theme = args.includes('--theme')
 const orbit = args.includes('--orbit')
 const padFlag = smoke ? '--virtual-controllers' : '--controllers'
+let powerBuild
+if (consoleMode && args.includes('--power')) {
+  const index = args.indexOf('--power')
+  powerBuild = args[index + 1]
+  require('../src/host/native-power.cjs').verifyPower(root, powerBuild)
+  args.splice(index, 2)
+}
 let channelBuild
 if (consoleMode && args.includes('--channels')) {
   const index = args.indexOf('--channels')
@@ -50,7 +57,7 @@ if (targets.length > 1 || new Set(args).size !== args.length ||
     args.some(a => a !== requested && !['--smoke', '--snapshot', '--built', '--play', '--storage', '--console', '--theme', '--orbit'].includes(a)) ||
     (snapshot && !smoke) || ((theme || orbit) && !consoleMode) || (storage && (!smoke || snapshot)) ||
     [storage, play, consoleMode].filter(Boolean).length > 1) {
-  throw new Error('Usage: node tools/run.cjs [--smoke] [--snapshot] [--built] [--play | --storage | --console [--theme] [--orbit] [--channels BUILD_ID] [' +
+  throw new Error('Usage: node tools/run.cjs [--smoke] [--snapshot] [--built] [--play | --storage | --console [--theme] [--orbit] [--channels BUILD_ID] [--power BUILD_ID] [' +
     padFlag + ' BUILD_ID' + (smoke ? '' : ' [--usb-profile SHA256]') + ']] [--bundle label] [target]')
 }
 verifyDependencies()
@@ -84,6 +91,7 @@ if (smoke) options.push('--smoke')
 if (play) options.push('--play')
 if (consoleMode) options.push('--console')
 if (channelBuild) options.push('--channels=' + channelBuild)
+if (powerBuild) options.push('--power=' + powerBuild)
 if (controllerBuild) options.push(padFlag + '=' + controllerBuild)
 if (usbProfile) options.push('--usb-profile=' + usbProfile)
 if (snapshot) options.push('--snapshot')
@@ -99,6 +107,7 @@ function accepted(line, phase) {
   if (consoleMode) return result.temporaryRoot && result.isolated && result.home && result.navigation &&
     result.resume && result.confirm && result.reader && result.stats && result.theme === theme && result.layout && result.photos &&
     result.syntheticPower && result.toolbar && result.profiles && result.virtualControllers === !!controllerBuild &&
+    (powerBuild ? ['available', 'hidden'].includes(result.nativePower) : result.nativePower === 'off') &&
     result.usbReports === !!controllerBuild && typeof result.switchProfiles === 'boolean' &&
     (!result.switchProfiles || controllerBuild) &&
     result.starterRounds === 3 && result.starterReconnect && result.localReview && result.localResume && result.localRemoval && result.longShelf && result.guide &&

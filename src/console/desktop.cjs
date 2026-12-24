@@ -6,6 +6,7 @@ const { completion } = require('../input/shutdown.cjs')
 const { app, BaseWindow, WebContentsView, session, shell, dialog, powerMonitor } = require('electron')
 const { preferences } = require('../host/isolation.cjs')
 const { channels } = require('../host/channels.cjs')
+const { nativePower } = require('../host/native-power.cjs')
 const { fileDialogs } = require('../host/file-dialogs.cjs')
 const { openHome } = require('../runtime/cartridge.cjs')
 const { GameLibrary } = require('../runtime/library.cjs')
@@ -98,7 +99,9 @@ class Desktop {
       smoke ? null : options => this.withSheet(() => dialog.showMessageBox(this.window, options)),
       smoke ? null : { open: url => shell.openExternal(url), copy: url => require('electron').clipboard.writeText(url) })
     this.controllers = new Controllers(this)
-    this.power = new Power(this)
+    const power = process.argv.find(value => value.startsWith('--power='))
+    this.power = new Power(this, power && nativePower(path.resolve(this.root, '../../..'),
+      power.slice('--power='.length), app.getPath('temp')))
     this.live = null
     this.log = null
     this.active = smoke

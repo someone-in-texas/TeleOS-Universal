@@ -45,6 +45,32 @@ class PowerReadings {
   }
 }
 
+// A wake or supply change invalidates the sample that was already in
+// progress. Coalesce concurrent events, then read once more after it ends.
+function watchPower(monitor, read, receive, fail) {
+  const events = ['on-ac', 'on-battery', 'resume', 'unlock-screen']
+  let revision = 0, stopped = false, pending
+  async function refresh() {
+    const request = ++revision
+    if (pending) await pending
+    if (stopped || request !== revision) return
+    pending = Promise.resolve().then(() => stopped || request !== revision ? undefined : read())
+      .catch(() => ({ kind: 'unknown' }))
+    const result = await pending
+    pending = undefined
+    if (!stopped && request === revision) receive(result)
+  }
+  const update = () => refresh().catch(fail)
+  for (const event of events) monitor.on(event, update)
+  const timer = setInterval(update, 10000)
+  function close() {
+    stopped = true
+    clearInterval(timer)
+    for (const event of events) monitor.off(event, update)
+  }
+  return { initial: refresh(), close }
+}
+
 function lowPad(power) {
   if (power?.status !== 1) return false
   if (Number.isInteger(power.bars)) return power.bars >= 0 && power.bars <= 1
@@ -92,4 +118,4 @@ class Warnings {
   }
 }
 
-module.exports = { PowerReadings, Warnings, severity, lowPad, hostPower }
+module.exports = { PowerReadings, Warnings, severity, lowPad, hostPower, watchPower }

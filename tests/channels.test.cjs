@@ -58,6 +58,7 @@ test('UPD-08 only a known helper and an unchanged exclusive local copy can run',
   const temp = path.join(root, 'test')
   fs.mkdirSync(temp)
   const channel = nativeHelper('channel')
+  assert.throws(() => nativeHelper('power').verify(root, id))
   const executable = channel.prepare(root, id, temp)
   const file = executable()
   assert.deepEqual(fs.readFileSync(file), bytes)
