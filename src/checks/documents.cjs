@@ -52,6 +52,7 @@ function open(window, cartridge, files, permission) {
 
 async function documents({ window }) {
   await firstFrame(window)
+  const bridge = await require('./api.cjs').bridge(window, open)
   const id = 'example.lifecycle'
   const cartridge = fixture(id, '1')
   const first = open(window, cartridge)
@@ -118,7 +119,8 @@ async function documents({ window }) {
   await require('./network.cjs').network(window, open)
   await require('./files.cjs').fileInputs(window, open, fixture('example.files', '1'))
   await require('./files.cjs').fileExports(window, open, fixture('example.downloads', '1'))
-  return { rendering, syntheticPads: true, syntheticRumble: true, documentStart: true, reload: true, cooperative: true, idIsolation: true,
+  return { rendering, bridge, syntheticPads: true, syntheticRumble: true, documentStart: true, reload: true,
+    cooperative: true, idIsolation: true,
     closeOrder: true, editing: true, sourceLog: true, simulatedNetwork: true,
     fileGuard: true, fileInputs: true, fileExports: true }
 }

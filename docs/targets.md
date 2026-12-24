@@ -44,6 +44,14 @@ The `syntheticPads` result exercises four sparse slots inside the same fixture. 
 
 The `syntheticRumble` check exercises the game API across the actual renderer boundary using a simulated motor. It verifies limits, pulse results, cancellation, exclusion, suspended access, unaffected snapshots and stale handles. Test the [optional native helper](controllers.md) separately on the matching OS and CPU.
 
+### Compare the page API in two engines
+
+`npm run play:smoke` uses the built game preload to run [two synthetic documents](../src/checks/api.cjs) on every target. Each document checks the first script, property descriptors, Home and controller routing, valid or malformed selectors, dynamic changes to the device picker and fullscreen controls, lifecycle events and sparse player input. A test clock covers tap ages of 0, 79, 80 and 81 ms. The check restores the original clock before retiring the page.
+
+On a Mac with the Swift 6 toolchain run `node tests/webkit.cjs`. The [standalone check](../tests/BridgeCheck.swift) injects the [pinned Mac source](../reference/mac/README.md) at document start in WebKit using a [memory-only store](https://developer.apple.com/documentation/webkit/wkwebsitedatastore/nonpersistent%28%29). It loads the same two local pages and records the expected host messages. It uses no application bundle or personal data. Both checks validate the expected values and print the same ordered pair of `bridge` digests when the traces match.
+
+This is a page API comparison with synthetic frames and chosen options. Native Mac message validation, the installed console, physical timing, devices and operating system behavior need separate testing.
+
 ### Rendering observations
 
 The [rendering check](../src/checks/rendering.cjs) compiles WebGL 2 vertex and fragment shaders and reads two pixels across a color boundary. A trusted Chromium click resumes Web Audio. A tone reaches an analyser upstream of a silent gain node. The report includes 30 animation intervals, scale, two viewport sizes, a temporary emulated 2× display and selected [GPU feature states](https://www.electronjs.org/docs/latest/api/app#appgetgpufeaturestatus). These are hidden-renderer observations. Compare visible pacing, audio, real DPI and hardware acceleration separately.

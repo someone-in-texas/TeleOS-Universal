@@ -153,6 +153,7 @@ function accepted(line, phase) {
       !rendering.audioGesture || !['pixels verified', 'unavailable'].includes(rendering.webgl2Shader) ||
       !['pixels verified', 'unavailable'].includes(rendering.video?.mp4)) return false
   return result.version === 1 && result.isolated && result.lifecycle && result.log && result.mediaClock &&
+    Array.isArray(result.bridge) && result.bridge.length === 2 && result.bridge.every(value => /^[0-9a-f]{64}$/.test(value)) &&
     result.offline && result.mode && result.syntheticPads && result.syntheticRumble && result.documentStart && result.reload && result.editing &&
     result.cooperative && result.sourceLog && result.simulatedNetwork && result.fileGuard && result.fileInputs && result.fileExports &&
     result.idIsolation && result.closeOrder && (result.id === 'example.bench' ||
