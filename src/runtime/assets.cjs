@@ -16,6 +16,9 @@ const offlinePolicy = [
   "default-src 'self' teleos: data: blob: 'unsafe-inline' 'wasm-unsafe-eval'",
   "object-src 'none'", "frame-src 'none'", "base-uri 'self'", "form-action 'none'", "frame-ancestors 'none'"
 ].join('; ')
+// A game can opt in for its current document. Keep workers on the local
+// scheme with their own offline policy, even while the game is online.
+const connectedPolicy = offlinePolicy.replace('blob:', 'blob: https: wss:') + "; worker-src 'self'"
 const permissions = ['camera', 'microphone', 'geolocation', 'gamepad', 'usb', 'serial', 'hid',
   'display-capture', 'payment', 'midi', 'battery'].map(feature => feature + '=()').join(', ')
 
@@ -49,7 +52,7 @@ function byteRange(value, size) {
   return [first, end ? Math.min(size, Number(end) + 1) : size]
 }
 
-function respond(method, name, bytes, range) {
+function respond(method, name, bytes, range, online = false) {
   const type = types.get(name.split('.').pop().toLowerCase()) || 'application/octet-stream'
   const headers = {
     'Content-Type': type,
@@ -58,12 +61,13 @@ function respond(method, name, bytes, range) {
     'Access-Control-Allow-Origin': '*',
     'X-Content-Type-Options': 'nosniff',
     'X-DNS-Prefetch-Control': 'off',
+    'Referrer-Policy': 'no-referrer',
     'Permissions-Policy': permissions
   }
   // Give worker scripts their own policy too. They have a separate
   // execution context from the page that requested them.
   if (type.startsWith('text/html') || type === 'text/javascript' || type === 'image/svg+xml') {
-    headers['Content-Security-Policy'] = offlinePolicy
+    headers['Content-Security-Policy'] = online === true && type.startsWith('text/html') ? connectedPolicy : offlinePolicy
   }
   const size = bytes.length
   const selection = range === null ? [0, size] : byteRange(range, size)
@@ -97,13 +101,14 @@ function grant(game, assets, redirects = new Map()) {
     if (url.startsWith('data:') || url.startsWith('blob:' + origin)) return true
     return lookup(url) !== null
   }
-  function serve(request) {
+  function serve(request, online = false) {
     const name = lookup(request.url)
     if (!name || !allow(request)) return new Response(null, { status: 403 })
     const alias = redirects.get(name)
     if (alias) return respond(request.method, alias.target, alias.bytes, request.headers.get('range'))
     if (!assets.has(name)) return new Response(null, { status: 404 })
-    return respond(request.method, name, assets.get(name), request.headers.get('range'))
+    return respond(request.method, name, assets.get(name), request.headers.get('range'),
+      game.network === 'https' && online)
   }
   return Object.freeze({
     origin, entry: urlFor(game.entry), log: game.log ? urlFor(game.log) : null,

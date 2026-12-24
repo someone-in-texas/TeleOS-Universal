@@ -147,3 +147,35 @@ test('CART-06 filter headers, preserve CORS and refuse unscreened redirects and 
   assert.ok((await send(socket)).cancel)
   close()
 })
+
+test('CART-03 require a reviewed network declaration and one decision per exact game snapshot', () => {
+  const { reviewedGame, allowOnce, consume } = require('../src/runtime/package.cjs')
+  const game = mode => reviewedGame(new Map([
+    ['cartridge.xml', Buffer.from('<cartridge id="demo.map" schema="1"><title>Map</title>' +
+      '<runtime type="web" network="' + mode + '"/></cartridge>')],
+    ['index.html', Buffer.from('Game')], ['level.js', Buffer.from('0')]
+  ]), { reviewNetwork: true })
+  const one = game('https')
+  const two = game('https')
+  const offline = game('offline')
+  assert.throws(() => allowOnce(offline))
+  assert.throws(() => allowOnce({ ...one }))
+  const permission = allowOnce(one)
+  assert.ok(!consume(one, {}))
+  assert.ok(!consume(two, permission))
+  assert.ok(!consume(one, permission))
+  const choice = allowOnce(one)
+  assert.ok(consume(one, choice))
+  assert.ok(!consume(one, choice))
+  function policy({ access }, online, file = 'index.html') {
+    return access.serve(new Request(access.origin + file), online).headers.get('Content-Security-Policy')
+  }
+  for (const value of [policy(one, true), policy(one, false), policy(offline, true)]) {
+    for (const key of ['frame-src', 'form-action', 'object-src']) assert.ok(value.includes(key + " 'none'"))
+  }
+  assert.match(policy(one, true), /https: wss:/)
+  assert.match(policy(one, true), /worker-src 'self'/)
+  for (const value of [policy(one, undefined), policy(one, false), policy(offline, true), policy(one, true, 'level.js')]) {
+    assert.doesNotMatch(value, /https:|wss:/)
+  }
+})

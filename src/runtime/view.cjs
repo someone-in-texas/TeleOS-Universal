@@ -4,29 +4,29 @@ const { randomUUID } = require('node:crypto')
 const { WebContentsView, session } = require('electron')
 const { storeID, options } = require('./session.cjs')
 const { preferences, denyCapabilities } = require('../host/isolation.cjs')
+const { consume } = require('./package.cjs')
+const { connect } = require('./network.cjs')
 
 const restricted = new WeakSet()
 const active = new WeakSet()
 
-function createView(cartridge, { reader = false, storage, zoomFactor = 1,
+function createView(cartridge, { reader = false, storage, permission, zoomFactor = 1,
   offscreen = process.argv.includes('--smoke') } = {}) {
   const { access, metadata } = cartridge
+  const online = consume(cartridge, permission) && !reader
   const key = reader ? 'log-' + randomUUID() : 'game-' + storeID(metadata.id)
   const profile = !reader && storage ? storage.gameFolder(metadata.id) : undefined
   const partition = profile ? session.fromPath(profile, { cache: false }) : session.fromPartition(key, { cache: false })
   if (active.has(partition)) throw new Error('Game already open')
   if (!restricted.has(partition)) {
     denyCapabilities(partition, profile)
-    partition.enableNetworkEmulation({ offline: true })
     restricted.add(partition)
   }
-  active.add(partition)
+  partition.enableNetworkEmulation({ offline: true })
   const entry = access.lookup(access.entry)
   const blocked = url => reader && access.lookup(url) === entry
-  partition.webRequest.onBeforeRequest((details, done) => done({
-    cancel: !access.allow(details) || (details.resourceType === 'mainFrame' && blocked(details.url))
-  }))
-  partition.protocol.handle('teleos', access.serve)
+  const local = details => access.allow(details) && !(details.resourceType === 'mainFrame' && blocked(details.url))
+  partition.webRequest.onBeforeRequest((details, done) => done({ cancel: !local(details) }))
   const prefs = preferences(partition, path.join(__dirname, reader ? 'reader-preload.cjs' : 'game-preload.cjs'))
   if (!reader) {
     const settings = encodeURIComponent(JSON.stringify(options(metadata, false)))
@@ -37,6 +37,30 @@ function createView(cartridge, { reader = false, storage, zoomFactor = 1,
   const view = new WebContentsView({ webPreferences: { ...prefs, zoomMode: 'isolated', zoomFactor, offscreen,
     backgroundThrottling: !offscreen, autoplayPolicy: 'no-user-gesture-required' } })
   const contents = view.webContents
+  active.add(partition)
+  let disconnect
+  contents.once('destroyed', () => {
+    // A persistent partition can outlive its view. Retire the request
+    // handlers and deny new work before another launch can reuse it.
+    partition.webRequest.onBeforeRequest((_details, done) => done({ cancel: true }))
+    disconnect?.()
+    if (online) {
+      partition.enableNetworkEmulation({ offline: true })
+      partition.closeAllConnections().catch(() => {})
+    }
+    partition.protocol.unhandle('teleos')
+    active.delete(partition)
+  })
+  try {
+    partition.protocol.handle('teleos', request => access.serve(request, online))
+    if (online) {
+      disconnect = connect(partition, contents, access, local, host => partition.resolveHost(host))
+      if (!process.argv.includes('--smoke')) partition.disableNetworkEmulation()
+    }
+  } catch (error) {
+    contents.close({ waitForBeforeUnload: false })
+    throw error
+  }
   contents.once('dom-ready', () => {
     // The file chooser guard loads a host-owned blank document first.
     // Commit the actual compositor scale here so the cartridge's first
@@ -54,13 +78,6 @@ function createView(cartridge, { reader = false, storage, zoomFactor = 1,
   })
   contents.on('will-redirect', event => event.preventDefault())
   contents.on('will-attach-webview', event => event.preventDefault())
-  contents.on('destroyed', () => {
-    partition.protocol.unhandle('teleos')
-    // A persistent partition can outlive its last view. Drop the capture
-    // and keep denying requests until a fresh snapshot replaces it.
-    partition.webRequest.onBeforeRequest((_details, done) => done({ cancel: true }))
-    active.delete(partition)
-  })
   return view
 }
 

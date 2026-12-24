@@ -59,7 +59,10 @@ for (const name of ['select-client-certificate', 'login']) {
   })
 }
 app.commandLine.appendSwitch('disable-background-networking')
-if (smoke) app.commandLine.appendSwitch('mute-audio')
+if (smoke) {
+  app.commandLine.appendSwitch('mute-audio')
+  app.commandLine.appendSwitch('host-resolver-rules', 'MAP * ~NOTFOUND')
+}
 if (process.platform === 'darwin') app.commandLine.appendSwitch('use-mock-keychain')
 const schemes = [
   { scheme: isolation.scheme, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }

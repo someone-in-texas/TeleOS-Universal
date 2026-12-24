@@ -36,7 +36,7 @@ APP_FILES = (
     "tools/pads.cjs", "reference/sdl.json",
     "src/input/profiles.cjs", "src/packages/identity.cjs", "reference/mac/orbit.json", "reference/mac/gallery.json",
     "src/input/manifest.cjs", "src/packages/xml.cjs", "src/packages/listing.cjs", "src/packages/art.cjs",
-    "src/packages/cartridge.cjs", "src/runtime/package.cjs", "src/checks/source-log.cjs",
+    "src/packages/cartridge.cjs", "src/runtime/package.cjs", "src/checks/source-log.cjs", "src/checks/network.cjs",
     "src/packages/catalog.cjs", "src/packages/shop.cjs", "src/packages/music.cjs", "src/packages/gallery.cjs",
     "src/runtime/shops.cjs", "src/runtime/gallery-store.cjs", "src/updates/gallery.cjs", "src/updates/listing.cjs",
     "src/updates/shop-media.cjs", "src/updates/shop-history.cjs", "src/updates/storefront.cjs",

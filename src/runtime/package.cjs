@@ -42,9 +42,9 @@ function sourceMount(game, files, assets) {
 
 // Only call after verifying the entire package against the selected
 // allowlist. The manifest supplies data, never execution permission.
-function reviewedGame(files) {
+function reviewedGame(files, { reviewNetwork = false } = {}) {
   const game = readGame(files)
-  if (game.network !== 'offline') throw new Error('Online cartridges need a separate review')
+  if (game.network !== 'offline' && reviewNetwork !== true) throw new Error('Online cartridges need a separate review')
   const assets = new Map()
   for (const [name, bytes] of files) {
     if (!relative(name)) throw new Error('Unexpected package path')
@@ -52,7 +52,28 @@ function reviewedGame(files) {
   }
   const access = grant(game, assets)
   const reader = sourceMount(game, files, assets)
-  return Object.freeze({ access, reader, metadata: game.metadata })
+  const cartridge = Object.freeze({ access, reader, metadata: game.metadata, network: game.network })
+  if (game.network === 'https') requests.add(cartridge)
+  return cartridge
 }
 
-module.exports = { reviewedGame }
+// Only the main process can mint a one-use decision for the exact open
+// snapshot. Reopening the same ID, or a log, requires a new decision.
+const requests = new WeakSet()
+const decisions = new WeakMap()
+
+function allowOnce(cartridge) {
+  if (!requests.has(cartridge)) throw new Error('This game has no network request')
+  const permission = Object.freeze({})
+  decisions.set(permission, cartridge)
+  return permission
+}
+
+function consume(cartridge, permission) {
+  if (!decisions.has(permission)) return false
+  const owner = decisions.get(permission)
+  decisions.delete(permission)
+  return owner === cartridge
+}
+
+module.exports = { reviewedGame, allowOnce, consume }
