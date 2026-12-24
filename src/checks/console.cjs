@@ -441,11 +441,23 @@ async function verifyConsole(desktop) {
   const { game } = desktop.live
   assert.ok(game.suspended && game.contents.session.isPersistent())
   assert.notEqual(game.contents.session, contents.session)
+  await desktop.dispatch('power')
+  assert.equal(menu.layer.key, 'power')
+  await desktop.display(false, true)
+  assert.equal(menu.layer, undefined)
+  assert.equal(desktop.captureTarget(), undefined)
+  assert.equal(desktop.menus.main.getMenuItemById('home').enabled, false)
+  await desktop.dispatch('select')
+  assert.equal(menu.phase, 'home')
+  assert.equal(await read(game.contents, function changing() { return TeleOS.suspended && TeleOS.fullscreen }), true)
   await desktop.display(true)
   assert.deepEqual(await read(game.contents, function mode() {
     return [typeof consoleMenu, TeleOS.suspended, TeleOS.fullscreen]
   }), ['undefined', true, true])
+  await desktop.display(true, true)
+  assert.equal(await read(game.contents, function leaving() { return TeleOS.suspended && TeleOS.fullscreen }), true)
   await desktop.display(false)
+  assert.equal(await read(game.contents, function normal() { return TeleOS.suspended && !TeleOS.fullscreen }), true)
   await until(contents, function resumedLabel() { return document.getElementById('primary').textContent === 'Resume' })
   await pointer(contents, function play() {
     const { x, y, width, height } = document.querySelector('.game').getBoundingClientRect()

@@ -37,6 +37,9 @@ async function installExamples(desktop, paint) {
   desktop.active = true
   desktop.present()
   await send('click-reviewShop')
+  await desktop.display(false, true)
+  assert.equal(menu.layer.key, 'listing')
+  assert.ok(!menu.items.some(row => row.key === 'reviewShop'))
   await desktop.display(true)
   assert.equal(menu.layer.key, 'listing')
   assert.ok(!menu.items.some(row => row.key === 'reviewShop'))

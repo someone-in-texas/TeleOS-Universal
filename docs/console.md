@@ -78,6 +78,8 @@ On Mac the [Dock menu](https://www.electronjs.org/docs/latest/api/dock#docksetme
 
 ### Window and log controls
 
+When the console requests full screen or windowed mode, it cancels pending reviews, dismisses Power and disables desktop controls. Even a suspended game sees full-screen restrictions during the switch. The host reconciles the result with the native window, including on refusal or after a 2.5-second timeout. Window-manager changes made outside the console take effect when the host receives the native event.
+
 In a game, move the pointer to the top 80 pixels to reveal Home for two seconds. The same button appears briefly at launch with desktop controls. Its label follows the Home shortcut. The game fills the usable area below the window controls. TV scaling uses that area and the cartridge viewport width, from 1× to 4×.
 
 The console's Developer Log opens in a separate view. Home returns to the previous panel and Resume returns to the suspended game. Back appears when the reader has history. Escape closes an open dialog first, then goes back or leaves the reader. X or Reload reopens the log from the reviewed cartridge snapshot. Arrow keys scroll and select controls. Enter activates a selection. The direct play harness uses just the keyboard and document.

@@ -41,6 +41,7 @@ class ConsoleMenu {
     this.home.game = this.games[0]
     this.lastTool = tools[0]
     this.full = false
+    this.changing = false
     this.suspended = false
     this.order = 0
     this.layers = []
@@ -77,6 +78,7 @@ class ConsoleMenu {
     }
   }
   get onTool() { return tools.includes(this.focus) }
+  get desktopBlocked() { return this.pad || this.full || this.changing }
   get browsing() { return this.shops.active }
   get shop() { return this.shops.current }
   get shopTrack() { return this.shops.track }
@@ -125,6 +127,16 @@ class ConsoleMenu {
   problem(title, text) {
     this.phase = 'home'
     this.show('problem', { title, text })
+  }
+
+  displayMode(full, changing) {
+    this.full = full
+    this.changing = changing
+    this.cancelRecording()
+    if ((full || changing) && this.layer?.key === 'power') this.back()
+    if (!this.layer) return
+    const enabled = this.items
+    if (!enabled.some(row => row.key === this.layer.focus)) this.layer.focus = enabled[0]?.key
   }
 
   realign(id) {
@@ -412,6 +424,7 @@ class ConsoleMenu {
   }
 
   action(command, pad = false) {
+    if (this.changing) return
     if (this.recording) {
       if (['back', 'home', 'click-bind-' + this.recording].includes(command)) this.cancelRecording()
       return

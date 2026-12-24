@@ -45,10 +45,18 @@ function routeKeys(contents, mac, area, run, { menu, held = new Map(), record } 
   contents.on('before-input-event', (event, input) => {
     const { code, type, isAutoRepeat } = input
     if (type === 'keyUp') {
-      if (held.delete(code)) event.preventDefault()
+      const prior = held.get(code)
+      if (held.delete(code) && !prior.passRelease) event.preventDefault()
       return
     }
     if (type !== 'keyDown') return
+    if (menu?.changing) {
+      event.preventDefault()
+      // A game may already have received this press. Suppress the repeat
+      // but keep its release paired with the original keyDown.
+      if (!isAutoRepeat || !held.has(code)) held.set(code, { owner, passRelease: isAutoRepeat })
+      return
+    }
     if (!isAutoRepeat) held.delete(code) // Some OS combinations omit release.
     else if (held.has(code)) {
       event.preventDefault()

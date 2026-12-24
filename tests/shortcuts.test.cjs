@@ -6,6 +6,41 @@ const { routeKeys, shortcut } = require('../src/console/keys.cjs')
 const { Shortcuts, label, chordFor } = require('../src/console/shortcuts.cjs')
 const chord = (key, modifiers = 1) => ({ key, modifiers })
 
+test('HOST-02 a key held during a display change cannot repeat into the new mode', () => {
+  const menu = { changing: true }
+  const home = new EventEmitter(), keys = []
+  routeKeys(home, false, () => 'home', key => keys.push(key), { menu })
+  function send(type, isAutoRepeat = false) {
+    let blocked = false
+    home.emit('before-input-event', { preventDefault() { blocked = true } }, { type, code: 'ArrowDown', isAutoRepeat })
+    assert.ok(blocked)
+  }
+  send('keyDown')
+  menu.changing = false
+  send('keyDown', true)
+  send('keyUp')
+  assert.deepEqual(keys, [])
+  send('keyDown')
+  assert.deepEqual(keys, ['down'])
+})
+
+test('HOST-02 keep a game key paired with its release across a display change', () => {
+  const menu = {}
+  const game = new EventEmitter()
+  routeKeys(game, false, () => 'game', () => assert.fail(), { menu })
+  function send(type, isAutoRepeat = false) {
+    let blocked = false
+    game.emit('before-input-event', { preventDefault() { blocked = true } }, { type, code: 'KeyA', isAutoRepeat })
+    return blocked
+  }
+  assert.equal(send('keyDown'), false)
+  menu.changing = true
+  assert.equal(send('keyDown', true), true)
+  menu.changing = false
+  assert.equal(send('keyDown', true), true)
+  assert.equal(send('keyUp'), false)
+})
+
 test('MENU-04 scope Home, reader and panel commands to the appropriate keyboard responder', () => {
   const check = (code, area, panel, extra) => shortcut({ code }, area, true, { layer: { key: panel }, ...extra })
   assert.equal(check('Home', 'game'), 'home')

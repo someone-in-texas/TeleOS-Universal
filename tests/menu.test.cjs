@@ -17,6 +17,34 @@ function go(menu, ...keys) {
   return last
 }
 
+test('HOST-02 remove power and focus an enabled action when the desktop becomes unavailable', () => {
+  const menu = build('linux-arm64', {})
+  go(menu, 'power')
+  assert.equal(menu.layer.key, 'power')
+  menu.displayMode(false, true)
+  go(menu, 'power', 'settings', 'add')
+  assert.equal(menu.layer, undefined)
+  menu.displayMode(false, false)
+  go(menu, 'add', 'click-manual')
+  assert.equal(menu.layer.focus, 'chooseGame')
+  menu.displayMode(false, true)
+  assert.equal(menu.layer.focus, 'back')
+  assert.deepEqual(menu.items.map(row => row.key), ['back'])
+  menu.displayMode(true, false)
+  assert.equal(menu.action('click-chooseGame'), undefined)
+  go(menu, 'back')
+  assert.equal(menu.layer.focus, 'shop')
+  menu.displayMode(false, false)
+  go(menu, 'home', 'details', 'hover-revealGame')
+  assert.equal(menu.layer.focus, 'revealGame')
+  menu.displayMode(true, false)
+  assert.equal(menu.layer.focus, 'play')
+  go(menu, 'home', 'settings', 'click-keys', 'click-bind-home')
+  assert.equal(menu.recording, 'home')
+  menu.displayMode(true, true)
+  assert.equal(menu.recording, undefined)
+})
+
 test('the Mac recommendation is optional, shown once and scoped to this console', () => {
   for (const [action, edition] of [['back', 'universal'], ['select', 'universal'], ['click-getMac', 'mac']]) {
     const values = {}

@@ -21,7 +21,7 @@ const { ProfileManager } = require('./profile-manager.cjs')
 const { GameManager } = require('./game-manager.cjs')
 const { ShopManager } = require('./shop-manager.cjs')
 const { Power } = require('./power.cjs')
-const { initialSize, layout } = require('./window.cjs')
+const { initialSize, layout, DisplayRequests } = require('./window.cjs')
 const { Toolbar } = require('./toolbar.cjs')
 const { Menus } = require('./menus.cjs')
 const { enabled } = require('./commands.cjs')
@@ -77,6 +77,7 @@ class Desktop {
     this.ending = false
     this.ready = false
     this.transitioning = false
+    this.displayRequests = new DisplayRequests(this)
     this.sheetOpen = false
     this.sheetRevision = 0
     this.held = new Map()
@@ -142,7 +143,7 @@ class Desktop {
     window.once('closed', () => {
       app.off('before-quit', request)
       clearTimeout(this.toastTimer)
-      clearTimeout(this.displayTimer)
+      this.displayRequests.finish()
       clearTimeout(this.menuTimer)
       clearInterval(this.checkpoint)
       if (!contents.isDestroyed()) contents.close({ waitForBeforeUnload: false })
@@ -168,7 +169,7 @@ class Desktop {
       window.show()
       contents.focus()
       this.active = window.isFocused()
-      if (menu.settings.fullAtLaunch) this.toggleFull()
+      if (menu.settings.fullAtLaunch) await this.toggleFull()
     }
     this.present()
   }
@@ -213,7 +214,7 @@ class Desktop {
     if (gallery && !this.gallery.active) this.gallery.open().catch(this.fail)
     if (!gallery && this.gallery.active) this.gallery.close()
     const playing = menu.phase === 'playing'
-    const foreground = active && !this.log && !this.sheetOpen
+    const foreground = active && !this.log && !this.sheetOpen && !this.transitioning
     contents.setAudioMuted(!foreground || playing)
     const view = menu.view()
     view.power = this.power.update()
@@ -310,32 +311,23 @@ class Desktop {
   }
 
   toggleFull() {
-    if (this.smoke || this.sheetOpen || this.transitioning || this.ending) return
-    this.menu.cancelRecording()
-    this.transitioning = true
-    this.live?.game.choosers.invalidate()
-    this.profiles.sync()
-    this.gamesManager.sync()
-    this.shopManager.sync()
-    this.controllers.sync()
-    this.toolbar.sync()
-    this.menus.sync()
-    this.displayTimer = setTimeout(() => this.run(() => this.display(this.window.isFullScreen())), 2500)
-    this.window.setFullScreen(!this.window.isFullScreen())
+    return this.displayRequests.toggle()
   }
 
-  async display(full) {
+  async display(full, changing = false) {
     if (this.ending) return
     this.sheetRevision++
-    clearTimeout(this.displayTimer)
-    this.transitioning = false
-    const menu = this.menu
-    menu.full = full
-    menu.cancelRecording()
-    if (menu.layer?.key === 'power') menu.back()
+    this.navigation++
+    this.transitioning = changing
+    // Keep consuming releases, but do not repeat a previous navigation action.
+    for (const [code, { passRelease }] of this.held) this.held.set(code, { passRelease })
+    this.menu.displayMode(full, changing)
+    if (!changing && this.displayRequests.finish(full)) {
+      this.toast(full ? 'Couldn’t leave full screen.' : 'Couldn’t enter full screen.')
+    }
     this.resize()
     this.present()
-    await this.live?.game.displayMode(full)
+    await this.live?.game.displayMode(full || changing)
   }
 
   async switchGame() {
@@ -397,7 +389,7 @@ class Desktop {
       this.bindKeys(view.webContents, 'game', () =>
         this.live === live && menu.phase === 'playing' && !game.editing && !game.closing)
       this.resize()
-      await game.displayMode(menu.full)
+      await game.displayMode(menu.full || this.transitioning)
       if (this.live !== live || game.closing) return
       await game.load(fragment)
     } catch (error) {

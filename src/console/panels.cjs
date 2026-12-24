@@ -58,21 +58,20 @@ function describe(menu, layer) {
   const log = row('log', game.hasLog ? 'Developer Log' : 'No log', '', !game.hasLog)
   const cancel = row('back', 'Cancel')
   const done = row('back', 'Done')
-  const desktopOnly = menu.pad || menu.full
-  const choose = row('chooseGame', 'Choose Local…', '', desktopOnly)
-  const forget = row('forgetGame', 'Remove from Library…', '', desktopOnly)
+  const choose = row('chooseGame', 'Choose Local…', '', menu.desktopBlocked)
+  const forget = row('forgetGame', 'Remove from Library…', '', menu.desktopBlocked)
   const confirm = paused ? [row('close', 'Close Game…')] : []
   const info = [game.developer, game.genre, game.version && 'v' + game.version].filter(Boolean).join('  ·  ')
   switch (layer.key) {
     case 'welcome':
       return { title: 'Playing on a Mac?', detail: 'TeleOS for Mac is the official, recommended Mac edition.',
         text: 'You can also test Universal here. It keeps a separate library and leaves your Mac games and saves alone.',
-        rows: [row('getMac', 'Get TeleOS for Mac', '↗', menu.pad || menu.full), row('continue', 'Continue with Universal')] }
+        rows: [row('getMac', 'Get TeleOS for Mac', '↗', menu.desktopBlocked), row('continue', 'Continue with Universal')] }
     case 'details':
       return { title: game.title, detail: info, text: game.description, controls: game.controls, cover: game.cover,
         rows: [play, ...confirm, ...(game.hasLog ? [log] : []), row('gameStats', 'Play Stats'),
           ...(!history.status(game).unread ? [row('mark', 'Mark as Unread')] : []),
-          row('revealGame', mac ? 'Show in Finder' : 'Show in Folder', '', desktopOnly),
+          row('revealGame', mac ? 'Show in Finder' : 'Show in Folder', '', menu.desktopBlocked),
           ...(game.external && !paused ? [forget] : [])] }
     case 'library': {
       const titles = menu.libraryRows
@@ -98,11 +97,11 @@ function describe(menu, layer) {
         (suspended ? ' Any unsaved game progress will be lost.' : ''),
       rows: [cancel, row('confirmQuit', 'Power Off TeleOS')] }
     case 'add':
-      return { title: 'Add Game', rows: [row('shop', 'Discover'), row('manual', 'Add Manually', '', desktopOnly)] }
+      return { title: 'Add Game', rows: [row('shop', 'Discover'), row('manual', 'Add Manually', '', menu.desktopBlocked)] }
     case 'manual':
       return { title: 'Add Manually', text: 'Choose a trusted offline game. Keep personal files outside its game folder.',
-        rows: [choose, row('githubGame', 'GitHub…', 'Local checkout', desktopOnly),
-          ...(home.missingGames || []).map((item, i) => row('missing-' + i, item.title, item.reason, desktopOnly)), done] }
+        rows: [choose, row('githubGame', 'GitHub…', 'Local checkout', menu.desktopBlocked),
+          ...(home.missingGames || []).map((item, i) => row('missing-' + i, item.title, item.reason, menu.desktopBlocked)), done] }
     case 'githubGame':
       return { title: 'Add from GitHub', detail: 'Local checkout',
         text: 'Open a reviewed copy of the project on this computer and choose cartridge.xml. ' +
@@ -110,7 +109,7 @@ function describe(menu, layer) {
     case 'missingGame':
       return { title: layer.title, detail: layer.id,
         text: 'This game changed, moved or has an ID conflict. Review the folder again or remove the reference.',
-        rows: [row('reviewAgain', 'Review Again…', '', desktopOnly), ...(layer.id !== menu.suspendedID ? [forget] : []), done] }
+        rows: [row('reviewAgain', 'Review Again…', '', menu.desktopBlocked), ...(layer.id !== menu.suspendedID ? [forget] : []), done] }
     case 'localReview': {
       const { title, id, developer, version, minimum, files, bytes, played, replacing } = layer.review
       return { title: (replacing ? 'Update ' : 'Add ') + title + '?',
@@ -118,12 +117,12 @@ function describe(menu, layer) {
         text: 'This game runs code from the selected folder. Only continue if you trust its source.' +
           (played || replacing ? ' It can read and change existing saves for this ID.' : ''),
         controls: id + '\n' + files + ' files  ·  ' + Math.ceil(bytes / 1024).toLocaleString() + ' KiB  ·  Offline',
-        rows: [cancel, row(layer.action, replacing ? 'Use Reviewed Files' : 'Add to Library', '', desktopOnly)] }
+        rows: [cancel, row(layer.action, replacing ? 'Use Reviewed Files' : 'Add to Library', '', menu.desktopBlocked)] }
     }
     case 'forgetGame':
       return { title: 'Remove ' + layer.review.title + '?', detail: layer.review.id,
         text: 'This removes the library reference only. The game files, saves and play history stay on this computer.',
-        rows: [cancel, row(layer.action, 'Remove from Library', '', desktopOnly)] }
+        rows: [cancel, row(layer.action, 'Remove from Library', '', menu.desktopBlocked)] }
     case 'settings':
       return { title: 'Settings', rows: [
         row('music', 'Home music', settings.music ? settings.music + ' of 5' : 'Off'),
@@ -160,7 +159,7 @@ function describe(menu, layer) {
       return { title: 'TeleOS Universal', detail: buildLabel(menu) + '  ·  ' + menu.target,
         text: 'Play an offline cartridge, open its developer log, or return Home and resume. TeleOS for Mac remains the recommended edition on macOS.',
         rows: [row('consoleLog', 'TeleOS Developer Log'),
-          ...(mac ? [row('getMac', 'Get TeleOS for Mac', '↗', menu.pad || menu.full)] : []), done] }
+          ...(mac ? [row('getMac', 'Get TeleOS for Mac', '↗', menu.desktopBlocked)] : []), done] }
     case 'updates':
       return { title: 'Updates', detail: 'Offline development build',
         text: 'This checkout uses a pinned runtime and a reviewed catalog. Automatic updates are off.',
@@ -180,7 +179,7 @@ function describe(menu, layer) {
     case 'test':
     case 'order': return controllerPanel(menu, layer, row)
     case 'types': {
-      const disabled = menu.pad || menu.full
+      const disabled = menu.desktopBlocked
       const issues = home.profileIssues || []
       const detail = menu.controllerMode && menu.profilesChanged ? 'Restart to use the new mappings.' :
         disabled ? 'Import with a keyboard or mouse in a normal window.' :
@@ -200,7 +199,7 @@ function describe(menu, layer) {
         'A mapping changes how TeleOS reads your controller.'
       return { title: 'Import ' + p.name + '?', detail: p.id + '  ·  v' + p.version,
         text: 'Copy Controller.xml into MyControllers. ' + controls,
-        rows: [cancel, row('installProfile', 'Import Controller', '', menu.pad || menu.full)] }
+        rows: [cancel, row('installProfile', 'Import Controller', '', menu.desktopBlocked)] }
     }
     case 'profile': {
       const profile = profiles[layer.index]

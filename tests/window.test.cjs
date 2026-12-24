@@ -1,7 +1,53 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { initialSize, layout, toolbarCommand, barURL } = require('../src/console/window.cjs')
+const { initialSize, layout, toolbarCommand, barURL, DisplayRequests } = require('../src/console/window.cjs')
+
+test('HOST-02 settle delayed, refused, interrupted and superseded display requests from actual window state', async () => {
+  const calls = [], timers = []
+  let full = false, refuse = false
+  const host = {
+    run: fn => fn(),
+    window: {
+      isFullScreen: () => full,
+      isDestroyed: () => false,
+      setFullScreen(value) {
+        assert.equal(value, !full)
+        if (refuse) throw new Error('Unavailable')
+      }
+    },
+    async display(value, changing = false) {
+      calls.push([value, changing, !changing && requests.finish(value)])
+    }
+  }
+  const requests = new DisplayRequests(host, (fn, ms) => { assert.equal(ms, 2500); timers.push(fn) })
+  await requests.toggle()
+  await requests.toggle()
+  assert.deepEqual(calls, [[false, true, false]])
+  full = true
+  await host.display(true)
+  await requests.toggle()
+  await timers[0]()
+  assert.equal(calls.length, 3)
+  await timers[1]()
+  assert.deepEqual(calls.at(-1), [true, false, true])
+  refuse = true
+  await requests.toggle()
+  assert.deepEqual(calls.at(-1), [true, false, true])
+  assert.equal(requests.pending, null)
+  refuse = false
+  await requests.toggle()
+  full = false
+  await timers.at(-1)()
+  assert.deepEqual(calls.at(-1), [false, false, false])
+  const before = calls.length
+  for (const flag of ['sheetOpen', 'smoke', 'ending']) {
+    host[flag] = true
+    await requests.toggle()
+    host[flag] = false
+  }
+  assert.equal(calls.length, before)
+})
 
 test('HOST-01 initial window size respects the work area, aspect and minimums', () => {
   assert.deepEqual(initialSize({ width: 3840, height: 2160 }), { width: 1440, height: 810 })

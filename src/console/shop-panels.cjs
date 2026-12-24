@@ -75,7 +75,7 @@ function listing(menu, layer) {
   const local = installed(menu.home, item)
   const game = local && item.kind !== 'controller'
   const available = !local && localOffer(current, item)
-  const reason = menu.suspended ? 'Close the game first' : menu.pad || menu.full ? 'Windowed desktop only' : ''
+  const reason = menu.suspended ? 'Close the game first' : menu.desktopBlocked ? 'Windowed desktop only' : ''
   const count = item.screenshots?.length || 0
   const state = local ? 'In your library' : item.repository ? 'Unchecked repository' : 'Local package'
   return { title: item.label, detail: detail([summary(item), state]), text: item.description, cover: item.cover,
@@ -140,7 +140,7 @@ function shopPanel(menu, layer) {
         text: mapping ? 'Copy only Controller.xml into MyControllers. This profile changes how matching controllers are read.' :
           'Copy the offline game and its notices into MyCartridges. It will stay playable without the shop.',
         controls: id, rows: [row('back', 'Cancel'), row(layer.review.key, mapping ? 'Install Controller' : 'Install Game',
-          '', menu.pad || menu.full || menu.suspended)] }
+          '', menu.desktopBlocked || menu.suspended)] }
     }
     case 'missingWish':
       return { title: layer.title, detail: 'Listing unavailable', text: 'The saved shop or package identity could not be matched.',
@@ -157,11 +157,11 @@ function shopPanel(menu, layer) {
       text: 'Anyone with a controller could install games and updates from this shop, including future listings, ' +
         'without a separate source review. Games run code and may use the internet.',
       controls: layer.origin + '\nThis build stays offline. You can turn trust off in Manage Shops.',
-      rows: [row('back', 'Cancel'), row(layer.action, 'Trust Shop', '', menu.pad || menu.full)] }
+      rows: [row('back', 'Cancel'), row(layer.action, 'Trust Shop', '', menu.desktopBlocked)] }
     case 'shops': {
       const { gallery, trust } = pages
       const trusted = trust.trusted(gallery)
-      const reason = trust.readOnly ? 'Check preferences' : menu.pad || menu.full ? 'Windowed desktop only' :
+      const reason = trust.readOnly ? 'Check preferences' : menu.desktopBlocked ? 'Windowed desktop only' :
         !trusted && menu.suspended ? 'Close the game first' : ''
       return { title: 'Manage Shops', detail: 'Offline catalogs',
       text: 'These shops are part of this build. Check their local files or choose a shop to browse.',

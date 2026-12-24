@@ -28,4 +28,40 @@ function toolbarCommand(contents, event, args, generation, mode) {
   if (mode === 'reader' && ['home', 'back', 'reload', 'play'].includes(action)) return action
 }
 
-module.exports = { initialSize, layout, toolbarCommand, barURL }
+// Full screen can be asynchronous. Both native notifications and the
+// fallback read the actual state. A late timer cannot finish a later request.
+class DisplayRequests {
+  constructor(host, schedule = setTimeout) {
+    this.host = host
+    this.schedule = schedule
+  }
+
+  toggle() {
+    const { host } = this
+    const { window } = host
+    if (this.pending || host.smoke || host.sheetOpen || host.ending || window.isDestroyed()) return
+    const full = window.isFullScreen()
+    const request = this.pending = { target: !full }
+    const started = host.display(full, true)
+    request.timer = this.schedule(() => host.run(() => {
+      if (this.pending === request && !host.ending && !window.isDestroyed()) return host.display(window.isFullScreen())
+    }), 2500)
+    try {
+      window.setFullScreen(request.target)
+    } catch {
+      if (this.pending === request && !window.isDestroyed()) {
+        return Promise.all([started, host.display(window.isFullScreen())])
+      }
+    }
+    return started
+  }
+
+  finish(full) {
+    const failed = !!this.pending && this.pending.target !== full
+    clearTimeout(this.pending?.timer)
+    this.pending = null
+    return failed
+  }
+}
+
+module.exports = { initialSize, layout, toolbarCommand, barURL, DisplayRequests }
