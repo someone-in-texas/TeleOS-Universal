@@ -122,6 +122,12 @@ The [comparison](../tests/mac-validation.cjs) checks shop summaries, controller 
 
 With Orbit Arcade and the official selection already staged as described above, run `node tests/mac-validation.cjs --bundled` to compare the two Universal shortcuts as well. On Apple Silicon the expanded run agreed on 11 shop summaries, 12 controller samples and 30 invalid selections. The two additional [report parsing cases](controllers.md#input-report-checks) document a difference. Both readers accept a shop without collections and reject a named collection without members.
 
+### Compare cartridge manifests
+
+With the same export, run `node tests/mac-cartridges.cjs`. The [comparison](../tests/mac-cartridges.cjs) reads temporary manifests, pages and logs. It checks defaults, paths, the entry digest, player limits, network declarations, selectors, scheduling and version requirements. On Apple Silicon the readers agreed on the fields of 36 accepted games and rejected the same 59 invalid packages. Universal rejects four more cases involving unknown tags, CDATA, nested title markup and oversized selectors.
+
+The local reader trims surrounding whitespace from installed-game attributes before resolving paths and comparing IDs. It retains a digest of the original bytes. The shop and release readers still require exact paths. A declaration of HTTPS access always needs a separate player decision.
+
 ### Compare cartridge requests
 
 With the same source export, run `node tests/mac-assets.cjs` on a Mac. The [request check](../tests/mac-assets.cjs) runs the pinned Swift cartridge and asset readers on a temporary game. Universal serves the same bytes from a memory snapshot. It compares bodies, status, content headers, HTML policy, range handling and rejected requests. A thrown Swift error maps to an empty 403 or 404 response. The first Apple Silicon run covered 152 requests, including empty files, GET, HEAD, single decoding, overflow, leading zeros and invalid origins.

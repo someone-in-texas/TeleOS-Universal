@@ -1,6 +1,6 @@
 'use strict'
 const { createHash } = require('node:crypto')
-const { parse, check, single, structure, optional, plain, minimumVersion } = require('./xml.cjs')
+const { parse, check, single, structure, plain, minimumVersion } = require('./xml.cjs')
 const { packageVersion, githubSource, updatePolicy } = require('./identity.cjs')
 const { mediaPath, packageListing } = require('./listing.cjs')
 const { artInfo } = require('./art.cjs')
@@ -22,14 +22,44 @@ function decimal(text, min, max) {
   return Number(text)
 }
 
+// The pinned Mac reader uses Foundation's whitespacesAndNewlines.
+// Match its extra zero-width space without treating a trailing BOM as
+// whitespace. Two linear scans keep long runs of padding inexpensive.
+function trimmed(value) {
+  const space = /[\p{White_Space}\u200b]/u
+  let start = 0, end = value.length
+  while (start < end && space.test(value[start])) start++
+  while (end > start && space.test(value[end - 1])) end--
+  return value.slice(start, end)
+}
+
+// This is a private parse tree. Trim installed-game attributes only.
+// Shop snapshots and release declarations continue to require exact
+// asset paths. Always hash the original bytes, never a rewritten XML file.
+function installedAttributes(root) {
+  function normalize(node) {
+    for (const key of Object.keys(node.attrs)) node.attrs[key] = trimmed(node.attrs[key])
+  }
+  normalize(root)
+  for (const child of root.children) {
+    if (['players', 'input', 'runtime', 'icon', 'developerLog'].includes(child.tag)) normalize(child)
+    if (child.tag === 'developerLog') {
+      for (const source of child.children) {
+        normalize(source)
+        source.children.forEach(normalize)
+      }
+    }
+  }
+}
+
 // Older cartridges can leave display fields blank. This does not apply
 // to a repository, policy, minimum version or package listing.
-function label(root, tag, limit) {
+function label(root, tag, limit, allowBlank = true) {
   const field = single(root, tag)
   if (!field) return
   check(!field.children.length && !field.comments && !Object.keys(field.attrs).length)
-  const value = field.text.trim()
-  return value ? plain(value, limit) : undefined
+  const value = trimmed(field.text.replace(/^\uFEFF/, ''))
+  return value || !allowBlank ? plain(value, limit) : undefined
 }
 
 function logSource(log) {
@@ -64,8 +94,9 @@ function cover(icon) {
 
 // An update check reads the declaration alone. It does not fetch artwork,
 // open the game or confer permission to run it.
-function declaration(bytes) {
+function declaration(bytes, { installed = false } = {}) {
   const root = parse(bytes, 8 * 1024 ** 2)
+  if (installed) installedAttributes(root)
   const { id } = root.attrs
   check(root.tag === 'cartridge' && root.attrs.schema === '1' && gameID(id), 'Invalid cartridge identity')
   structure(root, ['id', 'schema'], ['title', 'developer', 'version', 'updated', 'genre', 'description',
@@ -109,7 +140,7 @@ function declaration(bytes) {
   const version = label(root, 'version', 32)
   const minimum = minimumVersion(root)
   if (minimum) packageVersion(minimum)
-  const repository = optional(root, 'repository', 240)
+  const repository = label(root, 'repository', 240, false)
   const info = Object.freeze({
     id, title, version, minPlayers, maxPlayers, updated, developer: label(root, 'developer', 100),
     genre: label(root, 'genre', 40), description: label(root, 'description', 480),
@@ -122,7 +153,7 @@ function declaration(bytes) {
   })
   return { id, info, metadata, entry, log, source, prefix, network, minimum, playersDeclared: !!players,
     manifest: digest(bytes), repository: repository && githubSource(repository).url,
-    policy: updatePolicy(optional(root, 'updatePolicy', 16), version), listing: packageListing(root),
+    policy: updatePolicy(label(root, 'updatePolicy', 16, false), version), listing: packageListing(root),
     icon: cover(single(root, 'icon')) }
 }
 
@@ -146,7 +177,7 @@ function gameListing(files, page) {
 }
 
 function readGame(files, { shop = false } = {}) {
-  const game = declaration(files.get('cartridge.xml'))
+  const game = declaration(files.get('cartridge.xml'), { installed: !shop })
   const { prefix, entry, log } = game
   const page = files.get(prefix + entry)
   check(page?.length, 'Missing cartridge entry')

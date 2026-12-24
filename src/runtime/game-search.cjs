@@ -35,7 +35,7 @@ class GameSearch {
     const source = directory(folder)
     const bytes = readDirect(path.join(folder, manifest), Math.min(maximum, this.remaining))
     this.remaining -= bytes.length
-    const game = declaration(bytes)
+    const game = declaration(bytes, { installed: true })
     const { id, title, version } = game.info
     check(!this.ids.has(id))
     page(folder, game.prefix + game.entry)

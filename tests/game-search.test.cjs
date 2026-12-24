@@ -24,6 +24,17 @@ function setup(t) {
   return { root, library, create, select: () => selectedFolder(root, library) }
 }
 
+test('CART-01 discovery deduplicates the same ID with padded local attributes', t => {
+  const { create, select } = setup(t)
+  const first = create('First', ' example.one ', ' offline ')
+  create('Second', 'example.one')
+  const { choices, skipped } = select()
+  assert.equal(skipped, 1)
+  assert.equal(choices.length, 1)
+  assert.equal(choices[0].id, 'example.one')
+  assert.equal(locate(choices[0]), first)
+})
+
 test('CART-01 discover visible immediate projects in order and keep the first valid ID', t => {
   const { select, create, root } = setup(t)
   create('Z', 'example.z')

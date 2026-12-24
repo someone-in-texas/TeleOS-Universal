@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const { createHash } = require('node:crypto')
-const { gameID, readGame } = require('../src/packages/cartridge.cjs')
+const { gameID, readGame, gameListing, declaration } = require('../src/packages/cartridge.cjs')
 const { reviewedGame } = require('../src/runtime/package.cjs')
 const { encode } = require('../src/photos/pixels.cjs')
 
@@ -71,6 +71,41 @@ test('CART-03 preserve web defaults, exact declared data and the distinction bet
   assert.throws(() => reviewedGame(files), /separate review/)
   files.set('index.html', Buffer.alloc(2 * 1024 ** 2 + 1))
   assert.equal(readGame(files).info.entryHash, null)
+})
+
+test('CART-03 read padded local attributes consistently without changing the approved bytes', () => {
+  const xml = '<cartridge schema=" 1 " id="&#x85;sample.flight "><title>&#x200b;Moon&#x85;</title>' +
+    '<players min=" 2 " max="4 "/><input gamepads=" horipad-native " controllerPanel=" #a "/>' +
+    '<runtime type=" web " root=" site " entry=" index.html " network=" https " viewportWidth=" 800 "/>' +
+    '<developerLog src=" log.htm "><source html=" src/log.htm " assets=" public ">' +
+    '<import path=" src/style " bundle=" assets/style.css "/></source></developerLog></cartridge>'
+  const files = new Map([['cartridge.xml', data(xml)], ['site/index.html', data('Page')], ['site/log.htm', data('Log')]])
+  const game = readGame(files)
+  assert.equal(game.id, 'sample.flight')
+  assert.equal(game.info.title, 'Moon')
+  assert.equal(game.info.minPlayers, 2)
+  assert.equal(game.info.maxPlayers, 4)
+  assert.equal(game.metadata.panel, '#a')
+  assert.equal(game.metadata.rawHoripad, true)
+  assert.equal(game.metadata.viewportWidth, 800)
+  assert.equal(game.network, 'https')
+  assert.equal(game.log, 'log.htm')
+  assert.equal(game.source.imports.get('src/style'), 'assets/style.css')
+  assert.equal(game.manifest, createHash('sha256').update(xml).digest('hex'))
+  assert.throws(() => reviewedGame(files), /separate review/)
+  assert.equal(reviewedGame(files, { reviewNetwork: true }).access.entry, 'teleos://sample.flight/index.html')
+  for (const attrs of ['root=" . "', 'entry=" index.html "']) {
+    const local = packageFiles(runtime(attrs))
+    assert.equal(readGame(local).entry, 'index.html')
+    assert.throws(() => declaration(local.get('cartridge.xml')))
+    assert.throws(() => readGame(local, { shop: true }))
+    assert.throws(() => gameListing(local, () => true))
+  }
+  assert.throws(() => parse(runtime('root=" ../private "')))
+  assert.throws(() => parse(runtime('entry=" .GiT/index.html "')))
+  assert.throws(() => parse(add('<updatePolicy>commit&#xFEFF;</updatePolicy>')))
+  assert.throws(() => parse(add('<repository>https://github.com/example/game&#xFEFF;</repository>')))
+  assert.throws(() => parse(add('<repository> </repository>')))
 })
 
 test('CART-03 validate local and embedded cover art without resolving other files', () => {
