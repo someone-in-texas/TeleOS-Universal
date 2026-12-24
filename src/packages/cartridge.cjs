@@ -126,21 +126,34 @@ function declaration(bytes) {
     icon: cover(single(root, 'icon')) }
 }
 
-function readGame(files, { shop = false } = {}) {
-  const game = declaration(files.get('cartridge.xml'))
-  const { prefix, entry, log, icon } = game
-  const page = files.get(prefix + entry)
-  check(page?.length, 'Missing cartridge entry')
-  if (log) check(files.get(prefix + log)?.length, 'Missing or invalid developer log')
-  const entryHash = page.length <= 2 * 1024 ** 2 ? digest(page) : null
-  game.info = Object.freeze({ ...game.info, entryHash })
-  if (icon) {
-    const { src } = icon
-    const bytes = icon.bytes ?? files.get(src, (shop ? 4 : 5) * 1024 ** 2)
+function withCover(game, files, shop) {
+  if (game.icon) {
+    const { src } = game.icon
+    const bytes = game.icon.bytes ?? files.get(src, (shop ? 4 : 5) * 1024 ** 2)
     const { width, height, format } = artInfo(bytes, shop ? src : undefined, shop)
     game.icon = { width, height, format, bytes, src }
   }
   return game
 }
 
-module.exports = { readGame, gameID, declaration }
+// A remote catalog can prove a page exists in its checked Git tree
+// without downloading HTML. No game or launch hash comes from this path.
+function gameListing(files, page) {
+  const game = declaration(files.get('cartridge.xml'))
+  const { prefix, entry, log } = game
+  check(page(prefix + entry) === true && (!log || page(prefix + log) === true), 'Check the listed game pages')
+  return withCover(game, files, true)
+}
+
+function readGame(files, { shop = false } = {}) {
+  const game = declaration(files.get('cartridge.xml'))
+  const { prefix, entry, log } = game
+  const page = files.get(prefix + entry)
+  check(page?.length, 'Missing cartridge entry')
+  if (log) check(files.get(prefix + log)?.length, 'Missing or invalid developer log')
+  const entryHash = page.length <= 2 * 1024 ** 2 ? digest(page) : null
+  game.info = Object.freeze({ ...game.info, entryHash })
+  return withCover(game, files, shop)
+}
+
+module.exports = { readGame, gameListing, gameID, declaration }

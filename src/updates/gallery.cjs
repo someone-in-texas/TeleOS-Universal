@@ -125,4 +125,4 @@ function decodeGallery(bytes, digest, expected) {
   return { revision: fresh, history: restored.history, files }
 }
 
-module.exports = { refreshGallery, encodeGallery, decodeGallery, maximum }
+module.exports = { refreshGallery, encodeGallery, decodeGallery, maximum, shopPaths: paths }

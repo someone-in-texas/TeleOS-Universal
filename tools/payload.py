@@ -39,6 +39,7 @@ APP_FILES = (
     "src/packages/cartridge.cjs", "src/runtime/package.cjs", "src/checks/source-log.cjs",
     "src/packages/catalog.cjs", "src/packages/shop.cjs", "src/packages/music.cjs", "src/packages/gallery.cjs",
     "src/runtime/shops.cjs", "src/runtime/gallery-store.cjs", "src/updates/gallery.cjs", "src/updates/listing.cjs",
+    "src/updates/shop-media.cjs",
     "src/packages/subscription.cjs", "src/runtime/shop-project.cjs", "src/runtime/local-shops.cjs",
     "src/console/discovery.cjs", "src/console/wishlist.cjs", "src/console/shop-pages.cjs", "src/console/shop-panels.cjs",
     "src/console/catalog-checks.cjs", "src/updates/catalog-schedule.cjs", "src/checks/catalog.cjs",

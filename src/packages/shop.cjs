@@ -1,6 +1,6 @@
 'use strict'
 const { catalog } = require('./catalog.cjs')
-const { readGame } = require('./cartridge.cjs')
+const { readGame, gameListing } = require('./cartridge.cjs')
 const { personalProfile } = require('../input/manifest.cjs')
 const { artInfo } = require('./art.cjs')
 const { musicInfo } = require('./music.cjs')
@@ -10,7 +10,7 @@ const MiB = 1024 ** 2
 
 // The source is a map or an explicitly bounded file reader. Only follow
 // author-declared resources. No repository, preview URL or script is opened.
-function readShop(files) {
+function readShop(files, { page } = {}) {
   let remaining = 512 * MiB
   function read(name, max) {
     const limit = Math.min(max, remaining)
@@ -58,9 +58,11 @@ function readShop(files) {
     const file = game ? 'cartridge.xml' : 'Controller.xml'
     const bytes = read(prefix + file, Math.min(game ? 8 * MiB : 65536, 16 * MiB - usage.manifests))
     usage.manifests += bytes.length
-    const item = game ? readGame({
+    const folder = {
       get(name, max = 128 * MiB) { return name === file ? bytes : read(prefix + name, max) }
-    }, { shop: true }) : personalProfile(bytes)
+    }
+    const item = !game ? personalProfile(bytes)
+      : page ? gameListing(folder, name => page(prefix + name)) : readGame(folder, { shop: true })
     check(!entry.expectedID || entry.expectedID === item.id, 'The local package ID differs from the listing')
     const { id, manifest, minimum, listing, repository } = item
     const { developer, description, requirements, minimumAge, details, screenshots } = listing || {}
