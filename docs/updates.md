@@ -8,6 +8,12 @@ node --test tests/update-inventory.test.cjs tests/update-preferences.test.cjs te
 node --test tests/gallery-revisions.test.cjs tests/gallery-refresh.test.cjs tests/gallery-store.test.cjs tests/catalog-checks.test.cjs
 ```
 
+## Compare update rules on a Mac
+
+Stage the [Mac validation sources](resources.md#compare-the-mac-validators) and run `node tests/mac-identity.cjs`. The [comparison](../tests/mac-identity.cjs) sends the same synthetic strings to [CartridgeKit](../tests/IdentityCheck.swift) and Universal without doing a network or Git operation. It checks 1,028 address cases, 156 branch names, 120 commit messages, 137 versions, 14,400 ordering comparisons and 2,466 tag and manifest pairs.
+
+The first comparison exposed a difference at the edges of pasted addresses. Both readers accept Next Line and zero-width space as surrounding whitespace. A byte-order mark at the end is invalid. Internal whitespace, extra path components and credentials are still refused. An SSH address is only eligible when inspecting an existing clone.
+
 ## Public metadata
 
 The [reader](../src/updates/github.cjs) makes anonymous HTTPS GET requests to `api.github.com` for one reviewed public repository. It uses [REST API version 2026-03-10](https://docs.github.com/en/rest/about-the-rest-api/api-versions) to verify [repository details](https://docs.github.com/en/rest/repos/repos#get-a-repository), [references](https://docs.github.com/en/rest/git/refs#get-a-reference), [releases](https://docs.github.com/en/rest/releases/releases#list-releases), [annotated tags](https://docs.github.com/en/rest/git/tags#get-a-tag) and [ancestry](https://docs.github.com/en/rest/commits/commits#compare-two-commits). It reads the [raw manifest](https://docs.github.com/en/rest/repos/contents#get-repository-content) at the selected commit. A release link, redirect or different upstream in the XML cannot select another destination. The reader neither invokes Git nor accesses GitHub CLI credentials.

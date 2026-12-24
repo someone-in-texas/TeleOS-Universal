@@ -55,12 +55,23 @@ function updatePolicy(value, version) {
   return value
 }
 
+// The pinned Mac reader uses Foundation's whitespacesAndNewlines.
+// Match its extra zero-width space without treating a trailing BOM as
+// whitespace. Two linear scans keep long runs of padding inexpensive.
+function trimmed(value) {
+  const space = /[\p{White_Space}\u200b]/u
+  let start = 0, end = value.length
+  while (start < end && space.test(value[start])) start++
+  while (end > start && space.test(value[end - 1])) end--
+  return value.slice(start, end)
+}
+
 // Parse declarations into data. A repository name grants no permission to
 // contact it. Only a separately identified existing Git clone may use SSH.
 function githubSource(input, existingClone = false) {
   const invalid = () => { throw new Error('Use a direct GitHub repository address') }
   if (typeof input !== 'string') invalid()
-  const text = input.trim()
+  const text = trimmed(input)
   if (!/^[!-~]{1,240}$/.test(text)) invalid()
   const prefixes = ['https://github.com/']
   if (existingClone) prefixes.push('git@github.com:', 'ssh://git@github.com/')
@@ -79,4 +90,4 @@ function validNetwork(kind, network) {
   return network === 'offline' || (kind === 'game' && network === 'https')
 }
 
-module.exports = { packageVersion, compareVersions, updatePolicy, githubSource, validNetwork }
+module.exports = { packageVersion, compareVersions, updatePolicy, githubSource, validNetwork, trimmed }

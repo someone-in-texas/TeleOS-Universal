@@ -34,6 +34,11 @@ test('UPD-06 absent and commit policies preserve freeform versions, others requi
 test('UPD-04 preserve GitHub display spelling, compare normalized slugs and isolate existing clone syntax', () => {
   const name = 'Example/One.Two_v2'
   const url = 'https://github.com/' + name
+  for (const space of ['\u0085', '\u200b']) {
+    assert.equal(githubSource(space + url + space).url, url)
+    assert.throws(() => githubSource(url + space + 'other'))
+  }
+  for (const address of ['\ufeff' + url, url + '\ufeff']) assert.throws(() => githubSource(address))
   for (const source of [url, ' https://GitHub.com/' + name + '.GIT/ ', url + '/', url + '.git']) {
     assert.deepEqual(githubSource(source), { slug: name, url, identity: name.toLowerCase() })
   }

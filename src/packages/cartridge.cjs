@@ -1,7 +1,7 @@
 'use strict'
 const { createHash } = require('node:crypto')
 const { parse, check, single, structure, plain, minimumVersion } = require('./xml.cjs')
-const { packageVersion, githubSource, updatePolicy } = require('./identity.cjs')
+const { packageVersion, githubSource, updatePolicy, trimmed } = require('./identity.cjs')
 const { mediaPath, packageListing } = require('./listing.cjs')
 const { artInfo } = require('./art.cjs')
 
@@ -20,17 +20,6 @@ function html(value) {
 function decimal(text, min, max) {
   check(typeof text === 'string' && /^\+?\d+$/.test(text) && Number(text) >= min && Number(text) <= max)
   return Number(text)
-}
-
-// The pinned Mac reader uses Foundation's whitespacesAndNewlines.
-// Match its extra zero-width space without treating a trailing BOM as
-// whitespace. Two linear scans keep long runs of padding inexpensive.
-function trimmed(value) {
-  const space = /[\p{White_Space}\u200b]/u
-  let start = 0, end = value.length
-  while (start < end && space.test(value[start])) start++
-  while (end > start && space.test(value[end - 1])) end--
-  return value.slice(start, end)
 }
 
 // This is a private parse tree. Trim installed-game attributes only.
