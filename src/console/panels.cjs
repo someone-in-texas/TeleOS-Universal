@@ -12,7 +12,11 @@ const periodNames = ['Day', 'Month', 'All time']
 const format = fields => new Intl.DateTimeFormat(undefined, { calendar: 'gregory', timeZone: 'UTC', ...fields })
 const medium = format({ dateStyle: 'medium' })
 const fullDate = key => key ? medium.format(civilDay(key)) : '—'
-const lastPlayed = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short', calendar: 'gregory' })
+// A formatter remembers the time zone in which it was created. Resolve
+// the current zone for a timestamp, never for a recorded calendar day.
+const lastPlayed = time => new Intl.DateTimeFormat(undefined, {
+  dateStyle: 'medium', timeStyle: 'short', calendar: 'gregory'
+}).format(time)
 const dayLabel = format({ dateStyle: 'full' })
 const weekday = format({ weekday: 'short' })
 const monthLabel = format({ month: 'long', year: 'numeric' })
@@ -81,7 +85,7 @@ function gameHeading(history, game) {
     cover: game.cover, unread: !!history.status(game).unread,
     byline: [game.genre, players(game), game.developer].filter(Boolean).join('  ·  '),
     release: [game.version && 'v' + game.version, game.updated && 'Updated ' + game.updated].filter(Boolean).join('  ·  '),
-    last: exact ? lastPlayed.format(time) : day && fullDate(day)
+    last: exact ? lastPlayed(time) : day && fullDate(day)
   }
 }
 

@@ -207,3 +207,28 @@ test('HOME-09 show a local play time or a civil day without inventing a time for
   const local = new Intl.DateTimeFormat(undefined, { ...fields, timeStyle: 'short' })
   assert.equal(menu.view().panel.heading.last, local.format(record.lastPlayed))
 })
+
+test('HOME-09 local play timestamps follow a zone change while recorded days keep their label', () => {
+  const old = process.env.TZ
+  const menu = build()
+  press(menu, 'library', 'down', 'select')
+  const day = '2025-04-06'
+  const timestamp = Date.parse(day + 'T21:30:00Z')
+  const record = { ...menu.history.entry(alpha), days: { [day]: 1000 } }
+  menu.history.records[alpha.id] = record
+  try {
+    for (const zone of ['UTC', 'Asia/Kathmandu', 'America/Chicago']) {
+      process.env.TZ = zone
+      const fields = { calendar: 'gregory', dateStyle: 'medium' }
+      record.lastPlayed = timestamp
+      const local = new Intl.DateTimeFormat(undefined, { ...fields, timeStyle: 'short' })
+      assert.equal(menu.view().panel.heading.last, local.format(timestamp))
+      record.lastPlayed = null
+      const label = new Intl.DateTimeFormat(undefined, { ...fields, timeZone: 'UTC' })
+      assert.equal(menu.view().panel.heading.last, label.format(timestamp))
+    }
+  } finally {
+    if (old === undefined) delete process.env.TZ
+    else process.env.TZ = old
+  }
+})

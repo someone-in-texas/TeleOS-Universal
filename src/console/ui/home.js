@@ -36,12 +36,15 @@ for (let i = 0; i < 54; i++) {
   $('#stars').append(star)
 }
 
-const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
+let clockTimer
 function tick() {
+  clearTimeout(clockTimer)
   const now = new Date()
-  $('#clock').textContent = clock.format(now)
-  setTimeout(tick, 60000 - Date.now() % 60000 + 10)
+  $('#clock').textContent = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(now)
+  clockTimer = setTimeout(tick, 60000 - now.getTime() % 60000 + 10)
 }
+document.addEventListener('visibilitychange', tick)
+window.addEventListener('focus', tick)
 tick()
 
 function markSelection(container, key) {
