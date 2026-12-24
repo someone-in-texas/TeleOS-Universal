@@ -1,5 +1,8 @@
-// Preserve the shop update channel without adding a file to a game or
-// mapping. No value, remote, package name or command comes from an item.
+// Preserve the shop channel outside the package. Exchange can only swap
+// a marked installation and its marked sibling in a recovery directory.
+#ifdef __linux__
+#define _GNU_SOURCE
+#endif
 #include <stdio.h>
 #include <string.h>
 
@@ -58,14 +61,47 @@ static enum status inspect(const wchar_t *root, int create)
     return result;
 }
 
+static int direct(const wchar_t *path)
+{
+    DWORD attrs = GetFileAttributesW(path);
+    return attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY) &&
+        !(attrs & FILE_ATTRIBUTE_REPARSE_POINT);
+}
+
+// NTFS has no directory exchange primitive. Never replace an existing
+// target. Preserve a stranded previous folder on a conflicting rename.
+static int exchange(const wchar_t *root, const wchar_t *name, const wchar_t *shelf)
+{
+    wchar_t live[4096], backup[4096], held[4096], parent[4096];
+    if (!name[0] || name[0] == L'.' || wcspbrk(name, L"/\\:") ||
+        wcsncmp(shelf, L".teleos-recovery-", 17) || wcslen(shelf) != 53 ||
+        wcsspn(shelf + 17, L"0123456789abcdef-") != 36 ||
+        wcslen(root) + 60 + wcslen(name) >= 4000 || !direct(root)) return 1;
+    if (swprintf(live, 4096, L"%ls\\%ls", root, name) < 0 ||
+        swprintf(parent, 4096, L"%ls\\%ls", root, shelf) < 0 ||
+        swprintf(backup, 4096, L"%ls\\%ls", parent, name) < 0 ||
+        swprintf(held, 4096, L"%ls\\.previous", parent) < 0 ||
+        !direct(parent) || inspect(live, 0) != PINNED || inspect(backup, 0) != PINNED) return 1;
+    if (!MoveFileExW(live, held, 0)) return 1;
+    if (!MoveFileExW(backup, live, 0)) {
+        MoveFileExW(held, live, 0);
+        return 1;
+    }
+    if (MoveFileExW(held, backup, 0)) return 0;
+    if (MoveFileExW(live, backup, 0)) MoveFileExW(held, live, 0);
+    return 1;
+}
+
 int wmain(int argc, wchar_t *argv[])
 {
+    if (argc == 5 && !wcscmp(argv[1], L"exchange")) return exchange(argv[4], argv[2], argv[3]);
     if (argc != 3) return 64;
     int create = !wcscmp(argv[1], L"mark");
     if (!create && wcscmp(argv[1], L"read")) return 64;
     enum status result = inspect(argv[2], create);
 #else
 #include <errno.h>
+#include <fcntl.h>
 #include <sys/stat.h>
 #include <sys/xattr.h>
 #include <unistd.h>
@@ -89,8 +125,33 @@ static enum status inspect(int fd, int create)
     return length == 0 ? PINNED : UNKNOWN;
 }
 
+static int matches(int parent, const char *name, int fd)
+{
+    struct stat child, opened;
+    return fstatat(parent, name, &child, AT_SYMLINK_NOFOLLOW) == 0 &&
+        fstat(fd, &opened) == 0 && S_ISDIR(child.st_mode) &&
+        child.st_ino == opened.st_ino && child.st_dev == opened.st_dev;
+}
+
+// Directory descriptors 3 and 4 anchor the two parents. Descriptors 5
+// and 6 identify the exact folders that the host has just verified.
+static int exchange(const char *name, const char *shelf)
+{
+    if (!name[0] || name[0] == '.' || strchr(name, '/') ||
+        strncmp(shelf, ".teleos-recovery-", 17) || strlen(shelf) != 53 ||
+        strspn(shelf + 17, "0123456789abcdef-") != 36 ||
+        !matches(3, shelf, 4) || !matches(3, name, 5) || !matches(4, name, 6) ||
+        inspect(5, 0) != PINNED || inspect(6, 0) != PINNED) return 1;
+#ifdef __APPLE__
+    return renameatx_np(3, name, 4, name, RENAME_SWAP) != 0;
+#elif defined(__linux__)
+    return renameat2(3, name, 4, name, RENAME_EXCHANGE) != 0;
+#endif
+}
+
 int main(int argc, char *argv[])
 {
+    if (argc == 4 && !strcmp(argv[1], "exchange")) return exchange(argv[2], argv[3]);
     if (argc != 2) return 64;
     int create = !strcmp(argv[1], "mark");
     if (!create && strcmp(argv[1], "read")) return 64;

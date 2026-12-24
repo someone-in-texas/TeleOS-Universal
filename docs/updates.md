@@ -90,7 +90,7 @@ Each response must match the expected size and Git blob ID. This operation has a
 
 ## Shop markers
 
-The [channel helper](../native/channels.c) uses only OS APIs and a C11 compiler. It runs as the current user. Its only operations are reading a channel and creating a new empty marker in a fresh empty staging directory. It accepts no package bytes, scripts, source names or update locations. The [host](../src/host/channels.cjs) checks the helper against an explicitly selected local build, rejects links and verifies the directory identity again after use.
+The [channel helper](../native/channels.c) uses only OS APIs and a C11 compiler. It runs as the current user. It reads a channel, creates a new empty marker in a fresh empty staging directory or exchanges two marked folders. It accepts no package bytes, scripts or network addresses. The [host](../src/host/channels.cjs) checks the helper against an explicitly selected local build, rejects links and verifies the directory identities again after use.
 
 On macOS it uses the same `com.someoneintexas.TeleOS.shop-pin` [extended attribute](https://developer.apple.com/library/archive/documentation/System/Conceptual/ManPages_iPhoneOS/man2/setxattr.2.html) as TeleOS for Mac. On Linux it uses the [user namespace](https://man7.org/linux/man-pages/man2/setxattr.2.html) with the same suffix. The host passes an open directory descriptor. On Windows the proposed equivalent is an empty NTFS [named data stream](https://learn.microsoft.com/en-us/windows/win32/fileio/file-streams) on the directory. A nonempty marker, an unsupported volume or an unreadable channel is an error. A marker prevents changing channels. It cannot supply a missing receipt. A copy or archive that loses directory metadata can strip a marker. Preserve receipts and original folders.
 
@@ -102,7 +102,9 @@ node tools/check-channels.cjs BUILD_ID
 npm run console:smoke -- --channels BUILD_ID
 ```
 
-The test covers exclusive creation, link rejection, keeping an unrelated file, an unchanged empty listing, moving the folder on the same volume, and a fresh folder with the old name. Repeat on both CPU architectures for each target OS. Windows and Linux stream or attribute behavior still requires native results.
+The test covers exclusive creation, link rejection, keeping an unrelated file, moving the folder on the same volume and a fresh folder with the old name. It also attempts an exchange with an unmarked folder, a stale directory identity and a checkout. It swaps two marked folders, verifies their contents and reverses the swap. Repeat on both CPU architectures for each target OS. Windows and Linux stream or attribute behavior still requires native results.
+
+An exchange needs the same name in the personal library and its hidden recovery directory. On macOS and Linux, the host passes four directory descriptors and requires filesystem support for [RENAME_SWAP](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/man/man2/rename.2) or [RENAME_EXCHANGE](https://man7.org/linux/man-pages/man2/rename.2.html). The Windows implementation uses three [MoveFileExW](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-movefileexw) calls without replacement. An interrupted Windows move may leave a `.previous` folder in recovery. Preserve the entire directory. This requires an owner-controlled library and exclusive use during replacement.
 
 ## New shop exports
 
