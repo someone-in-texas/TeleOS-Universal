@@ -79,9 +79,14 @@ class GameCopies {
 
   // The installation receipt and the Home registration share one settings
   // write, immediately before making the staged manifest visible.
-  withExport(record, runtime, previous) {
-    if (!previous) this.available(record.id)
+  withExport(record, runtime, previous, local) {
+    if (!previous && !local) this.available(record.id)
     const ledger = this.records()
+    if (local) {
+      const original = ledger.get(record.id)
+      check(!previous && record.channel === 'repository' && local.id === record.id &&
+        original?.manifest === local.digest && original.digest === local.content && !original.direct && !original.pin)
+    }
     if (previous) check(previous.channel === record.channel && matchesReceipt(ledger.get(record.id), previous))
     const key = receiptKey(record)
     const fields = record.channel === 'repository' ? { direct: key } :

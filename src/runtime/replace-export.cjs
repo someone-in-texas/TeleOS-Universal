@@ -5,7 +5,7 @@ const { randomUUID, createHash } = require('node:crypto')
 const { beginExport, fillExport, publish, discard } = require('../packages/install.cjs')
 const { directory, readDirect, readLocked } = require('../packages/files.cjs')
 const { claimExport } = require('../updates/public-package.cjs')
-const { channelOf, reviewExport, exportReceipt, receiptKey, reserveReceipt } = require('../updates/receipts.cjs')
+const { channelOf, reviewExport, exportReceipt, receiptKey, localKey, reserveReceipt } = require('../updates/receipts.cjs')
 const { manifestFor } = require('../updates/manifest.cjs')
 const { packageJob } = require('./shop-copy.cjs')
 const { claimTarget } = require('./verified-copy.cjs')
@@ -14,21 +14,22 @@ function check(ok) {
   if (!ok) throw new Error('Review the installed package and its proposed update again.')
 }
 
-function copies(library, record, installed, runtime) {
-  if (!record.xmlOnly) return library.copies.withExport(record, runtime, installed)
+function copies(library, record, installed, runtime, local) {
+  if (!record.xmlOnly) return library.copies.withExport(record, runtime, installed, local)
 }
 
-// Save just the two receipts and corresponding launch registrations.
+// Save only the prior state, receipt and corresponding registrations.
 // Keep all other preferences, browser storage and secrets out of recovery.
-function saveRecovery(recovery, prior, record, oldCopy, newCopies) {
+function saveRecovery(recovery, prior, record, oldCopy, newCopies, local) {
   const copy = newCopies?.entries.find(row => row.id === record.id)
-  const text = JSON.stringify({ format: 1, before: { receipt: prior, copy: oldCopy },
-    after: { receipt: record, copy } }, null, 2) + '\n'
+  const before = local ? { local, copy: oldCopy } : { receipt: prior, copy: oldCopy }
+  const text = JSON.stringify({ format: local ? 2 : 1, before, after: { receipt: record, copy } }, null, 2) + '\n'
   const file = path.join(recovery, '.receipts.json')
   fs.writeFileSync(file, text, { flag: 'wx', mode: 0o600, flush: true })
   check(readDirect(file, 65536).toString() === text)
-  return Object.freeze({ id: record.id, name: path.basename(recovery), version: prior.version,
-    metadata: createHash('sha256').update(text).digest('hex'), before: receiptKey(prior), after: receiptKey(record) })
+  return Object.freeze({ id: record.id, name: path.basename(recovery), version: (prior ?? local).version,
+    metadata: createHash('sha256').update(text).digest('hex'),
+    before: local ? localKey(local, record) : receiptKey(prior), after: receiptKey(record) })
 }
 
 function matches(folder, stat) {
@@ -40,14 +41,15 @@ function matches(folder, stat) {
 function restore(target, backup, next) {
   const { channels, folder, stat } = target
   if (matches(folder, next) && matches(backup, stat)) {
-    channels.exchange(folder, backup, next, stat)
+    if (target.local) channels.undoAdoption(folder, backup, next, stat)
+    else channels.exchange(folder, backup, next, stat)
   }
   target.recovered(folder)
   directory(backup, next)
 }
 
 // All network checks and worker jobs finish before the single synchronous
-// activation. The previous marked folder is retained even on success.
+// activation. The previous folder is retained even on success.
 async function replaceExport(download, event, installed, target, services) {
   const { library, catalog, active, signal, verify, confirm } = services
   const { files, hashes, plan, recheck } = claimExport(download)
@@ -56,14 +58,16 @@ async function replaceExport(download, event, installed, target, services) {
   const { id, kind, digest } = release
   const manifest = manifestFor(kind)
   const live = () => !signal.aborted && active() === true
-  check(live() && event.release === release && hashes[manifest] === digest &&
-    plan.replacing === receiptKey(installed))
-  claimTarget(target, library, plan.replacing)
+  check(live() && event.release === release && hashes[manifest] === digest && plan.shared === event.shared)
+  if (plan.shared) check(!installed && !plan.replacing && channel === 'repository' && target?.local)
+  else check(installed && plan.replacing === receiptKey(installed) && !target?.local)
+  claimTarget(target, library, plan.replacing, plan.shared)
   const review = reviewExport(event, installed)
-  const { root, origin, folder, stat, channels } = target
+  const { root, origin, folder, stat, channels, local } = target
+  const original = installed ?? local
   const mapping = kind === 'controller'
   function profile(bytes) {
-    const result = catalog.checkReplacement(bytes, folder, installed)
+    const result = catalog.checkReplacement(bytes, folder, original)
     check(result.manifest === digest && result.id === id && result.name === release.title)
   }
   if (mapping) profile(files.get(manifest))
@@ -73,7 +77,7 @@ async function replaceExport(download, event, installed, target, services) {
   const hidden = directory(recovery)
   let stage
   try {
-    stage = beginExport(recovery, installed.folder, manifest, dir => {
+    stage = beginExport(recovery, original.folder, manifest, dir => {
       directory(root, origin)
       directory(recovery, hidden)
       channels.mark(dir, channel)
@@ -87,12 +91,12 @@ async function replaceExport(download, event, installed, target, services) {
       content = result.digest
       runtime = result.runtime
     }
-    const record = exportReceipt(event, content, installed)
+    const record = exportReceipt(event, content, installed, local)
     check(live() && await verify() === true && live())
     if (channel === 'repository') await recheck()
     check(live())
     const oldCopy = library.copies.records().get(id)
-    const newCopies = copies(library, record, installed, runtime)
+    const newCopies = copies(library, record, installed, runtime, local)
     const backup = publish(stage, () => {
       directory(recovery, hidden)
       directory(stage.target, next)
@@ -105,11 +109,12 @@ async function replaceExport(download, event, installed, target, services) {
     // visible change and keep enough information for offline diagnosis.
     readLocked(backup, hashes)
     directory(recovery, hidden)
-    const saved = saveRecovery(recovery, installed, record, oldCopy, newCopies)
+    const saved = saveRecovery(recovery, installed, record, oldCopy, newCopies, local)
     target.current()
     check(live())
     try {
-      channels.exchange(folder, backup, stat, next)
+      if (local) channels.adopt(folder, backup, stat, next)
+      else channels.exchange(folder, backup, stat, next)
       directory(recovery, hidden)
       directory(folder, next)
       target.recovered(backup)
@@ -117,7 +122,7 @@ async function replaceExport(download, event, installed, target, services) {
       readLocked(folder, hashes)
       if (mapping) profile(readDirect(path.join(folder, manifest), 65536))
       check(live())
-      reserveReceipt(library.storage, record, newCopies, installed, saved)
+      reserveReceipt(library.storage, record, newCopies, installed, saved, local)
     } catch (error) {
       try { restore(target, backup, next) } catch {
         throw new Error('Update interrupted. Preserve both folders and check the recovery copy.',

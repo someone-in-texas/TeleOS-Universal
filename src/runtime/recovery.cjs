@@ -3,7 +3,7 @@ const path = require('node:path')
 const { createHash } = require('node:crypto')
 const { directory, info, readDirect } = require('../packages/files.cjs')
 const { manifestFor, limitFor } = require('../updates/manifest.cjs')
-const { channelOf, receiptBook, receiptKey, follows } = require('../updates/receipts.cjs')
+const { channelOf, receiptBook, receiptKey, localKey, follows } = require('../updates/receipts.cjs')
 
 function check(ok) {
   if (!ok) throw new Error('Check the recovery folder and saved receipts')
@@ -31,13 +31,14 @@ function previousCopy(library, item) {
   const parent = directory(shelf)
   const note = read(path.join(shelf, '.receipts.json'), 65536, saved.metadata)
   const { format, before, after } = JSON.parse(note)
-  const old = before.receipt
-  check(format === 1 && receiptKey(old) === saved.before && receiptKey(after.receipt) === saved.after &&
-    old.version === saved.version && follows(old, current))
+  const old = format === 2 ? before.local : before.receipt
+  check(receiptKey(after.receipt) === saved.after && old.version === saved.version)
+  if (format === 2) check(!before.receipt && localKey(old, current) === saved.before)
+  else check(format === 1 && !before.local && receiptKey(old) === saved.before && follows(old, current))
   const folder = path.join(shelf, current.folder)
   const original = directory(folder)
   check(base.dev === parent.dev && original.dev === parent.dev && !info(path.join(shelf, '.previous')) &&
-    !info(path.join(folder, '.git')) && channels.read(folder) === channelOf(old))
+    !info(path.join(folder, '.git')) && channels.read(folder) === (format === 2 ? 'direct' : channelOf(old)))
   read(path.join(folder, manifestFor(old.kind)), limitFor(old.kind), old.digest)
   directory(root, base)
   directory(shelf, parent)

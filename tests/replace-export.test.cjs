@@ -225,6 +225,8 @@ for (const controller of [false, true]) {
   })
 }
 
+require('./owned-update.cjs').exerciseAdoption(build)
+
 for (const controller of [false, true]) {
   const kind = controller ? 'mapping' : 'game'
 

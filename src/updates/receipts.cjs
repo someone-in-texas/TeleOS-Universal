@@ -7,6 +7,7 @@ const { portable } = require('../packages/files.cjs')
 const { verifiedTag } = require('./releases.cjs')
 const { reviewPin } = require('./approvals.cjs')
 const { reviewRepository, fromReceipt } = require('./repository.cjs')
+const { validCommit } = require('./history.cjs')
 const { offers } = require('./resolver.cjs')
 
 const maximum = 256
@@ -67,12 +68,15 @@ function reviewExport(event, installed) {
   return channel === 'repository' ? reviewRepository(event, installed) : reviewPin(event, installed)
 }
 
-function exportReceipt(event, content, installed) {
+function exportReceipt(event, content, installed, local) {
   const review = reviewExport(event, installed)
+  if (local) check(event.shared && !installed && local.digest === event.shared.current.digest &&
+    local.observed === (event.shared.current.commit ?? null))
   const { id, kind, xmlOnly } = review
   const { source, owner, repository, branch, commit, version, network, digest, title, payload,
     policy, minimum, subdirectory, tag } = event.release
-  const result = { id, kind, folder: installed?.folder ?? (xmlOnly ? title : id), source, owner, repository, branch, commit,
+  const result = { id, kind, folder: installed?.folder ?? local?.folder ?? (xmlOnly ? title : id),
+    source, owner, repository, branch, commit,
     version: version ?? null, tag: tag?.name ?? null, minimum: minimum ?? null,
     policy: policy ?? null, network, digest, xmlOnly, payload, content }
   if (review.channel === 'repository') {
@@ -85,7 +89,28 @@ function exportReceipt(event, content, installed) {
     result.catalog = review.catalog
   }
   validate(result)
+  if (local) localKey(local, result)
   return Object.freeze(result)
+}
+
+// A recovery record for an unmarked folder describes its own declaration
+// and files. An observed upstream commit is only an update comparison.
+// It cannot become an installation receipt or a trusted source.
+function localKey(row, record) {
+  const keys = ['id', 'kind', 'folder', 'source', 'network', 'version', 'policy', 'minimum',
+    'observed', 'digest', 'content']
+  validate(record)
+  check(record.channel === 'repository' && Object.keys(row).length === keys.length &&
+    keys.every(key => Object.hasOwn(row, key) && row[key] !== undefined) &&
+    ['id', 'kind', 'folder', 'source', 'network'].every(key => row[key] === record[key]) &&
+    row.policy === record.selection && (row.observed === null ||
+      row.policy === 'commit' && validCommit(row.observed)) && digest(row.content) &&
+    (!record.xmlOnly || row.content === row.digest))
+  const old = { ...row, version: row.version ?? undefined, policy: row.policy ?? undefined,
+    minimum: row.minimum ?? undefined, commit: row.observed ?? undefined }
+  packageInfo(old)
+  check(offers(old, fromReceipt(record)))
+  return hash(['shared', ...keys.map(key => row[key])])
 }
 
 function receiptKey(record) {
@@ -156,11 +181,15 @@ function follows(previous, record) {
 
 // First installs reserve before linking. Replacements commit only after
 // verifying the exchanged directories. Both ledgers share one write.
-function reserveReceipt(storage, record, copies, previous, backup) {
+function reserveReceipt(storage, record, copies, previous, backup, local) {
   storage.checkCurrent()
   check(record.xmlOnly === (copies === undefined))
   const { book, recovery } = receiptBook(storage)
-  if (previous) {
+  if (local) {
+    check(!previous && !book.has(record.id) && backup?.id === record.id &&
+      backup.before === localKey(local, record) && backup.version === local.version)
+    recovery.set(record.id, backup)
+  } else if (previous) {
     check(receiptKey(book.get(record.id)) === receiptKey(previous) && follows(previous, record))
     check(backup?.id === record.id && backup.before === receiptKey(previous) && backup.version === previous.version)
     recovery.set(record.id, backup)
@@ -195,4 +224,4 @@ function reserveReceipt(storage, record, copies, previous, backup) {
   }
 }
 
-module.exports = { channelOf, reviewExport, exportReceipt, receiptKey, receipts, receiptBook, reserveReceipt, follows }
+module.exports = { channelOf, reviewExport, exportReceipt, receiptKey, localKey, receipts, receiptBook, reserveReceipt, follows }
