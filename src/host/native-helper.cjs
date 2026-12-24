@@ -8,7 +8,7 @@ const { host } = require('../../tools/targets.cjs')
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 const maximum = 2 * 1024 * 1024
-const sources = Object.freeze({ channel: 'channels.c', power: 'power.c' })
+const sources = Object.freeze({ channel: 'channels.c', power: 'power.c', bluetooth: 'bluetooth.c' })
 
 function check(ok) {
   if (!ok) throw new Error('Check the selected desktop helper, source and target')

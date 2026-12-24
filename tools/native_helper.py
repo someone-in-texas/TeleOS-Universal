@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import plistlib
 import subprocess
 import sys
 import tempfile
@@ -25,7 +26,7 @@ def read(path, limit):
 
 
 def build(kind, target, work, out):
-    file = {"channel": "channels.c", "power": "power.c"}[kind]
+    file = {"channel": "channels.c", "power": "power.c", "bluetooth": "bluetooth.c"}[kind]
     exe = "teleos-" + kind + (".exe" if sys.platform == "win32" else "")
     source = read(ROOT / "native" / file, 65536)
     (work / file).write_bytes(source)
@@ -34,12 +35,25 @@ def build(kind, target, work, out):
                 file, "/Fe:" + exe, "/link", "/Brepro"]
         if kind == "power":
             args.append("PowrProf.lib")
+        if kind == "bluetooth":
+            args.append("Bthprops.lib")
     else:
         args = ["cc", "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", file, "-o", exe]
         if sys.platform == "darwin":
             args.extend(["-arch", "x86_64" if target["arch"] == "x64" else "arm64"])
             if kind == "power":
                 args.extend(["-framework", "IOKit", "-framework", "CoreFoundation"])
+            if kind == "bluetooth":
+                info = {"CFBundleIdentifier": "org.teleos.universal.developer.bluetooth",
+                        "CFBundleName": "TeleOS Universal Controller Helper",
+                        "NSBluetoothAlwaysUsageDescription":
+                            "Find controllers and manage connections to paired gamepads in TeleOS Universal."}
+                (work / "Info.plist").write_bytes(plistlib.dumps(info))
+                args[1:1] = ["-x", "objective-c", "-fobjc-arc"]
+                args.extend(["-framework", "Foundation", "-framework", "GameController",
+                             "-framework", "IOBluetooth", "-Wl,-sectcreate,__TEXT,__info_plist,Info.plist"])
+        elif kind == "bluetooth":
+            args.append("-ldl")
     env = dict(os.environ, TMPDIR=str(work), TEMP=str(work), TMP=str(work),
                CLANG_MODULE_CACHE_PATH=str(work / "modules"))
     subprocess.run(args, check=True, cwd=work, stdout=sys.stderr, timeout=120, env=env)
