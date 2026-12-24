@@ -61,8 +61,15 @@ ipcMain.handle('probe:status', (event, ...args) => {
   return services.describeProbe()
 })
 
+let exiting = false
 function fail(error) {
+  if (exiting) return
+  exiting = true
   console.error(consoleMode ? 'Console failed:' : play ? 'Game failed:' : 'Probe failed:', error.message)
+  if (smoke) {
+    const frame = error.stack?.split('\n').find(line => line.includes(path.sep + 'src' + path.sep))
+    if (frame) console.error('Check location:', frame.slice(frame.lastIndexOf(path.sep + 'src' + path.sep) + 1).replace(/\)$/, ''))
+  }
   app.exit(1)
 }
 

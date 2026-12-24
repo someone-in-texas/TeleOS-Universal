@@ -133,7 +133,12 @@ async function homeAtSizes(desktop) {
   for (const [width, height] of [[850, 510], [910, 940], [1530, 590], [1152, 648]]) {
     window.setContentSize(width, height)
     desktop.resize()
-    await wait(60)
+    await read(contents, async function settledCover() {
+      await new Promise(requestAnimationFrame)
+      const cover = document.querySelector('.game.current')
+      await Promise.allSettled(cover.getAnimations().filter(a => a.transitionProperty).map(a => a.finished))
+      await new Promise(requestAnimationFrame)
+    })
     const layout = await read(contents, function layout() {
       const bounds = selector => document.querySelector(selector).getBoundingClientRect()
       const card = bounds('.game')
@@ -523,4 +528,8 @@ function verifyInstall(desktop) {
   return require('./install.cjs').verifyInstall(desktop, { keys, paint, changed })
 }
 
-module.exports = { verifyConsole, verifyInstall }
+function verifyLocalGames(desktop) {
+  return require('./local-games.cjs').verifyLocalGames(desktop, paint)
+}
+
+module.exports = { verifyConsole, verifyInstall, verifyLocalGames }

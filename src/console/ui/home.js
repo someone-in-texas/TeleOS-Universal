@@ -58,6 +58,7 @@ function markSelection(container, key) {
 
 function showArt(node, file) {
   node.hidden = !file
+  if (!file && node.hasAttribute('src')) node.removeAttribute('src')
   if (file && node.getAttribute('src') !== file) node.src = file
 }
 
@@ -65,6 +66,24 @@ function playerCount({ minPlayers, maxPlayers }) {
   const n = minPlayers === maxPlayers ? maxPlayers : minPlayers + '–' + maxPlayers
   return n + (n === 1 ? ' player' : ' players')
 }
+
+// Follow the Mac shelf's whole-cover count and center the selection
+// between the two stops. Keep the same position while using shortcuts.
+const shelfRow = $('.shelf')
+function positionShelf() {
+  if (!state || !shelfRow.clientWidth) return
+  const style = getComputedStyle(shelfRow)
+  const gap = parseFloat(style.columnGap)
+  const step = parseFloat(getComputedStyle(shelfRow.firstElementChild).width) + gap
+  const width = shelfRow.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+  const visible = Math.max(1, Math.floor((width + gap) / step))
+  const { card, cards } = state
+  const index = card === 'add' ? cards.length : cards.findIndex(item => item.key === card)
+  const start = Math.max(0, Math.min(index - Math.floor((visible - 1) / 2), cards.length + 1 - visible))
+  shelfRow.style.setProperty('--start', String(start))
+  Array.from(shelfRow.children).forEach((node, i) => node.classList.toggle('visible', i >= start && i < start + visible))
+}
+new ResizeObserver(positionShelf).observe(shelfRow)
 
 function renderCovers(cards) {
   const nodes = Array.from(home.querySelectorAll('.game'))
@@ -87,6 +106,7 @@ function renderCovers(cards) {
     showArt(node.querySelector('img'), card.cover)
   }
   $('.all b').textContent = cards.length
+  positionShelf()
 }
 
 function renderShelf(view) {

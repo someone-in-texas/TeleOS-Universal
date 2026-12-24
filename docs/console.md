@@ -138,4 +138,6 @@ The hidden console test checks the live renderer, Home frame boundary, keyboard 
 
 With `--orbit` the same test installs both examples in the disposable library, checks the independent files, cancels stale approvals, handles a folder conflict and backs out of a switch from Discover. It also rejects a changed game while the previous one stays suspended. It solves Orbit Relay in six turns using keyboard events, opens the other game's log and switches back to check storage isolation.
 
+Each console check also adds six disposable local projects with simulated dialog answers. It tests a change during review, a suspended update, the next fresh launch, removal, retained game storage and both ends of a scrolling shelf. Real file-manager launches and picker dialogs still require separate desktop checks.
+
 Inspect optional previews in a new ignored `.local/preview-*/` directory. Keep them private. The smoke checks never open an external link. They simulate background and display changes in a hidden window. Also verify visible window behavior, high DPI, audio, keyboard layouts, accessibility, sleep, display transitions and controller hardware before making a target claim. No native results transfer across targets.

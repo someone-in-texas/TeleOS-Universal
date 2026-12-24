@@ -674,6 +674,14 @@ async function runConsole(target, storage, smoke, fail) {
   const desktop = new Desktop(target, storage, smoke, fail)
   await desktop.open()
   if (!smoke) return
+  try {
+    await checkConsole(desktop, target)
+  } finally {
+    await desktop.quit()
+  }
+}
+
+async function checkConsole(desktop, target) {
   const checks = require('../checks/console.cjs')
   const result = await checks.verifyConsole(desktop)
   result.virtualControllers = false
@@ -682,8 +690,8 @@ async function runConsole(target, storage, smoke, fail) {
     result.virtualControllers = true
   }
   if (result.orbit) Object.assign(result, await checks.verifyInstall(desktop))
+  Object.assign(result, await checks.verifyLocalGames(desktop))
   console.log('TELEOS_CONSOLE ' + JSON.stringify({ ...result, target: target.id }))
-  await desktop.quit()
 }
 
 module.exports = { runConsole }

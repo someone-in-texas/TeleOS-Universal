@@ -1,0 +1,145 @@
+'use strict'
+const { app } = require('electron')
+const fs = require('node:fs')
+const path = require('node:path')
+const assert = require('node:assert/strict')
+const { read, until } = require('./renderer.cjs')
+
+function sample(root, index) {
+  const folder = path.join(root, 'Example ' + index)
+  const id = 'demo.orbit-' + index
+  const title = index === 0 ? 'Star Chart' : index === 3 ? 'Sky'.repeat(26) : 'Sky Survey ' + index
+  const page = path.join(folder, 'index.html')
+  const manifest = path.join(folder, 'cartridge.xml')
+  const xml = '<cartridge id="' + id + '" schema="1"><title>' + title + '</title><developer>Test Pilot</developer>' +
+    '<version>1.0</version><runtime type="web"/></cartridge>'
+  const html = '<!doctype html><title>Sample</title><body><script>document.body.textContent=TeleOS.id;' +
+    'window.firstVisit=!localStorage.getItem("score");localStorage.setItem("score","19")</script></body>'
+  fs.mkdirSync(folder)
+  fs.writeFileSync(manifest, xml)
+  fs.writeFileSync(page, html)
+  return { folder, title, id, page, manifest, html }
+}
+
+// Exercise the native window, session, renderer and isolated storage.
+// Dialog answers and reveal requests stay inside this disposable check.
+async function verifyLocalGames(desktop, paint) {
+  const { menu, contents, storage, library, gamesManager: manager } = desktop
+  const temp = app.getPath('temp')
+  assert.ok(desktop.smoke && !desktop.live && !manager.choose && !manager.reveal && !menu.full && !menu.layer)
+  assert.equal(path.dirname(path.dirname(storage.cartridgeFolder())), temp)
+  const root = fs.mkdtempSync(path.join(temp, 'local-games-'))
+  const before = menu.games.length
+  const selected = sample(root, 0)
+  const dispatch = key => desktop.dispatch(key)
+  let selection = selected.manifest
+  manager.choose = () => desktop.withSheet(async () => {
+    assert.ok(desktop.sheetOpen && !desktop.captureTarget())
+    return { filePaths: [selection], canceled: false }
+  })
+  const shown = []
+  manager.reveal = file => shown.push(file)
+  const choose = async () => {
+    await dispatch('add')
+    await dispatch('click-manual')
+    await dispatch('click-chooseGame')
+    assert.equal(menu.layer.key, 'localReview')
+    assert.equal(menu.layer.focus, 'back')
+    assert.ok(!JSON.stringify(menu.view()).includes(root))
+  }
+  const approve = () => dispatch('click-' + menu.layer.action)
+  await choose()
+  await until(contents, function cancelFirst() {
+    return document.activeElement.dataset.id === 'back' && document.querySelector('[data-panel="localReview"]') &&
+      document.body.textContent.includes('demo.orbit-0')
+  })
+  await paint(contents, 'localReview')
+  const first = menu.layer.action
+  await desktop.dispatch('select', true)
+  assert.equal(menu.layer.key, 'manual')
+  await dispatch('click-chooseGame')
+  await dispatch('click-' + first)
+  assert.equal(menu.layer.key, 'localReview')
+  fs.appendFileSync(selected.page, '<!-- changed after review -->')
+  await approve()
+  assert.equal(menu.layer.key, 'problem')
+  assert.equal(menu.games.length, before)
+  await dispatch('back')
+  await dispatch('click-chooseGame')
+  await approve()
+  assert.equal(menu.games.length, before + 1)
+  assert.equal(menu.contextGame.id, selected.id)
+  await dispatch('details')
+  await dispatch('click-revealGame')
+  assert.deepEqual(shown, [selected.manifest])
+  await dispatch('click-play')
+  const original = desktop.live.game.contents
+  assert.deepEqual(await read(original, function started() {
+    return [window.firstVisit, document.body.textContent, !window.process, !window.require]
+  }), [true, selected.id, true, true])
+  await desktop.home()
+  await dispatch('details')
+  assert.ok(!menu.items.some(item => item.key === 'forgetGame'))
+  await dispatch('back')
+  const replacement = selected.html.replace('TeleOS.id;', 'TeleOS.id + " updated";')
+  fs.writeFileSync(selected.page, replacement)
+  await dispatch('refresh')
+  assert.equal(menu.layer.key, 'problem')
+  await dispatch('back')
+  await dispatch('add')
+  await dispatch('click-manual')
+  await dispatch('click-missing-0')
+  await dispatch('click-reviewAgain')
+  assert.equal(menu.layer.key, 'localReview')
+  await approve()
+  assert.ok(menu.view().status.unread)
+  await dispatch('select')
+  assert.equal(desktop.live.game.contents, original)
+  assert.equal(await read(original, function unchanged() { return document.body.textContent }), selected.id)
+  await desktop.home()
+  assert.ok(menu.view().status.unread)
+  await desktop.stop()
+  await dispatch('details')
+  await dispatch('click-forgetGame')
+  assert.equal(menu.layer.focus, 'back')
+  await approve()
+  assert.equal(menu.games.length, before)
+  assert.equal(fs.readFileSync(selected.page, 'utf8'), replacement)
+  assert.deepEqual(library.local.records(), [])
+  await choose()
+  assert.ok(menu.layer.review.played)
+  await approve()
+  await dispatch('select')
+  assert.deepEqual(await read(desktop.live.game.contents, function restored() {
+    return [window.firstVisit, localStorage.getItem('score'), document.body.textContent]
+  }), [false, '19', selected.id + ' updated'])
+  await desktop.stop()
+  assert.equal(menu.view().status.unread, false)
+
+  for (let i = 1; i < 6; i++) {
+    selection = sample(root, i).folder
+    await choose()
+    await approve()
+  }
+  for (let i = 0; i < menu.cards.length; i++) await dispatch('right')
+  assert.equal(menu.focus, 'add')
+  desktop.toast('')
+  desktop.present()
+  await until(contents, function lastCard() {
+    const node = document.querySelector('.add.current')
+    if (!node || !node.classList.contains('visible') || node.getAnimations().length) return false
+    return node.getBoundingClientRect().right <= innerWidth && document.querySelector('.game').getBoundingClientRect().right < 0
+  })
+  await paint(contents, 'longShelf')
+  for (let i = 0; i < menu.cards.length; i++) await dispatch('left')
+  await until(contents, function firstCard() {
+    const node = document.querySelector('.game.current')
+    return node?.classList.contains('visible') && !node.getAnimations().some(a => a.transitionProperty === 'translate') &&
+      node.getBoundingClientRect().left > 0 && document.querySelectorAll('.game.visible').length >= 3
+  })
+  manager.choose = null
+  manager.reveal = null
+  return { localReview: true, localResume: true, localRemoval: true, longShelf: true }
+}
+
+module.exports = { verifyLocalGames }
