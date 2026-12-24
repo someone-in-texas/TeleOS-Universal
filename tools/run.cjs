@@ -150,6 +150,7 @@ function accepted(line, phase) {
   if (!play) return result.replies === 2
   const { rendering } = result
   if (!rendering?.offscreen?.resized || rendering.offscreen.samples !== 30 || !rendering.offscreen.emulated2x ||
+      !['Metal', 'D3D11', 'D3D12', 'OpenGL', 'Vulkan', 'software', 'unknown', 'unavailable'].includes(rendering.backend) ||
       !rendering.audioGesture || !['pixels verified', 'unavailable'].includes(rendering.webgl2Shader) ||
       !['pixels verified', 'unavailable'].includes(rendering.video?.mp4)) return false
   return result.version === 1 && result.isolated && result.lifecycle && result.log && result.mediaClock &&
@@ -161,6 +162,8 @@ function accepted(line, phase) {
     (result.id === 'example.bench' ||
     (result.id === 'teleos.comet-run' && result.comet?.campaign && result.comet.replay &&
       result.comet.players === 4 && result.comet.canvas && result.comet.resize &&
+      result.comet.pointer && result.comet.pacing?.normal?.samples === 120 && result.comet.pacing?.reduced?.samples === 120 &&
+      result.comet.pacing.pressure?.intervals?.samples === 30 && result.comet.pacing.pressure.paused?.[0] === 3840 &&
       result.comet.courses === 14 && result.comet.stars === 42 && result.comet.upgrades === 12 && result.comet.ghosts === 14 &&
       result.comet.samples > 0 && /^[0-9a-f]{64}$/.test(result.comet.tourDigest) &&
       result.comet.resourcesIntact && result.mp3Decoded))

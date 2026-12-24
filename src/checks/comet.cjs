@@ -8,6 +8,7 @@ const { pad } = require('./pads.cjs')
 const { read, until } = require('./renderer.cjs')
 const { open } = require('./documents.cjs')
 const { completeTour, checkTour } = require('./comet-tour.cjs')
+const { timing } = require('./timing.cjs')
 
 function pixels() {
   const canvas = document.querySelector('canvas')
@@ -18,6 +19,82 @@ function pixels() {
   ctx.drawImage(canvas, 0, 0, copy.width, copy.height)
   const result = ctx.getImageData(0, 0, copy.width, copy.height)
   return new Set(new Uint32Array(result.data.buffer)).size > 40
+}
+
+async function pointer(contents) {
+  const [x, y] = await read(contents, function listen() {
+    const canvas = document.querySelector('canvas')
+    canvas.addEventListener('pointerdown', event => {
+      window.testPointer = event.isTrusted && event.pointerType === 'mouse'
+    }, { once: true })
+    return [Math.round(innerWidth * .72), Math.round(innerHeight * .52)]
+  })
+  for (const type of ['mouseMove', 'mouseDown', 'mouseUp']) {
+    contents.sendInputEvent({ type, x, y, button: 'left', clickCount: 1 })
+  }
+  await until(contents, function playerOneBoost() {
+    return window.testPointer && document.querySelector('#scores .score:first-child i').style.transform !== 'scaleX(1)'
+  })
+}
+
+async function pace(contents) {
+  const results = {}
+  const client = contents.debugger
+  try {
+    for (const [key, value] of [['normal', 'no-preference'], ['reduced', 'reduce']]) {
+      await client.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value }] })
+      const state = () => read(contents, function raceState() {
+        return [matchMedia('(prefers-reduced-motion: reduce)').matches, document.body.dataset.page,
+          document.querySelectorAll('#scores .score').length, document.getElementById('progress').firstChild.style.transform]
+      })
+      const before = await state()
+      results[key] = await timing(contents, 120)
+      const after = await state()
+      assert.deepEqual(after.slice(0, 3), [key === 'reduced', 'flight', 4])
+      assert.notEqual(after[3], before[3])
+      await until(contents, pixels)
+    }
+  } finally {
+    await client.sendCommand('Emulation.setEmulatedMedia', { features: [] })
+  }
+  return results
+}
+
+async function pressure(contents) {
+  assert.ok(contents.isOffscreen())
+  const original = contents.frameRate
+  const size = { width: 1920, height: 1080 }
+  const dimensions = () => read(contents, function canvasSize() {
+    const canvas = document.querySelector('canvas')
+    return [innerWidth, innerHeight, canvas.width, canvas.height, canvas.clientWidth, canvas.clientHeight]
+  })
+  try {
+    contents.frameRate = 20
+    contents.enableDeviceEmulation({ screenPosition: 'desktop', screenSize: size, viewSize: size,
+      viewPosition: { x: 0, y: 0 }, deviceScaleFactor: 2, scale: 1 })
+    await until(contents, function television() {
+      return innerWidth === 1920 && innerHeight === 1080 && devicePixelRatio === 2 &&
+        document.querySelector('canvas').width > 2000
+    })
+    const intervals = await timing(contents, 30)
+    await until(contents, function adapted() {
+      return document.body.dataset.page === 'flight' && document.querySelector('canvas').width < 3840
+    })
+    const moving = await dimensions()
+    assert.deepEqual(moving.slice(0, 2), [1920, 1080])
+    assert.deepEqual(moving.slice(4), [1920, 1080])
+    assert.ok(moving[2] >= 2304 && moving[2] < 3840 && moving[3] >= 1296 && moving[3] < 2160)
+    assert.ok(Math.abs(moving[2] * 9 / 16 - moving[3]) < 1)
+    for (const type of ['keyDown', 'keyUp']) contents.sendInputEvent({ type, keyCode: 'Escape' })
+    await until(contents, function paused() {
+      return document.body.dataset.page === 'paused' && document.querySelector('canvas').width === 3840
+    })
+    assert.deepEqual(await dimensions(), [1920, 1080, 3840, 2160, 1920, 1080])
+    return { intervals, moving: moving.slice(2, 4), paused: [3840, 2160] }
+  } finally {
+    contents.frameRate = original
+    contents.disableDeviceEmulation()
+  }
 }
 
 async function race(game) {
@@ -52,14 +129,16 @@ async function race(game) {
   await until(contents, function boosted() {
     return document.querySelector('#scores .score:last-child i').style.transform !== 'scaleX(1)'
   })
+  await pointer(contents)
   await until(contents, pixels)
   await require('./snapshot.cjs').snapshot(contents, 'race')
-  for (const type of ['keyDown', 'keyUp']) contents.sendInputEvent({ type, keyCode: 'Escape' })
-  await until(contents, function paused() { return document.body.dataset.page === 'paused' })
+  const pacing = await pace(contents)
+  pacing.pressure = await pressure(contents)
   await read(contents, function exit() { document.getElementById('exit').click() })
   await game.input(Array(4).fill(null))
   assert.equal(await read(contents, function title() { return document.body.dataset.page }), 'title')
   assert.equal(game.playerCount, 1)
+  return pacing
 }
 
 async function startFlight(game) {
@@ -100,7 +179,7 @@ async function verifyComet(game, { window, view, appDir, target }) {
   await until(game.contents, pixels)
   window.setSize(...bounds)
   await until(game.contents, function restoredViewport() { return innerWidth > 900 })
-  await race(game)
+  const pacing = await race(game)
   const { checkpoint, scores, samples, tourDigest } = await campaign(game)
   const old = game.contents
   const done = once(old, 'destroyed')
@@ -125,7 +204,7 @@ async function verifyComet(game, { window, view, appDir, target }) {
   assert.deepEqual(saved, [checkpoint, true, 'flight', true])
   await until(second.contents, pixels)
   await second.close()
-  return { canvas: true, resize: true, players: 4, campaign: true, replay: true,
+  return { canvas: true, resize: true, players: 4, pointer: true, pacing, campaign: true, replay: true,
     courses: scores.length, stars: 42, upgrades: 12, ghosts: scores.length, samples, tourDigest, resourcesIntact: true }
 }
 

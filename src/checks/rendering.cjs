@@ -3,12 +3,23 @@ const assert = require('node:assert/strict')
 const { app } = require('electron')
 const { read, until } = require('./renderer.cjs')
 const { fitView } = require('../runtime/view.cjs')
+const { timing } = require('./timing.cjs')
 
 function shader() {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 32
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false })
-  if (!gl) return 'unavailable'
+  if (!gl) return { backend: 'unavailable' }
+  // Classify inside the disposable document. Device names, driver
+  // versions and raw renderer strings never enter the report.
+  const info = gl.getExtension('WEBGL_debug_renderer_info')
+  const label = info && gl.getParameter(info.UNMASKED_RENDERER_WEBGL)
+  const families = [
+    [/swiftshader|llvmpipe|softpipe|software rasterizer|microsoft basic render|\bWARP\b/i, 'software'],
+    [/metal/i, 'Metal'], [/Direct3D12|D3D12/i, 'D3D12'], [/Direct3D11|D3D11/i, 'D3D11'],
+    [/vulkan/i, 'Vulkan'], [/openGL/i, 'OpenGL']
+  ]
+  const backend = families.find(([pattern]) => pattern.test(label))?.[1] || 'unknown'
   const program = gl.createProgram()
   const compile = (kind, source) => {
     const value = gl.createShader(kind)
@@ -32,18 +43,7 @@ function shader() {
   if (gl.getError() !== gl.NO_ERROR) throw Error('Shader read failed')
   gl.deleteProgram(program)
   gl.getExtension('WEBGL_lose_context')?.loseContext()
-  return [...pixels]
-}
-
-async function cadence() {
-  const samples = []
-  let prior = await new Promise(requestAnimationFrame)
-  for (let i = 0; i < 30; i++) {
-    const now = await new Promise(requestAnimationFrame)
-    samples.push(now - prior)
-    prior = now
-  }
-  return samples
+  return { backend, pixels: [...pixels] }
 }
 
 // Resume Web Audio from a real renderer click. Sample a nonzero waveform
@@ -82,12 +82,9 @@ async function sound(contents) {
 }
 
 async function rendering({ contents, view }) {
-  const pixel = await read(contents, shader)
-  if (pixel !== 'unavailable') assert.deepEqual(pixel, [0, 255, 0, 255, 255, 0, 255, 255])
-  const samples = await read(contents, cadence)
-  assert.equal(samples.length, 30)
-  assert.ok(samples.every(n => Number.isFinite(n) && n >= 0) && samples.some(n => n > 0))
-  samples.sort((a, b) => a - b)
+  const { backend, pixels } = await read(contents, shader)
+  if (backend !== 'unavailable') assert.deepEqual(pixels, [0, 255, 0, 255, 255, 0, 255, 255])
+  const intervals = await timing(contents, 30)
   await sound(contents)
   fitView(view, { x: 0, y: 0, width: 720, height: 405 })
   await until(contents, function firstSize() { return innerWidth === 720 && innerHeight === 405 })
@@ -107,11 +104,9 @@ async function rendering({ contents, view }) {
   await until(contents, function reverted() { return innerWidth === 800 && innerHeight === 450 })
   assert.equal(await read(contents, function restoredScale() { return devicePixelRatio }), scale)
   const gpu = app.getGPUFeatureStatus()
-  const milliseconds = index => Math.round(samples[index] * 100) / 100
   return {
-    webgl2Shader: pixel === 'unavailable' ? pixel : 'pixels verified', audioGesture: true,
-    offscreen: { samples: 30, medianMs: Math.round((samples[14] + samples[15]) * 50) / 100,
-      p95Ms: milliseconds(28), maxMs: milliseconds(29), scale, resized: true, emulated2x: true },
+    backend, webgl2Shader: backend === 'unavailable' ? backend : 'pixels verified', audioGesture: true,
+    offscreen: { ...intervals, scale, resized: true, emulated2x: true },
     features: { webgl: gpu.webgl, video: gpu.video_decode, compositor: gpu.gpu_compositing }
   }
 }
