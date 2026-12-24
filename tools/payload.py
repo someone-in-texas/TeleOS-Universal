@@ -10,6 +10,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from resources import PROJECT, VENDOR, verify
 from bridge import compile_preload
+from notice_index import notice_index
 
 # Changes to the application surface must be explicit. Never copy the checkout.
 APP_FILES = (
@@ -107,6 +108,7 @@ def stage_extra(name, destination):
         dest.parent.mkdir(parents=True, exist_ok=True)
         with dest.open("xb") as stream:
             stream.write(data)
+    return pin["files"]
 
 
 def build(target_id, label=None, theme=False, orbit=False):
@@ -137,12 +139,18 @@ def build(target_id, label=None, theme=False, orbit=False):
         catalog = metadata(plan)
         (folder / "app/catalog.json").write_bytes((json.dumps(catalog, sort_keys=True, indent=2) + "\n").encode())
         bundle.stage(plan, folder / "resources")
+        extras = {}
         if theme:
-            stage_extra("home", folder / "presentation")
+            extras["presentation"] = stage_extra("home", folder / "presentation")
         if orbit:
-            stage_extra("orbit", folder / "orbit")
+            extras["orbit"] = stage_extra("orbit", folder / "orbit")
+        files = contents(folder)
+        index = notice_index(files, plan, APP_FILES, extras)
+        with (folder / "NOTICES.txt").open("xb") as stream:
+            stream.write(index)
+        files["NOTICES.txt"] = digest(index)
         manifest = {"format": 1, "target": target, "electron": matrix["electron"],
-                    "contract": revision, "files": contents(folder)}
+                    "contract": revision, "files": files}
         data = (json.dumps(manifest, sort_keys=True, indent=2) + "\n").encode()
         (folder / "build.json").write_bytes(data)
         dest = base / (target_id + "-" + digest(data)[:16])

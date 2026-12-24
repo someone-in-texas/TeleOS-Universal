@@ -37,7 +37,8 @@ def verify(root, trusted):
           and index["entry"] == NAMES[target["platform"]])
     members = index["members"]
     player_files(members)
-    check({index["entry"], "LICENSE", "LICENSES.chromium.html", "resources/app/package.json",
+    check({index["entry"], "LICENSE", "LICENSES.chromium.html", "resources/NOTICES.txt",
+           "resources/app/LICENSE", "resources/app/NOTICE", "resources/app/package.json",
            "resources/teleos.sha256", "resources/build.json"}.issubset(members) and INDEX not in members)
 
     def visit(folder):

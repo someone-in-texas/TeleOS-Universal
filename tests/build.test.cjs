@@ -39,6 +39,10 @@ test('build all six payloads offline, check every selected byte and preserve alt
     const app = path.join(dir, 'app')
     const home = openHome(app, target.id)
     assert.equal(home.buildID, match.slice(-16))
+    const notices = fs.readFileSync(path.join(dir, 'NOTICES.txt'), 'utf8')
+    for (const value of ['app/LICENSE', 'app/NOTICE', 'resources/Legal/NOTICE', 'resources/Legal/LICENSE',
+      'example.bench', 'example.test-pad', 'LICENSES.chromium.html']) assert.ok(notices.includes(value))
+    assert.ok(!notices.includes('Game Gallery') && !notices.includes('Orbit Arcade') && !notices.includes(cwd))
     assert.equal(home.game.id, 'example.bench')
     assert.equal(home.game.hasLog, true)
     assert.equal(home.game.cover, null)

@@ -17,6 +17,19 @@ For your own selection copy [fork.json](../vendor/contract/profiles/fork.json) o
 
 For an intentional refresh, review the new Platform contract commit and diff first. Export only its tracked contract/ tree into vendor/, regenerate SHA-256 entries and the exact revision, and review the lock and sources together. Verify with `python3 -I tools/resources.py validate --verify-source PATH_TO_PLATFORM`. Run the clean offline stage, tampering tests and official comparison before committing. Never copy uncommitted files or local configuration.
 
+## Check the distribution notices
+
+Every application payload has a `NOTICES.txt` beside `build.json`. In a standalone preview look under `resources/`. The [index builder](../tools/notice_index.py) checks the selected application paths, every package, the notice references, the media pins and the separate Gallery notice. An unaccounted file, missing notice or changed resource stops packaging. For a file-by-file audit, compare the hashes in `build.json` and the resource manifest with the trusted inputs. For the outer runtime also compare the complete [preview inventory](previews.md).
+
+Before sharing a build, review the actual files and how they will be used.
+
+- Preserve the [MIT copyright and license](../LICENSE) for Universal and the adapted Mac software, the [project notice](../NOTICE) and all upstream notices. Keep Electron's `LICENSE` and `LICENSES.chromium.html` with the runtime. Review any additional native library, codec and hardware requirements on every target.
+- Check the pinned [Mac media notice](https://github.com/someone-in-texas/TeleOS-for-Mac/blob/fc3e814f16f52e65c06a2c87944fab8f150630aa/NOTICE) and [production credits](https://github.com/someone-in-texas/TeleOS-for-Mac/blob/fc3e814f16f52e65c06a2c87944fab8f150630aa/docs/ART.md) for the supplied game, logos, audio, artwork and examples. Keep those materials in the reviewed context. Check separately before extracting or reusing individual assets.
+- Review the [Gallery notice](https://github.com/someone-in-texas/TeleOS-for-Mac/blob/fc3e814f16f52e65c06a2c87944fab8f150630aa/Shops/Game%20Gallery/NOTICE) and each listed creator's credits. Check the permissions for the bundled preview images independently of the listings and downloads. Never assume that a free listing or a successful install authorizes redistribution of a game, mapping, screenshot or soundtrack.
+- For commercial use, read the [Mac project's guidance](https://github.com/someone-in-texas/TeleOS-for-Mac/blob/fc3e814f16f52e65c06a2c87944fab8f150630aa/COMMERCIAL-USE.md) and check the scope of each third-party license for the proposed product, territory and delivery method. Name your own brand and support contact. Avoid implying endorsement or using another party's marks without permission. Remove or replace material with unresolved rights before distributing anything.
+
+The generated index identifies the inputs for review. Human review and release authorization are still required.
+
 ## Build with a reviewed cartridge
 
 The application builder accepts a previously staged bundle under `out/` by label. The initial runtime exercise admits only the locked offline fork and the exact official selection. Custom resource staging remains independent. See [the catalog compiler](../tools/cartridges.py) for the explicit execution allowlist.

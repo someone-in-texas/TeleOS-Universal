@@ -6,6 +6,7 @@ import stat
 import sys
 from struct import pack_into
 import tempfile
+from types import SimpleNamespace
 import unittest
 from zipfile import ZipFile, ZipInfo
 
@@ -15,6 +16,7 @@ from archives import MACHINES, MATRIX
 from check_preview import verify, temporary_root
 from preview_layout import Layout, NAMES, digest, framework_link, MAC, permissions, DEFAULT, player_files
 from portable import publish, file_digest
+from notice_index import notice_index, GENERATED, GALLERY
 
 
 def sample(target, extra=None):
@@ -51,6 +53,9 @@ def miniature(target):
     image.add("LICENSE", b"runtime")
     image.add("LICENSES.chromium.html", b"notices")
     image.add("resources/app/package.json", b"{}")
+    image.add("resources/app/NOTICE", b"notice")
+    image.add("resources/app/LICENSE", b"license")
+    image.add("resources/NOTICES.txt", b"index")
     image.add("resources/build.json", b"{}")
     image.add("resources/teleos.sha256", b"checksum")
     return image
@@ -88,6 +93,43 @@ class Tests(unittest.TestCase):
         for link in ("../../Helpers", "Versions/Current/Other", "Versions/Current/Helpers/", "/Helpers"):
             with self.assertRaises(ValueError):
                 framework_link(prefix + "Helpers", link)
+
+    def test_resource_notices(self):
+        app = {"LICENSE", "NOTICE", "entry.cjs"}
+        names = ["Legal/LICENSE", "Legal/NOTICE", "Shops/One/NOTICE", "Shops/One/TeleOS-Shop.xml"]
+        item = {"id": GALLERY, "version": "1", "destination": "Shops/One", "notices": ["mit", "media"]}
+        bundle = {name: digest(name.encode()) for name in names}
+        manifest = {"files": bundle, "resources": [item], "notices": {"mit": names[0], "media": names[1]}}
+        plan = SimpleNamespace(content=b"synthetic", manifest=manifest)
+        extras = {"presentation": {"LICENSE": digest(b"one"), "NOTICE": digest(b"two")}}
+        files = {"app/" + name: digest(name.encode()) for name in app | GENERATED}
+        files.update({"resources/" + name: value for name, value in bundle.items()})
+        files["resources/manifest.json"] = digest(plan.content)
+        files.update({"presentation/" + name: value for name, value in extras["presentation"].items()})
+
+        def index(entries):
+            return notice_index(entries, plan, app, extras)
+
+        result = index(files)
+        self.assertIn(b"resources/Shops/One/NOTICE", result)
+        self.assertIn(b"presentation/NOTICE", result)
+        self.assertEqual(result, index(dict(reversed(list(files.items())))))
+        for name in files:
+            missing = dict(files)
+            del missing[name]
+            with self.assertRaises(ValueError):
+                index(missing)
+            with self.assertRaises(ValueError):
+                index({**files, name: digest(b"")})
+            if not name.startswith("app/"):
+                with self.assertRaises(ValueError):
+                    index({**files, name: digest(b"different")})
+        for extra in ["personal.txt", "app/note", "presentation/photo", "resources/other"]:
+            with self.assertRaises(ValueError):
+                index({**files, extra: digest(b"unreviewed")})
+        del files["resources/Shops/One/NOTICE"], bundle["Shops/One/NOTICE"]
+        with self.assertRaises(ValueError):
+            index(files)
 
     def test_player_defaults(self):
         for target in MATRIX["targets"]:

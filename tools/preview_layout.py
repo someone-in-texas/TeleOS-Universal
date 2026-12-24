@@ -146,11 +146,11 @@ class Layout:
         build = json.loads(manifest)
         check(build["format"] == 1 and build["target"] == self.target and build["electron"] == MATRIX["electron"])
         files = build["files"]
-        check({"app/LICENSE", "app/NOTICE", "app/src/main.cjs", "app/package.json",
+        check({"NOTICES.txt", "app/LICENSE", "app/NOTICE", "app/src/main.cjs", "app/package.json",
                "resources/manifest.json"}.issubset(files))
         remaining = LIMIT - len(manifest) - 65
         for name, expected in files.items():
-            check(name.startswith(("app/", "presentation/", "resources/")))
+            check(name == "NOTICES.txt" or name.startswith(("app/", "presentation/", "resources/")))
             file = folder / safe(name)
             check(file.is_file() and file.resolve() == file and file.stat().st_nlink == 1 and
                   file.stat().st_size <= remaining)
