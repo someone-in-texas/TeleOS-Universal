@@ -1,7 +1,7 @@
 'use strict'
 const { createHash } = require('node:crypto')
 const { PreviewStore } = require('../runtime/preview-store.cjs')
-const { galleryEntry } = require('../runtime/shops.cjs')
+const { shopEntry } = require('../runtime/shops.cjs')
 
 // Display-only projections. Keep the original listing for identity,
 // consent and wishlist decisions. Renderer addresses select image bytes
@@ -13,7 +13,7 @@ class PreviewShelf {
   #owned = new Set()
   #lookup
 
-  constructor(home, storage, lookup = galleryEntry) {
+  constructor(home, storage, lookup = shopEntry) {
     this.#store = new PreviewStore(storage)
     this.#media = home.media
     this.#lookup = lookup
@@ -79,16 +79,17 @@ class PreviewShelf {
     return this.#remember(item, spec, preview)
   }
 
-  async warm(shop, options) {
+  async warm(shop, options, budget = { remaining: 4 }) {
     const { signal, active, permit, now } = options
     let count = 0
     for (const id of shop.shelves?.[0]?.ids.slice(0, 4) ?? []) {
-      if (signal.aborted || !active() || this.blocked) break
+      if (signal.aborted || !active() || this.blocked || budget.remaining <= 0) break
       const item = shop.items[id]
       const spec = this.#lookup(shop, item)
       if (!spec || !permit(spec)) continue
       const date = this.display(shop, item).preview?.date
       if (date && now() - date < 86400000) continue
+      budget.remaining--
       try {
         const card = await this.refresh(shop, item, { ...options, details: false })
         if (card) count++

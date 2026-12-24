@@ -1,7 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
 const { until } = require('./renderer.cjs')
-const { games, picture } = require('./listing.cjs')
+const { games, picture, transport } = require('./listing.cjs')
 const { publicTree } = require('./public-source.cjs')
 const { gallerySeed, shopRevision } = require('../runtime/shops.cjs')
 
@@ -10,6 +10,7 @@ const id = 'example.coastline'
 const revision = { source: address, owner: '410', repository: '412', branch: 'main', commit: 'd'.repeat(40) }
 
 function catalog(listings = games[4].xml, version = '1.0') {
+  const chosen = version === '1.0' ? revision : { ...revision, commit: 'e'.repeat(40) }
   const xml = '<shop format="1"><id>' + id + '</id><name>Coastline</name><publisher>Shore Studio</publisher>' +
     '<version>' + version + '</version><description>Independent games from the coast.</description>' +
     '<theme><logo>Coast.png</logo><accentColor>#FFBC72</accentColor></theme>' +
@@ -20,10 +21,10 @@ function catalog(listings = games[4].xml, version = '1.0') {
   const reader = async ({ source, current }, signal) => {
     assert.equal(source, address)
     requests.push(current)
-    return { revision, discovered: { id, policy: 'version' }, file(name, limit) {
+    return { revision: chosen, discovered: { id, policy: 'version' }, file(name, limit) {
       reads.push(name)
       return tree.verify(name, files.get(name), limit)
-    }, recheck() { signal.throwIfAborted(); return revision } }
+    }, recheck() { signal.throwIfAborted(); return chosen } }
   }
   return { reader, requests, reads }
 }
@@ -106,6 +107,40 @@ async function verifyPublicShop(desktop, { paint, keys, changed }) {
       document.querySelector('[data-id="gameTrust"]') !== null
   })
   await paint(contents, 'shopAccess')
+  const checks = menu.catalogChecks
+  const packages = transport(menu.shop)
+  const refreshed = catalog(games[4].xml + games[3].xml, '1.1')
+  assert.ok(!checks.reader && !checks.schedule.enabled)
+  checks.reader = packages.reader
+  library.reader = refreshed.reader
+  await click('catalogChecks')
+  await click('catalogDaily')
+  assert.equal(menu.layer.focus, 'back')
+  assert.deepEqual(menu.layer.sources.map(row => row.source), [address, games[4].source])
+  assert.deepEqual(refreshed.requests, [])
+  await click(menu.layer.action)
+  await checks.finished
+  assert.equal(checks.status, 'Sources changed', checks.message)
+  assert.equal(menu.shop.version, '1.1')
+  assert.equal(shops.data.arrivals(menu.shop).length, 1)
+  assert.equal(packages.requests.length, 0)
+  await click('catalogDaily')
+  assert.equal(checks.status, 'Off')
+  await send('back')
+  await click('openStore-' + shops.index)
+  await click('item-0')
+  assert.equal(shops.selected.id, games[4].id)
+  await click('catalogPreview')
+  assert.deepEqual(menu.layer.sources.map(row => row.source), [games[4].source])
+  await click(menu.layer.action)
+  await checks.finished
+  assert.equal(shops.card.preview?.log, 'A longer evening')
+  assert.deepEqual(packages.downloads, [])
+  assert.equal(packages.requests.length, 1)
+  checks.reader = null
+  await send('back')
+  await send('back')
+  assert.equal(menu.layer.key, 'publicShop')
   await click('gameTrust')
   assert.equal(menu.layer.focus, 'back')
   await click(menu.layer.action)
@@ -120,7 +155,7 @@ async function verifyPublicShop(desktop, { paint, keys, changed }) {
   await manage()
   await remove()
   await send('home')
-  return { publicShop: true, publicRemoval: true, freshTrust: true }
+  return { publicShop: true, publicRemoval: true, freshTrust: true, publicRefresh: true, publicPreview: true }
 }
 
 module.exports = { verifyPublicShop }

@@ -27,7 +27,7 @@ class UpdateManager {
       verify: (item, options) => {
         const shop = this.gallery
         if (!shop || gallerySeed(shop).source !== item.pin.source) throw new Error('Check the catalog again')
-        return menu.catalogChecks.store.verify(shop, options)
+        return menu.catalogChecks.included.verify(shop, options)
       }
     }
     this.software = menu.software = new SoftwareUpdates(library, {
@@ -37,8 +37,8 @@ class UpdateManager {
 
   get gallery() {
     const { shops, catalogChecks, home } = this.host.menu
-    if (!catalogChecks || catalogChecks.blocked || home.localShops?.blocked) return
-    if (shops.gallery === catalogChecks.store.shop) return shops.gallery
+    if (!catalogChecks || catalogChecks.unavailable(catalogChecks.included) || home.localShops?.blocked) return
+    if (shops.gallery === catalogChecks.included.shop) return shops.gallery
   }
 
   allowed() {

@@ -92,13 +92,12 @@ class Desktop {
     this.updates = new UpdateManager(this, smoke ? null : publicRepository,
       smoke ? null : url => require('electron').clipboard.writeText(url),
       smoke ? null : folder => shell.showItemInFolder(folder))
-    if (this.catalog) {
-      this.menu.catalogChecks = new CatalogChecks(this, this.catalog, smoke ? null : publicSnapshot)
-      this.menu.packages = new PublicManager(this, this.menu.catalogChecks)
-    }
     home.game = this.menu.games[0]
     this.gamesManager = new GameManager(this, choose, smoke ? null : file => shell.showItemInFolder(file))
     subscriptions.public.reader = smoke ? null : shopSnapshot
+    this.menu.catalogChecks = new CatalogChecks(this, this.catalog, smoke ? null : publicSnapshot,
+      Date.now, subscriptions.public)
+    if (this.catalog) this.menu.packages = new PublicManager(this, this.menu.catalogChecks)
     this.menu.repositories = new RepositoryManager(this, smoke ? null : repositorySnapshot, subscriptions.public)
     this.shopManager = new ShopManager(this)
     this.management = new ShopManagement(this, subscriptions, choose,

@@ -1,7 +1,7 @@
 'use strict'
 const { Discovery } = require('./discovery.cjs')
 const { ShopTrust } = require('./shop-trust.cjs')
-const { gallerySeed, galleryEntry } = require('../runtime/shops.cjs')
+const { gallerySeed, galleryEntry, shopRevision } = require('../runtime/shops.cjs')
 
 const clamp = (i, length) => Math.max(0, Math.min(i, length - 1))
 const browsing = new Set(['shop', 'browseShop', 'shopWishes', 'shops', 'listing'])
@@ -34,7 +34,7 @@ class ShopPages {
   get shelves() {
     const shop = this.current
     if (!shop) return []
-    if (!gallerySeed(shop)) return this.data.shelves(shop)
+    if (!shopRevision(shop)) return this.data.shelves(shop)
     const updates = new Set(Object.values(shop.items).filter(item => this.offer(shop, item)).map(item => item.id))
     return this.data.shelves(shop, updates, item => this.display(shop, item))
   }

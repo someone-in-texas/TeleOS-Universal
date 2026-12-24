@@ -1,65 +1,106 @@
 'use strict'
 const { CatalogSchedule, sourceReview } = require('../updates/catalog-schedule.cjs')
-const { galleryEntry } = require('../runtime/shops.cjs')
+const { shopEntry } = require('../runtime/shops.cjs')
+const { publicSlots } = require('../runtime/shop-permissions.cjs')
 const { PreviewShelf } = require('./preview-shelf.cjs')
 
+const day = 86400000
+
+// One coordinator owns the per-library preview cache, reviews and Home
+// timer. Each subscription gets a separate source scope and last attempt.
 class CatalogChecks {
   #pending
   #sequence = 0
   #job
   #timer
-  #lastShop
-  #review
+  #nextPass = 0
+  #states = new WeakMap()
   #closed = false
 
-  constructor(host, store, reader, now = Date.now) {
+  constructor(host, store, reader, now = Date.now, subscriptions) {
     this.host = host
-    this.store = store
+    this.included = store
+    this.subscriptions = subscriptions
     this.reader = reader
     this.now = now
-    this.schedule = new CatalogSchedule(host.storage)
     this.previews = new PreviewShelf(host.menu.home, host.storage)
-    this.message = ''
   }
 
-  get review() {
-    if (this.#lastShop !== this.store.shop) {
-      this.#lastShop = this.store.shop
-      this.#review = sourceReview(this.store.shop)
+  forShop(shop) {
+    if (!shop) return
+    const store = shop.channel === 'public' ? this.subscriptions?.store(shop.key) : this.included
+    if (store?.shop === shop) return store
+  }
+
+  get store() {
+    const { menu } = this.host
+    const panel = menu.layers.findLast(layer => ['listing', 'publicShop', 'shops'].includes(layer.key))
+    if (panel?.key === 'listing') return this.forShop(menu.shops.current)
+    if (panel?.key === 'publicShop') return this.subscriptions?.store(panel.source)
+    return this.included
+  }
+
+  #state(store) {
+    if (!store) return
+    let state = this.#states.get(store)
+    if (!state) {
+      const slot = store === this.included ? undefined : publicSlots(store.revision).checks
+      state = { store, schedule: new CatalogSchedule(this.host.storage, slot), message: '' }
+      this.#states.set(store, state)
     }
-    return this.#review
+    if (!state.review || state.shop !== store.shop) {
+      state.shop = store.shop
+      state.review = sourceReview(store.shop, store.revision)
+    }
+    return state
   }
 
+  get review() { return this.#state(this.store)?.review }
+  get schedule() { return this.#state(this.store)?.schedule }
+  get message() { return this.#state(this.store)?.message ?? '' }
   get busy() { return !!this.#job }
-  get blocked() { return this.store.blocked || this.schedule.damaged }
+  unavailable(store) {
+    return !store || store.blocked || this.#state(store).schedule.damaged
+  }
+  get blocked() { return this.unavailable(this.store) }
   get status() {
     if (this.blocked) return 'Check saved files'
     if (!this.schedule.enabled) return 'Off'
     return this.schedule.matches(this.review) ? 'On' : 'Sources changed'
   }
 
-  allowed(layer) {
+  #available(layer) {
     const { menu, profiles, updates, ending, sheetOpen } = this.host
-    return !this.#closed && !ending && !sheetOpen && !this.blocked && typeof this.reader === 'function' &&
-      !menu.software.busy && updates.allowed() && menu.layer === layer && !menu.home.localShops?.blocked &&
-      (!layer || profiles.available(layer))
+    return !this.#closed && !ending && !sheetOpen && typeof this.reader === 'function' &&
+      !menu.software.busy && !menu.packages?.busy && !menu.repositories?.busy && updates.allowed() &&
+      menu.layer === layer && !menu.home.localShops?.blocked && (!layer || profiles.available(layer))
+  }
+
+  #allowed(layer, store) {
+    if (!store || !this.#available(layer) || (layer && this.store !== store)) return false
+    if (store !== this.included && (this.subscriptions?.store(store.key) !== store ||
+        typeof this.subscriptions.reader !== 'function')) return false
+    if (store.blocked && !(layer && store.repairable)) return false
+    return !this.#state(store).schedule.damaged
   }
 
   sync() {
     const { menu } = this.host
     const layer = menu.layer
     if (this.#pending) {
+      const { store, review } = this.#pending
       if (this.#pending.layer !== layer) this.#pending = null
-      else if (!this.allowed(layer) || this.#pending.review !== this.review) {
+      else if (!this.#allowed(layer, store) || review !== this.review) {
         this.#pending = null
         menu.back()
       }
     }
-    if (this.busy && !this.allowed(this.#job.layer)) this.stop()
+    if (this.busy && !this.#allowed(this.#job.layer, this.#job.store)) this.stop()
     if (['catalogChecks', 'listing'].includes(layer?.key) && !menu.items.some(row => row.key === layer.focus)) {
       layer.focus = menu.items[0]?.key
     }
-    if (this.busy || layer || !this.allowed(undefined)) return this.#unschedule()
+    if (layer) this.#nextPass = 0
+    if (this.busy || layer || !this.#available(undefined)) return this.#unschedule()
     if (!this.#timer) this.#schedule()
   }
 
@@ -68,16 +109,36 @@ class CatalogChecks {
     this.#timer = null
   }
 
+  #queue() {
+    const stores = [this.included]
+    for (const { descriptor } of this.subscriptions?.displays() ?? []) {
+      if (descriptor.available) stores.push(this.subscriptions.store(descriptor.key))
+    }
+    const now = this.now()
+    const queue = []
+    for (const store of stores) {
+      if (!this.#allowed(undefined, store)) continue
+      const { review, schedule } = this.#state(store)
+      const delay = schedule.delay(review, store.checked, now)
+      if (delay !== undefined) queue.push({ store, review, delay, daily: true })
+    }
+    return queue.sort((a, b) => a.delay - b.delay || a.store.checked - b.store.checked)
+  }
+
   #schedule() {
-    const delay = this.schedule.delay(this.review, this.store.checked, this.now())
-    if (delay === undefined) return
+    const next = this.#queue()[0]
+    if (!next) return
+    const delay = Math.max(1500, next.delay, Math.min(day, this.#nextPass - this.now()))
     this.#timer = setTimeout(() => {
       this.#timer = null
-      if (!this.allowed(undefined) || this.busy) return
-      if (this.schedule.delay(this.review, this.store.checked, this.now()) === 0) {
-        this.#start(this.review, true, undefined)
-      } else this.#schedule()
-    }, Math.max(1500, delay))
+      if (!this.#available(undefined) || this.busy) return
+      const due = this.#queue().filter(item => item.delay === 0)
+      if (!due.length) return this.#schedule()
+      // Repeated presentations of the same idle Home cannot start
+      // another batch. A later Home visit can pick up remaining shops.
+      if (due.length >= 2) this.#nextPass = this.now() + day
+      this.#start(due.slice(0, 2), undefined)
+    }, delay)
     this.#timer.unref?.()
   }
 
@@ -86,63 +147,80 @@ class CatalogChecks {
     const layer = menu.layer
     if (!layer || layer.focus !== key || !menu.items.some(item => item.key === key)) return
     if (key === 'catalogStop') return this.stop()
-    if (layer.key === 'catalogChecks' && key === 'catalogDaily' && this.schedule.enabled) {
+    const store = this.store, state = this.#state(store)
+    if (!state) return
+    const { review, schedule } = state
+    if (layer.key === 'catalogChecks' && key === 'catalogDaily' && schedule.enabled) {
       this.stop()
       try {
-        this.schedule.save(null, this.now())
-        this.message = 'Automatic Gallery checks are off.'
-      } catch { this.message = 'Couldn’t save that choice.' }
+        schedule.save(null, this.now())
+        state.message = 'Automatic catalog checks are off.'
+      } catch { state.message = 'Couldn’t save that choice.' }
       return
     }
-    if (!this.allowed(layer) || this.busy) return
+    if (!this.#allowed(layer, store) || this.busy) return
     if (layer.key === 'catalogReview') {
       const request = this.#pending
-      if (layer !== request?.layer || layer.action !== key || request.review !== this.review) return
+      if (layer !== request?.layer || layer.action !== key || request.review !== review || request.store !== store) return
       this.#pending = null
       menu.back()
-      this.#start(request.review, request.daily, menu.layer, request.item)
+      this.#start([request], menu.layer)
       return
     }
+    const action = 'catalogAllow-' + ++this.#sequence
     if (layer.key === 'listing' && key === 'catalogPreview') {
       const { current, selected: item } = menu.shops
-      const spec = galleryEntry(current, item)
-      if (!spec || current !== this.store.shop || !this.review.permit(spec) || this.previews.blocked) return
+      const spec = shopEntry(current, item)
+      if (!spec || current !== store.shop || !review.permit(spec) || this.previews.blocked) return
       menu.show('catalogReview', { preview: true, sources: [{ title: item.label, source: item.repository +
-        (item.subdirectory ? '  ·  ' + item.subdirectory : '') }], action: 'catalogAllow-' + ++this.#sequence })
-      this.#pending = { layer: menu.layer, review: this.review, item }
+        (item.subdirectory ? '  ·  ' + item.subdirectory : '') }], action })
+      this.#pending = { layer: menu.layer, store, review, item }
       return
     }
     if (layer.key !== 'catalogChecks' || !['catalogOnce', 'catalogDaily'].includes(key)) return
-    const review = this.review, daily = key === 'catalogDaily'
-    menu.show('catalogReview', { daily, sources: review.sources, action: 'catalogAllow-' + ++this.#sequence })
-    this.#pending = { layer: menu.layer, review, daily }
+    const daily = key === 'catalogDaily'
+    if (daily && store.blocked) return
+    menu.show('catalogReview', { daily, sources: review.sources, action, remote: store !== this.included })
+    this.#pending = { layer: menu.layer, store, review, daily }
   }
 
-  #start(review, daily, layer, item) {
-    if (!this.allowed(layer) || this.busy || this.store.working || this.previews.working || this.review !== review) return
-    const { shops } = this.host.menu
-    const old = this.store.shop
-    if (item && (layer?.key !== 'listing' || shops.current !== old || shops.selected !== item)) return
-    if (daily) {
-      try { this.schedule.save(review, this.now()) } catch {
-        this.message = 'Couldn’t save the Gallery schedule.'
-        return
-      }
-    }
+  #start(requests, layer) {
+    const { store, item } = requests[0]
+    if (!this.#allowed(layer, store) || this.busy || store.working || this.previews.working) return
     const controller = new AbortController()
-    const job = this.#job = { controller, layer, item }
+    const job = this.#job = { controller, layer, item, store, reader: this.reader }
     if (layer) layer.focus = 'catalogStop'
-    const active = () => this.#job === job && this.allowed(layer) &&
-      (!item || (this.store.shop === old && shops.current === old && shops.selected === item))
-    const timeout = AbortSignal.timeout(120000)
-    const signal = AbortSignal.any([controller.signal, timeout])
-    const options = { signal, active, reader: this.reader, permit: review.permit, now: this.now }
-    const result = item ? this.#detail(old, item, layer, options) : this.#catalog(old, !layer, options)
-    this.finished = result.finally(() => {
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(120000)])
+    this.finished = this.#run(requests, job, signal).finally(() => {
       if (this.#job === job) this.#job = null
       if (!this.#closed) this.host.present()
     })
     this.host.present()
+  }
+
+  async #run(requests, job, signal) {
+    const { shops } = this.host.menu
+    const { layer, reader } = job
+    const budget = { remaining: 4 }
+    for (const { store, review, daily, item } of requests) {
+      if (this.#job !== job || reader !== this.reader || signal.aborted || !this.#allowed(layer, store)) break
+      const state = this.#state(store), old = store.shop
+      if (state.review !== review || store.working || this.previews.working) continue
+      if (!layer && state.schedule.delay(review, store.checked, this.now()) !== 0) continue
+      job.store = store
+      const active = () => this.#job === job && reader === this.reader && this.#allowed(layer, store) &&
+        (!item || (store.shop === old && shops.current === old && shops.selected === item))
+      if (!active()) break
+      if (daily) {
+        try { state.schedule.save(review, this.now()) } catch {
+          state.message = 'Couldn’t save the catalog schedule.'
+          continue
+        }
+      }
+      const options = { signal, active, reader, permit: review.permit, now: this.now }
+      if (item) await this.#detail(old, item, layer, options)
+      else await this.#catalog(state, !layer, options, budget)
+    }
   }
 
   async #detail(shop, item, layer, options) {
@@ -158,11 +236,13 @@ class CatalogChecks {
     }
   }
 
-  async #catalog(old, automatic, options) {
-    this.message = 'Checking the Gallery…'
+  async #catalog(state, automatic, options, budget) {
+    const { store, shop: old } = state
+    const title = store === this.included ? 'Gallery' : 'shop'
+    state.message = 'Checking the ' + title + '…'
     let changed
-    try { changed = await this.store.refresh(options) } catch {
-      if (options.active()) this.message = 'Couldn’t verify the Gallery. Your catalog is unchanged.'
+    try { changed = await store.refresh(options) } catch {
+      if (options.active()) state.message = 'Couldn’t verify the ' + title + '. Your catalog is unchanged.'
       return
     }
     if (changed) {
@@ -170,9 +250,9 @@ class CatalogChecks {
       this.previews.clear()
     }
     if (!options.active()) return
-    this.message = changed ? 'The Gallery has been updated.' : 'The Gallery is up to date.'
-    if (automatic && this.schedule.matches(this.review)) {
-      await this.previews.warm(this.store.shop, options)
+    state.message = 'The ' + title + (changed ? ' has been updated.' : ' is up to date.')
+    if (automatic && state.schedule.matches(this.#state(store).review)) {
+      await this.previews.warm(store.shop, options, budget)
     }
   }
 
@@ -182,7 +262,7 @@ class CatalogChecks {
     if (job) {
       job.controller.abort()
       if (job.item) job.layer.previewMessage = 'Check stopped.'
-      else this.message = 'Check stopped.'
+      else this.#state(job.store).message = 'Check stopped.'
     }
   }
 

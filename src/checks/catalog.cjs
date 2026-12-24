@@ -11,7 +11,7 @@ async function verifyCatalog(desktop, paint, keys, changed) {
   const checks = menu.catalogChecks
   assert.ok(desktop.smoke && !desktop.live && !menu.layer && !menu.full)
   if (!catalog) {
-    assert.ok(!checks && !menu.shops.gallery)
+    assert.ok(!checks.included && !checks.reader && !menu.shops.gallery)
     return { catalogRefresh: false }
   }
   assert.ok(!checks.reader && !checks.busy && !checks.schedule.enabled)

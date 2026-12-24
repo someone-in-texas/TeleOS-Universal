@@ -1,6 +1,6 @@
 'use strict'
 const { installed } = require('./discovery.cjs')
-const { localOffer, personalOffer, galleryEntry } = require('../runtime/shops.cjs')
+const { localOffer, personalOffer, galleryEntry, shopEntry } = require('../runtime/shops.cjs')
 const { developerSite } = require('./developer-site.cjs')
 
 const row = (key, label, value = '', disabled = false) => ({ key, label, value, disabled })
@@ -121,10 +121,10 @@ function listing(menu, layer) {
   const reason = offer?.reason || (menu.suspended ? 'Close the game first' : menu.desktopBlocked ? 'Windowed desktop only' : '')
   const count = item.screenshots?.length || 0
   const checks = menu.catalogChecks
-  const online = galleryEntry(current, selected) && checks
+  const online = shopEntry(current, selected) && checks
   const state = local ? 'In your library' : item.preview ? 'v' + item.details.version + '  ·  Saved preview'
     : item.repository ? 'Unchecked repository' : current.channel === 'public' ? 'Shop folder' : 'Local package'
-  const status = online && menu.packages?.status(selected)
+  const status = online && galleryEntry(current, selected) && menu.packages?.status(selected)
   const limit = status?.limit && local ? 'The update ' + status.limit.replace(/^Requires /, 'requires ') +
     '. Version ' + local.version + ' is installed.' : status?.limit
   const site = !local && developerSite(item)
@@ -227,19 +227,25 @@ function shopPanel(menu, layer) {
     case 'catalogChecks': {
       const checks = menu.catalogChecks
       const { store, busy, status, schedule } = checks
-      const blocked = checks.blocked || menu.home.localShops?.blocked
+      if (!store) return { title: 'Shop unavailable', rows: [done] }
+      const remote = store !== checks.included
+      const repair = remote && !!store.repairable && store.blocked && !schedule.damaged
+      const blocked = (checks.blocked && !repair) || menu.home.localShops?.blocked
       const disabled = blocked || menu.desktopBlocked || !checks.reader || menu.software.busy || store.working
       const checked = store.checked ? 'Last checked ' + new Date(store.checked).toLocaleString(undefined,
         { dateStyle: 'medium', timeStyle: 'short' }) : 'No checks yet'
-      return { title: 'Gallery Checks', detail: blocked ? 'Check the saved shop files.' : checks.message || checked,
+      return { title: remote ? 'Shop Checks' : 'Gallery Checks', detail: blocked ? 'Check the saved shop files.' : checks.message || checked,
         text: blocked ? 'Check your library before trying again. The original files are unchanged.' :
+          repair ? 'Recheck the original public source to restore the saved catalog. Your package history stays in place.' :
           status === 'Sources changed' ? 'Daily checks are paused. Turn them off, then review the new sources.' :
+          remote ? 'Check ' + store.revision.source + ' for a newer catalog. Game updates are separate.' :
             'Browse offline or check the public Game Gallery for a newer catalog. Game updates are separate.',
-        rows: [busy ? row('catalogStop', 'Stop Checking') : row('catalogOnce', 'Check Now…', '', disabled),
-          row('catalogDaily', 'Daily checks on Home', status, menu.desktopBlocked || (!schedule.enabled && (busy || disabled))),
+        rows: [busy ? row('catalogStop', 'Stop Checking') : row('catalogOnce', repair ? 'Restore Catalog…' : 'Check Now…', '', disabled),
+          row('catalogDaily', 'Daily checks on Home', status, menu.desktopBlocked || (!schedule.enabled && (busy || disabled || repair))),
           done] }
     }
     case 'catalogReview': return { title: layer.preview ? 'Check this preview?' :
+      layer.remote ? layer.daily ? 'Check this shop daily?' : 'Check this shop now?' :
       layer.daily ? 'Check the Gallery daily?' : 'Check the Gallery now?',
       detail: layer.daily ? 'Now and daily on Home' : 'One check only',
       text: layer.preview ? 'GitHub receives this public repository name. Save details, stills and a log excerpt from ' +
@@ -265,6 +271,7 @@ function shopPanel(menu, layer) {
           ...(shop ? [row('openStore-' + index, 'Browse Shop'),
             { ...row('gameTrust', trusted ? 'Turn Off Game Trust' : 'Trust for Games…',
               reason || (trusted ? 'Trusted' : 'Review each game'), !!reason), checked: trusted }] : []),
+          ...(menu.catalogChecks && entry.repairable ? [row('catalogChecks', 'Shop Checks…', menu.catalogChecks.status)] : []),
           row('removePublicShop', 'Remove Shop…', '', menu.desktopBlocked), done] }
     }
     case 'localShop': {
@@ -305,8 +312,8 @@ function shopPanel(menu, layer) {
           [row('openStore-' + i, shop.name, 'v' + shop.version)]),
         ...(gallery ? [row('gameTrust', trusted ? 'Turn Off Gallery Trust' : 'Trust Gallery for Games…',
           reason || (trusted ? 'Trusted' : 'Review each game'), !!reason)] : []),
-        ...(menu.catalogChecks ? [row('catalogChecks', 'Gallery Checks…', menu.catalogChecks.status)] : []),
-        ...permissions(menu),
+        ...(menu.catalogChecks?.included ? [row('catalogChecks', 'Gallery Checks…', menu.catalogChecks.status)] : []),
+        ...(gallery ? permissions(menu) : []),
         row('refresh', 'Check Included Files', '', !pages.stores.some(shop =>
           !['local', 'public'].includes(shop.channel))), done] }
     }

@@ -171,3 +171,111 @@ test('SHOP-04 a live request ends on Stop, exit, lost focus, shutdown or softwar
     assert.match(checks.message, /stopped/)
   }
 })
+
+function multiple(t) {
+  const { shopKey } = require('../src/updates/approvals.cjs')
+  const { publicSlots } = require('../src/runtime/shop-permissions.cjs')
+  const { first } = require('./storefront.cjs')
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const h = setup(t)
+  const { menu, checks, storage } = h
+  checks.included = undefined
+  const calls = [], stores = []
+  for (let i = 0; i < 4; i++) {
+    const revision = { ...first, source: first.source + i, repository: String(700 + i) }
+    const key = shopKey(revision)
+    const remote = { ...shop, id: 'example.market', name: 'Market ' + i, key, channel: 'public' }
+    const slot = publicSlots(revision).checks
+    const schedule = new CatalogSchedule(storage, slot)
+    const review = sourceReview(remote, revision)
+    if (i < 3) schedule.save(review, 2)
+    const store = { key, revision, shop: remote, checked: 10 - i, slot, async refresh(options) {
+      calls.push(i)
+      assert.equal(options.active(), true)
+      assert.equal(options.permit(entry), true)
+      return false
+    } }
+    stores.push(store)
+    menu.home.shops.push(remote)
+  }
+  checks.subscriptions = { reader: assert.fail,
+    displays: () => stores.map(store => ({ descriptor: { key: store.key, available: true } })),
+    store: key => stores.find(store => store.key === key) }
+  return { ...h, stores, calls }
+}
+
+test('SHOP-16 one Home pass checks two oldest approved shops and shares one four-listing budget', async t => {
+  const { menu, checks, calls, tick, send, stores, storage } = multiple(t)
+  const budgets = []
+  checks.previews.warm = async (shop, options, budget) => {
+    budgets.push(budget.remaining)
+    budget.remaining = Math.max(0, budget.remaining - 3)
+  }
+  checks.sync()
+  tick(1499)
+  assert.deepEqual(calls, [])
+  tick(1)
+  await checks.finished
+  assert.deepEqual(calls, [2, 1])
+  assert.deepEqual(budgets, [4, 1])
+  assert.equal(storage.values[stores[0].slot].attempt, 2)
+  assert.equal(storage.values[stores[3].slot], undefined)
+  tick(60000)
+  assert.deepEqual(calls, [2, 1])
+  menu.show('shops')
+  checks.sync()
+  send('back')
+  tick(1500)
+  await checks.finished
+  assert.deepEqual(calls, [2, 1, 0])
+  assert.deepEqual(budgets, [4, 1, 4])
+  assert.equal(storage.values.galleryChecks, undefined)
+})
+
+test('SHOP-16 leaving Home aborts the whole pass and consumes only the attempted schedule', async t => {
+  const { menu, checks, tick, stores, storage, calls } = multiple(t)
+  let finish, first
+  stores[2].refresh = options => new Promise(resolve => { finish = resolve; first = options })
+  checks.sync()
+  tick(1500)
+  assert.ok(first.active())
+  menu.show('shops')
+  checks.sync()
+  assert.ok(first.signal.aborted)
+  finish(true)
+  await checks.finished
+  assert.deepEqual(calls, [])
+  assert.equal(storage.values[stores[1].slot].attempt, 2)
+  assert.ok(storage.values[stores[2].slot].attempt > 2)
+})
+
+test('SHOP-16 daily review and offline revocation are scoped to the selected subscription', async t => {
+  const { menu, checks, stores, storage, send, calls } = multiple(t)
+  const store = stores[3]
+  menu.home.publicShops = { descriptors: stores.map(s => ({ key: s.key, version: '1', name: 'Example',
+    available: true, repairable: true, source: s.revision.source })) }
+  menu.show('publicShop', { source: store.key })
+  send('click-catalogChecks')
+  assert.equal(checks.status, 'Off')
+  send('click-catalogDaily')
+  assert.equal(menu.layer.focus, 'back')
+  assert.equal(menu.layer.sources[0].source, store.revision.source)
+  send('click-' + menu.layer.action)
+  await checks.finished
+  assert.deepEqual(calls, [3])
+  assert.equal(checks.status, 'On')
+  assert.equal(storage.values[stores[0].slot].attempt, 2)
+  checks.reader = null
+  send('click-catalogDaily')
+  assert.equal(storage.values[store.slot], undefined)
+  assert.equal(checks.status, 'Off')
+  assert.deepEqual(calls, [3])
+})
+
+test('SHOP-16 exclude gated, unidentified, folder and unpinned entries from source permission', () => {
+  const ineligible = [{ ...item, folder: 'Test' }, { ...item, identity: undefined },
+    { ...item, commit: undefined }, { ...item, access: { type: 'purchase' } }, { ...item, packageID: null }]
+  const result = sourceReview({ ...shop, items: [item, ...ineligible] })
+  assert.equal(result.sources.length, 2)
+  assert.ok(ineligible.every(entry => !result.permit(entry)))
+})

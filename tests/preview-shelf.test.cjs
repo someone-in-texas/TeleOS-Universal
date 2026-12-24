@@ -66,3 +66,17 @@ test('SHOP-16 source scope, revoked activity, failure and cancellation bound a p
   assert.equal(calls, 2)
   assert.equal(shelf.display(shop, items.b), items.b)
 })
+
+test('SHOP-16 failed and successful previews spend the same shared Home budget', async t => {
+  const { shelf, shop, options } = fixtures(t)
+  const budget = { remaining: 4 }
+  let failed = 0
+  const missing = { ...options, reader: async () => { failed++; throw new Error('Unavailable') } }
+  assert.equal(await shelf.warm(shop, { ...missing, permit: spec =>
+    ['a.png', 'b.png'].includes(spec.cover.src) }, budget), 0)
+  assert.equal(failed, 2)
+  assert.equal(budget.remaining, 2)
+  assert.equal(await shelf.warm(shop, options, budget), 2)
+  assert.equal(budget.remaining, 0)
+  assert.equal(await shelf.warm(shop, options, budget), 0)
+})

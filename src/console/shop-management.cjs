@@ -144,6 +144,7 @@ class ShopManagement {
         buttons: ['Cancel', 'Remove Shop'], defaultId: 0, cancelId: 0, noLink: true })
       if (!active() || answer?.response !== 1) return
       library.public.remove(store)
+      menu.catalogChecks?.previews.clear()
       this.#work = undefined
       if (menu.shops.changed('remove', store.key)) host.toast('Shop removed. Installed packages are unchanged.')
     } catch {

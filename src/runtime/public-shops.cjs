@@ -111,6 +111,7 @@ class PublicShops {
       get revision() { return current()?.record.revision },
       get checked() { return current()?.record.checked ?? 0 },
       get blocked() { return !this.shop },
+      get repairable() { return !!current()?.history },
       get working() { return library.working },
       check(shop) { check(shop); library.#files(current(), shop) },
       async verify(shop, options) {
