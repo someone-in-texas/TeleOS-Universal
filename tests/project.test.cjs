@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
-const { project, candidates, fingerprint } = require('../src/packages/project.cjs')
+const { project, candidates, fingerprint, exportPath } = require('../src/packages/project.cjs')
 const { reviewedGame } = require('../src/runtime/package.cjs')
 const { scratch } = require('../tools/scratch.cjs')
 const { validate } = require('../tools/validate.cjs')
@@ -85,6 +85,31 @@ test('CART-04 local snapshots exclude unrelated content and bind all runtime byt
   put('Game/site/demo.js', first.files.get('site/demo.js'))
   fs.renameSync(path.join(folder, 'site/blank.css'), path.join(folder, 'site/other.css'))
   assert.notEqual(project(folder).fingerprint, first.fingerprint)
+})
+
+test('CART-05 capture common media in local and portable projects without admitting new code', async t => {
+  const { create, put } = setup(t)
+  const folder = create('Game')
+  const supported = 'bmp tif TIFF heic heif oga ogv flac aiff mid midi mpg mpeg mov M4V'.split(' ')
+  for (const ext of [...supported, 'obj', 'dll', 'exe', 'bak', 'pem']) put('Game/site/test.' + ext, ext)
+  for (const name of ['draft.mov', 'site/token.mov', 'site/.hidden.midi', 'site/.secret/part.heic']) {
+    put('Game/' + name, 'excluded')
+  }
+  const { access } = reviewedGame(project(folder).files)
+  for (const ext of supported) {
+    const name = 'test.' + ext
+    assert.equal(exportPath('site/' + name), true)
+    const response = access.serve(new Request(access.origin + name))
+    assert.equal(response.status, 200, ext)
+    assert.notEqual(response.headers.get('content-type'), 'application/octet-stream')
+    assert.equal(await response.text(), ext)
+  }
+  for (const name of ['token.mov', '.hidden.midi', '.secret/part.heic', 'test.obj', 'test.dll',
+    'test.exe', 'test.bak', 'test.pem']) {
+    assert.equal(exportPath('site/' + name), false)
+    assert.equal(access.owns(access.origin + name), false)
+  }
+  assert.equal(access.owns(access.origin + 'draft.mov'), false)
 })
 
 test('CART-03 examine future requirements and network declarations without granting online access', t => {

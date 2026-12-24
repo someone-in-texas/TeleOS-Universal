@@ -13,7 +13,13 @@ const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 const key = name => name.normalize().toLowerCase()
 const excluded = new Set(['node_modules', 'myshops', 'mycontrollers', 'myphotos', '__macosx'])
 const reserved = /^(?:credentials|secrets?|tokens?|passwords?|receipts?|cookies?|workspace\.local)\./i
-const asset = /\.(?:html?|css|js|mjs|wasm|json|txt|xml|csv|bin|dat|glb|gltf|png|webp|jpe?g|gif|avif|svg|ico|woff2?|ttf|otf|mp3|m4a|aac|ogg|opus|wav|flac|webm|mp4|vtt|vert|frag|glsl|wgsl)$/i
+const asset = /\.(?:html?|css|js|mjs|wasm|json|txt|xml|csv|bin|dat|glb|gltf|woff2?|ttf|otf|vert|frag|glsl|wgsl)$/i
+const picture = /\.(?:png|webp|jpe?g|gif|avif|svg|ico|bmp|tiff?|heic|heif)$/i
+const media = /\.(?:mp3|m4a|aac|ogg|oga|opus|wav|flac|aiff|midi?|webm|mp4|vtt|ogv|mpe?g|mov|m4v)$/i
+
+function resource(name) {
+  return asset.test(name) || picture.test(name) || media.test(name)
+}
 
 function validName(name) {
   return portable(name) && !excluded.has(key(name)) && !reserved.test(name) && !/[#%?]/.test(name)
@@ -30,7 +36,7 @@ function exportPath(name, folder) {
   if (parts.length > 64 || Buffer.byteLength(name) > 1024 || name !== name.normalize() ||
       !parts.every(part => validName(part) && !/\.(?:asar|app|bundle|framework|pkg|plugin|kext)$/i.test(part))) return false
   const file = parts.at(-1)
-  return folder || asset.test(file) || /\.md$/i.test(file) ||
+  return folder || resource(file) || /\.md$/i.test(file) ||
     /^(LICENSE|LICENCE|NOTICE|COPYING|AUTHORS|README)$/i.test(file)
 }
 
@@ -119,7 +125,7 @@ function project(value, { stagedManifest, canceled, records } = {}) {
         const relative = name ? name + '/' + leaf : leaf
         check(!entry.isSymbolicLink(), 'Remove resource links before adding this game')
         if (entry.isDirectory()) scan(relative)
-        else if (asset.test(leaf)) {
+        else if (resource(leaf)) {
           check(entry.isFile())
           get(relative)
         }
