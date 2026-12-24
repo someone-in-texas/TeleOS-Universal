@@ -4,7 +4,7 @@ const { check, parse } = require('../packages/xml.cjs')
 const { info, directory, folders, readDirect, readLocked, portable } = require('../packages/files.cjs')
 const { readGame } = require('../packages/cartridge.cjs')
 const { reviewedGame } = require('./package.cjs')
-const { openCartridge } = require('./cartridge.cjs')
+const { openCartridge, bundledManifest } = require('./cartridge.cjs')
 const { LocalGames } = require('./local-games.cjs')
 const { orbitRoot, orbitID } = require('./shops.cjs')
 const orbit = require('../../reference/mac/orbit.json')
@@ -96,6 +96,21 @@ class GameLibrary {
     this.home.games = games
     this.home.gameIssues = issues
     this.home.game = games.find(g => g.id === this.home.game.id) || this.bundled
+  }
+
+  manifest(id) {
+    const selected = this.home.games.find(game => game.id === id)
+    check(selected)
+    if (id === this.bundled.id) return bundledManifest(this.appDir, this.target, id)
+    if (selected.external) {
+      const file = path.join(this.local.folder(id), 'cartridge.xml')
+      readDirect(file, 8 * 1024 ** 2)
+      return file
+    }
+    check(id === relayID)
+    const root = this.storage.cartridgeFolder()
+    gameBytes(root)
+    return path.join(root, relayID, 'cartridge.xml')
   }
 
   open(id) {

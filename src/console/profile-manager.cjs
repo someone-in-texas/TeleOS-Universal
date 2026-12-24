@@ -2,10 +2,13 @@
 const { ProfileCatalog } = require('../input/catalog.cjs')
 const { unused } = require('../runtime/library.cjs')
 
-function pickerOptions(platform) {
+function pickerOptions(platform, game = false) {
   const properties = ['openFile']
   if (platform === 'darwin') properties.push('openDirectory', 'noResolveAliases')
   if (platform === 'win32') properties.push('dontAddToRecent')
+  if (game) return { title: 'Add Game', properties, buttonLabel: 'Review',
+    message: 'Choose a trusted cartridge.xml or its folder. The game stays in place.',
+    filters: [{ name: 'cartridge.xml', extensions: ['xml'] }] }
   return { title: 'Import Controller', properties, buttonLabel: 'Review',
     message: 'Choose Controller.xml or its folder. Only the mapping will be copied.',
     filters: [{ name: 'Controller.xml', extensions: ['xml'] }] }

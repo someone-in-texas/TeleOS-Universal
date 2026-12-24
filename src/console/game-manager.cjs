@@ -1,0 +1,127 @@
+'use strict'
+const { isDeepStrictEqual } = require('node:util')
+const { unused } = require('../runtime/library.cjs')
+const { check } = require('../packages/xml.cjs')
+const { pickerOptions } = require('./profile-manager.cjs')
+
+// Only a host picker can introduce a path. Home gets display metadata and
+// a single-use action tied to the current layer, never the registration.
+class GameManager {
+  #pending
+  #sequence = 0
+
+  constructor(host, choose, reveal) {
+    this.host = host
+    this.choose = choose
+    this.reveal = reveal
+  }
+
+  available(layer) {
+    const { profiles, sheetOpen, capture, gallery } = this.host
+    return !sheetOpen && !profiles.busy && !capture.pending.size && !gallery.saving && profiles.available(layer)
+  }
+
+  canAdd(review) {
+    const { menu, live, storage } = this.host
+    // A reviewed update can coexist with its suspended predecessor. The
+    // old document and revision persist until the player closes the game.
+    if (live?.revision.id === review.id && !(live.revision.external && review.replacing)) return false
+    return unused(storage, menu.home, review.id, true)
+  }
+
+  current(layer) {
+    const request = this.#pending
+    return request && layer === request.layer && this.available(layer) &&
+      layer.action === request.action && layer.review === request.review &&
+      (layer.key === 'localReview' || this.host.live?.revision.id !== request.review.id)
+  }
+
+  cancel() {
+    this.#pending = undefined
+    this.host.library.local.cancel()
+  }
+
+  sync() {
+    const { menu } = this.host
+    if (this.current(menu.layer)) return
+    this.cancel()
+    if (['localReview', 'forgetGame'].includes(menu.layer?.key)) menu.back()
+  }
+
+  review(path, expected) {
+    const { menu, library } = this.host
+    const review = library.local.preview(path)
+    check((!expected || review.id === expected) && this.canAdd(review))
+    const action = 'installLocal-' + (++this.#sequence)
+    menu.show('localReview', { review, action })
+    this.#pending = { layer: menu.layer, review, action }
+  }
+
+  remove(id) {
+    const { menu, library, live } = this.host
+    check(id && id !== live?.revision.id && id !== menu.suspendedID)
+    const record = library.local.records().find(item => item.id === id)
+    check(record)
+    const review = Object.freeze({ id, title: record.title })
+    const action = 'confirmForget-' + (++this.#sequence)
+    menu.show('forgetGame', { review, action })
+    this.#pending = { layer: menu.layer, review, action, record: structuredClone(record) }
+  }
+
+  apply(layer) {
+    const { menu, library, live } = this.host
+    check(this.current(layer))
+    const { review, record } = this.#pending
+    if (layer.key === 'localReview') {
+      library.local.approve(review, () => this.current(layer) && this.canAdd(review))
+      this.cancel()
+      library.refresh(live?.revision)
+      menu.shelf(review.id)
+      check(menu.home.game.id === review.id && !menu.home.missingGames.some(item => item.id === review.id))
+      this.host.toast(live?.revision.id === review.id ? 'Close the game to use the new files' : 'Ready to play')
+    } else {
+      check(layer.key === 'forgetGame' && review.id !== menu.suspendedID &&
+        isDeepStrictEqual(record, library.local.records().find(item => item.id === review.id)))
+      this.cancel()
+      library.local.forget(review.id)
+      library.refresh(live?.revision)
+      menu.shelf()
+      this.host.toast('Removed from the library. Files and saves are unchanged.')
+    }
+  }
+
+  async action(effect) {
+    const { menu, library } = this.host
+    const layer = menu.layer
+    if (this.busy || !layer || !this.available(layer)) return
+    this.busy = true
+    try {
+      if (effect === 'chooseGame' && ['manual', 'githubGame'].includes(layer.key) && this.choose) {
+        const result = await this.choose(pickerOptions(process.platform, true))
+        if (!this.available(layer) || !result || result.canceled || result.filePaths.length !== 1) return
+        this.review(result.filePaths[0])
+      } else if (effect === 'revealGame' && layer.key === 'details' && this.reveal) {
+        await this.reveal(library.manifest(menu.contextGame.id))
+      } else if (layer.key === 'missingGame' && effect === 'reviewAgain') {
+        this.review(library.local.folder(layer.id), layer.id)
+      } else if (effect === 'forgetGame' && ['details', 'missingGame'].includes(layer.key)) {
+        this.remove(layer.key === 'details' ? menu.contextGame.id : layer.id)
+      } else if (effect === 'applyLocal' && this.current(layer)) {
+        this.apply(layer)
+      }
+    } catch {
+      this.cancel()
+      if (this.available(menu.layer)) {
+        if (['localReview', 'forgetGame'].includes(menu.layer?.key)) menu.back()
+        const message = effect === 'revealGame' ? 'The game manifest is unavailable.' :
+          effect === 'forgetGame' || layer.key === 'forgetGame' ? 'Couldn’t remove this game. Refresh All Games and try again.' :
+            'Choose an offline game with a unique ID. Check its files for changes, links or missing resources.'
+        menu.problem('Local Game', message)
+      }
+    } finally {
+      this.busy = false
+    }
+  }
+}
+
+module.exports = { GameManager }

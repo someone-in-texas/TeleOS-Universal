@@ -148,4 +148,12 @@ function openCartridge(appDir, target) {
   })
 }
 
-module.exports = { capture, openCartridge, openHome }
+function bundledManifest(appDir, target, id) {
+  const { root, game } = readCatalog(appDir, target)
+  check(game.id === id && /^Cartridges\/[^/]+$/.test(game.directory))
+  const name = game.directory + '/cartridge.xml'
+  readFile(root, name, game.manifest, 8 * 1024 ** 2)
+  return path.join(root, name)
+}
+
+module.exports = { capture, openCartridge, openHome, bundledManifest }

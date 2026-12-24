@@ -57,6 +57,9 @@ function describe(menu, layer) {
   const log = row('log', game.hasLog ? 'Developer Log' : 'No log', '', !game.hasLog)
   const cancel = row('back', 'Cancel')
   const done = row('back', 'Done')
+  const desktopOnly = menu.pad || menu.full
+  const choose = row('chooseGame', 'Choose Local…', '', desktopOnly)
+  const forget = row('forgetGame', 'Remove from Library…', '', desktopOnly)
   const confirm = paused ? [row('close', 'Close Game…')] : []
   const modifier = mac ? '⌘' : 'Ctrl+'
   const info = [game.developer, game.genre, game.version && 'v' + game.version].filter(Boolean).join('  ·  ')
@@ -68,7 +71,9 @@ function describe(menu, layer) {
     case 'details':
       return { title: game.title, detail: info, text: game.description, controls: game.controls, cover: game.cover,
         rows: [play, ...confirm, ...(game.hasLog ? [log] : []), row('gameStats', 'Play Stats'),
-          ...(!history.status(game).unread ? [row('mark', 'Mark as Unread')] : [])] }
+          ...(!history.status(game).unread ? [row('mark', 'Mark as Unread')] : []),
+          row('revealGame', mac ? 'Show in Finder' : 'Show in Folder', '', desktopOnly),
+          ...(game.external && !paused ? [forget] : [])] }
     case 'library': {
       const titles = menu.libraryRows
       return { title: 'All Games', detail: titles.length + (titles.length === 1 ? ' game' : ' games'), rows: [
@@ -93,10 +98,32 @@ function describe(menu, layer) {
         (suspended ? ' Any unsaved game progress will be lost.' : ''),
       rows: [cancel, row('confirmQuit', 'Power Off TeleOS')] }
     case 'add':
-      return { title: 'Add Game', rows: [row('shop', 'Discover'), row('manual', 'Add Manually')] }
+      return { title: 'Add Game', rows: [row('shop', 'Discover'), row('manual', 'Add Manually', '', desktopOnly)] }
     case 'manual':
-      return { title: 'Add Manually', text: 'This development build runs reviewed offline bundles. To check a different selection, create a resource profile and stage it before starting TeleOS.',
-        detail: 'See the offline resource guide in this checkout.', rows: [done] }
+      return { title: 'Add Manually', text: 'Choose a trusted offline game. Keep personal files outside its game folder.',
+        rows: [choose, row('githubGame', 'GitHub…', 'Local checkout', desktopOnly),
+          ...(home.missingGames || []).map((item, i) => row('missing-' + i, item.title, item.reason, desktopOnly)), done] }
+    case 'githubGame':
+      return { title: 'Add from GitHub', detail: 'Local checkout',
+        text: 'Open a reviewed copy of the project on this computer and choose cartridge.xml. ' +
+          'This build does not download repositories or follow updates.', rows: [choose, done] }
+    case 'missingGame':
+      return { title: layer.title, detail: layer.id,
+        text: 'This game changed, moved or has an ID conflict. Review the folder again or remove the reference.',
+        rows: [row('reviewAgain', 'Review Again…', '', desktopOnly), ...(layer.id !== menu.suspendedID ? [forget] : []), done] }
+    case 'localReview': {
+      const { title, id, developer, version, minimum, files, bytes, played, replacing } = layer.review
+      return { title: (replacing ? 'Update ' : 'Add ') + title + '?',
+        detail: [developer, version && 'v' + version, minimum && 'Requires TeleOS ' + minimum].filter(Boolean).join('  ·  '),
+        text: 'This game runs code from the selected folder. Only continue if you trust its source.' +
+          (played || replacing ? ' It can read and change existing saves for this ID.' : ''),
+        controls: id + '\n' + files + ' files  ·  ' + Math.ceil(bytes / 1024).toLocaleString() + ' KiB  ·  Offline',
+        rows: [cancel, row(layer.action, replacing ? 'Use Reviewed Files' : 'Add to Library', '', desktopOnly)] }
+    }
+    case 'forgetGame':
+      return { title: 'Remove ' + layer.review.title + '?', detail: layer.review.id,
+        text: 'This removes the library reference only. The game files, saves and play history stay on this computer.',
+        rows: [cancel, row(layer.action, 'Remove from Library', '', desktopOnly)] }
     case 'settings':
       return { title: 'Settings', rows: [
         row('music', 'Home music', settings.music ? settings.music + ' of 5' : 'Off'),

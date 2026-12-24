@@ -18,6 +18,7 @@ const { Capture, origin } = require('../photos/capture.cjs')
 const { Notice } = require('./notice.cjs')
 const { Controllers } = require('./controllers.cjs')
 const { ProfileManager } = require('./profile-manager.cjs')
+const { GameManager } = require('./game-manager.cjs')
 const { ShopManager } = require('./shop-manager.cjs')
 const { Power } = require('./power.cjs')
 const { initialSize, layout } = require('./window.cjs')
@@ -46,7 +47,6 @@ class Desktop {
     this.fail = fail
     this.root = app.getAppPath()
     const home = openHome(this.root, target.id)
-    this.library = new GameLibrary(this.root, target.id, storage, home)
     this.menu = new ConsoleMenu(home, storage, target.id)
     const work = smoke ? { width: 1152, height: 648 } : initialSize(require('electron').screen.getPrimaryDisplay().workAreaSize)
     this.window = new BaseWindow({ title: 'TeleOS Universal', backgroundColor: '#060a25',
@@ -61,9 +61,12 @@ class Desktop {
     this.window.contentView.addChildView(this.screen)
     this.contents = this.screen.webContents
     this.notice = new Notice(this.window, this.contents.session, smoke)
-    this.profiles = new ProfileManager(this,
-      smoke ? null : options => this.withSheet(() => dialog.showOpenDialog(this.window, options)),
+    const choose = smoke ? null : options => this.withSheet(() => dialog.showOpenDialog(this.window, options))
+    this.profiles = new ProfileManager(this, choose,
       smoke ? null : folder => shell.openPath(folder))
+    this.library = new GameLibrary(this.root, target.id, storage, home)
+    home.game = this.menu.games[0]
+    this.gamesManager = new GameManager(this, choose, smoke ? null : file => shell.showItemInFolder(file))
     this.shopManager = new ShopManager(this)
     this.controllers = new Controllers(this)
     this.power = new Power(this)
@@ -194,6 +197,7 @@ class Desktop {
     if (!this.ready || this.ending) return
     this.serial++
     this.profiles.sync()
+    this.gamesManager.sync()
     this.shopManager.sync()
     this.controllers.sync()
     const leavingShop = this.capture.shop && !menu.browsing
@@ -308,6 +312,7 @@ class Desktop {
     this.transitioning = true
     this.live?.game.choosers.invalidate()
     this.profiles.sync()
+    this.gamesManager.sync()
     this.shopManager.sync()
     this.controllers.sync()
     this.toolbar.sync()
@@ -576,6 +581,13 @@ class Desktop {
       case 'quit': return this.quit()
       case 'full': return this.toggleFull()
       case 'log': return this.openLog()
+      case 'chooseGame':
+      case 'revealGame':
+      case 'reviewAgain':
+      case 'forgetGame':
+      case 'applyLocal':
+        await this.gamesManager.action(effect)
+        break
       case 'reviewShop':
       case 'gameTrust':
       case 'confirmTrust':

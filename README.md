@@ -54,6 +54,8 @@ Use `npm run build -- all` for the six deterministic application payloads and `n
 
 Run `npm run cartridge:check -- vendor/contract/fixtures/Bench` or supply a folder or its `cartridge.xml`. The [local checker](docs/resources.md#local-cartridge-validation) reads the declaration and its resources without executing a game, installing software or starting Electron.
 
+To play your own trusted offline project, run `npm run console` and [add a local game](docs/console.md#add-a-local-game) in a normal window. This keeps a reference to the reviewed folder. Give each independent game a unique ID to keep saves separate.
+
 ## Play a reviewed offline cartridge
 
 ```sh

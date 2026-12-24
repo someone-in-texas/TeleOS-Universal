@@ -72,7 +72,9 @@ class ConsoleMenu {
       }
       return
     }
-    if (this.card !== 'add' && !['add', 'manual'].includes(layer?.key)) return this.home.game
+    if (this.card !== 'add' && !['add', 'manual', 'githubGame', 'missingGame', 'localReview', 'forgetGame'].includes(layer?.key)) {
+      return this.home.game
+    }
   }
   get onTool() { return tools.includes(this.focus) }
   get browsing() { return this.shops.active }
@@ -325,6 +327,12 @@ class ConsoleMenu {
     if (key.startsWith('openStore-')) return this.shops.browse(Number(key.slice(10)))
     if (layer?.key === 'shopReview' && key === layer.review.key) return 'installShop'
     if (layer?.key === 'trustReview' && key === layer.action) return 'confirmTrust'
+    if (['localReview', 'forgetGame'].includes(layer?.key) && key === layer.action) return 'applyLocal'
+    if (layer?.key === 'manual' && key.startsWith('missing-')) {
+      const item = this.home.missingGames[Number(key.slice(8))]
+      if (item) return this.show('missingGame', item)
+      return
+    }
     if (layer?.key === 'library' && key.startsWith('libraryGame') && this.contextGame) {
       return this.show('libraryGame', { gameID: this.contextGame.id })
     }
@@ -351,6 +359,10 @@ class ConsoleMenu {
       case 'back': return this.back()
       case 'refresh': return 'refresh'
       case 'refreshTypes':
+      case 'chooseGame':
+      case 'revealGame':
+      case 'reviewAgain':
+      case 'forgetGame':
       case 'reviewShop':
       case 'gameTrust':
       case 'importProfile':
@@ -405,7 +417,9 @@ class ConsoleMenu {
       return
     }
     this.pad = pad
-    if (pad && ['importReview', 'shopReview', 'trustReview'].includes(this.layer?.key)) return this.back()
+    if (pad && ['importReview', 'shopReview', 'trustReview', 'localReview', 'forgetGame'].includes(this.layer?.key)) {
+      return this.back()
+    }
     if (this.phase !== 'home') {
       if (this.phase === 'loading' && ['home', 'back'].includes(command)) return 'cancel'
       return

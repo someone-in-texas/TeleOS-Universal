@@ -17,10 +17,20 @@ From a checkout with the [native dependencies](../README.md), run `npm run conso
 | Screenshot, Gallery | Ctrl+Shift+S, Ctrl+Shift+G |
 | Full screen | F11 on Windows and Linux or ⌃⌘F on Mac |
 | Close a suspended game | Backspace on Home, then confirm |
-| Check the reviewed bundle | Ctrl+R on Home |
+| Refresh All Games | Ctrl+R on Home |
 | Power menu | P on bare, windowed Home |
 
 On Mac use ⌘ in place of Ctrl for the ordinary shortcuts. Escape stays with the game. On Home, Add Game follows the last cover. Down enters the shortcuts. Down again reaches All Games. Power closes TeleOS alone.
+
+### Add a local game
+
+In a normal window, use a keyboard or mouse to open **Add Game → Add Manually → Choose Local…**. Select a trusted project's `cartridge.xml`. On Mac you can also select its folder. For a project from GitHub, use a reviewed local checkout. Remote installation and automatic updates are unavailable. A controller goes directly to Discover.
+
+The [local checker](resources.md#local-cartridge-validation) can inspect a project first. Only use offline projects you trust and keep private data out of the game tree. Review the title, ID, declared minimum version and size before you choose **Add to Library**. A game can change saves for its ID. Use a unique ID for independent projects. Cancel has focus first. Losing focus or switching to a controller or full screen ends review.
+
+The reference stays in this checkout's private console state. The game stays in its original folder. Refresh All Games to check for changes. Choose the affected title under Add Manually to review new files or remove a missing reference. An approved update takes effect on the next fresh launch. Resume keeps the previous document.
+
+From Game Details in a normal window, reveal the selected manifest in your file manager. **Remove from Library…** is available for an external game once you close it. The original folder, saves and history remain intact. To move a project, remove its reference and choose the new file.
 
 ### Library
 
@@ -58,7 +68,7 @@ This build stays offline. The [update policy tests](updates.md) use synthetic hi
 
 ### Desktop menus
 
-Use the [application menu](https://www.electronjs.org/docs/latest/api/menu#menusetapplicationmenumenu) on Mac or the console window menu on Windows and Linux. Game offers Home, Controllers, Discover, screenshots, Gallery, the current log, stats and close. Refresh checks the library or offline catalog, reindexes Gallery or reloads the log, depending on the current screen. About and Add Game are windowed desktop actions. The Add Game panel still describes offline choices. It cannot install anything.
+Use the [application menu](https://www.electronjs.org/docs/latest/api/menu#menusetapplicationmenumenu) on Mac or the console window menu on Windows and Linux. Game offers Home, Controllers, Discover, screenshots, Gallery, the current log, stats and close. Refresh checks the library or offline catalog, reindexes Gallery or reloads the log, depending on the current screen. About and Add Game are windowed desktop actions.
 
 On Mac the [Dock menu](https://www.electronjs.org/docs/latest/api/dock#docksetmenumenu) offers Home, Resume when suspended, and up to six games in recent play order. The Launch menu provides those choices on Windows and Linux. Only library games appear. Native editing roles stay separate from the console's shortcut dispatcher. Installed menu behavior, focus recovery and OS shortcuts still need manual native checks. Hidden tests construct the menus and exercise callbacks without setting a desktop or Dock menu.
 

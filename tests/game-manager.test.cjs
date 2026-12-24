@@ -1,0 +1,172 @@
+'use strict'
+const assert = require('node:assert/strict')
+const test = require('node:test')
+const fs = require('node:fs')
+const path = require('node:path')
+const { openStorage } = require('../src/console/storage.cjs')
+const { ConsoleMenu } = require('../src/console/menu.cjs')
+const { GameManager } = require('../src/console/game-manager.cjs')
+const { ProfileManager, pickerOptions } = require('../src/console/profile-manager.cjs')
+const { GameLibrary } = require('../src/runtime/library.cjs')
+const { controlsAvailable } = require('../src/console/commands.cjs')
+const { scratch } = require('../tools/scratch.cjs')
+
+function setup(t) {
+  const root = fs.mkdtempSync(path.join(scratch().temp, 'desktop-game-'))
+  const storage = openStorage(root)
+  t.after(() => { storage.close(); fs.rmSync(root, { recursive: true, force: true }) })
+  const home = { profiles: [], shops: [], media: new Map(), game: { id: 'demo.included', title: 'Starter' } }
+  const menu = new ConsoleMenu(home, storage, 'linux-arm64')
+  const library = new GameLibrary(path.join(root, 'app'), menu.target, storage, home)
+  const host = { menu, storage, library, ready: true, active: true, toast() {}, capture: { pending: new Set() },
+    gallery: {}, window: { isFullScreen: () => false, isDestroyed: () => false, isMinimized: () => false } }
+  host.profiles = new ProfileManager(host)
+  const folder = path.join(root, 'Test game')
+  fs.mkdirSync(folder)
+  const file = path.join(folder, 'cartridge.xml')
+  const page = path.join(folder, 'index.html')
+  const id = 'test.planets'
+  const xml = '<cartridge schema="1" id="' + id + '"><title>Planets</title><runtime type="web"/></cartridge>'
+  fs.writeFileSync(file, xml)
+  fs.writeFileSync(page, '<h1>Hello</h1>')
+  const result = { filePaths: [file], canceled: false }
+  const shown = []
+  const manager = new GameManager(host, async () => result, selected => shown.push(selected))
+  async function send(...actions) {
+    for (const action of actions) {
+      const effect = menu.action(action)
+      if (effect) await manager.action(effect)
+      manager.sync()
+    }
+  }
+  menu.action('add')
+  menu.action('click-manual')
+  return { host, storage, library, manager, menu, result, send, shown, folder, file, id, page, xml }
+}
+
+test('HOME-13 desktop review has no path, defaults to Cancel and binds only the latest choice', async t => {
+  for (const os of ['win32', 'darwin', 'linux']) {
+    const { properties, filters } = pickerOptions(os, true)
+    assert.ok(properties.includes('openFile') && !properties.includes('multiSelections'))
+    assert.equal(properties.includes('openDirectory'), os === 'darwin')
+    assert.equal(filters[0].name, 'cartridge.xml')
+  }
+  const { menu, send, host, library, folder, id, result } = setup(t)
+  await send('click-githubGame', 'click-chooseGame')
+  assert.equal(menu.layer.key, 'localReview')
+  assert.equal(menu.layer.focus, 'back')
+  const old = menu.layer.action
+  assert.ok(!controlsAvailable(host))
+  assert.ok(!JSON.stringify(menu.view()).includes(folder))
+  await send('select', 'back')
+  assert.equal(menu.layer.key, 'manual')
+  result.filePaths = [folder]
+  await send('click-chooseGame', 'click-' + old)
+  assert.equal(menu.layer.key, 'localReview')
+  assert.deepEqual(library.local.records(), [])
+  await send('click-' + menu.layer.action)
+  assert.equal(menu.layer, undefined)
+  assert.equal(menu.contextGame.id, id)
+  assert.equal(menu.home.games.length, 2)
+  assert.equal(menu.view().game.title, 'Planets')
+  assert.equal(library.local.folder(id), folder)
+})
+
+test('HOME-13 reject interruptions during the sheet, review and controller handoff', async t => {
+  for (const change of [
+    h => { h.menu.full = true }, h => { h.menu.pad = true }, h => { h.active = false },
+    h => { h.window.isFullScreen = () => true }, h => { h.log = {} }, h => { h.ending = true },
+    h => { h.transitioning = true }, h => { h.sheetOpen = true }, h => { h.profiles.busy = true },
+    h => { h.gallery.saving = true }, h => { h.capture.pending.add('home') }
+  ]) {
+    const first = setup(t)
+    first.manager.choose = async () => { change(first.host); return first.result }
+    await first.send('click-chooseGame')
+    assert.equal(first.menu.layer.key, 'manual')
+    const { menu, host, library, send, manager } = setup(t)
+    await send('click-chooseGame')
+    const review = menu.layer.review
+    change(host)
+    await manager.action('applyLocal')
+    manager.sync()
+    assert.equal(menu.layer.key, 'manual')
+    assert.deepEqual(library.local.records(), [])
+    assert.throws(() => library.local.approve(review, () => true))
+  }
+  const { menu, send, manager } = setup(t)
+  await send('click-chooseGame')
+  assert.equal(menu.action('select', true), undefined)
+  manager.sync()
+  assert.equal(menu.layer.key, 'manual')
+  assert.equal(menu.items.length, 1)
+})
+
+test('HOME-13 eligibility and content are rechecked before registration', async t => {
+  for (const mode of ['duplicate', 'source', 'running']) {
+    const { send, menu, host, page, id, library } = setup(t)
+    await send('click-chooseGame')
+    if (mode === 'source') fs.appendFileSync(page, 'changed')
+    if (mode === 'duplicate') menu.home.profiles.push({ id })
+    if (mode === 'running') host.live = { revision: { id } }
+    await send('click-' + menu.layer.action)
+    assert.equal(menu.layer.key, 'problem')
+    assert.deepEqual(library.local.records(), [])
+  }
+})
+
+test('HOME-11 reveal a verified file, guard suspension and remove only the reference', async t => {
+  const { host, menu, send, shown, file, id, xml, library } = setup(t)
+  await send('click-chooseGame')
+  await send('click-' + menu.layer.action, 'details', 'click-revealGame')
+  assert.deepEqual(shown, [file])
+  menu.full = true
+  await send('click-revealGame', 'click-forgetGame')
+  assert.deepEqual(shown, [file])
+  assert.equal(menu.layer.key, 'details')
+  menu.full = false
+  menu.suspended = true
+  await send('click-forgetGame')
+  assert.equal(menu.layer.key, 'details')
+  menu.suspended = false
+  await send('click-forgetGame')
+  assert.equal(menu.layer.focus, 'back')
+  host.live = { revision: { id } }
+  await send('click-' + menu.layer.action)
+  assert.equal(menu.layer.key, 'details')
+  host.live = null
+  await send('click-forgetGame', 'select', 'click-forgetGame')
+  assert.equal(menu.layer.key, 'forgetGame')
+  assert.equal(library.local.records().length, 1)
+  await send('click-' + menu.layer.action)
+  assert.equal(menu.layer, undefined)
+  assert.equal(menu.home.games.length, 1)
+  assert.deepEqual(library.local.records(), [])
+  assert.equal(fs.readFileSync(file, 'utf8'), xml)
+})
+
+test('CART-08 require an exact ID for a new review and preserve unread updates when resuming', async t => {
+  const { host, menu, file, send, id, xml, library } = setup(t)
+  await send('click-chooseGame')
+  await send('click-' + menu.layer.action)
+  const revision = menu.home.game
+  menu.history.start(revision)
+  menu.history.pause()
+  host.live = { revision }
+  menu.suspended = true
+  fs.writeFileSync(file, xml.replace(id, 'test.another'))
+  library.refresh(revision)
+  await send('add', 'click-manual', 'click-missing-0')
+  assert.ok(!menu.items.some(row => row.key === 'forgetGame'))
+  await send('click-reviewAgain')
+  assert.equal(menu.layer.key, 'problem')
+  fs.writeFileSync(file, xml.replace('<runtime', '<version>2.0</version><runtime'))
+  await send('back', 'click-reviewAgain')
+  assert.match(menu.view().panel.text, /existing saves/)
+  await send('click-' + menu.layer.action)
+  assert.equal(menu.contextGame.version, '2.0')
+  assert.ok(menu.history.status(menu.contextGame).unread)
+  menu.history.start(revision)
+  menu.history.pause()
+  assert.ok(menu.history.status(menu.contextGame).unread)
+  assert.equal(library.open(id).metadata.version, '2.0')
+})

@@ -6,7 +6,8 @@ function controlsAvailable(host) {
   const { menu } = host
   return host.ready && !host.ending && !host.transitioning && !host.sheetOpen && !menu.recording &&
     ['home', 'playing'].includes(menu.phase) &&
-    !['welcome', 'quit', 'power', 'confirmClose', 'confirmSwitch', 'problem', 'importReview', 'shopReview', 'trustReview']
+    !['welcome', 'quit', 'power', 'confirmClose', 'confirmSwitch', 'problem', 'importReview', 'shopReview', 'trustReview',
+      'localReview', 'forgetGame']
       .includes(menu.layer?.key)
 }
 

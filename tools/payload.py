@@ -32,7 +32,7 @@ APP_FILES = (
     "src/packages/cartridge.cjs", "src/runtime/package.cjs", "src/checks/source-log.cjs",
     "src/packages/catalog.cjs", "src/packages/shop.cjs", "src/packages/music.cjs", "src/runtime/shops.cjs",
     "src/console/discovery.cjs", "src/console/wishlist.cjs", "src/console/shop-pages.cjs", "src/console/shop-panels.cjs",
-    "src/checks/shops.cjs", "src/checks/install.cjs", "src/runtime/library.cjs",
+    "src/checks/shops.cjs", "src/checks/install.cjs", "src/runtime/library.cjs", "src/console/game-manager.cjs",
     "src/packages/project.cjs", "src/runtime/local-games.cjs",
     "src/packages/install.cjs", "src/console/shop-manager.cjs", "src/console/shop-trust.cjs",
     "src/input/catalog.cjs", "src/packages/files.cjs", "src/console/profile-manager.cjs", "src/checks/profiles.cjs",
