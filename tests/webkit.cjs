@@ -35,10 +35,52 @@ function run(command, args, input) {
   return result.stdout
 }
 
-function execute(metadata, test) {
-  const bridge = source.replace('__TELEOS_OPTIONS__', () => JSON.stringify(options(metadata, false)))
+function execute(metadata, test, prelude = '') {
+  const bridge = prelude + source.replace('__TELEOS_OPTIONS__', () => JSON.stringify(options(metadata, false)))
   const data = JSON.parse(run(exe, ['-ApplePersistenceEnabled', 'NO'], JSON.stringify({ bridge, ...test })))
   return { ...data, trace: JSON.parse(data.trace) }
+}
+
+// The game never sees this clock. Only a detached scheduling fixture
+// needs it. Inject before the pinned bridge captures native frame methods.
+function frameQueue() {
+  const queue = new Map()
+  const now = performance.now.bind(performance)
+  let serial = 0, time = 0
+  window.requestAnimationFrame = callback => {
+    queue.set(++serial, callback)
+    return serial
+  }
+  window.cancelAnimationFrame = id => queue.delete(id)
+  window.driveFrames = () => {
+    time = Math.max(time + 16, now())
+    for (const id of Array.from(queue.keys())) {
+      const callback = queue.get(id)
+      if (queue.delete(id)) callback(time)
+    }
+  }
+}
+
+async function schedules() {
+  const { fixture, observe, workerSource, check } = require('../src/checks/scheduling.cjs')
+  const hashes = []
+  for (const managed of [true, false]) {
+    const { metadata, access, files } = fixture(managed)
+    const assets = {}
+    for (const name of files.keys()) {
+      const url = new URL(name, access.origin).href
+      const response = access.serve(new Request(url))
+      assert.equal(response.status, 200)
+      assets[url] = { headers: Object.fromEntries(response.headers),
+        data: Buffer.from(await response.arrayBuffer()).toString('base64') }
+    }
+    const code = 'async function test() { return (' + observe + ')(' + managed + ',' +
+      JSON.stringify(workerSource) + ') }'
+    const data = execute(metadata, { assets, observe: code }, '(' + frameQueue + ')();\n')
+    assert.deepEqual(data.messages, [])
+    hashes.push(check(managed, data.trace))
+  }
+  return hashes
 }
 
 async function campaign() {
@@ -78,8 +120,9 @@ async function compare() {
     webkit = data.build
     hashes.push(check(metadata, data.trace, data.messages))
   }
+  const scheduling = await schedules()
   const comet = official ? await campaign() : undefined
-  console.log(JSON.stringify({ arch: process.arch, webkit, bridge: hashes, comet }))
+  console.log(JSON.stringify({ arch: process.arch, webkit, bridge: hashes, scheduling, frames: 'synthetic', comet }))
 }
 
 compare().finally(() => {

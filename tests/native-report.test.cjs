@@ -18,6 +18,8 @@ function sample(target = 'linux-x64', official = false) {
   const game = { target, id, offline: true, version: 1, frozen: true, isolated: true, reload: true, log: true,
     persistent: false, documentStart: true, lifecycle: true, syntheticPads: true, simulatedNetwork: true,
     idIsolation: true, mode: true, closeOrder: true, closeFallback: { milliseconds: 1501, closeWrite: false },
+    cooperative: true, mediaClock: true,
+    scheduling: [...require('../src/checks/scheduling.cjs').expectedSchedules],
     rendering, location: 'teleos://example.bench/private' }
   const home = { target, id, temporaryRoot: true, isolated: true, home: true, layout: true, navigation: true,
     resume: true, accessibilityTree: true, longShelf: true, virtualControllers: false, nativePower: 'off', name: 'Private user' }
@@ -46,7 +48,7 @@ test('native observation format covers all development targets and never creates
       assert.equal(data.os, { win32: 'Windows', darwin: 'macOS', linux: 'Linux' }[platform] + ' 6.12.9')
       assert.equal(data.date, '2026-12-01')
       assert.equal(data.execution, 'native')
-      assert.equal(data.observations.length, official ? 11 : 9)
+      assert.equal(data.observations.length, official ? 13 : 11)
       assert.equal(new Set(data.observations.map(item => item.id)).size, data.observations.length)
       assert.ok(data.observations.every(item => item.status === 'partial' && item.method.includes('--native ' + id)))
       assert.doesNotMatch(JSON.stringify(data), /private|teleos:\/\/|"device"|"location"/i)
@@ -79,6 +81,12 @@ test('refuse untrusted details, inconsistent targets, missing phases, timing and
     (_, data) => { data.game.comet.pacing.pressure.moving[1] = 'Private' },
     (_, data) => { data.game.comet.tourDigest = '0'.repeat(64) },
     (_, data) => { data.game.closeFallback.milliseconds = 3 },
+    (_, data) => { delete data.game.scheduling },
+    (_, data) => { data.game.scheduling.reverse() },
+    (_, data) => { data.game.scheduling[1] = data.game.scheduling[0] },
+    (_, data) => { data.game.scheduling.push('other') },
+    (_, data) => { data.game.cooperative = false },
+    (_, data) => { data.game.mediaClock = false },
     (_, data) => { data.phases.pop() },
     (_, data) => { data.phases.reverse() },
     (_, data) => { data.phases[1].id = 'example.bench' },

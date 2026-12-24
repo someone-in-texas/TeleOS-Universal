@@ -15,7 +15,9 @@ struct Asset: Decodable {
     let data: Data
 }
 
-private let cometURL = "teleos://teleos.comet-run/index.html"
+private let entries = ["teleos://teleos.comet-run/index.html",
+                       "teleos://example.managed/index.html",
+                       "teleos://example.cooperative/index.html"]
 
 @MainActor
 final class Site: NSObject, WKURLSchemeHandler {
@@ -54,7 +56,9 @@ final class Probe: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         config.mediaTypesRequiringUserActionForPlayback = .all
         if let assets = fixture.assets {
             config.setURLSchemeHandler(Site(assets), forURLScheme: "teleos")
-            entry = cometURL
+            let pages = entries.filter { assets[$0] != nil }
+            guard pages.count == 1 else { exit(8) }
+            entry = pages[0]
         } else {
             entry = "about:blank"
         }

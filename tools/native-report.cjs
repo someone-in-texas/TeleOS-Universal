@@ -76,6 +76,8 @@ function report({ target, revision, release, date, official }, { probe, game, ph
     game.frozen === true && game.isolated === true && game.documentStart === true && game.reload === true &&
     game.lifecycle === true && game.mode === true && game.closeOrder === true && game.log === true &&
     game.syntheticPads === true && game.idIsolation === true && game.simulatedNetwork === true && game.offline === true)
+  check(game.cooperative === true && game.mediaClock === true &&
+    require('../src/checks/scheduling.cjs').verifiedSchedules(game.scheduling))
   const { milliseconds, closeWrite } = game.closeFallback
   check(Number.isInteger(milliseconds) && milliseconds >= 1450 && milliseconds <= 3000 && typeof closeWrite === 'boolean')
   check(Array.isArray(phases) && phases.length === 3 && phases.every((item, index) =>
@@ -94,6 +96,8 @@ function report({ target, revision, release, date, official }, { probe, game, ph
   add('PAD-13', 'Synthetic sparse inputs, connection edges and frozen snapshots reached the game API. No physical device was used.')
   add('CART-06', 'The disposable probe denied popups and location requests and exposed no Node globals. The game used an isolated view and simulated network requests. No live endpoint was tested.')
   add('WEB-01', 'The first script observed the version 1 page API. Launch and reload saw the current display and gated seat state. Compare with the reference host.')
+  add('WEB-03', 'Managed timers and frames waited for resume. Lifecycle events ran in order once. The media clock paused. Compare actual system activation and audible playback separately.')
+  add('WEB-04', 'The cooperative test received callbacks while suspended. In both modes two dedicated workers replied, a promise resolved and canceled timers and frames stayed silent. These checks used hidden Chromium views.')
   add('WEB-05', 'The close and pagehide sequence ran. A separate paused listener triggered one fallback after ' +
     milliseconds + ' ms. Its final test write was ' + (closeWrite ? 'observed' : 'absent') + ' on reopen. Power loss remains open.')
   add('WEB-08', 'Different IDs were isolated. Three new processes shared a temporary test store. IndexedDB updates and a local storage close marker survived restarts. No existing library was involved.')

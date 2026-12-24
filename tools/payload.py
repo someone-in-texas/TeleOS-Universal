@@ -20,7 +20,7 @@ APP_FILES = (
     "src/host/native-helper.cjs", "src/host/native-power.cjs", "src/host/bluetooth.cjs", "src/input/paired.cjs",
     "src/host/smoke.cjs", "src/probe/index.html", "src/probe/probe.css", "src/probe/probe.js",
     "src/checks/storage.cjs", "src/checks/comet.cjs", "src/checks/comet-tour.cjs", "src/checks/comet-files.cjs",
-    "src/checks/starter.cjs", "src/checks/api.cjs",
+    "src/checks/starter.cjs", "src/checks/api.cjs", "src/checks/scheduling.cjs",
     "src/checks/snapshot.cjs", "src/checks/video.cjs",
     "src/checks/pads.cjs", "src/checks/switch.cjs", "src/checks/documents.cjs", "src/checks/displays.cjs",
     "src/checks/reader.cjs", "src/checks/files.cjs",
