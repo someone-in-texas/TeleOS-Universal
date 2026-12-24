@@ -69,36 +69,78 @@ async function playSixth(game) {
   return time
 }
 
-// Reach the real per-origin DOM storage limit using bounded test keys.
-// A longer name needs extra space. The old pilot must survive that failure.
-function atQuota() {
-  const get = id => document.getElementById(id)
-  get('manage').click()
-  get('file1').click()
-  get('rename').click()
-  get('pilot-name').value = 'Long Starlight'
-  const keys = []
-  try {
-    let size = 2 * 1024 * 1024
-    let budget = 106 * 1024 * 1024
-    while (size && size <= budget && keys.length < 80) {
-      const key = 'q' + keys.length
-      if (localStorage.getItem(key) !== null) return false
-      try {
-        localStorage.setItem(key, 'x'.repeat(size))
-        budget -= size
-        keys.push(key)
-      } catch (error) {
-        if (error.name !== 'QuotaExceededError') throw error
-        size = Math.floor(size / 2)
-      }
+// Fill the real DOM store in bounded batches. A renderer can otherwise
+// spend an entire check copying tens of MiB to and from its storage
+// service. Keep the same total budget, final warning and save checks.
+function reserveQuota(first, size, remaining) {
+  const writes = []
+  // Reuse the same full block for multiple keys. Near the limit, halve
+  // the requested size until even a single character cannot fit.
+  let block = 'x'.repeat(size)
+  while (size && writes.length < 4 && first + writes.length < 80 && size <= remaining) {
+    const key = 'q' + (first + writes.length)
+    try {
+      if (localStorage.getItem(key) !== null) return { writes, error: true }
+      localStorage.setItem(key, block)
+      writes.push(size)
+      remaining -= size
+    } catch (error) {
+      if (error.name !== 'QuotaExceededError') return { writes, error: true }
+      size = Math.floor(size / 2)
+      block = block.slice(0, size)
     }
-    if (size || !get('warning').hidden) return false
-    get('save-name').click()
-    return !get('warning').hidden && get('warning').textContent.includes('Storage unavailable') &&
-      document.body.dataset.page === 'files'
+  }
+  return { writes, size }
+}
+
+function releaseQuota(first, writes) {
+  let clean = true
+  for (const [offset, size] of writes.entries()) {
+    const key = 'q' + (first + offset)
+    if (localStorage.getItem(key) === 'x'.repeat(size)) localStorage.removeItem(key)
+    else clean = false
+  }
+  return clean
+}
+
+async function checkQuota(contents) {
+  await read(contents, function rename() {
+    const get = id => document.getElementById(id)
+    get('manage').click()
+    get('file1').click()
+    get('rename').click()
+    get('pilot-name').value = 'Long Starlight'
+  })
+  const blocks = []
+  let size = 2 * 1024 * 1024
+  let remaining = 106 * 1024 * 1024
+  try {
+    while (size && size <= remaining && blocks.length < 80) {
+      const result = await read(contents, reserveQuota, blocks.length, size, remaining)
+      assert.ok(result.writes.length <= 4)
+      for (const length of result.writes) {
+        assert.ok(Number.isInteger(length) && length > 0 && length <= size && length <= remaining)
+        blocks.push(length)
+        remaining -= length
+      }
+      assert.ok(!result.error && Number.isInteger(result.size) && result.size >= 0 && result.size <= size &&
+        (result.writes.length || !result.size), 'Unexpected storage operation')
+      size = result.size
+    }
+    assert.equal(size, 0, 'Quota was not reached within the test budget')
+    return await read(contents, function saveAtQuota() {
+      if (!document.getElementById('warning').hidden) return false
+      document.getElementById('save-name').click()
+      const warning = document.getElementById('warning')
+      return !warning.hidden && warning.textContent.includes('Storage unavailable') &&
+        document.body.dataset.page === 'files'
+    })
   } finally {
-    for (const key of keys) localStorage.removeItem(key)
+    let clean = true
+    for (let first = 0; first < blocks.length; first += 4) {
+      if (!await read(contents, releaseQuota, first, blocks.slice(first, first + 4))) clean = false
+    }
+    assert.ok(clean, 'Unexpected quota test data')
   }
 }
 
@@ -136,7 +178,7 @@ async function checkFiles(game, store, phase) {
     store.write()
   } else {
     assert.ok(test.sixth > 0)
-    assert.ok(await read(contents, atQuota), 'Missing save failure warning')
+    assert.ok(await checkQuota(contents), 'Missing save failure warning')
     assert.deepEqual(await fingerprints(contents), test.files)
     assert.ok(await read(contents, function restart() {
       document.getElementById('file5').click()
@@ -161,4 +203,4 @@ async function checkFiles(game, store, phase) {
   return { slots: 6, protectedSlots: true, quotaWarning: phase === 'reopen' }
 }
 
-module.exports = { checkFiles }
+module.exports = { checkFiles, checkQuota }
