@@ -55,6 +55,7 @@ function checkUpdateRoute(item, route) {
 // listing from the accepted bytes. A caller cannot substitute display data,
 // a similarly named listing, or the source and commit of another release.
 function reviewPin({ revision, bytes, listing, release, hostVersion }, installed) {
+  check(release.channel === undefined && installed?.channel === undefined)
   const source = shopKey(revision)
   const shop = catalog(bytes)
   check(shop.id === revision.id && shop.version === revision.version &&

@@ -8,11 +8,12 @@ const { personalProfile } = require('../input/manifest.cjs')
 const { compatible } = require('./check.cjs')
 const { manifestFor } = require('./manifest.cjs')
 const { pinnedListing } = require('./listing.cjs')
+const { repositoryListing } = require('./repository.cjs')
 const { checkUpdateRoute } = require('./approvals.cjs')
 const { receiptKey } = require('./receipts.cjs')
 const { version } = require('../../package.json')
 
-const plans = new WeakSet()
+const plans = new WeakMap()
 const received = new WeakSet()
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 const maximum = 48 * 1024 ** 2
@@ -57,12 +58,15 @@ function selected(tree, prefix) {
 // First pass reads the declaration and tree, never the game payload.
 // Approval covers the exact ordered file set, including the expected Git
 // object ID of each file. A controller has one XML file and no companions.
-async function inspect(item, options) {
+async function inspect(item, options, listing) {
   allowed(options)
   const { reader, signal, previous, upgrade } = options
   const replacing = upgrade && receiptKey(upgrade.installed)
-  if (upgrade) checkUpdateRoute(item, upgrade)
-  const pin = await pinnedListing(item, { reader, signal, previous, installed: upgrade?.installed })
+  if (listing === repositoryListing) {
+    check(previous === undefined && (!upgrade || (Object.keys(upgrade).length === 1 &&
+      upgrade.installed.channel === 'repository')))
+  } else if (upgrade) checkUpdateRoute(item, upgrade)
+  const pin = await listing(item, { reader, signal, previous, installed: upgrade?.installed })
   allowed(options)
   const { snapshot, release, bytes, prefix } = pin
   if (!compatible(version, release.minimum) || release.network !== 'offline') throw new PackageRequirement(release)
@@ -94,20 +98,20 @@ async function inspect(item, options) {
   return { plan, files, pin, tree, manifest }
 }
 
-async function inspectPackage(item, options) {
-  const { plan, pin } = await inspect(item, options)
+async function prepare(item, options, listing) {
+  const { plan, pin } = await inspect(item, options, listing)
   await pin.snapshot.recheck()
   allowed(options)
-  plans.add(plan)
+  plans.set(plan, listing)
   return plan
 }
 
 // Explicit confirmation triggers a fresh identity, pin, tag and tree
 // review before any assets are read. Keep bytes in memory until the final
 // public source recheck. File publication belongs to the host.
-async function receivePackage(item, expected, options) {
-  check(plans.has(expected))
-  const { plan, pin, files, tree, manifest } = await inspect(item, options)
+async function download(item, expected, options, listing) {
+  check(plans.get(expected) === listing)
+  const { plan, pin, files, tree, manifest } = await inspect(item, options, listing)
   check(isDeepStrictEqual(plan, expected))
   const { snapshot, prefix, bytes } = pin
   const data = new Map([[manifest, Buffer.from(bytes)]])
@@ -125,7 +129,12 @@ async function receivePackage(item, expected, options) {
   await snapshot.recheck()
   allowed(options)
   const hashes = Object.freeze(Object.fromEntries(Array.from(data, ([name, bytes]) => [name, hash(bytes)])))
-  const receipt = Object.freeze({ files: data, hashes, plan: expected })
+  const recheck = listing === repositoryListing ? async () => {
+    allowed(options)
+    await snapshot.recheck()
+    allowed(options)
+  } : undefined
+  const receipt = Object.freeze({ files: data, hashes, plan: expected, recheck })
   received.add(receipt)
   return receipt
 }
@@ -137,4 +146,12 @@ function claimExport(result) {
   return result
 }
 
-module.exports = { inspectPackage, receivePackage, claimExport, PackageRequirement }
+// Keep the two review paths distinct even when they identify the same
+// commit. A shop plan cannot be consumed as direct approval or vice versa.
+module.exports = {
+  inspectPackage: (item, options) => prepare(item, options, pinnedListing),
+  receivePackage: (item, plan, options) => download(item, plan, options, pinnedListing),
+  inspectRepository: (item, options) => prepare(item, options, repositoryListing),
+  receiveRepository: (item, plan, options) => download(item, plan, options, repositoryListing),
+  claimExport, PackageRequirement
+}
