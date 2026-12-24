@@ -45,7 +45,7 @@ function open(window, cartridge, files) {
     await game.close()
     await deadline(done, 3000, 'Game did not retire')
   }
-  return { game, contents, requests, close }
+  return { game, view, contents, requests, close }
 }
 
 async function documents({ window }) {
@@ -103,14 +103,18 @@ async function documents({ window }) {
   assert.deepEqual(await read(other.contents, function separate() {
     return [window.loadedMarker, window.stopped]
   }), [null, null])
+  const rendering = await require('./rendering.cjs').rendering(other)
+  const { record, video } = require('./video.cjs')
+  const clip = await read(other.contents, record)
   await other.close()
+  rendering.video = await video(window, open, clip)
   const broken = open(window, fixture('example.broken', '1', true))
   await assert.rejects(broken.game.load(), /startup script failed/)
   await broken.close()
   await require('./source-log.cjs').sourceLog(window, open)
   await require('./files.cjs').fileInputs(window, open, fixture('example.files', '1'))
   await require('./files.cjs').fileExports(window, open, fixture('example.downloads', '1'))
-  return { syntheticPads: true, syntheticRumble: true, documentStart: true, cooperative: true, idIsolation: true,
+  return { rendering, syntheticPads: true, syntheticRumble: true, documentStart: true, cooperative: true, idIsolation: true,
     closeOrder: true, editing: true, sourceLog: true, fileGuard: true, fileInputs: true, fileExports: true }
 }
 

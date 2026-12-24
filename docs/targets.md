@@ -44,6 +44,14 @@ The `syntheticPads` result exercises four sparse slots inside the same fixture. 
 
 The `syntheticRumble` check exercises the game API across the actual renderer boundary using a simulated motor. It verifies limits, pulse results, cancellation, exclusion, suspended access, unaffected snapshots and stale handles. Test the [optional native helper](controllers.md) separately on the matching OS and CPU.
 
+### Rendering observations
+
+The [rendering check](../src/checks/rendering.cjs) compiles WebGL 2 vertex and fragment shaders and reads two pixels across a color boundary. A trusted Chromium click resumes Web Audio. A tone reaches an analyser upstream of a silent gain node. The report includes 30 animation intervals, scale, two viewport sizes, a temporary emulated 2× display and selected [GPU feature states](https://www.electronjs.org/docs/latest/api/app#appgetgpufeaturestatus). These are hidden-renderer observations. Compare visible pacing, audio, real DPI and hardware acceleration separately.
+
+The [video check](../src/checks/video.cjs) uses a [canvas capture stream](https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/captureStream) and [MediaRecorder](https://developer.mozilla.org/en-US/docs/Web/API/MediaRecorder/isTypeSupported_static) to generate an in-memory H.264 MP4. A new cartridge serves those bytes. Verify a partial request, timeline and dimensions, then decode three target colors after seeking in both directions. `mediaRange` records whether the player itself requested a partial response. Confirm pause and resume. No recording or test media file is committed.
+
+An unavailable WebGL 2 context or MP4 recording or playback capability is reported separately as `unavailable`. A completed smoke run with either observation unavailable leaves that check open. Keep encoder diagnostics with the local log. Never infer licensing, device or codec support for another target from one binary.
+
 ### Comet Run 4.0.1
 
 The official smoke check resizes the hidden window and samples the game's Canvas. One keyboard player and three synthetic pads start Quick Race. The test waits for the clock to move, exercises Player 4's boost and sends Escape to the game. It then creates a disposable pilot through the Campaign UI and lets the game write its own flight checkpoint. The test generates a second pilot's replay through the cartridge's own simulation, retires the first session, rehashes the cartridge and reopens the checkpoint. These checks have no access to personal saves.

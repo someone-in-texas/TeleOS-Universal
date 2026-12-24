@@ -89,6 +89,10 @@ function accepted(line, phase) {
       (result.id === 'teleos.comet-run' && result.liveFlight && result.galleryTrust))
   if (result.persistent !== false) return false
   if (!play) return result.replies === 2
+  const { rendering } = result
+  if (!rendering?.offscreen?.resized || rendering.offscreen.samples !== 30 || !rendering.offscreen.emulated2x ||
+      !rendering.audioGesture || !['pixels verified', 'unavailable'].includes(rendering.webgl2Shader) ||
+      !['pixels verified', 'unavailable'].includes(rendering.video?.mp4)) return false
   return result.version === 1 && result.isolated && result.lifecycle && result.log && result.mediaClock &&
     result.offline && result.mode && result.syntheticPads && result.syntheticRumble && result.documentStart && result.editing &&
     result.cooperative && result.sourceLog && result.fileGuard && result.fileInputs && result.fileExports &&
