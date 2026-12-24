@@ -110,19 +110,25 @@ After [preparing the optional Orbit Arcade export](resources.md#optional-offline
 - When your library has a managed copy, **About** identifies its update source. Finding the same game in another catalog leaves your original update settings intact. A private source is labeled **Private repository**.
 - Press M or use the speaker control to mute one catalog. Each remembers its choice. Wishlist and Manage Shops are quiet. Home volume applies to all music. Sound effects have their own switch. Automatic alerts and manual unread reminders are independent.
 
-The verified included Gallery has game trust on by default. In **Manage Shops** you can turn that preference off while offline. Restoring trust needs a separate desktop confirmation in a normal window. This applies only to games and never approves drivers or system actions. Orbit Arcade always requires a local desktop review.
+### Manage shops
 
-**Remove Game Gallery…** also works offline. This choice survives a restart, including when you reopen the official bundle. Use [Add Shop from GitHub](#add-a-public-shop) with `https://github.com/someone-in-texas/TeleOS-Game-Gallery` to subscribe again. The same address works in a fork without a bundled Gallery. A manually added Gallery has a verified identity and starts with game trust, pad installs and daily checks off.
+Open **Manage Shops** in Discover or Settings. Up, Down and the shoulder buttons move between shops. You can also click a name. Left and Right move through the available actions for that shop. Changing the selection leaves your permissions alone. Check the source and version before you act, especially when names repeat. **Browse** opens the selected catalog. Back returns to the manager.
+
+If a catalog is missing, its subscription stays in this list so you can repair or remove it. Use a keyboard or mouse in a normal window to change subscriptions, trust and controller approvals. Adding shops and opening projects are available alongside the selected shop’s controls.
+
+The verified included Gallery has game trust on by default. Choose **Untrust** to turn it off while offline. Restoring trust needs a separate desktop confirmation in a normal window. This applies only to games and never approves drivers or system actions. Orbit Arcade always requires a local desktop review.
+
+Select the Game Gallery and choose **Remove** to unsubscribe, even offline. This choice survives a restart, including when you reopen the official bundle. Use [Add Shop](#add-a-public-shop) with `https://github.com/someone-in-texas/TeleOS-Game-Gallery` to subscribe again. The same address works in a fork without a bundled Gallery. A manually added Gallery has a verified identity and starts with game trust, pad installs and daily checks off.
 
 ### Add a public shop
 
-In a normal window, finish any game and go to **Discover → Manage Shops → Add Shop from GitHub…**. Enter a public `https://github.com/OWNER/REPOSITORY` URL. Review the address before **Check Source**. GitHub receives the repository name. Universal checks the catalog and declared media without an account. Linked package repositories stay offline during this step. A private repository, a renamed project or an anonymous rate limit can prevent a check.
+In a normal window, finish any game and go to **Discover → Manage Shops → Add Shop**. Enter a public `https://github.com/OWNER/REPOSITORY` URL. Review the address before **Check Source**. GitHub receives the repository name. Universal checks the catalog and declared media without an account. Linked package repositories stay offline during this step. A private repository, a renamed project or an anonymous rate limit can prevent a check.
 
-Review the publisher, source URL, numeric owner and repository IDs, branch, commit and policy. Names and shop IDs can repeat. **Add Shop** checks the selection again and saves the catalog for offline browsing. The shop starts with daily checks, game trust and pad installs off. Choose the public shop in **Manage Shops** to change each setting separately. **Trust for Games…** also covers future listings. **Turn Off Game Trust** works offline.
+Review the publisher, source URL, numeric owner and repository IDs, branch, commit and policy. Names and shop IDs can repeat. **Add Shop** checks the selection again and saves the catalog for offline browsing. The shop starts with daily checks, game trust and pad installs off. Choose the public shop in **Manage Shops** to change each setting separately. **Trust shop** also covers future game listings. **Untrust** works offline.
 
 Browsing, adding a shop and [checking previews](#public-previews) work without the channel helper. Free listings with a pinned version and verified IDs use the [same package review](#installing-a-gallery-package) as the Gallery. A listing that omits the package ID or numeric GitHub IDs needs an explicit preview first.
 
-If the saved catalog is missing but the listing history is intact, open **Shop Checks… → Restore Catalog…**. **Remove Shop…** works offline. It clears permissions and pauses pinned updates from that shop. Bookmarks, installed games, mappings and saves stay in the library. Adding the same source again requires fresh permission. A listing in another shop cannot take over a pinned installation.
+If the saved catalog is missing but the listing history is intact, open **Refresh → Restore Catalog…**. **Remove** works offline. It clears permissions and pauses pinned updates from that shop. Bookmarks, installed games, mappings and saves stay in the library. Adding the same source again requires fresh permission. A listing in another shop cannot take over a pinned installation.
 
 ### Installing a repository recommendation
 
@@ -142,7 +148,7 @@ Build and test the [channel helper](updates.md#shop-markers) on this machine, th
 
 A trusted game has a short confirmation with **Cancel** selected. For an individually reviewed package, read the URL, owner and repository IDs, branch, commit, file count, access and policy. Scroll or use Page Up and Page Down for all fields. Check the trust box yourself to enable installation. Switching to controller input, losing focus or leaving the review cancels it. Game trust and controller approval cover installation only. Games declaring HTTPS still ask for [Internet access at launch](#game-internet-access). Files go into this Universal library. The host checks the accepted catalog and package again before [activation](updates.md#new-shop-exports).
 
-**Allow Pad Installs…** in Manage Shops is separate from game trust. Check the shop, then review the risk. A fresh permission has zero approved packages. Choose **Approve for Pad…** on an untrusted game or controller listing to approve this exact version for a later installation. **Revoke Approval** and **Turn Off Pad Installs** work offline. A new catalog clears individual approvals.
+**Pad installs** in Manage Shops is separate from game trust. Check the shop, then review the risk. A fresh permission has zero approved packages. Choose **Approve for Pad…** on an untrusted game or controller listing to approve this exact version for a later installation. **Revoke Approval** and **Revoke pad** work offline. A new catalog clears individual approvals.
 
 For [controller input](controllers.md#device-build-and-limits), launch the console with both `--channels CHANNEL_ID` and `--controllers DEVICE_ID`. Choose **Install…** on a trusted game or an individually approved version. A recent checked declaration is required. If the listing says **Check preview first**, use **Check Preview…** in a normal window and return to the listing. An approved package can still fail verification if its source or the library changed.
 
@@ -156,7 +162,7 @@ The version must increase. A new minimum can block an update while **Play** stil
 
 ### Gallery checks
 
-With the official bundle, choose **Discover → Manage Shops → Gallery Checks** in a normal window. For another public shop, open its entry in Manage Shops and choose **Shop Checks…**. Select **Check Now…** for one check or **Daily checks on Home** for recurring checks. Both begin with a list of public sources and **Cancel** selected. Scroll or use Page Up and Page Down to review the addresses. Only a keyboard or mouse can approve. **Check Included Files** stays offline.
+Open **Discover → Manage Shops** in a normal window. Select the Game Gallery or another public shop and choose **Refresh**. Select **Check Now…** for one check or **Daily checks on Home** for recurring checks. Both begin with a list of public sources and **Cancel** selected. Scroll or use Page Up and Page Down to review the addresses. Only a keyboard or mouse can approve. The **Check Included Catalogs** command in the desktop menu stays offline.
 
 GitHub receives the public repository names and revision requests. Universal uses anonymous requests to check the catalog, shop media and changed pins. A verified newer catalog becomes the offline copy. **Stop Checking**, leaving the panel or losing focus cancels an unfinished manual check. The last accepted catalog remains available if the next check fails.
 
@@ -178,11 +184,11 @@ Opening a site may share browser cookies with that site. TeleOS takes no payment
 
 ### Add a local shop
 
-Open **Discover → Manage Shops → Add Local Shop…** with a keyboard or mouse in a normal window. Select `TeleOS-Shop.xml` or, on Mac, the project folder. For an example, use `vendor/contract/fixtures/TeleOS-Shop.xml`. Check the source, publisher, ID, version and listing count in the desktop dialog. Cancel has focus first. Switching windows, changing display mode or navigating away during review cancels the pending change.
+Open **Discover → Manage Shops → Local folder** with a keyboard or mouse in a normal window. Select `TeleOS-Shop.xml` or, on Mac, the project folder. For an example, use `vendor/contract/fixtures/TeleOS-Shop.xml`. Check the source, publisher, ID, version and listing count in the desktop dialog. Cancel has focus first. Switching windows, changing display mode or navigating away during review cancels the pending change.
 
 The console remembers the folder in `.local/console-v1/MyShops/Subscriptions/` and reads it again on launch. Local projects and public shops share a limit of 24 subscriptions, including the Gallery. Opening a full library with the official bundle leaves the Gallery out until there is room on a later launch. The Orbit sample is separate. Names and IDs can repeat across projects. Check the **Local project** label. Local projects have no automatic install permission.
 
-On a local catalog, Refresh checks for changes. Choose that project in **Manage Shops** and use **Review Local Files…** to accept an eligible update. The [registration](resources.md#local-shop-records) keeps the last approved XML if the file is being edited. If required media or packages are missing, repair the files and review again. **Remove Shop…** forgets this subscription, including its notification history. It preserves bookmarks, project files, installed packages and saves.
+On a local catalog, **Check Local Catalog** checks for changes. Choose that project in **Manage Shops** and use **Review files** to accept an eligible update. The [registration](resources.md#local-shop-records) keeps the last approved XML if the file is being edited. If required media or packages are missing, repair the files and review again. **Remove** forgets this subscription, including its notification history. It preserves bookmarks, project files, installed packages and saves.
 
 ### Installing a local package
 

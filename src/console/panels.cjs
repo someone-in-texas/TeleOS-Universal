@@ -263,7 +263,6 @@ function describe(menu, layer) {
     case 'catalogChecks':
     case 'catalogReview':
     case 'localShop':
-    case 'publicShop':
     case 'shop':
     case 'listing':
     case 'browseShop':

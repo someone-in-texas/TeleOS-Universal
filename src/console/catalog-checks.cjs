@@ -36,9 +36,12 @@ class CatalogChecks {
 
   get store() {
     const { menu } = this.host
-    const panel = menu.layers.findLast(layer => ['listing', 'browseShop', 'publicShop', 'shops'].includes(layer.key))
+    const panel = menu.layers.findLast(layer => ['listing', 'browseShop', 'shops'].includes(layer.key))
     if (panel?.key === 'listing' || panel?.key === 'browseShop') return this.forShop(menu.shops.current)
-    if (panel?.key === 'publicShop') return this.subscriptions?.store(panel.source)
+    if (panel?.key === 'shops') {
+      if (panel.kind === 'public') return this.subscriptions?.store(panel.source)
+      if (panel.kind !== 'gallery' || this.included?.shop.key !== panel.source) return
+    }
     return this.included
   }
 

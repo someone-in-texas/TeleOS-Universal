@@ -106,8 +106,13 @@ function fitTitle() {
 
 function fitLabel(title, minimum, multiline = false) {
   title.style.removeProperty('--fit')
+  // scrollWidth rounds to whole pixels. The browser can still ellipsize
+  // a single line that exceeds a flex cell by a fraction of a pixel.
+  const line = !multiline && document.createRange()
+  if (line) line.selectNodeContents(title)
   const overflows = () => title.scrollWidth > title.clientWidth ||
-    (multiline && title.scrollHeight > title.clientHeight + 1)
+    (multiline ? title.scrollHeight > title.clientHeight + 1 :
+      line.getBoundingClientRect().width > title.getBoundingClientRect().width)
   if (!title.clientWidth || !overflows()) return
   // Hinted fonts can use the same glyph widths at several adjacent sizes.
   // Find the largest whole percentage that fits, down to the Mac minimum.

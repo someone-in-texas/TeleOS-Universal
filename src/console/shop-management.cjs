@@ -130,7 +130,8 @@ class ShopManagement {
     const { menu, navigation, profiles } = host
     const { layer } = menu
     const gallery = effect === 'removeGallery'
-    if (this.#work || !this.confirm || host.sheetOpen || layer?.key !== (gallery ? 'shops' : 'publicShop') ||
+    if (this.#work || !this.confirm || host.sheetOpen || layer?.key !== 'shops' ||
+        layer.kind !== (gallery ? 'gallery' : 'public') ||
         layer.focus !== effect || !profiles.available(layer) || !menu.items.some(row => row.key === effect)) return
     const store = gallery ? menu.catalogChecks?.gallery : library.public.store(layer.source)
     if (!(gallery ? store?.registered : store?.revision) || store.working) return
@@ -168,8 +169,10 @@ class ShopManagement {
     const { host } = this
     const { menu, navigation, profiles } = host
     const { layer } = menu
+    const manager = layer?.key === 'shops' && (kind === 'add' || layer.kind === 'local')
+    const shelf = layer?.key === 'localShop' && layer.fromShelf && kind === 'refresh'
     if (this.#work || !kind || !this.confirm || host.sheetOpen || !profiles.available(layer) ||
-        layer?.key !== (kind === 'add' ? 'shops' : 'localShop') || layer.focus !== effect ||
+        !(manager || shelf) || layer.focus !== effect ||
         !menu.items.some(row => row.key === effect)) return
     const job = this.#work = { layer, navigation, focus: layer.focus }
     const active = () => this.current(job) && !host.sheetOpen

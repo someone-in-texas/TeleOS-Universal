@@ -124,6 +124,7 @@ class ConsoleMenu {
     const parent = this.layers.findIndex(layer => layer.key === key)
     if (parent >= 0) this.layers.length = parent
     const layer = { key, ...fields }
+    if (key === 'shops' && !layer.kind) Object.assign(layer, this.shops.managerSelection())
     if (key === 'stats') {
       const cursor = fields.cursor || dateKey(new Date())
       const filter = fields.filter || null
@@ -325,7 +326,7 @@ class ConsoleMenu {
         (layer?.key === 'shops' && key === 'githubShop') ||
         (layer?.key === 'profileSource' && key === 'githubProfile') ||
         (layer?.key === 'repositoryReview' && key.startsWith('repo'))) return { type: 'repository', key }
-    if (['shops', 'publicShop', 'packageReview', 'listing'].includes(layer?.key) && key.startsWith('pkg')) {
+    if (['shops', 'packageReview', 'listing'].includes(layer?.key) && key.startsWith('pkg')) {
       return { type: 'package', key }
     }
     if (['updates', 'updateItem', 'updateReview'].includes(layer?.key) && key.startsWith('upd')) {
@@ -382,16 +383,6 @@ class ConsoleMenu {
     if (key.startsWith('item-')) return this.shops.open(Number(key.slice(5)))
     if (key.startsWith('store-')) return this.shops.browse(Number(key.slice(6)))
     if (key.startsWith('openStore-')) return this.shops.browse(Number(key.slice(10)))
-    if (key.startsWith('managePublic-') && layer?.key === 'shops') {
-      const entry = this.home.publicShops.descriptors[Number(key.slice(13))]
-      if (entry) this.show('publicShop', { source: entry.key })
-      return
-    }
-    if (key.startsWith('manageLocal-') && layer?.key === 'shops') {
-      const entry = this.home.localShops.descriptors[Number(key.slice(12))]
-      if (entry) this.show('localShop', { source: entry.key })
-      return
-    }
     if (layer?.key === 'shopReview' && key === layer.review.key) return 'installShop'
     if (layer?.key === 'power' && key === layer.action) return 'powerOff'
     if (layer?.key === 'gameAccess' && [layer.action, layer.offline].includes(key)) {

@@ -364,6 +364,8 @@ function fitShopText(layer) {
   for (const node of story.querySelectorAll('.shopText p')) fitLabel(node, 57)
   for (const node of story.querySelectorAll('.wishRow b')) fitLabel(node, 75, true)
   for (const node of story.querySelectorAll('.wishPublisher')) fitLabel(node, 80, true)
+  for (const node of story.querySelectorAll('.managedSource b, .sourceIdentity h3, .sourceOrigin')) fitLabel(node, 70, true)
+  for (const node of story.querySelectorAll('.sourceStatus')) fitLabel(node, 80)
 }
 
 function shopHint(action, key, title) {
@@ -383,6 +385,100 @@ function discoverLink() {
   discover.append(icon('compass'), element('span', '', 'Discover'))
   discover.title = 'View all shops'
   return discover
+}
+
+function shopManager({ manager, title, detail, text, rows }) {
+  // Keep subscription controls independent from a shop’s artwork and colors.
+  const { page, view, bar } = market({}, title)
+  const { total, index, start, pad, sources, origin, identity, revision, warning, trust, approved } = manager
+  const actions = rows.filter(item => item.key !== 'back')
+  const actionable = actions.some(item => !item.disabled)
+  page.classList.add('shopStory', 'managePage')
+  bar.prepend(discoverLink())
+  bar.append(shopBack(actionable))
+  const body = element('div', 'shopManager')
+  const columns = element('div', 'sourceColumns')
+  if (total) {
+    const list = element('div', 'sourceList')
+    list.setAttribute('role', 'group')
+    list.setAttribute('aria-label', 'Saved shops')
+    for (const [i, item] of sources.entries()) {
+      const source = button('click-' + item.key, '', 'managedSource', true)
+      source.setAttribute('aria-pressed', i + start === index)
+      source.append(item.logo ? picture(item.logo) : icon('store'), element('b', '', item.name))
+      if (i + start === index) source.append(icon('installedGame'))
+      if (item.missing) source.setAttribute('aria-description', 'Catalog unavailable')
+      list.append(source)
+    }
+    if (total > 4) {
+      const controls = element('div', 'sourceControls')
+      controls.append(verticalArrow('up', 'Previous shop', index <= 0), shopCount(index, total),
+        verticalArrow('down', 'Next shop', index + 1 === total))
+      list.append(controls)
+    }
+    const copy = element('div', 'sourceIdentity')
+    copy.setAttribute('aria-live', 'polite')
+    copy.append(element('h3', '', detail || 'Shop unavailable'))
+    const address = element('p', 'sourceOrigin', origin)
+    address.dir = 'ltr'
+    address.title = origin
+    copy.append(address)
+    if (identity) copy.append(element('p', 'sourceRecord', identity))
+    if (revision) copy.append(element('p', 'sourceRecord', revision))
+    if (warning) copy.append(element('p', 'sourceWarning', warning))
+    if (trust) {
+      const label = element('div', 'sourceStatus')
+      label.append(icon(rows.find(item => item.key === 'gameTrust').checked ? 'installedGame' : 'shield'),
+        element('span', '', trust))
+      copy.append(label)
+    }
+    if (approved) {
+      const label = element('div', 'sourceStatus')
+      label.append(icon('pad'), element('span', '', 'Individual controller approvals enabled'))
+      copy.append(label)
+    }
+    copy.append(element('p', 'sourceNote', manager.note))
+    columns.append(list, copy)
+  } else {
+    columns.classList.add('emptySources')
+    columns.append(icon('store'), element('h3', '', 'No shops yet'),
+      element('p', '', 'Add a shop to find games and controller profiles in Discover.'))
+  }
+  const controls = element('div', 'sourceActions')
+  const symbols = { githubShop: 'plus', addLocalShop: 'folder', refreshLocalShop: 'refresh', refresh: 'refresh',
+    catalogChecks: 'refresh', gameTrust: 'shield', pkgEnable: 'pad', pkgDisable: 'pad',
+    removeGallery: 'minusCircle', removePublicShop: 'minusCircle', removeLocalShop: 'minusCircle' }
+  for (const item of actions) {
+    const control = button(item.key, '', 'listingAction')
+    control.disabled = item.disabled
+    control.title = item.value || item.label
+    if (item.value) control.setAttribute('aria-description', item.value)
+    if (item.checked !== undefined) {
+      control.setAttribute('role', 'checkbox')
+      control.setAttribute('aria-label', 'Trust shop for games')
+      control.setAttribute('aria-checked', item.checked)
+    }
+    control.append(icon(item.disabled ? 'lock' : symbols[item.key] || 'compass'), element('span', '', item.label))
+    controls.append(control)
+  }
+  body.append(columns, element('p', 'sourceInstructions', text), controls)
+  const hints = element('div', 'shopHints')
+  hints.classList.toggle('pad', pad)
+  hints.append(element('span', 'shopMessage'))
+  if (total > 1) hints.append(shopHint('down', '↑↓', 'Shop'))
+  hints.append(shopHint('back', pad ? 'B' : 'Esc', 'Back'))
+  if (actionable) hints.append(shopHint('select', pad ? 'A' : '↵', 'Select'))
+  view.append(body, hints)
+  return page
+}
+
+function managerHelp(layer, { manager, rows, focus }) {
+  const item = rows.find(row => row.key === focus)
+  const adding = ['githubShop', 'addLocalShop'].includes(focus)
+  const hint = adding && manager.capacity && item.value === manager.capacity ? manager.capacity + ' shops' :
+    item?.value || (focus === 'removePublicShop' || focus === 'removeGallery' ?
+      'Removes trust, pad approvals and automatic checks.' : '')
+  setText(layer.querySelector('.shopMessage'), hint)
 }
 
 function wishPanel({ shop, title, detail }) {

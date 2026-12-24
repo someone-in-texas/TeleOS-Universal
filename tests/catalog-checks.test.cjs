@@ -316,7 +316,7 @@ test('SHOP-16 daily review and offline revocation are scoped to the selected sub
   const store = stores[3]
   menu.home.publicShops = { descriptors: stores.map(s => ({ key: s.key, version: '1', name: 'Example',
     available: true, repairable: true, source: s.revision.source })) }
-  menu.show('publicShop', { source: store.key })
+  menu.show('shops', { kind: 'public', source: store.key })
   send('click-catalogChecks')
   assert.equal(checks.status, 'Off')
   send('click-catalogDaily')

@@ -67,7 +67,7 @@ class ShopManager {
     const { menu, profiles } = this.host
     const { managed: shop, trust } = menu.shops
     const layer = menu.layer
-    if (!shop || trust.blocked(shop) || !['shops', 'publicShop'].includes(layer?.key) ||
+    if (!shop || trust.blocked(shop) || layer?.key !== 'shops' ||
         !profiles.available(layer) || layer.focus !== 'gameTrust') return
     if (trust.trusted(shop)) {
       trust.save(shop, false)

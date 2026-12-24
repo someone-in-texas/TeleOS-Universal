@@ -155,7 +155,7 @@ class PublicManager {
     if (pending && !this.#live(pending)) this.#dismiss(pending)
     const { menu } = this.host
     const layer = menu.layer
-    if (['listing', 'shops', 'publicShop'].includes(layer?.key) && !menu.items.some(item => item.key === layer.focus)) {
+    if (['listing', 'shops'].includes(layer?.key) && !menu.items.some(item => item.key === layer.focus)) {
       layer.focus = menu.items[0]?.key
     }
   }
@@ -227,7 +227,7 @@ class PublicManager {
     if (this.#request || this.busy) return
     const shop = this.shop, revision = shopRevision(shop)
     const item = layer.key === 'listing' && menu.shops.selected
-    const managing = ['shops', 'publicShop'].includes(layer.key) && menu.shops.managed === shop
+    const managing = layer.key === 'shops' && menu.shops.managed === shop
     const store = this.checks.forShop(shop)
     if (!store || (!managing && !item)) return
     const status = this.status(item)

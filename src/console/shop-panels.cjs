@@ -1,6 +1,6 @@
 'use strict'
 const { installed } = require('./discovery.cjs')
-const { localOffer, personalOffer, shopEntry, folderEntry, lookupEntry, rollingEntry, gallerySeed } = require('../runtime/shops.cjs')
+const { localOffer, personalOffer, shopEntry, folderEntry, lookupEntry, rollingEntry, gallerySeed, shopRevision } = require('../runtime/shops.cjs')
 const { seed } = require('../packages/gallery.cjs')
 const { developerSite } = require('./developer-site.cjs')
 const { versionChange } = require('./package-panels.cjs')
@@ -101,7 +101,7 @@ function permissions(menu) {
   if (!menu.packages) return []
   const { blocked, enabled, reason } = menu.packages.status()
   const hint = menu.desktopBlocked ? 'Windowed desktop only' : blocked ? 'Check preferences' : enabled ? '' : reason
-  return [row(enabled ? 'pkgDisable' : 'pkgEnable', enabled ? 'Turn Off Pad Installs' : 'Allow Pad Installs…',
+  return [row(enabled ? 'pkgDisable' : 'pkgEnable', enabled ? 'Revoke pad' : 'Pad installs',
     hint || (enabled ? 'Individual approvals' : 'Off'), !!hint)]
 }
 
@@ -274,6 +274,74 @@ function about(menu) {
   return readingPages(lines)
 }
 
+function management(menu, layer) {
+  const pages = menu.shops
+  const list = pages.sources
+  const index = list.findIndex(s => s.kind === layer.kind && s.entry.key === layer.source)
+  const start = Math.max(0, Math.min(index - 2, list.length - 4))
+  const { kind, entry, shop } = list[index] || {}
+  const { localShops: local, publicShops: remote } = menu.home
+  const blocked = local?.blocked || remote?.blocked
+  const capacity = local && (local.count + ' / ' + local.limit)
+  const window = menu.desktopBlocked ? 'Windowed desktop only' : ''
+  const hint = blocked ? 'Check saved shops' : window || (local?.canAdd ? '' : 'Limit reached')
+  const github = hint || menu.repositories?.shopReason
+  const rows = []
+  if (remote && menu.repositories) rows.push(row('githubShop', 'Add Shop', github || capacity, !!github))
+  if (local) rows.push(row('addLocalShop', 'Local folder', hint || capacity, !!hint))
+  const selected = shop && pages.managed === shop
+  const revision = shopRevision(shop)
+  const trusted = selected && pages.trust.trusted(shop)
+  const gallery = kind === 'gallery'
+  const address = revision?.source || (kind === 'public' && entry.source) || (gallery && seed.source)
+  let warning
+  let approved
+  if (kind === 'local') {
+    rows.push(row('refreshLocalShop', 'Review files', window, !!window),
+      row('removeLocalShop', 'Remove', window, !!window))
+    if (!shop) warning = 'Check the project folder and review it again.'
+    else if (entry.saved) warning = 'Last approved catalog. Review the project to accept changes.'
+  } else if (gallery || kind === 'public') {
+    if (menu.catalogChecks && (gallery ? menu.catalogChecks.included : entry.repairable)) {
+      rows.push(row('catalogChecks', 'Refresh', 'Daily checks ' + menu.catalogChecks.status.toLowerCase()))
+    }
+    if (selected) {
+      const reason = pages.trust.blocked(shop) ? 'Check preferences' : window ||
+        (!trusted && menu.suspended ? 'Close the game first' : '')
+      rows.push({ ...row('gameTrust', trusted ? 'Untrust' : 'Trust shop',
+        reason || (trusted ? 'Trusted' : 'Review each game'), !!reason), checked: trusted })
+      const buttons = permissions(menu)
+      approved = buttons[0]?.key === 'pkgDisable'
+      rows.push(...buttons)
+    } else if (gallery) warning = 'The saved Game Gallery files are unavailable.'
+    else warning = entry.repairable ? 'The saved catalog is unavailable. Check the source to recover it.' :
+      'Check the saved listing history. Automatic checks and installs are paused.'
+    if (!gallery || menu.catalogChecks?.gallery?.registered) {
+      rows.push(row(gallery ? 'removeGallery' : 'removePublicShop', 'Remove', window, !!window))
+    }
+  } else if (shop) rows.push(row('refresh', 'Check files'))
+  if (shop) rows.push(row('openStore-' + pages.stores.indexOf(shop), 'Browse'))
+  const instructions = blocked ? 'Check the saved subscriptions. Unreadable records are unchanged.' :
+    window ? 'Use a keyboard or mouse in a normal window to change sources.' :
+      selected ? 'Trust applies to eligible games. You’ll still confirm each download.' :
+        'Review a GitHub repository or choose a local shop folder.'
+  const project = kind === 'local'
+  const sample = kind === 'example'
+  return { title: 'Manage Shops', detail: entry?.name, text: instructions, rows: [...rows, done],
+    manager: { start, index, total: list.length, pad: menu.pad, capacity, warning,
+      sources: list.slice(start, start + 4).map(s => ({
+        key: s.button, name: s.entry.name, logo: s.shop?.art?.logo, missing: !s.shop
+      })),
+      origin: address || (project ? 'Local project' : sample ? 'Offline example' : 'Included catalog'),
+      identity: entry?.id && detail([entry.id, entry.version && 'v' + entry.version]),
+      revision: revision && detail([revision.branch, revision.commit?.slice(0, 7), shop.policy && shop.policy + ' policy']),
+      trust: selected ? trusted ? 'Trusted for game installs and updates' : 'Review each game’s source' : undefined,
+      approved, note: sample ? 'Explore a sample game and controller without an internet connection.' :
+        project ? 'Removing this shop keeps your games, saves, controller profiles and project files.' :
+          selected || warning ? 'Removing this shop keeps your games, saves and controllers. Shop updates pause.' :
+            'Browse the catalog that comes with this edition.' } }
+}
+
 function shopPanel(menu, layer) {
   const pages = menu.shops
   switch (layer.key) {
@@ -342,75 +410,16 @@ function shopPanel(menu, layer) {
         'without signing in or installing software.', sources: layer.sources,
       rows: [row('back', 'Cancel'), row(layer.action, layer.daily ? 'Enable Daily Checks' : 'Check Now', '',
         menu.desktopBlocked)] }
-    case 'publicShop': {
-      const entry = menu.home.publicShops.descriptors.find(item => item.key === layer.source)
-      if (!entry) return { title: 'Shop unavailable', rows: [done] }
-      const index = pages.stores.findIndex(shop => shop.key === entry.key)
-      const shop = pages.stores[index]
-      const { trust } = pages
-      const trusted = trust.trusted(shop)
-      const reason = menu.desktopBlocked ? 'Windowed desktop only' : trust.blocked(shop) ? 'Check preferences' :
-        !trusted && menu.suspended ? 'Close the game first' : ''
-      const status = entry.available ? entry.id + '  ·  ' + entry.branch + '  ·  ' + entry.policy + ' policy' :
-        entry.repairable ? 'The saved catalog is unavailable. Check the source to recover it.' :
-          'Check the saved listing history. Automatic checks and installs are paused.'
-      return { title: entry.name, detail: 'Public GitHub shop  ·  v' + entry.version, text: entry.source,
-        controls: status, rows: [
-          ...(shop ? [row('openStore-' + index, 'Browse Shop'),
-            { ...row('gameTrust', trusted ? 'Turn Off Game Trust' : 'Trust for Games…',
-              reason || (trusted ? 'Trusted' : 'Review each game'), !!reason), checked: trusted }] : []),
-          ...(menu.catalogChecks && entry.repairable ? [row('catalogChecks', 'Shop Checks…', menu.catalogChecks.status)] : []),
-          ...(shop ? permissions(menu) : []),
-          row('removePublicShop', 'Remove Shop…', '', menu.desktopBlocked), done] }
-    }
+    case 'shops': return management(menu, layer)
     case 'localShop': {
       const entry = menu.home.localShops.descriptors.find(item => item.key === layer.source)
       if (!entry) return { title: 'Shop unavailable', rows: [done] }
-      const index = pages.stores.findIndex(shop => shop.key === entry.key)
       const disabled = menu.desktopBlocked
-      const status = !entry.available ? 'Check the project folder and review it again.' :
-        entry.saved ? 'Showing the last approved catalog. Review the project to accept changes.' :
-          'This catalog uses a local folder. Repository listings are offline.'
-      const refresh = row('refreshLocalShop', 'Review Local Files…', '', disabled)
-      if (layer.fromShelf) return { title: entry.name, detail: 'Local project  ·  v' + entry.version,
-        text: disabled ? 'Use a windowed desktop to review changes to this project.' : status,
-        controls: entry.id, rows: [refresh, done] }
       return { title: entry.name, detail: 'Local project  ·  v' + entry.version,
-        text: status, controls: entry.id, rows: [
-          ...(index >= 0 ? [row('openStore-' + index, 'Browse Shop')] : []),
-          refresh, row('removeLocalShop', 'Remove Shop…', '', disabled), done] }
-    }
-    case 'shops': {
-      const { gallery, trust } = pages
-      const trusted = trust.trusted(gallery)
-      const local = menu.home.localShops
-      const capacity = local && (local.count + ' / ' + local.limit)
-      const remote = menu.home.publicShops
-      const hint = local?.blocked || remote?.blocked ? 'Check saved shops' : menu.desktopBlocked ? 'Windowed desktop only' :
-        local?.canAdd ? '' : 'Limit reached'
-      const github = hint || menu.repositories?.shopReason
-      const registration = menu.catalogChecks?.gallery?.registered
-      const reason = trust.blocked(gallery) ? 'Check preferences' : menu.desktopBlocked ? 'Windowed desktop only' :
-        !trusted && menu.suspended ? 'Close the game first' : ''
-      return { title: 'Manage Shops', detail: 'Catalogs and permissions',
-      text: local?.blocked || remote?.blocked ? 'Check the saved subscriptions. Unreadable records are unchanged.' :
-        'Browse saved catalogs or add a shop from GitHub or a local folder.',
-      rows: [...(local ? [row('addLocalShop', 'Add Local Shop…', hint || capacity, !!hint)] : []),
-        ...(remote && menu.repositories ? [row('githubShop', 'Add Shop from GitHub…', github || capacity, !!github)] : []),
-        ...(local?.descriptors || []).map((item, i) => row('manageLocal-' + i, item.name,
-          !item.available ? 'Check files' : item.saved ? 'Saved catalog' : 'Local  ·  v' + item.version)),
-        ...(remote?.descriptors || []).map((item, i) => row('managePublic-' + i, item.name,
-          !item.available ? 'Check files' : 'Public  ·  v' + item.version)),
-        ...pages.stores.flatMap((shop, i) => ['local', 'public'].includes(shop.channel) ? [] :
-          [row('openStore-' + i, shop.name, 'v' + shop.version)]),
-        ...(gallery ? [{ ...row('gameTrust', trusted ? 'Turn Off Gallery Trust' : 'Trust Gallery for Games…',
-          reason || (trusted ? 'Trusted' : 'Review each game'), !!reason), checked: trusted }] : []),
-        ...(menu.catalogChecks?.included ? [row('catalogChecks', 'Gallery Checks…', menu.catalogChecks.status)] : []),
-        ...(gallery ? permissions(menu) : []),
-        ...(registration ? [row('removeGallery', 'Remove Game Gallery…',
-          menu.desktopBlocked ? 'Windowed desktop only' : gallery ? '' : 'Saved files unavailable', menu.desktopBlocked)] : []),
-        row('refresh', 'Check Included Files', '', !pages.stores.some(shop =>
-          !['local', 'public'].includes(shop.channel))), done] }
+        text: disabled ? 'Use a windowed desktop to review changes to this project.' :
+          entry.saved ? 'Showing the last approved catalog. Review the project to accept changes.' :
+            'This catalog uses a local folder. Repository listings are offline.',
+        controls: entry.id, rows: [row('refreshLocalShop', 'Review Local Files…', '', disabled), done] }
     }
     default: throw new Error('Unknown shop page')
   }

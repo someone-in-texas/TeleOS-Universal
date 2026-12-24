@@ -79,7 +79,8 @@ async function verifyPublicShop(desktop, { paint, keys, changed }) {
   const manage = async () => {
     await click('shops')
     await click('managePublic-0')
-    assert.equal(menu.layer.key, 'publicShop')
+    assert.equal(menu.layer.key, 'shops')
+    assert.equal(menu.layer.kind, 'public')
     assert.ok(!desktop.capture.permitted())
   }
   const remove = async () => {
@@ -153,7 +154,8 @@ async function verifyPublicShop(desktop, { paint, keys, changed }) {
   assert.equal(menu.layer.focus, 'item-1')
   await send('left')
   await send('back')
-  assert.equal(menu.layer.key, 'publicShop')
+  assert.equal(menu.layer.key, 'shops')
+  assert.equal(menu.layer.kind, 'public')
   if (installable) {
     assert.equal(menu.packages.status().enabled, false)
     await click('pkgEnable')
@@ -196,7 +198,8 @@ async function verifyPublicShop(desktop, { paint, keys, changed }) {
   checks.reader = null
   await send('back')
   await send('back')
-  assert.equal(menu.layer.key, 'publicShop')
+  assert.equal(menu.layer.key, 'shops')
+  assert.equal(menu.layer.kind, 'public')
   await click('gameTrust')
   assert.equal(menu.layer.focus, 'back')
   await click(menu.layer.action)

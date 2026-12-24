@@ -117,8 +117,8 @@ async function verifyMembership(desktop, { paint, changed, keys }) {
   await click('shops')
   await until(contents, function unchecked() {
     const trust = document.querySelector('[data-id="gameTrust"]')
-    const info = document.querySelector('.description')
-    return trust?.textContent.includes('Review each game') && trust.getAttribute('aria-checked') === 'false' &&
+    const info = document.querySelector('.sourceIdentity')
+    return info?.textContent.includes('Review each game') && trust?.getAttribute('aria-checked') === 'false' &&
       !!document.querySelector('[data-id="removeGallery"]') && info && info.clientHeight >= info.scrollHeight
   })
   await paint(contents, 'galleryAccess')

@@ -13,6 +13,8 @@
   .tools .current:enabled span { outline: var(--ring) solid var(--selection) }
   .collectionDialog, .shopCover.placeholder, .listingAction, .visitWish, .shopStory .circle, .shopStory .pill, .shopReader { border: max(1px, .16rem) solid currentColor }
   .selectorButton { border: max(1px, .16rem) solid currentColor }
+  .managedSource { border-color: currentColor }
+  .managedSource[aria-pressed=true] { outline: var(--ring) solid var(--selection); outline-offset: -.6rem }
   .shopCard.current .shopCover, .listingAction.current, .visitWish.current, .selectorButton.current, .thumbnail[aria-pressed=true] {
     outline: var(--ring) solid var(--selection); outline-offset: .4rem;
   }

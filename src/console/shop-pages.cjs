@@ -27,10 +27,54 @@ class ShopPages {
       return revision && shopKey(revision) === key
     })
   }
+  // Include unavailable subscriptions even when there is nothing to browse.
+  // Only the opaque source key and channel select the scope of an action.
+  get sources() {
+    const { home, catalogChecks } = this.menu
+    const shops = this.stores
+    const list = []
+    if (catalogChecks?.gallery?.registered && !this.gallery) {
+      list.push({ kind: 'gallery', button: 'manageGallery', entry: { name: 'Game Gallery' } })
+    }
+    for (const [i, shop] of shops.entries()) {
+      if (['public', 'local', 'example'].includes(shop.channel)) continue
+      list.push({ kind: gallerySeed(shop) ? 'gallery' : 'included', button: 'manageIncluded-' + i, shop, entry: shop })
+    }
+    for (const [kind, prefix, records] of [['local', 'manageLocal-', home.localShops],
+      ['public', 'managePublic-', home.publicShops]]) {
+      for (const [i, entry] of (records?.descriptors || []).entries()) {
+        const shop = shops.find(s => s.channel === kind && s.key === entry.key)
+        list.push({ kind, button: prefix + i, entry, shop })
+      }
+    }
+    for (const [i, shop] of shops.entries()) {
+      if (shop.channel === 'example') list.push({ kind: 'example', button: 'manageIncluded-' + i, shop, entry: shop })
+    }
+    return list
+  }
+
+  managerSelection(source) {
+    if (!source) {
+      const list = this.sources
+      source = list.find(s => s.shop && s.shop === this.current) || list[0]
+    }
+    return { kind: source?.kind, source: source?.entry.key }
+  }
+
+  manage(source) {
+    const { menu } = this
+    if (menu.layer?.key !== 'shops' || !source ||
+        (source.kind === menu.layer.kind && source.entry.key === menu.layer.source)) return
+    if (source.shop) this.index = this.stores.indexOf(source.shop)
+    // Replace the layer so a dialog opened on another shop cannot apply.
+    menu.show('shops', this.managerSelection(source))
+  }
+
   get managed() {
-    const layer = this.menu.layers.findLast(l => l.key === 'publicShop' || l.key === 'shops')
-    return layer?.key === 'publicShop' ? this.stores.find(shop =>
-      shop.channel === 'public' && shop.key === layer.source) : this.gallery
+    const layer = this.menu.layers.findLast(l => l.key === 'shops')
+    if (!layer) return this.gallery
+    if (layer.kind === 'public') return this.stores.find(s => s.channel === 'public' && s.key === layer.source)
+    if (layer.kind === 'gallery' && this.gallery?.key === layer.source) return this.gallery
   }
   get active() { return this.menu.layers.some(layer => browsing.has(layer.key)) }
   get current() { return this.stores[this.index] || this.stores[0] }
@@ -81,9 +125,7 @@ class ShopPages {
     if (page === 'catalogChecks') menu.show(page)
     if (page === 'localShop') {
       const source = this.current.key
-      const parent = menu.layers.at(-2)
-      if (parent?.key === page && parent.source === source) menu.back()
-      else menu.show(page, { source, fromShelf: true })
+      menu.show(page, { source, fromShelf: true })
       menu.point(menu.desktopBlocked ? 'back' : 'refreshLocalShop')
     }
   }
@@ -105,13 +147,15 @@ class ShopPages {
 
   get localSelection() {
     const layer = this.menu.layer
-    if (layer?.key === 'localShop') return this.stores.find(shop => shop.key === layer.source)
+    if (layer?.key === 'localShop' || (layer?.key === 'shops' && layer.kind === 'local')) {
+      return this.stores.find(shop => shop.channel === 'local' && shop.key === layer.source)
+    }
     if (['shop', 'browseShop', 'shopCollections', 'listing', 'shopAbout', 'shopPreview'].includes(layer?.key) &&
         this.current?.channel === 'local') return this.current
   }
 
   get track() {
-    if (!this.active || ['shops', 'localShop', 'publicShop', 'repository', 'repositoryReview',
+    if (!this.active || ['shops', 'localShop', 'repository', 'repositoryReview',
       'shopWishes', 'shopReview', 'trustReview',
       'catalogChecks', 'catalogReview', 'packageReview', 'packagePad']
       .includes(this.menu.layer?.key)) return
@@ -129,7 +173,7 @@ class ShopPages {
     for (const store of this.positions.keys()) {
       if (!this.stores.includes(store)) this.positions.delete(store)
     }
-    while (['localShop', 'publicShop', 'shops'].includes(menu.layer?.key)) menu.back()
+    while (['localShop', 'shops'].includes(menu.layer?.key)) menu.back()
     this.index = Math.max(0, this.stores.findIndex(shop => shop.key === key))
     menu.show('shop')
     return this.save(() => this.data.subscription(kind, key, this.current))
@@ -326,9 +370,14 @@ class ShopPages {
   shopClick(key) {
     const { menu } = this
     const page = menu.layer?.key
-    if (!['listing', 'shopPreview', 'shopAbout', 'shopWishes', 'browseShop'].includes(page)) return false
+    if (page === 'shops' && key.startsWith('manage')) {
+      const { start } = shopPanel(menu, menu.layer).manager
+      this.manage(this.sources.slice(start, start + 4).find(s => s.button === key))
+      return true
+    }
+    if (!['listing', 'shopPreview', 'shopAbout', 'shopWishes', 'browseShop', 'shops'].includes(page)) return false
     if (key === 'discover') {
-      while (['shopAbout', 'shopPreview', 'listing', 'browseShop', 'shopWishes'].includes(menu.layer?.key)) menu.back()
+      while (['shopAbout', 'shopPreview', 'listing', 'browseShop', 'shopWishes', 'shops'].includes(menu.layer?.key)) menu.back()
       if (menu.layer?.key !== 'shop') menu.show('shop')
     } else if (page === 'browseShop' && key === 'checkShop') {
       this.refresh()
@@ -360,6 +409,18 @@ class ShopPages {
     const horizontal = ['left', 'right'].includes(action)
     const shoulder = ['previous', 'next'].includes(action)
     switch (layer.key) {
+      case 'shops': {
+        if (horizontal) {
+          const choices = this.menu.items.filter(item => item.key !== 'back')
+          const index = choices.findIndex(item => item.key === layer.focus)
+          if (choices.length) layer.focus = choices[clamp(index + delta, choices.length)].key
+        } else {
+          const list = this.sources
+          const index = list.findIndex(s => s.kind === layer.kind && s.entry.key === layer.source)
+          this.manage(list[clamp(index + delta, list.length)])
+        }
+        return true
+      }
       case 'shop': {
         const controls = this.menu.items.map(item => item.key).filter(key => !key.startsWith('store-') &&
           key !== 'enterShop' && key !== 'openManager')

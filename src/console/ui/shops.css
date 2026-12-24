@@ -137,6 +137,41 @@ svg.tileLogo { padding: 1.1rem }
 .shopHints kbd { color: var(--ink); background: var(--shopText); font-size: 1.7rem; min-height: 2.9rem }
 .shopHints.pad kbd { border-radius: 3rem; min-width: 2.9rem }
 
+.shopManager { display: flex; flex-direction: column; gap: 2.1rem; height: 54rem }
+.sourceColumns { display: grid; grid-template-columns: 39% minmax(0, 1fr); gap: 4.6rem; flex: 1; min-height: 0 }
+.sourceList, .sourceIdentity { display: flex; flex-direction: column; gap: 1.4rem; min-width: 0 }
+.managedSource {
+  flex: none; height: 8.5rem; padding: 0 2.2rem; gap: 1.8rem; border-radius: 1.7rem;
+  border: .16rem solid transparent; background: #ffffff12; text-align: left; justify-content: flex-start;
+}
+.managedSource[aria-pressed=true] { background: #ffffff2b }
+.managedSource:hover, .managedSource:focus-visible { border-color: var(--ice) }
+.managedSource > :first-child { width: 5.3rem; height: 5.3rem; object-fit: contain; flex: none }
+.managedSource b, .sourceIdentity :is(h3, p) {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere;
+}
+.managedSource b { font-size: calc(2.3rem * var(--fit, 1)); line-height: 1.15 }
+.managedSource svg:last-child { width: 2.6rem; height: 2.6rem; color: var(--ice); margin-left: auto }
+.sourceControls, .sourceActions, .sourceStatus { display: flex; align-items: center; gap: 1.4rem }
+.sourceControls { justify-content: center; gap: 2rem }
+.sourceIdentity { line-height: 1.2; font-size: 2rem; gap: 1.5rem }
+.sourceIdentity h3 { font-size: calc(3.4rem * var(--fit, 1)); line-height: 1.1 }
+.sourceOrigin { font-size: calc(2rem * var(--fit, 1)); color: var(--ice); font-weight: 700 }
+.sourceRecord { color: var(--soft) }
+.sourceWarning { color: var(--amber) }
+.sourceStatus { color: var(--ice); font-weight: 700; font-size: calc(2rem * var(--fit, 1)); white-space: nowrap }
+.sourceStatus svg { width: 2.4rem; height: 2.4rem }
+.sourceIdentity .sourceNote { font-size: 2.1rem; color: var(--soft); -webkit-line-clamp: 3 }
+.emptySources { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 1.6rem }
+.emptySources svg { width: 7rem; height: 7rem; color: var(--ice) }
+.emptySources h3 { font-size: 3.4rem }
+.emptySources p { font-size: 2.3rem }
+.sourceInstructions { font-size: 2rem; font-weight: 600; color: var(--soft) }
+.sourceActions { gap: 1.7rem }
+.sourceActions .listingAction { min-width: 0; flex: 1 }
+.sourceActions:has(:nth-child(7)) .listingAction { padding-inline: .65rem; gap: .8rem }
+.sourceActions:empty { display: none }
+
 .customArt { --protection: linear-gradient(90deg, #061024a6, #061024a8 50%, #06102438) }
 .browsePage::after, .storefront::after {
   background: linear-gradient(#0610246b, #06102408 23%, #061024c7 67%, #061024fa 99%),

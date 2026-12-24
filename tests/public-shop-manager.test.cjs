@@ -91,7 +91,8 @@ test('SHOP-10 address review, single-use add and unchecked trust work without an
   assert.equal(menu.shops.gallery, undefined)
   assert.equal(menu.shops.trust.trusted(shop), false)
   await manage()
-  assert.equal(menu.layer.key, 'publicShop')
+  assert.equal(menu.layer.key, 'shops')
+  assert.equal(menu.layer.kind, 'public')
   assert.equal(menu.items.find(row => row.key === 'gameTrust').checked, false)
   await click('gameTrust')
   const action = menu.layer.action
@@ -110,6 +111,32 @@ test('SHOP-10 address review, single-use add and unchecked trust work without an
   await click('gameTrust')
   assert.equal(menu.shops.trust.trusted(shop), false)
   assert.equal(api.requests.length, 2)
+})
+
+test('SHOP-10 switching to a second source and back invalidates a removal without changing the catalog', async t => {
+  const { host, library, menu, add, manage, click } = await setup(t)
+  await add()
+  await manage()
+  const original = menu.shop
+  const layer = menu.layer
+  const records = menu.home.publicShops.descriptors
+  records.push({ ...records[0], key: 'a'.repeat(64), available: false, repairable: false })
+  let visited
+  host.management.confirm = async () => {
+    menu.action('down')
+    visited = menu.layer.source
+    assert.equal(menu.shops.managed, undefined)
+    menu.action('up')
+    menu.point('removePublicShop')
+    return { response: 1 }
+  }
+  await click('removePublicShop')
+  assert.equal(visited, records[1].key)
+  assert.equal(menu.layer.key, 'shops')
+  assert.notEqual(menu.layer, layer)
+  assert.equal(menu.shops.managed, original)
+  assert.equal(library.size, 1)
+  assert.equal(menu.shops.trust.trusted(original), false)
 })
 
 test('SHOP-10 desktop removal needs a fresh choice and cancels stale dialogs while offline', async t => {

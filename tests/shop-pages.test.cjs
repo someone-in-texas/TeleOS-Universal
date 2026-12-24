@@ -32,6 +32,61 @@ function step(menu, ...keys) {
   return menu.view().panel
 }
 
+test('SHOP-05 Manage Shops moves through four visible sources and keeps each browse action on its own shop', () => {
+  const stores = Array.from({ length: 6 }, (_, i) => shop('catalog' + i, 1))
+  const menu = make(stores)
+  const panel = step(menu, 'shop', 'next', 'next', 'click-shops')
+  assert.equal(panel.manager.index, 2)
+  assert.deepEqual(panel.manager.sources.map(s => s.name), ['catalog0', 'catalog1', 'catalog2', 'catalog3'])
+  assert.equal(panel.detail, stores[2].name)
+  assert.equal(panel.focus, 'refresh')
+  const layer = menu.layer
+  step(menu, 'click-manageIncluded-4', 'click-openStore-5')
+  assert.equal(menu.layer, layer)
+  assert.equal(step(menu, 'right', 'right').focus, 'openStore-2')
+  assert.equal(step(menu, 'down').focus, 'refresh')
+  assert.equal(menu.view().panel.manager.start, 1)
+  assert.equal(step(menu, 'next', 'down', 'down').manager.index, 5)
+  assert.equal(menu.view().panel.manager.start, 2)
+  assert.equal(step(menu, 'previous', 'click-manageIncluded-2').manager.index, 2)
+  assert.equal(step(menu, 'right', 'select').key, 'browseShop')
+  assert.equal(menu.shop, stores[2])
+  assert.equal(step(menu, 'back').manager.index, 2)
+  assert.equal(step(menu, 'up', 'back').focus, 'store-1')
+  step(menu, 'home', 'settings', 'click-shops', 'next', 'back')
+  assert.equal(menu.layer.key, 'settings')
+  assert.equal(menu.layer.focus, 'shops')
+})
+
+test('SHOP-10 unavailable records remain manageable and never inherit another shop’s permissions', () => {
+  const menu = make([])
+  const entry = (i, kind) => ({ key: hash(kind + i), id: 'same', name: 'Same shop', version: '4' })
+  menu.home.localShops = { descriptors: [entry(0, 'local')], count: 24, limit: 24, canAdd: false }
+  menu.home.publicShops = { descriptors: Array.from({ length: 23 }, (_, i) => entry(i, 'public')) }
+  const start = step(menu, 'shop', 'select')
+  assert.equal(start.manager.total, 24)
+  assert.equal(start.focus, 'refreshLocalShop')
+  assert.ok(start.rows.find(item => item.key === 'addLocalShop').disabled)
+  assert.ok(start.manager.sources.every(s => s.missing))
+  assert.equal(step(menu, 'click-managePublic-0').focus, 'removePublicShop')
+  assert.equal(menu.shops.managed, undefined)
+  assert.equal(menu.action('click-removeLocalShop'), undefined)
+  assert.equal(menu.action('click-gameTrust'), undefined)
+  assert.equal(menu.action('click-pkgEnable'), undefined)
+  assert.equal(menu.action('click-removePublicShop', true), undefined)
+  const tick = feedback({ menu }, 'next')
+  menu.action('next', true)
+  assert.equal(tick(), 'tick')
+  assert.equal(menu.layer.focus, 'back')
+  assert.equal(menu.layer.source, menu.home.publicShops.descriptors[1].key)
+  const last = step(menu, ...Array(24).fill('down'))
+  assert.equal(last.manager.index, 23)
+  assert.equal(last.manager.start, 20)
+  assert.equal(last.manager.sources.length, 4)
+  assert.equal(last.manager.sources.at(-1).key, 'managePublic-22')
+  assert.equal(step(menu, 'click-discover').key, 'shop')
+})
+
 test('MENU-09 controller feedback follows visible choices, including shoulder navigation and preview pages', () => {
   const menu = make()
   const desktop = { menu }
@@ -103,7 +158,7 @@ test('SHOP-05 selector uses shoulders independently of the controls and skips ab
   assert.equal(step(make(undefined, values), 'shop').focus, 'store-2')
   assert.equal(step(menu, 'back', 'click-shops').key, 'shops')
   assert.equal(menu.view().shopMusic, null)
-  assert.equal(step(menu, 'click-openStore-1', 'back').key, 'shops')
+  assert.equal(step(menu, 'previous', 'click-openStore-1', 'back').key, 'shops')
   assert.equal(step(menu, 'back').focus, 'store-1')
   step(menu, 'home', 'settings', 'click-shops', 'back')
   assert.equal(menu.layer.focus, 'shops')

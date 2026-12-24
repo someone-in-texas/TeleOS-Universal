@@ -142,18 +142,26 @@ async function verifyCollections(desktop, { keys, click, paint, changed }) {
   assert.equal(menu.layer.focus, 'item-1')
 }
 
-async function selectorSizes(desktop) {
+async function selectorSizes(desktop, manager = false) {
   const { window, contents } = desktop
   const original = window.getContentSize()
   for (const [width, height] of [[850, 510], [1304, 724], [1408, 792], original]) {
     window.setContentSize(width, height)
     desktop.resize()
-    const clipped = await read(contents, async function selectorWidths() {
+    const clipped = await read(contents, async function selectorWidths(manager) {
       await new Promise(requestAnimationFrame)
       await new Promise(requestAnimationFrame)
       const range = document.createRange()
-      const controls = [...document.querySelectorAll('.storefront .selectorButton span')]
-      if (controls.length !== 5) return ['Missing controls']
+      const controls = [...document.querySelectorAll(manager ? '.sourceActions .listingAction span' :
+        '.storefront .selectorButton span')]
+      if (manager ? !controls.length : controls.length !== 5) return ['Missing controls']
+      if (manager) {
+        const info = document.querySelector('.sourceIdentity, .emptySources')
+        const columns = document.querySelector('.sourceColumns')
+        const actions = document.querySelector('.sourceActions')
+        if (info.scrollHeight > info.clientHeight + 1 || columns.scrollHeight > columns.clientHeight + 1 ||
+            actions.scrollWidth > actions.clientWidth + 1) return ['Overflow in shop management', innerWidth, innerHeight]
+      }
       return controls.flatMap(node => {
         range.selectNodeContents(node)
         const needs = range.getBoundingClientRect().width
@@ -161,8 +169,42 @@ async function selectorSizes(desktop) {
         return space && needs <= space && node.scrollWidth <= node.clientWidth ? [] :
           [[node.parentElement.dataset.id, needs, space, innerWidth, innerHeight]]
       })
-    })
-    assert.deepEqual(clipped, [], 'Clipped selector action ' + JSON.stringify(clipped))
+    }, manager)
+    assert.deepEqual(clipped, [], 'Clipped shop action ' + JSON.stringify(clipped))
+  }
+}
+
+async function verifyManager(desktop, click, changed) {
+  const { menu, contents } = desktop
+  const stores = menu.home.shops
+  await until(contents, function ready() {
+    return document.activeElement?.matches('.sourceActions .current') &&
+      document.querySelector('#panelTitle').textContent === 'Manage Shops'
+  })
+  await selectorSizes(desktop, true)
+  await contrast(contents, 'Manager')
+  if (!stores.length) {
+    assert.equal(await read(contents, function empty() {
+      return document.querySelector('.emptySources h3')?.textContent
+    }), 'No shops yet')
+    return
+  }
+  assert.equal(await read(contents, function selected() {
+    return document.querySelector('.managedSource[aria-pressed=true] b')?.textContent
+  }), stores[0].name)
+  if (stores.length > 1) {
+    await click('.managedSource:nth-child(2)')
+    await changed(function second() { return menu.shops.index === 1 })
+    assert.equal(menu.shops.managed, undefined)
+    assert.equal(menu.view().shopMusic, null)
+    assert.ok(!menu.items.some(item => item.key === 'gameTrust' || item.key.startsWith('pkg')))
+    await desktop.dispatch('previous', true)
+    assert.equal(menu.shops.index, 0)
+    assert.equal(menu.layer.focus, 'catalogChecks')
+    await desktop.dispatch('right')
+    assert.equal(menu.layer.focus, 'gameTrust')
+    await desktop.dispatch('left')
+    assert.equal(menu.layer.focus, 'catalogChecks')
   }
 }
 
@@ -186,6 +228,7 @@ async function verifyShops(desktop, { keys, paint, changed, pointer }) {
     await contrast(contents, 'Selector')
     keys(contents, 'Return')
     await changed(function manageEmpty() { return menu.layer.key === 'shops' })
+    await verifyManager(desktop, click, changed)
     await dispatch('home')
     return { catalog, orbit, shopPreviews: false }
   }
@@ -218,6 +261,7 @@ async function verifyShops(desktop, { keys, paint, changed, pointer }) {
   })
   await dispatch('click-shops')
   assert.equal(menu.view().shopMusic, null)
+  await verifyManager(desktop, click, changed)
   const galleryTrust = await verifyTrust(desktop, paint)
   await dispatch('back')
   const tracks = new Set()
