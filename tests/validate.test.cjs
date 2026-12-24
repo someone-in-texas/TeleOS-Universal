@@ -98,6 +98,7 @@ test('SHOP-17 reject case aliases, links and hidden local resources without read
 test('PAD-02 report validation reads only an XML mapping and synthetic hex bytes', () => {
   const folder = path.join(fixtures, 'Pad')
   const capture = validate(pad, [folder, '--report', ' 01 07 08 fF '])
+  assert.deepEqual(validate(pad, [folder, '--report', '01\u008507\u00a008\r\nff']), capture)
   assert.match(capture[0], /example.test-pad · hid/)
   assert.match(capture[1], /^Buttons \[1,0/)
   assert.equal(capture[2], 'Axes [1,0,0,0]')
@@ -105,7 +106,8 @@ test('PAD-02 report validation reads only an XML mapping and synthetic hex bytes
   assert.match(capture[4], /^USB profile SHA-256 [0-9a-f]{64}$/)
   assert.deepEqual(validate(pad, [path.join(folder, 'Controller.xml')]), [capture[0], capture[4]])
   assert.equal(validate(pad, [path.join(fixtures, 'Keys')]).length, 1)
-  for (const bad of ['00 00 00 00', '01', '01 02 03', '01020304ff', '01 07 08 zx', '01 +1 01 00']) {
+  for (const bad of ['00 00 00 00', '01', '01 02 03', '01020304ff', '01 07 08 zx',
+    '01 +1 01 00', '01 -0 01 00', '01\ufeff07 08 ff']) {
     assert.throws(() => validate(pad, [folder, '--report', bad]))
   }
   assert.equal(run(pad, 'Keys', '--report', '01020304').status, 64)

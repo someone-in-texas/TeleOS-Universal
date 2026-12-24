@@ -66,7 +66,9 @@ function profileSummary(args) {
   const lines = [[profile.name, profile.id, profile.driver, 'v' + profile.version].join(' · ')]
   if (args.length === 3) {
     const { reader } = new Profiles().addPersonal(profile)
-    const hex = args[2].replace(/\s+/gu, '')
+    // Character.isWhitespace in the Mac reader includes NEXT LINE but
+    // excludes a byte order mark. Keep the input itself hexadecimal.
+    const hex = args[2].replace(/\p{White_Space}+/gu, '')
     check(reader && hex.length === reader.bytes * 2 && /^[0-9a-fA-F]+$/.test(hex))
     const state = reader.decode(reader.id, Buffer.from(hex, 'hex'))
     check(state)
