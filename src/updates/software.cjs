@@ -3,6 +3,8 @@ const { inventory } = require('./inventory.cjs')
 const { checkUpdate, compatible } = require('./check.cjs')
 const { read, save, record, history, resultFor } = require('./preferences.cjs')
 const { policyLabel } = require('./manifest.cjs')
+const { pinnedListing } = require('./listing.cjs')
+const { reminder } = require('./resolver.cjs')
 
 const day = 86400000
 const damaged = 'Check this library’s update records and package folders. Existing files are unchanged.'
@@ -16,10 +18,11 @@ class SoftwareUpdates {
   #nextDaily = 0
   #checked = new Map()
 
-  constructor(library, { version, repository, allowed, changed, now = Date.now }) {
+  constructor(library, { version, repository, catalog, allowed, changed, now = Date.now }) {
     this.library = library
     this.version = version
     this.repository = repository
+    this.catalog = catalog
     this.allowed = allowed
     this.changed = changed
     this.now = now
@@ -30,7 +33,7 @@ class SoftwareUpdates {
     this.stop()
     this.message = ''
     try {
-      this.scan = inventory(this.library)
+      this.scan = inventory(this.library, this.catalog?.lookup)
       this.data = read(this.library.storage)
       this.items = this.scan.items
       this.issues = this.scan.issues
@@ -57,6 +60,9 @@ class SoftwareUpdates {
 
   get busy() { return !!this.#job }
   get automatic() { return !!this.data?.automatic.length }
+  get changedSources() {
+    return this.automatic && this.data.automatic.some(key => !this.items.some(item => item.binding === key))
+  }
   get last() { return this.data?.last }
   get count() { return this.items.filter(item => this.detail(item).visible).length }
   get badge() {
@@ -96,12 +102,18 @@ class SoftwareUpdates {
   }
 
   #valid(items) {
-    return !!this.data && items.length > 0 && items.every(item => this.scan.current(item))
+    return !!this.data && this.canCheck(items) && items.every(item => this.scan.current(item))
+  }
+
+  canCheck(items) {
+    return items.length > 0 && items.every(item => item && (item.pin ?
+      typeof this.catalog?.reader?.() === 'function' && typeof this.catalog.verify === 'function' :
+      typeof this.repository === 'function'))
   }
 
   review(automatic = false, only) {
     this.cancel()
-    if (this.busy || !this.repository || !this.allowed() || (automatic && only)) return
+    if (this.busy || !this.allowed() || (automatic && only)) return
     const items = only ? [only] : this.items
     if (!this.#valid(items)) return
     const request = Object.freeze({ automatic, items: Object.freeze(items.slice()) })
@@ -130,15 +142,35 @@ class SoftwareUpdates {
 
   async daily() {
     const now = this.now()
-    if (!this.automatic || !this.repository || this.busy || this.#review || now < this.#nextDaily ||
+    if (!this.automatic || this.busy || this.#review || now < this.#nextDaily ||
         (this.last !== null && now - this.last < day) || !this.allowed()) return false
     const selected = this.items.filter(item => this.data.automatic.includes(item.binding))
-    if (!selected.length) return false
+    if (!this.canCheck(selected)) return false
     if (!this.#valid(selected)) {
       this.refresh()
       return false
     }
     return this.#run(selected)
+  }
+
+  // Verify one accepted catalog per check. Neither a new shop head nor
+  // an upstream declared by the package can choose a different commit.
+  async #pinned(item, verified, signal, active) {
+    const reader = this.catalog.reader()
+    if (typeof reader !== 'function') return
+    if (!verified.has(item.pin.catalog)) {
+      verified.set(item.pin.catalog, { reader, result: this.catalog.verify(item, { reader, signal, active }) })
+    }
+    const approval = verified.get(item.pin.catalog)
+    await approval.result
+    if (!active() || approval.reader !== reader || this.catalog.reader() !== reader) return
+    const spec = this.scan.route(item)
+    if (item.commit === spec.commit) return { release: item, available: false }
+    const { release, snapshot } = await pinnedListing(spec, { reader, signal, installed: item })
+    if (!active()) return
+    await snapshot.recheck()
+    if (this.catalog.reader() !== reader) return
+    return { release, available: true, reminder: reminder({ ...item, policy: 'version' }, release) }
   }
 
   async #run(items) {
@@ -147,7 +179,7 @@ class SoftwareUpdates {
     this.#nextDaily = this.now() + day
     const signal = AbortSignal.any([job.signal, AbortSignal.timeout(120000)])
     const active = () => this.#job === job && !signal.aborted && this.allowed()
-    const rows = [], checked = new Map()
+    const rows = [], checked = new Map(), verified = new Map()
     try {
       for (const item of items) {
         this.message = 'Checking ' + item.title + '…  ' + (rows.length + 1) + ' of ' + items.length
@@ -155,8 +187,11 @@ class SoftwareUpdates {
         if (!active() || !this.scan.current(item)) return false
         let result
         try {
-          const service = this.repository({ source: item.source, kind: item.kind }, signal)
-          result = await checkUpdate(item, service, { ...history(this.data, item), hostVersion: this.version, signal })
+          if (item.pin) result = await this.#pinned(item, verified, signal, active)
+          else {
+            const service = this.repository({ source: item.source, kind: item.kind }, signal)
+            result = await checkUpdate(item, service, { ...history(this.data, item), hostVersion: this.version, signal })
+          }
         } catch { /* Keep paths, response bodies and transport errors out of the UI. */ }
         if (!active()) return false
         checked.set(item.binding, !!result)
