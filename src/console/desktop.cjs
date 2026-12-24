@@ -5,6 +5,7 @@ const { setTimeout: wait } = require('node:timers/promises')
 const { completion } = require('../input/shutdown.cjs')
 const { app, BaseWindow, WebContentsView, session, shell, dialog, powerMonitor } = require('electron')
 const { preferences } = require('../host/isolation.cjs')
+const { channels } = require('../host/channels.cjs')
 const { fileDialogs } = require('../host/file-dialogs.cjs')
 const { openHome } = require('../runtime/cartridge.cjs')
 const { GameLibrary } = require('../runtime/library.cjs')
@@ -74,6 +75,14 @@ class Desktop {
     this.profiles = new ProfileManager(this, choose,
       smoke ? null : folder => shell.openPath(folder))
     this.library = new GameLibrary(this.root, target.id, storage, home)
+    const helper = process.argv.find(value => value.startsWith('--channels='))
+    if (helper) {
+      this.library.channels = channels(path.resolve(this.root, '../../..'),
+        helper.slice('--channels='.length), app.getPath('temp'))
+    } else if (smoke) {
+      // Only disposable fixtures, with the network reader disabled.
+      this.library.channels = Object.freeze({ read: () => 'direct' })
+    }
     this.updates = new UpdateManager(this, smoke ? null : publicRepository,
       smoke ? null : url => require('electron').clipboard.writeText(url))
     if (this.catalog) this.menu.catalogChecks = new CatalogChecks(this, this.catalog, smoke ? null : publicSnapshot)

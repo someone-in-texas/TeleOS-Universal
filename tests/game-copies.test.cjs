@@ -37,6 +37,7 @@ function create(t, repository = '') {
   const record = receipt(shop, shop.items[id], tree(folder).digest, project(folder).fingerprint)
   const home = { game: { id: 'example.bench' }, profiles: [], media: new Map() }
   const library = new GameLibrary(path.join(base, 'app'), 'windows-x64', storage, home)
+  library.channels = { read: () => 'direct' }
   return { base, storage, home, library, source, target, record }
 }
 

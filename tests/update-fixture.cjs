@@ -19,6 +19,7 @@ function libraryFixture(t, gameSource = source) {
   })
   const home = { game: { id: 'example.bench', repository: source }, profiles: [], media: new Map() }
   const library = new GameLibrary(path.join(base, 'app'), 'linux-arm64', storage, home)
+  library.channels = { read: () => 'direct' }
   const catalog = new ProfileCatalog(storage, [])
   const folder = path.join(base, 'Fly')
   fs.mkdirSync(folder)

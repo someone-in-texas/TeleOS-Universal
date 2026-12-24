@@ -15,6 +15,13 @@ const consoleMode = args.includes('--console')
 const theme = args.includes('--theme')
 const orbit = args.includes('--orbit')
 const padFlag = smoke ? '--virtual-controllers' : '--controllers'
+let channelBuild
+if (consoleMode && args.includes('--channels')) {
+  const index = args.indexOf('--channels')
+  channelBuild = args[index + 1]
+  require('../src/host/channels.cjs').verifyChannels(root, channelBuild)
+  args.splice(index, 2)
+}
 let controllerBuild
 if (consoleMode && args.includes(padFlag)) {
   const index = args.indexOf(padFlag)
@@ -43,7 +50,7 @@ if (targets.length > 1 || new Set(args).size !== args.length ||
     args.some(a => a !== requested && !['--smoke', '--snapshot', '--built', '--play', '--storage', '--console', '--theme', '--orbit'].includes(a)) ||
     (snapshot && !smoke) || ((theme || orbit) && !consoleMode) || (storage && (!smoke || snapshot)) ||
     [storage, play, consoleMode].filter(Boolean).length > 1) {
-  throw new Error('Usage: node tools/run.cjs [--smoke] [--snapshot] [--built] [--play | --storage | --console [--theme] [--orbit] [' +
+  throw new Error('Usage: node tools/run.cjs [--smoke] [--snapshot] [--built] [--play | --storage | --console [--theme] [--orbit] [--channels BUILD_ID] [' +
     padFlag + ' BUILD_ID' + (smoke ? '' : ' [--usb-profile SHA256]') + ']] [--bundle label] [target]')
 }
 verifyDependencies()
@@ -76,6 +83,7 @@ const options = ['--user-data-dir=' + path.join(profile, 'chromium'), appFolder]
 if (smoke) options.push('--smoke')
 if (play) options.push('--play')
 if (consoleMode) options.push('--console')
+if (channelBuild) options.push('--channels=' + channelBuild)
 if (controllerBuild) options.push(padFlag + '=' + controllerBuild)
 if (usbProfile) options.push('--usb-profile=' + usbProfile)
 if (snapshot) options.push('--snapshot')
@@ -96,7 +104,7 @@ function accepted(line, phase) {
     result.localReview && result.localResume && result.localRemoval && result.longShelf && result.guide &&
     result.localShop && result.shopReopen && result.shopRemoval && result.independentCopy && result.localMapping &&
     result.developerLinks === 3 &&
-    result.updateCheck && result.updateStop && result.updateReminders &&
+    result.updateCheck && result.updateStop && result.updateReminders && result.channelMarkers === !!channelBuild &&
     result.rankedStats && result.sortOrders === 8 &&
     result.shutdown && result.manualControllers === (controllerBuild ? 5 : 0) &&
     result.orbit === orbit && (!result.catalog || result.shopPreviews) &&

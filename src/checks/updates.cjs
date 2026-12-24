@@ -125,7 +125,8 @@ async function verifyUpdates(desktop, { paint, changed, pointer }) {
   await desktop.stop()
   updates.copy = null
   software.repository = null
-  return { updateCheck: true, updateStop: true, updateReminders: true }
+  return { updateCheck: true, updateStop: true, updateReminders: true,
+    channelMarkers: typeof desktop.library.channels.mark === 'function' }
 }
 
 module.exports = { verifyUpdates }

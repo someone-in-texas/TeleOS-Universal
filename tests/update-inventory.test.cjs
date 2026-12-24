@@ -80,3 +80,22 @@ test('UPD-04 skip bundled and unlinked packages even with a matching display ide
   const { library } = libraryFixture(t, null)
   assert.deepEqual(inventory(library).items.map(item => item.source), [padSource])
 })
+
+test('UPD-08 refuse a direct update when a shop receipt is lost or the channel cannot be checked', t => {
+  const { library, folder, padFile } = libraryFixture(t)
+  const seen = inventory(library)
+  assert.equal(seen.items.length, 2)
+  for (const channels of [null, {}, { read() { throw new Error('Unsupported') } }, { read: () => 'unknown' },
+    { read: () => 'pinned' }]) {
+    library.channels = channels
+    const current = inventory(library)
+    assert.deepEqual(current.items, [])
+    assert.equal(current.issues.length, 2)
+    assert.ok(seen.items.every(item => !seen.current(item)))
+  }
+  const visited = []
+  library.channels = { read(value) { visited.push(value); return value === folder ? 'direct' : 'pinned' } }
+  const selected = inventory(library)
+  assert.deepEqual(visited, [folder, path.dirname(padFile)])
+  assert.deepEqual(selected.items.map(item => item.id), [gameID])
+})

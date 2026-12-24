@@ -36,7 +36,7 @@ The [resolver](../src/updates/resolver.cjs) uses the installed declaration throu
 
 The [offline decision tests](../tests/update.test.cjs) supply a fake repository service to the [source checks](../src/updates/check.cjs). They verify owner and repository numbers, the selected branch, package kind and ID. A shop update also needs the same shop and subdirectory, a forward revision, and a higher package version. A matching shared digest can establish a baseline without accepting a new version. Incompatible offers retain their minimum requirement. A separate recheck compares the installation and offer again. Neither an observation nor an offer is install consent.
 
-The [inventory](../src/updates/inventory.cjs) reads only personal entries from the loaded library. It checks the manifest against the digest recorded during that read. For a local game it also checks the registration or local copy receipt. A Git marker prevents switching to the XML upstream. Checkout origins and export attributes are outside this path. The reader checks up to 32 MiB of declarations per scan.
+The [inventory](../src/updates/inventory.cjs) reads only personal entries from the loaded library. It checks the manifest against the digest recorded during that read. For a local game it also checks the registration or local copy receipt. A Git marker prevents switching to the XML upstream. Direct checks require the [channel helper](#shop-markers) to verify that no shop marker is present, including before each lookup. Checkout origins are outside this path. The reader checks up to 32 MiB of declarations per scan.
 
 The [check coordinator](../src/updates/software.cjs) accepts a one-use review in a normal window. Automatic access starts off. Enabling it separately records the exact approved installation digests and checks now, then at most daily on Home. Check Now can also check an individual package. The coordinator reads sources sequentially with a two-minute limit for the group. An interrupted check discards results. A completed check clears stale notices for unavailable sources. The same source must still match its observed owner, repository and branch.
 
@@ -97,6 +97,7 @@ From Universal, with a native C compiler, build locally and test on a disposable
 ```sh
 python3 -I tools/channels.py
 node tools/check-channels.cjs BUILD_ID
+npm run console:smoke -- --channels BUILD_ID
 ```
 
 The test covers exclusive creation, link rejection, keeping an unrelated file, an unchanged empty listing, moving the folder on the same volume, and a fresh folder with the old name. Repeat on both CPU architectures for each target OS. Windows and Linux stream or attribute behavior still requires native results.

@@ -12,8 +12,8 @@ function check(value) {
   if (!value) throw new Error('Review the installed package again')
 }
 
-// Shared declarations are eligible only when there is no local Git
-// marker. Never probe a working tree for its remote or read its config.
+// A checkout requires its own review. Check the directory's channel
+// separately even if there is no receipt in this library.
 function folderReady(folder) {
   directory(folder)
   return !info(path.join(folder, '.git'))
@@ -43,6 +43,14 @@ function inventory(library) {
         return
       }
       if (!source) return
+      if (!library.channels) {
+        issues.push(name + ' · Use the update channel helper to check this folder.')
+        return
+      }
+      if (library.channels.read(folder) !== 'direct') {
+        issues.push(name + ' · This copy needs its original shop for updates.')
+        return
+      }
       const token = game ? (view.external ? grants.get(id)?.fingerprint : copies.get(id)?.runtime) : manifest
       function registered(current) {
         if (current) storage.checkCurrent()
@@ -73,7 +81,7 @@ function inventory(library) {
       items.push(value)
       checks.set(value, () => {
         registered(true)
-        return folderReady(folder) &&
+        return folderReady(folder) && library.channels?.read(folder) === 'direct' &&
           createHash('sha256').update(readDirect(file, limitFor(kind))).digest('hex') === manifest
       })
     } catch {
