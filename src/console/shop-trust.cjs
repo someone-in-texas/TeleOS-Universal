@@ -1,11 +1,25 @@
 'use strict'
-const { gallerySeed } = require('../runtime/shops.cjs')
+const { gallerySeed, shopRevision } = require('../runtime/shops.cjs')
+const { publicSlots } = require('../runtime/shop-permissions.cjs')
 const { hash, digest } = require('./wishlist.cjs')
 
 function galleryKey(shop) {
   const seed = gallerySeed(shop)
   if (!seed) return
   return hash([seed.source, seed.owner, seed.repository, seed.branch, shop.id, shop.policy].join('\n'))
+}
+
+function publicKey(shop) {
+  const revision = shopRevision(shop)
+  if (revision && shop.channel === 'public') return publicSlots(revision).trust
+}
+
+function publicChoice(storage, key) {
+  const saved = storage.values[key]
+  if (!digest(storage.approvalScope)) return
+  if (saved === undefined) return false
+  if (saved?.format === 1 && digest(saved.scope) && saved.source === key && saved.trusted === true &&
+      Object.keys(saved).length === 4) return saved.scope === storage.approvalScope
 }
 
 // A missing override can use the included Gallery default. A damaged
@@ -27,13 +41,35 @@ class ShopTrust {
   constructor(storage) { this.storage = storage }
   get readOnly() { return !read(this.storage) }
 
+  blocked(shop) {
+    const key = publicKey(shop)
+    return key ? publicChoice(this.storage, key) === undefined : this.readOnly
+  }
+
   trusted(shop) {
+    const source = publicKey(shop)
+    if (source) return publicChoice(this.storage, source) === true
     const key = galleryKey(shop)
     const values = read(this.storage)
     return !!(key && values && (!values.has(key) || values.get(key) === 'trusted'))
   }
 
   save(shop, value) {
+    const source = publicKey(shop)
+    if (source) {
+      const { storage } = this
+      if (this.blocked(shop) || typeof value !== 'boolean') throw new Error('Check the saved shop preferences')
+      storage.checkCurrent()
+      const before = storage.values[source]
+      if (value) storage.values[source] = { format: 1, source, scope: storage.approvalScope, trusted: true }
+      else delete storage.values[source]
+      try { storage.write() } catch (error) {
+        if (before === undefined) delete storage.values[source]
+        else storage.values[source] = before
+        throw error
+      }
+      return
+    }
     const key = galleryKey(shop)
     const choices = read(this.storage)
     if (!key || !choices || typeof value !== 'boolean' || (!choices.has(key) && choices.size >= 128)) {

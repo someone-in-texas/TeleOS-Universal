@@ -8,6 +8,8 @@ const { readLocked, portable } = require('../packages/files.cjs')
 const { compareVersions } = require('../packages/identity.cjs')
 const { version } = require('../../package.json')
 const gallery = require('../packages/gallery.cjs')
+const { shopKey } = require('../updates/approvals.cjs')
+const { restoreStorefront } = require('../updates/storefront.cjs')
 const { GalleryStore } = require('./gallery-store.cjs')
 const orbit = require('../../reference/mac/orbit.json')
 
@@ -24,30 +26,49 @@ function freeze(value) {
   return Object.freeze(value)
 }
 
-function gallerySeed(shop) { return verified.get(shop)?.revision }
+function shopRevision(shop) { return verified.get(shop)?.revision }
+function gallerySeed(shop) { if (shop?.channel === 'included') return shopRevision(shop) }
 
 // Keep the exact package and presentation declarations in the host.
 // A projected card, screenshot address or clone cannot select a source.
-function recordGallery(shop, revision, history, catalog, files) {
+function recordShop(shop, revision, history, catalog, bytes) {
   const entries = new Map()
   for (const entry of catalog.entries) {
     const { kind, expectedID, repository, commit, identity, subdirectory, cover, screenshots, previews } = entry
+    if (entry.access || entry.folder || !expectedID || !commit || !identity || !repository) {
+      check(shop.channel === 'public')
+      continue
+    }
     const item = shop.items[expectedID]
-    check(item && !entry.access && !entry.folder)
+    check(item && item.entryID === entry.id)
     entries.set(item, freeze({ kind, expectedID, repository, commit, identity, subdirectory, cover, screenshots, previews }))
   }
-  const bytes = Buffer.from(files.get('TeleOS-Shop.xml', 256 * 1024))
   check(hash(bytes) === revision.manifest)
-  verified.set(freeze(shop), { revision, history, entries, bytes })
+  verified.set(freeze(shop), { revision, history, entries, bytes: Buffer.from(bytes) })
 }
 
-function galleryEntry(shop, item) { return verified.get(shop)?.entries.get(item) }
+function shopEntry(shop, item) { return verified.get(shop)?.entries.get(item) }
+function galleryEntry(shop, item) { if (gallerySeed(shop)) return shopEntry(shop, item) }
 
-function reviewedGallery(shop, item) {
+function reviewedShop(shop, item) {
   const original = verified.get(shop)
   check(original?.entries.has(item))
   return { revision: { ...original.revision, policy: shop.policy }, bytes: Buffer.from(original.bytes),
     listing: item.entryID }
+}
+
+function reviewedGallery(shop, item) {
+  check(gallerySeed(shop))
+  return reviewedShop(shop, item)
+}
+
+function publicView(previous, bytes) {
+  const { revision, history, shop: catalog, xml } = restoreStorefront(previous, bytes)
+  const media = new Map()
+  const shop = projectShop(catalog, media, 'public', { history })
+  shop.key = shopKey(revision)
+  recordShop(shop, revision, history, catalog, xml)
+  return { shop, media }
 }
 
 function galleryStore(subscriptions, storage) {
@@ -59,7 +80,7 @@ function galleryStore(subscriptions, storage) {
     const media = new Map()
     const catalog = readShop(next.files)
     const result = projectShop(catalog, media, 'included')
-    recordGallery(result, next.revision, next.history, catalog, next.files)
+    recordShop(result, next.revision, next.history, catalog, next.files.get('TeleOS-Shop.xml'))
     return { shop: result, publish: () => subscriptions.replaceGallery(previous, result, media) }
   })
 }
@@ -113,7 +134,8 @@ function presentShop(files, media, channel = 'included', previous) {
   const official = channel === 'included' && catalog.id === gallery.seed.id
   const revision = official && gallery.included(catalog)
   const result = projectShop(catalog, media, channel, previous)
-  if (official) recordGallery(result, revision, gallery.reconcile(catalog).history, catalog, files)
+  if (official) recordShop(result, revision, gallery.reconcile(catalog).history, catalog,
+    files.get('TeleOS-Shop.xml', 256 * 1024))
   return result
 }
 
@@ -154,4 +176,4 @@ function projectShop(catalog, media, channel, previous) {
 }
 
 module.exports = { presentShop, orbitShop, orbitSource, orbitID, orbitRoot, localOffer, personalOffer,
-  gallerySeed, galleryEntry, reviewedGallery, galleryStore }
+  gallerySeed, galleryEntry, reviewedGallery, galleryStore, shopRevision, shopEntry, reviewedShop, publicView }

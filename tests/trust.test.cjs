@@ -48,3 +48,72 @@ test('SHOP-11 damaged preference data cannot silently recover a default or repla
     assert.equal(storage.values.shopTrust, value)
   }
 })
+
+test('SHOP-11 only an explicit choice covers an independent shop using the included Gallery ID', async () => {
+  const { opened, market, address } = require('./storefront.cjs')
+  const { shopRevision, publicView, shopEntry, galleryEntry, reviewedGallery, reviewedShop } =
+    require('../src/runtime/shops.cjs')
+  const { publicSlots, resetPublic, GalleryPermissions } = require('../src/runtime/shop-permissions.cjs')
+  const xml = market({ transform: value => value.replace('example.market', pin.id) })
+  const one = await opened({ xml })
+  const two = await opened({ xml, origin: { source: address + '-copy', repository: '999' } })
+  const first = publicView(one, one.cache.bytes).shop
+  const second = publicView(two, two.cache.bytes).shop
+  assert.equal(first.id, pin.id)
+  assert.notEqual(first.key, second.key)
+  const item = first.items['example.one']
+  assert.equal(gallerySeed(first), undefined)
+  assert.equal(galleryEntry(first, item), undefined)
+  assert.throws(() => reviewedGallery(first, item))
+  assert.equal(shopEntry(first, item).expectedID, item.id)
+  assert.equal(shopEntry(first, { ...item }), undefined)
+  assert.equal(shopEntry(second, item), undefined)
+  assert.throws(() => reviewedShop(first, { ...item }))
+  const record = reviewedShop(first, item)
+  assert.deepEqual(record.bytes, xml)
+  record.bytes.fill(0)
+  assert.deepEqual(reviewedShop(first, item).bytes, xml)
+  assert.equal(shopRevision({ ...first }), undefined)
+  const storage = { values: {}, approvalScope: 'f'.repeat(64), write() {}, checkCurrent() {} }
+  const access = new ShopTrust(storage)
+  assert.equal(access.trusted(first), false)
+  access.save(first, true)
+  assert.equal(access.trusted(first), true)
+  assert.equal(access.trusted({ ...first }), false)
+  assert.equal(access.trusted(second), false)
+  assert.equal(new ShopTrust({ ...storage, approvalScope: '3'.repeat(64) }).trusted(first), false)
+  const revision = shopRevision(first), slots = publicSlots(revision)
+  const approvals = new GalleryPermissions(storage, () => revision, slots.access)
+  approvals.enable(revision)
+  assert.equal(approvals.status(revision).enabled, true)
+  assert.equal(storage.values.galleryPermissions, undefined)
+  storage.values[slots.checks] = { optedIn: true }
+  const undo = resetPublic(storage, revision)
+  assert.deepEqual(storage.values, {})
+  assert.equal(access.trusted(first), false)
+  assert.equal(approvals.status(revision).enabled, false)
+  undo()
+  assert.equal(access.trusted(first), true)
+  assert.equal(approvals.status(revision).enabled, true)
+  storage.write = () => { throw new Error('Read only') }
+  assert.throws(() => access.save(first, false))
+  assert.equal(access.trusted(first), true)
+  storage.values[slots.trust].extra = true
+  assert.equal(access.trusted(first), false)
+  assert.equal(access.blocked(first), true)
+})
+
+test('SHOP-12 shop access gates and incomplete pins have no installable projection', async () => {
+  const { opened, market } = require('./storefront.cjs')
+  const { publicView, shopEntry, reviewedShop } = require('../src/runtime/shops.cjs')
+  for (const xml of [market({ fields: '<access type="purchase" url="https://example.org/buy"/>' }),
+    market({ transform: data => data.replace(/<identity [^>]+>/, '') }),
+    market({ transform: data => data.replace(/<subdirectory>.+<\/commit>/, '') })]) {
+    const result = await opened({ xml })
+    const { shop } = publicView(result, result.cache.bytes)
+    const item = shop.items['example.one']
+    assert.ok(item)
+    assert.equal(shopEntry(shop, item), undefined)
+    assert.throws(() => reviewedShop(shop, item))
+  }
+})
