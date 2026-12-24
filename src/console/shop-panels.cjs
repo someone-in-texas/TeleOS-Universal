@@ -71,6 +71,25 @@ function summary(item) {
     info?.age !== undefined && 'Ages ' + info.age + '+'])
 }
 
+function permissions(menu) {
+  if (!menu.packages) return []
+  const { blocked, enabled, reason } = menu.packages.status()
+  const hint = menu.desktopBlocked ? 'Windowed desktop only' : blocked ? 'Check preferences' : enabled ? '' : reason
+  return [row(enabled ? 'pkgDisable' : 'pkgEnable', enabled ? 'Turn Off Pad Installs' : 'Allow Pad Installs…',
+    hint || (enabled ? 'Individual approvals' : 'Off'), !!hint)]
+}
+
+function installs(menu, item) {
+  if (!menu.packages) return []
+  const { trusted, enabled, saved, reason } = menu.packages.status(item)
+  const windowed = menu.desktopBlocked ? 'Windowed desktop only' : ''
+  const hint = windowed || reason
+  const rows = [row('pkgInstall', 'Review Installation…', hint || (trusted ? 'Trusted game' : ''), !!hint)]
+  if (saved) rows.push(row('pkgRevoke', 'Revoke Approval', windowed || 'Approved for pad', !!windowed))
+  else if (!trusted && enabled) rows.push(row('pkgApprove', 'Approve for Pad…', hint, !!hint))
+  return rows
+}
+
 function listing(menu, layer) {
   const { current, selected, card: item, data } = menu.shops
   const saved = data.wishlist.contains(current, selected)
@@ -90,6 +109,7 @@ function listing(menu, layer) {
     controls: layer.previewMessage ?? (item.note && item.description !== item.note ? item.note : undefined),
     rows: [
       ...(game ? [row('play', local.id === menu.suspendedID ? 'Resume' : 'Play')] : []),
+      ...(online && !local ? installs(menu, selected) : []),
       ...(available ? [row('reviewShop', layer.working ? 'Checking files…' : 'Review Installation…',
         reason, !!reason || !!layer.working)] : []),
       ...(!local && item.access ? [row('site', site ? site.title + '…' : 'Developer site',
@@ -237,6 +257,7 @@ function shopPanel(menu, layer) {
         ...(gallery ? [row('gameTrust', trusted ? 'Turn Off Gallery Trust' : 'Trust Gallery for Games…',
           reason || (trusted ? 'Trusted' : 'Review each game'), !!reason)] : []),
         ...(menu.catalogChecks ? [row('catalogChecks', 'Gallery Checks…', menu.catalogChecks.status)] : []),
+        ...permissions(menu),
         row('refresh', 'Check Included Files', '', !pages.stores.some(shop => shop.channel !== 'local')), done] }
     }
     default: throw new Error('Unknown shop page')

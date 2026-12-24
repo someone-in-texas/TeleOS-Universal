@@ -30,7 +30,7 @@ Move the mouse and rest it on a cover for 180 ms to focus it. Scroll either way 
 
 ### Add a local game
 
-In a normal window, use a keyboard or mouse to open **Add Game → Add Manually → Choose Local…**. Select a trusted project's `cartridge.xml`. On Mac you can also select its folder. For a project from GitHub, use a reviewed local checkout. Remote installation and automatic updates are unavailable. A controller goes directly to Discover.
+In a normal window, use a keyboard or mouse to open **Add Game → Add Manually → Choose Local…**. Select a trusted project's `cartridge.xml`. On Mac you can also select its folder. For a project from GitHub, use a reviewed local checkout. This manual flow never contacts a remote or updates the original project. A controller goes directly to Discover.
 
 The [local checker](resources.md#local-cartridge-validation) can inspect a project first. Only use offline projects you trust and keep private data out of the game tree. Review the title, ID, declared minimum version and size before you choose **Add to Library**. A game can change saves for its ID. Use a unique ID for independent projects. Cancel has focus first. Losing focus or switching to a controller or full screen ends review.
 
@@ -56,7 +56,15 @@ After [preparing the optional Orbit Arcade export](resources.md#optional-offline
 - Open About to read listing details and package source. Use the arrows or brackets to page through long descriptions and cycle local Previews. Return closes the page. Escape returns to the previous selection.
 - Press M or use the speaker control to mute one catalog. Each remembers its choice. Wishlist and Manage Shops are quiet. Home volume applies to all music. Sound effects have their own switch. Automatic alerts and manual unread reminders are independent.
 
-The verified included Gallery has game trust on by default. In **Manage Shops** you can turn that preference off while offline. Restoring trust needs a separate desktop confirmation in a normal window. This applies only to games and never approves drivers or system actions. The current build cannot install from a remote listing regardless of this setting. Orbit Arcade always requires a local desktop review.
+The verified included Gallery has game trust on by default. In **Manage Shops** you can turn that preference off while offline. Restoring trust needs a separate desktop confirmation in a normal window. This applies only to games and never approves drivers or system actions. Orbit Arcade always requires a local desktop review.
+
+### Installing a Gallery package
+
+Build and test the [channel helper](updates.md#shop-markers) on this machine, then run `npm run console -- --bundle official --theme --channels BUILD_ID` with the digest it printed. Select a free listing in Discover and choose **Review Installation…** in a normal window with no suspended game. Review the public sources before choosing **Check Source**. This shares the repository names with GitHub and checks the listing, declaration and file list. No account is used.
+
+A trusted game has a short confirmation with **Cancel** selected. For an individually reviewed package, read the URL, owner and repository IDs, branch, commit, file count, access and policy. Scroll or use Page Up and Page Down for all fields. Check the trust box yourself to enable installation. Switching to controller input, losing focus or leaving the review cancels it. Only offline game exports and personal mapping XML are supported. Files go into this Universal library. The host checks the accepted catalog and package again before [activation](updates.md#new-shop-exports).
+
+**Manage Shops → Allow Pad Installs…** is separate from game trust. Check the shop, then review the risk. A fresh permission has zero approved packages. Choose **Approve for Pad…** on an untrusted game or controller listing to approve this exact version for a later installation. **Revoke Approval** and **Turn Off Pad Installs** work offline. A new catalog clears individual approvals.
 
 ### Gallery checks
 
@@ -114,7 +122,7 @@ Choose **Settings → Updates** in a normal window. A personal game or controlle
 - **Automatic checks** starts off. Turning it on requires a separate review and starts a check. The same approved packages can be checked again after 24 hours while you are on Home. Changed installations and new sources need another review. Turn the setting off and on to revise the list.
 - Open an item to see its installed version, reminder policy, last verified branch and any required host upgrade. **Copy Repository URL** uses the desktop clipboard. Hide a single update or mute future alerts for that item. You can always return here to see the status. The dot on Settings indicates visible reminders.
 
-You can check with a game suspended. Playing or leaving the window cancels a pending check. This development build has no GitHub login or remote activation. An alert leaves the current game playable. The [metadata reader and policies](updates.md) preserve the reviewed source separately from installation permission. The smoke test uses simulated responses and a substitute clipboard. Without `--channels` the disposable test also uses a stand-in reader that cannot mark a folder.
+You can check with a game suspended. Playing or leaving the window cancels a pending check. This development build has no GitHub login or automatic activation. An alert leaves the current game playable. The [metadata reader and policies](updates.md) preserve the reviewed source separately from installation permission. The smoke test uses simulated responses and a substitute clipboard. Without `--channels` the disposable test also uses a stand-in reader that cannot mark a folder.
 
 ### Desktop menus
 

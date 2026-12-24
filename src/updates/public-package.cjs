@@ -56,7 +56,7 @@ async function inspect(item, options) {
   const manifest = manifestFor(item.kind)
   const tree = await snapshot.index()
   tree.verify(prefix + manifest, bytes)
-  let payload, count, size, files
+  let payload, count, size, files, mapping
   if (item.kind === 'game') {
     const pkg = declaration(bytes)
     check(portable(pkg.id) && !pkg.id.startsWith('teleos.') && !['example.bench', 'local.orbit-arcade.relay'].includes(pkg.id))
@@ -71,12 +71,13 @@ async function inspect(item, options) {
   } else {
     const profile = personalProfile(bytes)
     check(portable(profile.name))
+    mapping = Object.freeze({ driver: profile.driver, layout: profile.layout })
     payload = hash(bytes)
     count = 1
     size = bytes.length
   }
   const tag = release.tag && Object.freeze({ ...release.tag })
-  const plan = Object.freeze({ release: Object.freeze({ ...release, tag, payload }), count, size })
+  const plan = Object.freeze({ release: Object.freeze({ ...release, tag, payload }), count, size, mapping })
   return { plan, files, pin, tree, manifest }
 }
 

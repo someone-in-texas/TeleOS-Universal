@@ -50,7 +50,7 @@ The [offline policy](../src/updates/approvals.cjs) models a separate opt-in for 
 
 The [permission store](../src/runtime/shop-permissions.cjs) binds these decisions to the library folder and its filesystem identity. Moving or copying the settings requires fresh permission. A new accepted catalog clears old item approvals in the same settings write, even if an item is no longer available to inspect. A saved row supports offline revocation. Only a freshly verified package can match the full grant.
 
-The [tests](../tests/approvals.test.cjs) supply synthetic transport evidence. They simulate a fresh read and a final live controller check, including cancellation after approval is withdrawn. This path rejects updates, access gates and local projects. It is independent of trust for games. It is outside the shipped application until a verified transport, desktop review and activation procedure exist.
+The [tests](../tests/approvals.test.cjs) supply synthetic transport evidence. They simulate a fresh read and a final live controller check, including cancellation after approval is withdrawn. This path rejects updates, access gates and local projects. It is independent of trust for games. The [desktop review](../src/console/public-manager.cjs) uses the accepted Gallery and a fresh public source check. It rejects stale controls and cancels on a change of focus, input mode or listing. The [hidden check](../src/checks/public-install.cjs) uses synthetic packages and a disposable library with the selected native marker helper.
 
 ## Public shop snapshots
 

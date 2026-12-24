@@ -28,6 +28,7 @@ const { ShopManager } = require('./shop-manager.cjs')
 const { ShopManagement } = require('./shop-management.cjs')
 const { UpdateManager } = require('./update-manager.cjs')
 const { CatalogChecks } = require('./catalog-checks.cjs')
+const { PublicManager } = require('./public-manager.cjs')
 const { publicRepository, publicSnapshot } = require('../updates/github.cjs')
 const { Power } = require('./power.cjs')
 const { initialSize, layout, DisplayRequests } = require('./window.cjs')
@@ -85,7 +86,10 @@ class Desktop {
     }
     this.updates = new UpdateManager(this, smoke ? null : publicRepository,
       smoke ? null : url => require('electron').clipboard.writeText(url))
-    if (this.catalog) this.menu.catalogChecks = new CatalogChecks(this, this.catalog, smoke ? null : publicSnapshot)
+    if (this.catalog) {
+      this.menu.catalogChecks = new CatalogChecks(this, this.catalog, smoke ? null : publicSnapshot)
+      this.menu.packages = new PublicManager(this, this.menu.catalogChecks)
+    }
     home.game = this.menu.games[0]
     this.gamesManager = new GameManager(this, choose, smoke ? null : file => shell.showItemInFolder(file))
     this.shopManager = new ShopManager(this)
@@ -233,6 +237,7 @@ class Desktop {
     this.management.sync()
     this.updates.sync()
     menu.catalogChecks?.sync()
+    menu.packages?.sync()
     this.controllers.sync()
     const protectedScreen = !!menu.browsing || ['updateReview', 'updateItem', 'importReview', 'localReview',
       'forgetGame'].includes(menu.layer?.key)
@@ -618,6 +623,7 @@ class Desktop {
     if (effect?.type === 'reorder') this.controllers.reorder(effect.from, effect.to)
     if (effect?.type === 'update') this.updates.action(effect.key)
     if (effect?.type === 'catalog') menu.catalogChecks?.action(effect.key)
+    if (effect?.type === 'package') menu.packages?.action(effect.key)
     if (pad && key === 'down' && !previous) this.controllers.hub.release()
     if (pad && previous?.key === 'order' && menu.layer !== previous) this.controllers.hub.release()
     switch (effect) {
@@ -742,12 +748,13 @@ class Desktop {
     this.ending = true
     this.updates.software.stop()
     this.menu.catalogChecks?.close()
+    const packages = this.menu.packages?.close()
     this.management.close()
     const copy = this.shopManager.close()
     this.toolbar.close()
     this.power.close()
     await this.controllers.close()
-    await copy
+    await Promise.all([copy, packages])
     this.notice.close()
     this.gallery.close()
     await this.capture.drain()

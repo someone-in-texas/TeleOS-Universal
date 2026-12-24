@@ -4,6 +4,7 @@ const { encode } = require('../photos/pixels.cjs')
 const { PreviewShelf } = require('../console/preview-shelf.cjs')
 const { galleryEntry, gallerySeed } = require('../runtime/shops.cjs')
 const { until } = require('./renderer.cjs')
+const { publicTree } = require('./public-source.cjs')
 
 const titles = ['Solar Sketch', 'City Maps', 'Sky Loop', 'Pinwheel', 'Painter']
 const games = titles.map((title, i) => {
@@ -16,6 +17,12 @@ const games = titles.map((title, i) => {
     '<label>' + title + '</label></cartridge>'
   return { source, xml, title, id, commit }
 })
+
+const pad = { name: 'Trail Pad', id: 'example.trail', source: 'https://github.com/example/trail',
+  commit: '6'.repeat(40) }
+const listing = '<controller id="' + pad.id + '"><repository>' + pad.source + '</repository>' +
+  '<identity owner="123" repository="461"/><commit>' + pad.commit + '</commit><label>' + pad.name +
+  '</label></controller>'
 
 function picture(width, height) {
   const rgba = Buffer.alloc(4 * width * height)
@@ -32,7 +39,7 @@ function picture(width, height) {
 }
 
 function transport(shop) {
-  const requests = [], reads = []
+  const requests = [], reads = [], downloads = []
   const cover = picture(160, 160), scene = picture(320, 180)
   let fail = false
   async function reader(spec, signal) {
@@ -40,22 +47,29 @@ function transport(shop) {
     signal.throwIfAborted()
     if (spec.kind === 'shop') return { revision: gallerySeed(shop), recheck: () => signal.throwIfAborted() }
     const { source, owner, repository, pin: commit } = spec
-    const game = games.find(g => g.source === source)
+    const controller = spec.kind === 'controller'
+    const game = controller ? pad : games.find(g => g.source === source)
     assert.equal(game.commit, commit)
+    assert.equal(game.source, source)
     const revision = { source, owner, repository, branch: 'main', commit }
     const xml = '<cartridge schema="1" id="' + game.id + '"><title>' + game.title + '</title><version>1.1</version>' +
       '<developer>Example</developer><description>Trace a path from the coast to the evening sun.</description>' +
       '<runtime type="web"/><icon src="cover.png"/><developerLog src="notes.html"/><shopListing>' +
       '<screenshot src="scene.png" caption="At the coast"/></shopListing></cartridge>'
-    const files = new Map([['cartridge.xml', Buffer.from(xml)], ['cover.png', cover], ['scene.png', scene],
+    const mapping = '<controller schema="1" id="' + pad.id + '" name="' + pad.name + '" version="1.2" ' +
+      'driver="gamecontroller" layout="standard"><match vendor="Trail Radio"/><axes rightY="-rightY"/></controller>'
+    const files = controller ? new Map([['Controller.xml', Buffer.from(mapping)], ['other.bin', Buffer.from('Unused')]]) :
+      new Map([['cartridge.xml', Buffer.from(xml)], ['cover.png', cover], ['scene.png', scene],
+      ['index.html', Buffer.from('<!doctype html><title>Example</title><p>Installation test</p>')],
       ['notes.html', Buffer.from('<h1>A longer evening</h1><script>never()</script>')]])
     return { head: revision, revision,
-      index: () => ({ file(name) { assert.ok(name === 'index.html' || files.has(name)) } }),
+      index: () => publicTree(files),
       file(name) { reads.push(name); assert.ok(files.has(name)); return files.get(name) },
+      gameFile(name) { assert.ok(!controller); downloads.push(name); return files.get(name) },
       recheck() { if (fail) throw new Error('Changed') }
     }
   }
-  return { reader, requests, reads, fail() { fail = true } }
+  return { reader, requests, reads, downloads, fail() { fail = true } }
 }
 
 async function verifyPreviews(desktop, { paint, changed }) {
@@ -135,4 +149,4 @@ async function verifyPreviews(desktop, { paint, changed }) {
   return { featuredPreviews: 4, listingPreview: true }
 }
 
-module.exports = { listings: games.map(g => g.xml).join(''), verifyPreviews }
+module.exports = { listings: games.map(g => g.xml).join('') + listing, verifyPreviews, transport, games, pad }

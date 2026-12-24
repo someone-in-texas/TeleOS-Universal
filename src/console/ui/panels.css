@@ -60,6 +60,22 @@ h2 { flex: 1; font-size: 3.4rem; font-weight: 700; line-height: 1.16; letter-spa
 .updateSources li { display: grid; gap: .3rem; padding: 1rem 0; border-top: .1rem solid #ffffff26 }
 .updateSources b { font-size: 2rem }
 .updateSources span { color: var(--mist); font-size: 1.8rem }
+[data-panel="packageReview"] .sheet { width: 80rem }
+[data-panel="packageReview"] .description { max-height: 46vh; scrollbar-width: thin }
+[data-panel="packageReview"] .description:is(.above,.below) {
+  mask-image: linear-gradient(to bottom, transparent, black var(--start, 0), black calc(100% - var(--end, 0px)), transparent);
+}
+[data-panel="packageReview"] .description.above { --start: 1.75rem }
+[data-panel="packageReview"] .description.below { --end: 1.75rem }
+[data-panel="packageReview"] .description > div { width: 100%; min-width: 0 }
+[data-panel="packageReview"] .choices { flex-shrink: 0 }
+[data-panel="packageReview"] .choice { min-height: 5.15rem }
+[data-panel="packageReview"] .choice .name { white-space: normal; line-height: 1.25 }
+.sourceCheck {
+  display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border: .2rem solid var(--mist);
+  border-radius: .65rem; margin: 0 .3rem; font-size: 2rem; line-height: 1; flex: none;
+}
+[aria-checked="true"] .sourceCheck { color: #112142; border-color: var(--ice); background: var(--ice) }
 [data-id="consoleLog"] .name { flex: none }
 [data-id="consoleLog"] .value {
   max-width: 27rem; font-size: 1.62rem; line-height: 1.16; text-align: right; white-space: pre-line;

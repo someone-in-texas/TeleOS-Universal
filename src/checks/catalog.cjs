@@ -114,7 +114,9 @@ async function verifyCatalog(desktop, paint, keys, changed) {
     assert.equal(gallerySeed(restored.shop).commit, next)
     assert.deepEqual(restored.shop, current)
   } finally { copies.close() }
-  return { catalogRefresh: true, ...await verifyPreviews(desktop, { paint, changed }) }
+  const { verifyExports } = require('./public-install.cjs')
+  return { catalogRefresh: true, ...await verifyPreviews(desktop, { paint, changed }),
+    ...await verifyExports(desktop, { paint, keys, changed }) }
 }
 
 module.exports = { verifyCatalog }

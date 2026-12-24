@@ -197,6 +197,7 @@ function describe(menu, layer) {
     case 'updates':
     case 'updateItem':
     case 'updateReview': return updatePanel(menu, layer, row)
+    case 'packageReview': return require('./package-panels.cjs').packagePanel(menu, layer, row)
     case 'shops':
     case 'catalogChecks':
     case 'catalogReview':

@@ -36,7 +36,7 @@ class ShopPages {
 
   get track() {
     if (!this.active || ['shops', 'localShop', 'shopWishes', 'missingWish', 'shopReview', 'trustReview',
-      'catalogChecks', 'catalogReview']
+      'catalogChecks', 'catalogReview', 'packageReview']
       .includes(this.menu.layer?.key)) return
     return this.current?.art.music
   }

@@ -319,6 +319,9 @@ class ConsoleMenu {
   activate(key) {
     const layer = this.layer
     if (layer && !this.items.some(item => item.key === key)) return
+    if (['shops', 'packageReview', 'listing'].includes(layer?.key) && key.startsWith('pkg')) {
+      return { type: 'package', key }
+    }
     if (['updates', 'updateItem', 'updateReview'].includes(layer?.key) && key.startsWith('upd')) {
       return { type: 'update', key }
     }
@@ -455,7 +458,7 @@ class ConsoleMenu {
       return
     }
     this.pad = pad
-    if (pad && ['importReview', 'shopReview', 'trustReview', 'catalogReview', 'updateReview',
+    if (pad && ['importReview', 'shopReview', 'trustReview', 'catalogReview', 'packageReview', 'updateReview',
       'localReview', 'forgetGame'].includes(this.layer?.key)) {
       return this.back()
     }

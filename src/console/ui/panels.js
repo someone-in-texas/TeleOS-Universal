@@ -58,7 +58,13 @@ function panelRows(panel) {
   for (const row of panel.rows) {
     const choice = button(row.key, '', 'choice')
     choice.disabled = row.disabled
-    if (row.packageKind) {
+    if (typeof row.checked === 'boolean') {
+      choice.setAttribute('role', 'checkbox')
+      choice.setAttribute('aria-checked', String(row.checked))
+      const box = element('span', 'sourceCheck', row.checked ? '✓' : '')
+      box.setAttribute('aria-hidden', 'true')
+      choice.append(box)
+    } else if (row.packageKind) {
       choice.append(icon(row.packageKind === 'game' ? 'television' : 'pad'))
       choice.classList.toggle('hasUpdate', !!row.notice)
     } else if (Number.isInteger(row.seat)) {
@@ -77,7 +83,7 @@ function panelRows(panel) {
       }
       if (row.key === 'music') value.classList.add('adjust')
       choice.append(value)
-    } else if (!row.disabled) {
+    } else if (!row.disabled && row.checked === undefined) {
       const tail = element('span', 'arrow', '›')
       tail.setAttribute('aria-hidden', 'true')
       choice.append(tail)
@@ -203,12 +209,14 @@ function basicPanel(panel) {
     }
     if (panel.text) body.append(element('p', '', panel.text))
     if (panel.controls) body.append(element('p', 'instructions', panel.controls))
-    if (panel.sources) {
-      body.append(element('p', 'instructions', panel.sources.length + (panel.sources.length === 1
+    if (panel.sources || panel.fields) {
+      if (panel.fields) body.append(element('p', 'instructions', 'Scroll or use Page Up and Page Down to review'))
+      else body.append(element('p', 'instructions', panel.sources.length + (panel.sources.length === 1
         ? ' source' : ' sources  ·  Scroll or use Page Up and Page Down to review')))
       const sources = element('ul', 'updateSources')
-      for (const item of panel.sources) {
+      for (const item of panel.fields || panel.sources) {
         const source = element('li')
+        source.dir = 'ltr'
         source.append(element('b', '', item.title), element('span', '', item.source))
         sources.append(source)
       }
@@ -326,12 +334,26 @@ function panelRenderer(layer) {
     const signature = JSON.stringify(body, (key, value) => key === 'selected' && panel.shop ? undefined : value)
     if (previous !== signature) {
       const top = layer.dataset.panel === panel.key && layer.querySelector('.choices')?.scrollTop
+      const check = layer.querySelector('[role=checkbox]')?.dataset.id
+      const position = check && layer.querySelector('.description')?.scrollTop
       const view = panel.tester ? testerPanel(panel) : panel.gallery ? photoPanel(panel) : panel.calendar ? statPanel(panel)
         : panel.selector ? shopSelector(panel) : panel.shop ? shopPanel(panel)
           : panel.frame || panel.page ? shopMedia(panel) : basicPanel(panel)
       layer.dataset.panel = panel.key
       layer.replaceChildren(view)
       if (top) layer.querySelector('.choices').scrollTop = top
+      if (position && check === view.querySelector('[role=checkbox]')?.dataset.id) {
+        view.querySelector('.description').scrollTop = position
+      }
+      if (panel.fields) {
+        const area = view.querySelector('.description')
+        const edges = () => {
+          area.classList.toggle('above', area.scrollTop > 2)
+          area.classList.toggle('below', area.scrollTop + area.clientHeight + 2 < area.scrollHeight)
+        }
+        area.addEventListener('scroll', edges)
+        edges()
+      }
       if (panel.shop) layer.querySelector('.shelves [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
       previous = signature
     }

@@ -33,7 +33,7 @@ Use Discover to [review and install a local package](docs/console.md#installing-
 
 For [optional controller testing](docs/controllers.md), build the pinned SDL helper on the matching OS and CPU. Virtual tests run without physical controllers. Real gamepad access requires an explicit opt-in.
 
-**Settings → Updates** can [check public package versions](docs/console.md#update-checks). Check Now and daily checks each require a source review. Daily checks start off. Games stay offline. This build has no remote installer or private repository access.
+**Settings → Updates** can [check public package versions](docs/console.md#update-checks). Check Now and daily checks each require a source review. Daily checks start off. Games stay offline. An explicit local [channel helper](docs/updates.md#shop-markers) enables the update checks and [new pinned Gallery exports](docs/console.md#installing-a-gallery-package). Private repositories and automatic installation are unavailable.
 
 **Local state.** The interactive console keeps preferences, statistics and game data in ignored `.local/console-v1/`. Keep that directory safe. It has no Git backup. Every smoke check uses disposable data. These development commands never open a Mac installation or a personal library.
 
