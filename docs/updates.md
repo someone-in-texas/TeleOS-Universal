@@ -133,3 +133,13 @@ A process crash, hardware failure or concurrent edit can leave the folders and s
 node --test tests/public-package.test.cjs tests/public-install.test.cjs tests/install.test.cjs tests/channels.test.cjs
 node --test tests/upgrade.test.cjs tests/verified-copy.test.cjs tests/replace-export.test.cjs
 ```
+
+## Offline Git checkout checks
+
+`npm run checkout:smoke -- /absolute/path/to/git` accepts only an absolute path to a trusted Git executable. Use the executable for the native platform, for example `/usr/bin/git` on a Mac with the developer tools. The test makes its own repositories inside ignored Universal scratch space. It never accepts an existing project, fetches objects, runs hooks, signs a commit or contacts a remote. Git is optional for the player.
+
+The [checkout reader](../src/updates/checkout.cjs) is a separate developer component. The desktop still directs checkout owners to **Managed Locally**. An approved caller must already know the GitHub source, branch, installed commit and target commit. These checks cannot establish the authenticity of a remote or authorize any activation.
+
+The reader starts with isolated [Git configuration](https://git-scm.com/docs/git-config) and examines metadata before entering the repository. It checks the exact root, SSH or HTTPS origin and push URL, branch, tracking tip, clean status, [index flags and stages](https://git-scm.com/docs/git-ls-files), forward ancestry and actual file bytes. The [tree checks](../src/updates/checkout-tree.cjs) require regular files and portable names. They reject submodules, custom conversion rules and case or Unicode aliases. Local edits, conflicting ignored directories, sparse or linked storage, unfinished operations, unreviewed forks and custom Git settings need manual review.
+
+Use a full clone and a recent Git supporting `--no-lazy-fetch`. Other tools can change a checkout during inspection. Keep the checkout under one trusted owner's control and close concurrent editors and Git clients before any update. Never use this check to grant a web game or listing access to Git.
