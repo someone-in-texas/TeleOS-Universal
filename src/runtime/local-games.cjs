@@ -55,14 +55,14 @@ function verified(record) {
   return snapshot
 }
 
-function details({ game, folder }, media) {
+function details({ game, folder }, media, external = true) {
   let cover = null
   if (game.icon) {
     const id = createHash('sha256').update(game.icon.bytes).digest('hex')
     cover = 'game/' + id + '.' + game.icon.format
     media.set(cover, game.icon.bytes)
   }
-  return track(Object.freeze({ ...game.info, external: true, cover }),
+  return track(Object.freeze({ ...game.info, external, cover }),
     path.join(folder, 'cartridge.xml'), path.join(folder, game.prefix + game.entry))
 }
 
@@ -143,6 +143,7 @@ class LocalGames {
   refresh(games, profiles, media, issues, running) {
     const old = new Set([...media.keys()].filter(name => name.startsWith('game/')))
     if (running) old.delete(running.cover)
+    for (const game of games) old.delete(game.cover)
     const missing = []
     try {
       for (const record of this.records()) {
@@ -175,4 +176,4 @@ class LocalGames {
   }
 }
 
-module.exports = { LocalGames }
+module.exports = { LocalGames, registration, details }

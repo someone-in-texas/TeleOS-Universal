@@ -191,7 +191,8 @@ function openStorage(base) {
       })
       return Object.freeze({ ...book, library: root })
     }
-    return Object.freeze({ values, write, gameFolder, sessionRoot, photoFolder, controllerFolder, cartridgeFolder,
+    function checkCurrent() { settings.current() }
+    return Object.freeze({ values, write, checkCurrent, gameFolder, sessionRoot, photoFolder, controllerFolder, cartridgeFolder,
       shops, close })
   } catch (error) {
     close()

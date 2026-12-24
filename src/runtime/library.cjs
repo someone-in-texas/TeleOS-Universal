@@ -5,7 +5,8 @@ const { info, directory, folders, readDirect, readLocked, portable } = require('
 const { readGame } = require('../packages/cartridge.cjs')
 const { reviewedGame } = require('./package.cjs')
 const { openCartridge, bundledManifest } = require('./cartridge.cjs')
-const { LocalGames } = require('./local-games.cjs')
+const { LocalGames, details } = require('./local-games.cjs')
+const { GameCopies, records } = require('./game-copies.cjs')
 const { track, changed } = require('./game-files.cjs')
 const { orbitRoot, orbitID } = require('./shops.cjs')
 const orbit = require('../../reference/mac/orbit.json')
@@ -20,6 +21,7 @@ const gameLock = Object.freeze(Object.fromEntries(Object.entries(orbit.files)
 // to test for conflicts. A new package cannot shadow either package kind.
 function unused(storage, home, id, reviewingLocal = false) {
   const games = home.games || [home.game]
+  if (records(storage).has(id)) return false
   if (home.profiles.some(item => item.id === id) ||
       games.some(item => item.id === id && (!reviewingLocal || !item.external))) return false
   if (!reviewingLocal && storage.values.localGames &&
@@ -57,7 +59,7 @@ function installedInfo(root, media) {
     path.join(root, relayID, 'cartridge.xml'), path.join(root, relayID, game.prefix + game.entry))
 }
 
-// Use the reviewed local example, the selected build and then explicitly
+// Read verified personal copies, the selected build and then explicitly
 // registered folders. Discovery alone never expands execution authority.
 class GameLibrary {
   constructor(appDir, target, storage, home) {
@@ -67,15 +69,32 @@ class GameLibrary {
     this.home = home
     this.bundled = home.game
     this.local = new LocalGames(storage)
+    this.copies = new GameCopies(storage)
     this.refresh()
   }
 
   refresh(running) {
     const games = [], issues = []
+    let installed = new Map()
+    try { installed = this.copies.records() } catch {
+      issues.push('Check the saved game receipts. Existing copies are unchanged.')
+    }
     try {
       const root = this.storage.cartridgeFolder()
       const names = folders(root)
       for (const name of names) {
+        if (installed.has(name) && name !== relayID) {
+          const record = installed.get(name)
+          installed.delete(name)
+          if (this.bundled.id === name) continue
+          try {
+            check(!this.home.profiles.some(profile => profile.id === name))
+            games.push(details(this.copies.verified(record), this.home.media, false))
+          } catch {
+            issues.push('A local shop game changed, is incomplete or has an ID conflict.')
+          }
+          continue
+        }
         if (name !== relayID || this.bundled.id === relayID) {
           issues.push('Unrecognized game folder. Only reviewed offline games can run.')
           continue
@@ -89,6 +108,7 @@ class GameLibrary {
     } catch {
       issues.push('MyCartridges is unavailable. Check the folder and its size.')
     }
+    if (installed.size) issues.push('A game with a saved installation receipt is missing.')
     games.push(this.bundled)
     this.home.missingGames = this.local.refresh(games, this.home.profiles, this.home.media, issues, running)
     // A suspended document survives removal of its files. It must remain
@@ -121,7 +141,7 @@ class GameLibrary {
       readDirect(file, 8 * 1024 ** 2)
       return file
     }
-    check(id === relayID)
+    if (id !== relayID) return this.copies.manifest(this.copies.records().get(id))
     const root = this.storage.cartridgeFolder()
     gameBytes(root)
     return path.join(root, relayID, 'cartridge.xml')
@@ -136,7 +156,7 @@ class GameLibrary {
       return cartridge
     }
     if (selected.external) return this.local.open(id)
-    check(id === relayID)
+    if (id !== relayID) return this.copies.open(id)
     const cartridge = reviewedGame(gameBytes(this.storage.cartridgeFolder()))
     check(cartridge.metadata.id === id)
     return cartridge

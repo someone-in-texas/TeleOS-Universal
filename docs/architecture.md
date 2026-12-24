@@ -38,6 +38,10 @@ SDL provides event pumping, consistent mappings and [ordinary rumble](https://wi
 
 Keep a future Linux appliance behind the same unprivileged game interface. Session startup, network configuration, pairing, display selection, audio routing, power and recovery are separate operator-only services. Check availability in the trusted host and provide an unavailable state on the desktop. Never forward system command strings, paths, addresses or credentials into game APIs. A missing service must leave ordinary play intact. This scaffold includes no kiosk, network configurator or privileged process.
 
+## Personal game copies
+
+The [game receipt store](../src/runtime/game-copies.cjs) records a game ID, opaque shop and listing identifiers, whole-package digest, manifest digest and runtime fingerprint in the developer library. A normal installed game can reopen offline after the original shop disappears. Its runtime grant covers the captured files that matched the fingerprint. A missing receipt or changed runtime cannot authorize a fresh launch. A suspended document retains its old snapshot until it closes. A damaged receipt registry or missing expected manifest blocks new copy approvals. No update channel, trust or credentials are inherited from a shop.
+
 ## First game session
 
 The launcher admits two byte-pinned offline development bundles. The host checks the build, catalog, manifest and every captured runtime file before loading. Each request indexes an immutable snapshot, including media ranges. A separate session serves the exact `teleos://` cartridge origin, enforces navigation and request policy, and denies permissions and automatic downloads. No game shares the probe session. The UUID derived from the cartridge ID follows the Mac key derivation. Direct play and tests have disposable storage. The [interactive console](console.md) keeps its own per-ID storage.
