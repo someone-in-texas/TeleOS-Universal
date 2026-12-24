@@ -40,6 +40,8 @@ Keep a future Linux appliance behind the same unprivileged game interface. Sessi
 
 ## Personal game copies
 
+The [local package worker](../src/runtime/shop-copy.cjs) reads the complete visible source tree using the pinned Mac digest order. It accepts up to 30,000 entries, 512 MiB per file and 2 GiB in all. During a game install it streams a new inactive copy, verifies that copy against the reviewed package and checks the runtime fingerprint using the prospective manifest. The smaller runtime budgets still apply. Cancellation is cooperative between reads. A worker relinquishes a stage only on successful handoff. The host waits for cleanup before shutdown. For a controller the worker checks the whole source while the host publishes only validated XML.
+
 The [game receipt store](../src/runtime/game-copies.cjs) records a game ID, opaque shop and listing identifiers, whole-package digest, manifest digest and runtime fingerprint in the developer library. A normal installed game can reopen offline after the original shop disappears. Its runtime grant covers the captured files that matched the fingerprint. A missing receipt or changed runtime cannot authorize a fresh launch. A suspended document retains its old snapshot until it closes. A damaged receipt registry or missing expected manifest blocks new copy approvals. No update channel, trust or credentials are inherited from a shop.
 
 ## First game session

@@ -51,7 +51,9 @@ function fingerprint(files) {
   return hash(JSON.stringify(pairs))
 }
 
-function project(value) {
+// During installation the manifest is still private to the host. Check
+// exactly what the completed directory would expose before publishing it.
+function project(value, { stagedManifest, canceled } = {}) {
   const folder = projectFolder(value)
   const root = directory(folder)
   const files = new Map()
@@ -68,9 +70,10 @@ function project(value) {
     return path.join(folder, ...components)
   }
   function get(name, maximum = 128 * MiB) {
+    check(!canceled?.())
     if (name === manifest) maximum = 8 * MiB
     if (!files.has(name)) {
-      const file = checked(name)
+      const file = name === manifest && stagedManifest ? stagedManifest : checked(name)
       directory(folder, root)
       const bytes = readDirect(file, Math.min(256 * MiB - total, maximum), name !== manifest)
       total += bytes.length
@@ -87,6 +90,7 @@ function project(value) {
     const stream = fs.opendirSync(base)
     try {
       for (let entry; (entry = stream.readSync());) {
+        check(!canceled?.())
         check(++entries <= 4096, 'Too many local resources')
         const leaf = entry.name
         if (leaf.startsWith('.') || excluded.has(key(leaf)) || reserved.test(leaf)) continue

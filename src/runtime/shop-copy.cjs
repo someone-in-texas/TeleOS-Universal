@@ -1,0 +1,92 @@
+'use strict'
+const path = require('node:path')
+const { Worker, isMainThread, parentPort, workerData } = require('node:worker_threads')
+const { check } = require('../packages/xml.cjs')
+const { tree, recheck } = require('../packages/tree.cjs')
+const { project } = require('../packages/project.cjs')
+const { stageGame, discard } = require('../packages/install.cjs')
+const { readDirect } = require('../packages/files.cjs')
+const { personalProfile } = require('../input/manifest.cjs')
+const { registration } = require('./local-games.cjs')
+const { reviewedGame } = require('./package.cjs')
+
+function runtime(folder, id, manifest, canceled, stagedManifest) {
+  const snapshot = project(folder, { stagedManifest, canceled })
+  const record = registration(snapshot)
+  check(record.id === id && record.manifest === manifest)
+  check(reviewedGame(snapshot.files).metadata.id === id)
+  return record.fingerprint
+}
+
+// Never execute or return source code from the worker. The review covers
+// all visible files, even when importing only a controller manifest.
+function inspect({ folder, id, kind, manifest, review, root, origin }, canceled) {
+  check(kind === 'game' || kind === 'controller')
+  if (kind === 'game' && review) {
+    check(root && origin && review.runtime)
+    const stage = stageGame(folder, root, id, review.digest, origin, canceled)
+    try {
+      check(runtime(stage.target, id, manifest, canceled, stage.staged) === review.runtime)
+      recheck(stage.records)
+      return { stage }
+    } catch (error) {
+      discard(stage)
+      throw error
+    }
+  }
+  const { digest, count, size, records } = tree(folder, { canceled })
+  const result = { digest, count, size }
+  if (kind === 'game') result.runtime = runtime(folder, id, manifest, canceled)
+  else {
+    const profile = personalProfile(readDirect(path.join(folder, 'Controller.xml'), 65536))
+    check(profile.id === id && profile.manifest === manifest)
+    if (review) {
+      check(review.digest === digest)
+      result.records = records
+    }
+  }
+  recheck(records)
+  return result
+}
+
+if (!isMainThread && workerData?.shopCopy) {
+  const canceled = () => Atomics.load(workerData.flag, 0) !== 0
+  let result
+  try {
+    result = inspect(workerData.shopCopy, canceled)
+    check(!canceled())
+    parentPort.postMessage(result)
+  } catch {
+    discard(result?.stage)
+    parentPort.postMessage(null)
+  }
+}
+
+// Do not kill a writer. A shared cancellation flag also works during
+// synchronous filesystem operations, between chunks and before handoff.
+// The caller receives custody of an inactive stage only on success.
+function packageJob(request, signal) {
+  return new Promise((resolve, reject) => {
+    const fail = () => reject(new Error('Check the package and review it again.'))
+    if (signal?.aborted) return fail()
+    const flag = new Int32Array(new SharedArrayBuffer(4))
+    const stop = () => Atomics.store(flag, 0, 1)
+    const worker = new Worker(__filename, { workerData: { shopCopy: request, flag } })
+    const timer = setTimeout(stop, 120000)
+    signal?.addEventListener('abort', stop, { once: true })
+    let response
+    worker.once('message', result => { response = result })
+    worker.once('error', stop)
+    worker.once('exit', code => {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', stop)
+      if (code || !response || Atomics.load(flag, 0)) {
+        discard(response?.stage)
+        return fail()
+      }
+      resolve(response)
+    })
+  })
+}
+
+module.exports = { packageJob }
