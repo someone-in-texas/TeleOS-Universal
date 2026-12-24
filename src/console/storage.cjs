@@ -121,12 +121,23 @@ function previewBase(appData, root) {
   return claim(appData, name)
 }
 
-function openStorage(base) {
-  const root = claim(base, 'console-v1')
-  // A copy of these settings in another library cannot authorize a pad
-  // install. Keep paths and filesystem identifiers out of preferences.
+// Review the local binding without opening settings, progress, games or
+// receipts. Only the store's original directory can keep its approvals.
+function binding(root) {
+  direct(root)
+  requireSafe(path.basename(root) === 'console-v1' && read(path.join(root, 'owner'), 128) === marker)
   const { dev, ino } = fs.lstatSync(root, { bigint: true })
   const approvalScope = createHash('sha256').update(JSON.stringify([root, String(dev), String(ino)])).digest('hex')
+  return { dev, ino, approvalScope }
+}
+
+function libraryID(root) {
+  return binding(root).approvalScope
+}
+
+function openStorage(base) {
+  const root = claim(base, 'console-v1')
+  const { dev, ino, approvalScope } = binding(root)
   const lock = path.join(root, 'running')
   const ownership = process.pid + ' ' + randomUUID()
   const state = path.join(root, 'state.json')
@@ -222,4 +233,4 @@ function openStorage(base) {
   }
 }
 
-module.exports = { storageBase, previewBase, openStorage }
+module.exports = { storageBase, previewBase, openStorage, libraryID }

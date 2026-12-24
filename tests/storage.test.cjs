@@ -180,3 +180,23 @@ test('a linked profile is never opened and no files are written through it', t =
   assert.deepEqual(fs.readdirSync(outside), [])
   store.close()
 })
+
+test('BUILD-04 a release can check the same library binding without reading or locking its contents', t => {
+  const { libraryID } = require('../src/console/storage.cjs')
+  const base = fixture(t)
+  const original = openStorage(base)
+  const root = path.join(base, 'console-v1')
+  const id = original.approvalScope
+  original.close()
+  fs.writeFileSync(path.join(root, 'state.json'), 'unreadable as settings')
+  assert.equal(libraryID(root), id)
+  assert.equal(fs.existsSync(path.join(root, 'running')), false)
+  fs.renameSync(root, path.join(base, 'older'))
+  assert.throws(() => libraryID(root))
+  assert.throws(() => libraryID(path.join(base, 'older')))
+  const other = openStorage(base)
+  other.close()
+  assert.notEqual(libraryID(root), id)
+  fs.writeFileSync(path.join(root, 'owner'), 'unknown')
+  assert.throws(() => libraryID(root))
+})
