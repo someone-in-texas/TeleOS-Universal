@@ -73,4 +73,4 @@ class Motor {
   }
 }
 
-module.exports = { Motor, handle, rumbleRequest, menuEffect }
+module.exports = { Motor, handle, effectValid, rumbleRequest, menuEffect }

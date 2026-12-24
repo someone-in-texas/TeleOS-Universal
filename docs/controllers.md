@@ -41,6 +41,8 @@ The [Switch decoder](../src/input/switch.cjs) compares all 170 bytes of the Blue
 
 The play smoke test sends generated reports through the host input service into the unchanged bridge. A game that declares `horipad-native` receives the five-axis layout only for the verified HORIPAD connection. The hat is first, its neutral value is 9/7, and button positions 12 through 15 stay neutral. The layout survives suspension. A lookalike label stays standard. The tester uses the regular directional positions. Charge bands stay in the console and never become invented percentages.
 
+The [output encoder](../src/input/switch-output.cjs) builds fixed packets in memory for those same test endpoints. It permits four steady player masks, status and sleep requests. Pro also has two fixed calibration reads and a 100-level amplitude table for the low and high motor bands. HORIPAD has no motor channel. The [packet tests](../tests/switch-output.test.cjs) check both bands together, including all 10,000 pairs of advertised levels and the silent code.
+
 The desktop uses SDL for real Bluetooth controllers. These protocol checks do not access Bluetooth, request permissions, change pairing or operate a controller.
 
 ## Personal profiles
