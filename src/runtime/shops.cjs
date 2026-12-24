@@ -3,6 +3,7 @@ const path = require('node:path')
 const { createHash } = require('node:crypto')
 const { check } = require('../packages/xml.cjs')
 const { readShop } = require('../packages/shop.cjs')
+const { sourceKey } = require('../packages/subscription.cjs')
 const { readLocked } = require('../packages/files.cjs')
 const gallery = Object.freeze(require('../../reference/mac/gallery.json'))
 const orbit = require('../../reference/mac/orbit.json')
@@ -63,12 +64,13 @@ function orbitShop(appDir, build, media) {
 
 // Never give Home access to the package tree. Project the validated text
 // and use content-based keys in the closed Home media map.
-function presentShop(files, media, channel = 'included') {
+function presentShop(files, media, channel = 'included', previous) {
   const catalog = readShop(files)
   const { id, name, publisher, description, version, policy, shelves, entries, art, manifest, collectionRevision } = catalog
   const official = channel === 'included' && id === gallery.id
   if (official) verifyGallery(catalog)
   const key = hash(channel + '\n' + id)
+  const retained = new Map(previous?.history.map(([key, , id]) => [key, id]))
   function asset(item) {
     if (!item) return null
     const url = (item === art.music ? 'music/' : 'shop/') + hash(item.bytes) + '.' + item.format
@@ -77,8 +79,9 @@ function presentShop(files, media, channel = 'included') {
   }
   const keys = new Map()
   const items = Object.fromEntries(entries.map(entry => {
-    const { packageID, kind, title, summary, genre, artwork, pictures, repository, commit, identity, folder,
+    const { kind, title, summary, genre, artwork, pictures, repository, commit, identity, folder,
       subdirectory, access, note, label, package: pkg } = entry
+    const packageID = entry.packageID ?? retained.get(sourceKey(entry.sourceKey)) ?? undefined
     const id = packageID ?? 'unresolved/' + hash(entry.id)
     keys.set(entry.id, id)
     return [id, {
@@ -92,6 +95,7 @@ function presentShop(files, media, channel = 'included') {
         driver: pkg.driver, network: pkg.network, minimum: pkg.minimum, manifest: pkg.manifest }
     }]
   }))
+  check(Object.keys(items).length === entries.length, 'Conflicting package IDs')
   const result = { id, key, channel, name, publisher, description, version, policy, manifest, collectionRevision, items,
     shelves: shelves.map(s => ({ name: s.name, ids: s.members.map(entry => keys.get(entry)) })),
     art: { background: asset(art.background), logo: asset(art.logo), music: asset(art.music),

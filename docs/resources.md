@@ -95,6 +95,12 @@ The [catalog reader](../src/packages/catalog.cjs) validates the format, stable s
 
 The [shop music reader](../src/packages/music.cjs) accepts 12 MiB or less of mono or stereo audio at 8–96 kHz, up to 180 seconds. It checks [PCM WAV structure](https://www.mmsp.ece.mcgill.ca/Documents/AudioFormats/WAVE/WAVE.html), walks [MPEG Layer III frame headers](https://teslabs.com/openplayer/docs/docs/specs/mp3_structure2.pdf) and skips a bounded [ID3 header](https://id3.org/id3v2.4.0-structure). The supported subset excludes free bitrate frames, changing channel counts, extensible WAV and unusual trailing metadata. Duration includes complete compressed frames before any decoder trimming. Playback of reviewed tracks requires a separate decoder check.
 
+### Local shop records
+
+The [subscription reader](../src/packages/subscription.cjs) binds a local shop to its selected folder. It keeps the accepted XML and a history of package sources, kinds, IDs and pins. The personal registration file can hold 24 subscriptions and up to 16 MiB. The checksum detects accidental changes. It grants no trust. A copy of the included Gallery in another folder is a separate shop.
+
+The [project worker](../src/runtime/shop-project.cjs) rereads every required local package and media reference. On reopen it can use the approved XML during an edit to the original file. An edited version-policy catalog needs a higher version. A commit-policy catalog can offer a changed manifest. A local project cannot prove a published release or verify a changed repository pin. Those cases require independent evidence.
+
 ## Preview checks
 
 For reviewed offline catalogs the host limits shop artwork to 4 MiB per image, at most 4096 pixels on each side and 8,294,400 pixels total per image. The budget across distinct catalog assets is 80 million pixels and 32 MiB including music. The host preflights [PNG chunks](https://www.w3.org/TR/png-3/), [JPEG frame and scan headers](https://www.w3.org/Graphics/JPEG/itu-t81.pdf) and [WebP containers](https://developers.google.com/speed/webp/docs/riff_container), including [VP8](https://www.rfc-editor.org/rfc/rfc6386#section-9.1) and [lossless dimensions](https://developers.google.com/speed/webp/docs/webp_lossless_bitstream_specification). Local cartridge covers have their own 5 MiB limit. These checks require pinned input bytes and cannot verify arbitrary compressed streams. The native console smoke test decodes all staged game and shop images in Chromium and compares the resulting dimensions. Repository-hosted previews remain offline.
