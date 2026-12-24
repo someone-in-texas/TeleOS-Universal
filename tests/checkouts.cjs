@@ -5,10 +5,15 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { execFileSync } = require('node:child_process')
 const { scratch } = require('../tools/scratch.cjs')
-const { reviewCheckout } = require('../src/updates/checkout.cjs')
+const { reviewCheckout, advanceCheckout } = require('../src/updates/checkout.cjs')
+const { channels } = require('../src/host/channels.cjs')
 
-const [, , binary, ...extra] = process.argv
+const [, , binary, flag, build, ...extra] = process.argv
 assert.ok(binary && path.isAbsolute(binary) && !extra.length)
+if (flag !== undefined) {
+  assert.equal(flag, '--channels')
+  assert.match(build, /^[0-9a-f]{64}$/)
+}
 assert.equal(path.basename(binary).toLowerCase(), process.platform === 'win32' ? 'git.exe' : 'git')
 const source = 'https://github.com/example/one'
 const remote = 'git@github.com:example/one.git'
@@ -66,7 +71,14 @@ function fixture(t, change) {
   const options = { binary, root, scratch: empty }
   const selection = { source, branch: 'main', commit, next, kind: 'game' }
   const review = () => reviewCheckout(options, selection)
-  return { options, selection, review, git, write, file, root }
+  const helper = path.join(base, 'helper')
+  fs.mkdirSync(helper)
+  const channel = build ? channels(path.resolve(__dirname, '..'), build, helper) :
+    { checkout: () => fs.existsSync(file('.git/teleos-shop-pin')) ? 'pinned' : 'direct' }
+  const apply = (item, options) => advanceCheckout(item, {
+    channels: channel, active: () => true, confirm: () => true, ...options
+  })
+  return { options, selection, review, git, write, file, root, apply }
 }
 
 test('UPD-11 check an exact SHA pair, tracking branch and SSH origin without changing files', t => {
@@ -182,4 +194,84 @@ test('UPD-11 a locally diverged history cannot fast-forward and remains intact',
   assert.throws(review)
   assert.throws(() => reviewCheckout(options, { ...selection, commit }))
   assert.equal(git('rev-parse', 'HEAD'), commit)
+})
+
+test('UPD-11 exact fast-forward retains origin, old ref and ignored work without running hooks', t => {
+  const { git, write, review, apply, selection, file } = fixture(t)
+  write('private/Saved.local', 'personal')
+  write('.git/hooks/post-merge', '#!/bin/sh\necho ran > private/hook.local\n')
+  fs.chmodSync(file('.git/hooks/post-merge'), 0o755)
+  const inspected = review()
+  assert.equal(inspected.from.version, '1.0')
+  assert.equal(inspected.to.version, '1.1')
+  assert.throws(() => apply({ ...inspected }))
+  const result = apply(inspected, { confirm(item) {
+    assert.equal(item, inspected)
+    assert.equal(git('rev-parse', 'HEAD'), selection.commit)
+    return true
+  } })
+  assert.equal(result.previous, selection.commit)
+  assert.equal(result.commit, selection.next)
+  assert.equal(git('rev-parse', 'HEAD'), result.commit)
+  assert.equal(git('rev-parse', 'refs/teleos/previous'), selection.commit)
+  assert.equal(git('rev-parse', result.recovery), selection.commit)
+  assert.equal(git('remote', 'get-url', 'origin'), remote)
+  assert.equal(git('symbolic-ref', 'HEAD'), 'refs/heads/main')
+  assert.equal(fs.readFileSync(file('private/Saved.local'), 'utf8'), 'personal')
+  assert.equal(fs.existsSync(file('private/hook.local')), false)
+  assert.equal(fs.readFileSync(file('index.html'), 'utf8'), '<p>After</p>')
+  assert.equal(git('status', '--porcelain'), '')
+  assert.throws(() => apply(inspected))
+})
+
+test('UPD-11 interrupt after recording recovery and resume only through a fresh review', t => {
+  const { file, git, selection, review, apply } = fixture(t)
+  const first = review()
+  assert.throws(() => apply(first, { active: () => !fs.existsSync(file('.git/refs/teleos/previous')) }))
+  assert.equal(git('rev-parse', 'HEAD'), selection.commit)
+  assert.equal(git('rev-parse', 'refs/teleos/previous'), selection.commit)
+  assert.equal(git('rev-parse', 'refs/teleos/recovery/' + selection.commit), selection.commit)
+  assert.equal(fs.readFileSync(file('index.html'), 'utf8'), '<p>Before</p>')
+  assert.throws(() => apply(first))
+  assert.equal(apply(review()).commit, selection.next)
+})
+
+test('UPD-11 changes at confirmation, a pin or a stale approval never advance the selected branch', t => {
+  for (const change of ['cancel', 'edit', 'pin', 'origin', 'tip', 'checkout', 'reserved']) {
+    const { git, file, write, review, selection, apply } = fixture(t)
+    const first = review()
+    assert.throws(() => apply(first, { confirm() {
+      if (change === 'edit') write('index.html', 'changed')
+      if (change === 'pin') write('.git/teleos-shop-pin', '')
+      if (change === 'origin') git('config', 'remote.origin.pushurl', source + '-other')
+      if (change === 'tip') git('update-ref', tracking, selection.commit)
+      if (change === 'checkout') git('switch', '--quiet', '--create', 'unrelated')
+      if (change === 'reserved') git('update-ref', 'refs/teleos/previous', selection.next)
+      return change !== 'cancel'
+    } }), change)
+    assert.throws(() => apply(first))
+    assert.equal(git('rev-parse', 'refs/heads/main'), selection.commit)
+    assert.equal(fs.existsSync(file('.git/refs/teleos/previous')), change === 'reserved')
+    assert.equal(fs.readFileSync(file('index.html'), 'utf8'), change === 'edit' ? 'changed' : '<p>Before</p>')
+  }
+})
+
+test('UPD-11 no activation for a package identity change, a new minimum or an unverified release', t => {
+  for (const alteration of ['id', 'minimum', 'release']) {
+    const { git, review, selection, apply } = fixture(t, ({ write }) => {
+      const xml = game('1.1')
+      const extra = alteration === 'minimum' ? '<minimumTeleOSVersion>9</minimumTeleOSVersion>' :
+        '<updatePolicy>release</updatePolicy>'
+      write('cartridge.xml', alteration === 'id' ? xml.replace('example.one', 'example.two') :
+        xml.replace('</cartridge>', extra + '</cartridge>'))
+    })
+    if (alteration === 'id') assert.throws(review)
+    else {
+      const current = review()
+      let asked = false
+      assert.throws(() => apply(current, { confirm() { asked = true; return true } }))
+      assert.equal(asked, false)
+    }
+    assert.equal(git('rev-parse', 'HEAD'), selection.commit)
+  }
 })

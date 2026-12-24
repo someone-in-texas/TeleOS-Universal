@@ -3,12 +3,18 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { createHash } = require('node:crypto')
+const { isDeepStrictEqual } = require('node:util')
 const { directory, local, info, readDirect, separateProject } = require('../packages/files.cjs')
 const { identity } = require('../packages/tree.cjs')
 const { githubSource } = require('../packages/identity.cjs')
 const { validCommit, validBranch } = require('./history.cjs')
 const { checkoutTree, verifyIndex } = require('./checkout-tree.cjs')
+const { manifestFor, limitFor, releaseInfo } = require('./manifest.cjs')
+const { compatible } = require('./check.cjs')
+const { offers } = require('./resolver.cjs')
+const { version } = require('../../package.json')
 
+const reviewed = new WeakMap()
 const windows = process.platform === 'win32'
 const MiB = 1024 ** 2
 const custom = 'This checkout needs a manual update. Check the Git settings, origin and branch.'
@@ -94,13 +100,13 @@ function client({ binary, root, scratch }) {
       'protocol.allow=never', 'submodule.recurse=false', 'core.protectHFS=true', 'core.protectNTFS=true',
       'gc.auto=0', 'maintenance.auto=false', 'core.autocrlf=false', 'core.untrackedCache=false',
       'core.filemode=' + !windows].flatMap(value => ['-c', value])]
-  function run(args, maxBuffer = 65536, cwd = root) {
+  function run(args, maxBuffer = 65536, cwd = root, input) {
     directory(root, origin)
     directory(scratch, isolated)
     check(!fs.readdirSync(scratch).length && identity(local(binary)) === tool)
     env.GIT_CEILING_DIRECTORIES = path.dirname(cwd)
-    const result = spawnSync(binary, [...options, ...args], { cwd, env, windowsHide: true,
-      stdio: ['ignore', 'pipe', 'pipe'], timeout: 45000, maxBuffer })
+    const result = spawnSync(binary, [...options, ...args], { cwd, env, input, windowsHide: true,
+      stdio: [input ? 'pipe' : 'ignore', 'pipe', 'pipe'], timeout: 45000, maxBuffer })
     check(result.status === 0 && !result.signal && !result.error && result.stderr.length === 0,
       'Git could not verify this checkout. Keep all files and review it manually.')
     return result.stdout
@@ -144,6 +150,15 @@ function indexAt(git, kind, commit) {
   const sha = git.line(['rev-parse', '--verify', commit + '^{tree}'])
   const bytes = git.run(['ls-tree', '-r', '-t', '-l', '-z', commit], 16 * MiB)
   return { sha, files: checkoutTree(sha, bytes, kind) }
+}
+
+function declaration(git, files, kind) {
+  const file = files.get(manifestFor(kind))
+  check(file.size <= limitFor(kind))
+  const data = git.run(['cat-file', 'blob', file.sha], limitFor(kind))
+  check(data.length === file.size &&
+    createHash('sha1').update('blob ' + data.length + '\0').update(data).digest('hex') === file.sha)
+  return releaseInfo(kind, data)
 }
 
 // Check actual bytes even if Git has cached that a path is clean. Do not
@@ -225,6 +240,12 @@ function working(root, current, target) {
   }
 }
 
+function clean(git, before, after) {
+  check(!git.run(['status', '--porcelain=v1', '-z', '--untracked-files=normal', '--ignore-submodules=none'], MiB).length, changed)
+  verifyIndex(before.files, git.run(['ls-files', '--stage', '-v', '-z'], 16 * MiB))
+  working(git.root, before.files, after.files)
+}
+
 function inspect(git, selection) {
   const { source, branch, commit, next, kind } = selection
   check(validBranch(branch) && validCommit(commit) && validCommit(next) && commit !== next)
@@ -236,14 +257,87 @@ function inspect(git, selection) {
   git.run(['merge-base', '--is-ancestor', commit, next])
   const before = indexAt(git, kind, commit)
   const after = indexAt(git, kind, next)
-  check(!git.run(['status', '--porcelain=v1', '-z', '--untracked-files=normal', '--ignore-submodules=none'], MiB).length, changed)
-  verifyIndex(before.files, git.run(['ls-files', '--stage', '-v', '-z'], 16 * MiB))
-  working(git.root, before.files, after.files)
-  return Object.freeze({ ...selection, config, fromTree: before.sha, toTree: after.sha })
+  clean(git, before, after)
+  let from, to
+  if (kind === 'game' || kind === 'controller') {
+    from = declaration(git, before.files, kind)
+    to = declaration(git, after.files, kind)
+    check(from.id === to.id)
+  }
+  return Object.freeze({ ...selection, config, fromTree: before.sha, toTree: after.sha, from, to })
 }
 
 function reviewCheckout(options, { source, branch, commit, next, kind }) {
-  return inspect(client(options), { source, branch, commit, next, kind })
+  const git = client(options)
+  const selection = Object.freeze({ source, branch, commit, next, kind })
+  const review = inspect(git, selection)
+  reviewed.set(review, { git, selection, dot: directory(path.join(git.root, '.git')) })
+  return review
 }
 
-module.exports = { reviewCheckout }
+// Verify both branch tips in the transaction that writes the recovery
+// references. Preserve a permanent reference to each original commit.
+function savePrevious(git, { branch, commit, next }) {
+  const previous = 'refs/teleos/previous'
+  const recovery = 'refs/teleos/recovery/' + commit
+  const existing = new Map()
+  const output = text(git.run(['for-each-ref', '--format=%(refname) %(objecttype) %(objectname) %(symref)',
+    previous, recovery]))
+  for (const row of output.split('\n').filter(Boolean)) {
+    const [name, kind, sha, symbolic] = row.split(' ')
+    check((name === previous || name === recovery) && kind === 'commit' && validCommit(sha) && symbolic === '')
+    if (name === previous) git.run(['merge-base', '--is-ancestor', sha, commit])
+    else check(sha === commit)
+    existing.set(name, sha)
+  }
+  // Git treats HEAD and its branch as a single transaction target.
+  // inspect() checks the symbolic name on both sides of this write.
+  const transaction = [
+    'start',
+    'verify refs/heads/' + branch + ' ' + commit,
+    'verify refs/remotes/origin/' + branch + ' ' + next,
+    'update ' + previous + ' ' + commit + ' ' + (existing.get(previous) || '0'.repeat(40)),
+    (existing.has(recovery) ? 'verify ' : 'create ') + recovery + ' ' + commit,
+    'prepare', 'commit', ''
+  ].join('\n')
+  git.run(['update-ref', '--no-deref', '--stdin'], 65536, git.root, transaction)
+  check(git.line(['rev-parse', '--verify', previous]) === commit &&
+    git.line(['rev-parse', '--verify', recovery]) === commit, changed)
+  return recovery
+}
+
+// This is only the final local Git step. The host must separately verify
+// the remote and package and obtain fresh consent for the exact review.
+// No branch fetch, install scripts, system activation or automatic reset.
+function advanceCheckout(review, { channels, active, confirm }) {
+  const pending = reviewed.get(review)
+  check(pending && reviewed.delete(review), changed)
+  const { git, dot, selection } = pending
+  const { from, to, source, kind, branch, commit, next } = review
+  check(from && to && from.network === 'offline' && to.network === 'offline' && compatible(version, to.minimum) &&
+    from.policy !== 'release' && to.policy !== 'release' && offers({ ...from, commit }, { ...to, commit: next }))
+  function current() {
+    check(active() === true, changed)
+    directory(path.join(git.root, '.git'), dot)
+    check(channels.checkout(git.root) === 'direct', 'Use the original shop and receipt for a pinned checkout.')
+    check(isDeepStrictEqual(inspect(git, selection), review), changed)
+  }
+  current()
+  check(confirm(review) === true, changed)
+  current()
+  const recovery = savePrevious(git, selection)
+  current()
+  git.run(['merge', '--ff-only', '--no-overwrite-ignore', '--no-autostash', '--no-edit', '--quiet',
+    '--no-stat', '--no-gpg-sign', '--no-verify-signatures', next])
+  directory(path.join(git.root, '.git'), dot)
+  check(configuration(git, git.root, branch, githubSource(source)) === review.config &&
+    channels.checkout(git.root) === 'direct' && git.line(['rev-parse', '--verify', 'HEAD^{commit}']) === next &&
+    git.line(['rev-parse', '--verify', '@{upstream}^{commit}']) === next &&
+    git.line(['rev-parse', '--verify', recovery]) === commit, changed)
+  const installed = indexAt(git, kind, next)
+  check(installed.sha === review.toTree, changed)
+  clean(git, installed, installed)
+  return Object.freeze({ commit: next, previous: commit, recovery })
+}
+
+module.exports = { reviewCheckout, advanceCheckout }
