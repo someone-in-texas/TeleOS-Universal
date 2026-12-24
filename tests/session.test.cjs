@@ -16,7 +16,9 @@ function fixture(max = 3) {
     mainFrame: frame,
     isDestroyed: () => false,
     getURL: () => access.entry,
-    loadURL: async url => { calls.push(url) },
+    debugger: Object.assign(new EventEmitter(), { attach() {}, isAttached: () => true, async sendCommand() {} }),
+    navigationHistory: { clear() {} },
+    loadURL: async url => { if (url !== 'about:blank') calls.push(url) },
     setAudioMuted: value => calls.push(value),
     stop: () => calls.push('stop'),
     close: () => calls.push('destroy'),
@@ -35,6 +37,21 @@ function fixture(max = 3) {
   const send = (...args) => contents.ipc.emit('game:request', event, ...args)
   return { game, metadata, access, contents, calls, event, send }
 }
+
+test('WEB-06 never load a game without native interception and retire on losing it', async () => {
+  const failed = fixture()
+  failed.contents.debugger.sendCommand = async command => {
+    if (command === 'Page.setInterceptFileChooserDialog') throw new Error('Interception unavailable')
+  }
+  await assert.rejects(failed.game.load(), /Interception unavailable/)
+  assert.ok(!failed.calls.includes(failed.access.entry))
+  const active = fixture()
+  await active.game.load()
+  active.contents.debugger.emit('detach')
+  assert.equal(active.game.ready, false)
+  assert.equal(active.calls.at(-1), 'destroy')
+  assert.match(active.game.failure.message, /disconnected/)
+})
 
 test('game identity and options have no host paths or hidden operations', () => {
   const { metadata } = fixture()

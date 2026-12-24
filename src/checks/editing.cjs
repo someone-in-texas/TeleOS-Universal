@@ -17,7 +17,7 @@ async function editing(guest, isLog = false) {
   // The hidden smoke window has no OS focus. Let Chromium produce real
   // focus events here without activating an application on the desktop.
   assert.ok(process.argv.includes('--smoke') && contents.isOffscreen())
-  contents.debugger.attach()
+  assert.ok(contents.debugger.isAttached())
   try {
     await contents.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true })
     await change(function password() {
@@ -56,7 +56,9 @@ async function editing(guest, isLog = false) {
     assert.deepEqual(messages, [[true], [false], [true], [false], [true], [false], [true], [false]])
   } finally {
     contents.ipc.off('document:editing', report)
-    if (!contents.isDestroyed() && contents.debugger.isAttached()) contents.debugger.detach()
+    if (!contents.isDestroyed() && contents.debugger.isAttached()) {
+      await contents.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: false })
+    }
   }
 }
 module.exports = { editing }

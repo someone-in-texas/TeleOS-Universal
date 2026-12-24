@@ -43,7 +43,8 @@ test('reader binds links to a live reader document and retires only once', async
   const contents = Object.assign(new EventEmitter(), {
     ipc: new EventEmitter(),
     mainFrame: frame, getURL: () => frame.url, isDestroyed: () => false,
-    loadURL: async url => { calls.push(url) },
+    debugger: Object.assign(new EventEmitter(), { attach() {}, isAttached: () => true, async sendCommand() {} }),
+    loadURL: async url => { if (url !== 'about:blank') calls.push(url) },
     stop: () => calls.push('stop'), close: () => calls.push('close'), setAudioMuted: () => {},
     navigationHistory: { canGoBack: () => true, goBack: () => calls.push('history') },
     executeJavaScriptInIsolatedWorld: async () => false

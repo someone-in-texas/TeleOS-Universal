@@ -74,6 +74,7 @@ async function documents({ window }) {
   assert.deepEqual(first.requests, [true, false])
   await require('./pads.cjs').verifyPads(first)
   await game.displayMode(true)
+  await require('./files.cjs').protectedFiles(contents)
   assert.equal(await read(contents, function disabled() { return document.getElementById('keep').disabled }), true)
   await game.displayMode(false)
   assert.equal(await read(contents, function restored() { return document.getElementById('keep').disabled }), false)
@@ -108,7 +109,7 @@ async function documents({ window }) {
   await broken.close()
   await require('./source-log.cjs').sourceLog(window, open)
   return { syntheticPads: true, syntheticRumble: true, documentStart: true, cooperative: true, idIsolation: true,
-    closeOrder: true, editing: true, sourceLog: true }
+    closeOrder: true, editing: true, sourceLog: true, fileGuard: true }
 }
 
 module.exports = { documents, fixture, open }

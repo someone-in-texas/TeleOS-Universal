@@ -2,6 +2,7 @@
 const { createHash } = require('node:crypto')
 const { GameInputs } = require('../input/frames.cjs')
 const { rumbleRequest } = require('../input/motor.cjs')
+const { FileChoosers } = require('./choosers.cjs')
 
 // The Mac store key uses the first half of SHA-256 with custom UUID version
 // and RFC variant bits. This is only an ID, never a Mac storage location.
@@ -60,6 +61,7 @@ class GameSession {
     this.closing = false
     this.immersive = false
     this.failure = null
+    this.choosers = new FileChoosers(this)
     trackEditing(this)
     contents.ipc.on('game:request', (event, ...args) => this.receive(event, args))
     contents.ipc.handle('game:rumble', (event, ...args) => this.rumble(event, args))
@@ -70,14 +72,14 @@ class GameSession {
       }
     })
     contents.on('did-navigate', () => {
-      if (this.closing || this.failure) return
+      if (this.closing || this.failure || !this.access.document(contents.getURL())) return
       this.ready = false
       this.playerCount = this.metadata.maxPlayers
       this.inputs.reset(this.playerCount)
       this.callbacks.players?.(this.playerCount)
     })
     contents.on('did-finish-load', () => {
-      if (this.closing || this.failure) return
+      if (this.closing || this.failure || !this.access.document(contents.getURL())) return
       this.ready = true
       if (this.suspended) this.#send('suspend').catch(error => this.failed(error))
       else this.#refresh().catch(error => this.failed(error))
@@ -128,6 +130,8 @@ class GameSession {
       const url = new URL(this.access.entry)
       if (fragment) url.hash = fragment
       const startup = async () => {
+        await this.choosers.ensure()
+        if (this.closing) return
         await this.contents.loadURL(url.href)
         if (this.failure) throw this.failure
         if (this.closing) return
@@ -149,6 +153,7 @@ class GameSession {
   }
 
   async displayMode(value) {
+    if (value) this.choosers.invalidate()
     this.immersive = Boolean(value)
     if (this.ready && !this.closing) await this.#send('displayMode', this.immersive)
   }
@@ -172,6 +177,7 @@ class GameSession {
 
   async suspend() {
     if (this.closing || this.suspended) return
+    this.choosers.invalidate()
     this.suspended = true
     this.callbacks.stopRumble?.()
     this.contents.setAudioMuted(true)
@@ -188,6 +194,7 @@ class GameSession {
   close() {
     if (this.closing) return this.finished
     this.closing = true
+    this.choosers.invalidate()
     this.callbacks.stopRumble?.()
     this.finished = deadline(this.#send('close'), 1500, 'Close reply timed out')
       .catch(() => { this.callbacks.closeTimeout?.() })

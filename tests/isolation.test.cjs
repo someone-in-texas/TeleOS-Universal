@@ -57,6 +57,7 @@ test('host service never exports platform operations or environment data', () =>
 test('sandbox, permission, navigation, download and popup restrictions', () => {
   const mock = new EventEmitter()
   const pref = policy.preferences(mock, 'preload')
+  assert.equal(pref.disableBlinkFeatures, 'FileSystemAccessLocal')
   for (const name of ['contextIsolation', 'sandbox', 'webSecurity']) assert.equal(pref[name], true)
   for (const name of ['nodeIntegration', 'nodeIntegrationInWorker', 'nodeIntegrationInSubFrames',
     'webviewTag', 'allowRunningInsecureContent', 'navigateOnDragDrop', 'devTools']) assert.equal(pref[name], false)

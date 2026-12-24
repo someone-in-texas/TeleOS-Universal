@@ -20,7 +20,8 @@ function preferences(session, preload) {
     session, preload, sandbox: true, contextIsolation: true,
     nodeIntegration: false, nodeIntegrationInSubFrames: false, nodeIntegrationInWorker: false,
     webSecurity: true, allowRunningInsecureContent: false, webviewTag: false,
-    navigateOnDragDrop: false, spellcheck: false, devTools: false, disableDialogs: true
+    navigateOnDragDrop: false, spellcheck: false, devTools: false, disableDialogs: true,
+    disableBlinkFeatures: 'FileSystemAccessLocal'
   }
 }
 

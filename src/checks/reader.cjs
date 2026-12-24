@@ -17,6 +17,7 @@ async function verifyReader(game, { log, openLog }) {
     if (closeBy === 'link') {
       await require('./snapshot.cjs').snapshot(contents, 'log')
       await require('./editing.cjs').editing(reader, true)
+      await require('./files.cjs').protectedFiles(contents)
     }
     const flags = await read(contents, function isolated() {
       const fromPrior = localStorage.getItem('reader-check')

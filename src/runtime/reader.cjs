@@ -1,5 +1,6 @@
 'use strict'
 const { owned, deadline, trackEditing } = require('./session.cjs')
+const { FileChoosers } = require('./choosers.cjs')
 
 function destination(access, url) {
   if (typeof url !== 'string' || url.length > 4096 || !access.document(url)) return null
@@ -56,6 +57,7 @@ class LogReader {
     this.access = access
     this.callbacks = callbacks
     this.closed = false
+    this.choosers = new FileChoosers(this)
     trackEditing(this)
     contents.ipc.on('reader:link', (event, ...args) => {
       if (args.length !== 1 || this.closed || !owned(contents, access, event)) return
@@ -72,6 +74,8 @@ class LogReader {
     if (this.closed) return
     if (!destination(this.access, url)?.url) throw new Error('Invalid reader document')
     try {
+      await deadline(this.choosers.ensure(), 5000, 'File input guard unavailable')
+      if (this.closed) return
       await deadline(this.contents.loadURL(url), 30000, 'Log loading timed out')
     } catch (error) {
       if (!this.closed && error.code !== 'ERR_ABORTED') this.failed()
