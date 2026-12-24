@@ -38,12 +38,17 @@ function tagFor(value, policy, version) {
 
 // Reject a changed channel before contacting the package repository,
 // then repeat the same comparison against the accepted catalog bytes.
-function checkUpdateRoute(item, { installed, revision, listing }) {
+function checkRoute(item, { installed, revision, listing }) {
   check(installed.shopKey === shopKey(revision) && installed.listing === itemKey(listing, installed.id) &&
     installed.kind === item.kind && installed.id === item.expectedID && !item.access &&
     githubSource(installed.source).identity === githubSource(item.repository).identity &&
     installed.repository === item.identity?.repository && installed.owner === item.identity?.owner &&
-    installed.commit !== item.commit && installed.subdirectory === (item.subdirectory ?? null))
+    installed.subdirectory === (item.subdirectory ?? null))
+}
+
+function checkUpdateRoute(item, route) {
+  checkRoute(item, route)
+  check(route.installed.commit !== item.commit)
 }
 
 // Transport evidence and XML come from separate checks. Reconstruct the
@@ -159,4 +164,4 @@ function canConfirm(approvals, original, fresh, installed) {
   } catch { return false }
 }
 
-module.exports = { reviewPin, checkUpdateRoute, IndividualApprovals, canConfirm, shopKey, catalogKey }
+module.exports = { reviewPin, checkRoute, checkUpdateRoute, IndividualApprovals, canConfirm, shopKey, catalogKey }
