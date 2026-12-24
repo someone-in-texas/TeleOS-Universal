@@ -278,3 +278,30 @@ test('UPD-07 a pinned listing verifies a published tag, then rejects movement be
     assert.equal(fake.requests[3].path, fake.requests[4].path)
   }
 })
+
+test('SHOP-16 reuse only the exact verified blob and isolate optional branch artwork from pinned reads', async () => {
+  const { createHash } = require('node:crypto')
+  const name = 'cover.png'
+  const id = createHash('sha1').update(Buffer.concat([Buffer.from('tree 37\0' + '100644 ' + name + '\0'),
+    Buffer.from(blob, 'hex')])).digest('hex')
+  const body = Buffer.from('<shop/>')
+  const data = transport([json(repository), json(ref), json(compare(tip, published)),
+    json({ sha: tip, tree: { sha: id } }), json({ ...tree, sha: id, tree: [{ ...tree.tree[0], path: name }] }),
+    { value: body }, json({ ...detail, sha: published }), json(tree), json(repository), json(ref)])
+  const reader = await publicSnapshot({ ...shop, kind: 'game', pin: published, previous: undefined }, undefined, data.send)
+  await assert.rejects(reader.coverFile('index.html'))
+  await assert.rejects(reader.coverFile('Controller.xml'))
+  assert.equal(data.requests.length, 3)
+  const first = await reader.coverFile(name, body)
+  first.fill(0)
+  assert.equal(data.requests.length, 5)
+  assert.equal(body.toString(), '<shop/>')
+  assert.deepEqual(await reader.coverFile(name, Buffer.from('<shop>!')), body)
+  assert.equal(data.requests.length, 6)
+  assert.equal(data.requests[3].path, '/repos/example/one/git/commits/' + tip)
+  await assert.rejects(reader.file(name, 10))
+  assert.deepEqual(await reader.file('TeleOS-Shop.xml', 7, body), body)
+  assert.equal(data.requests[6].path, '/repos/example/one/git/commits/' + published)
+  await reader.recheck()
+  assert.equal(data.requests.length, 10)
+})

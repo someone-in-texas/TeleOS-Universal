@@ -1,5 +1,6 @@
 'use strict'
 const https = require('node:https')
+const { imagePath } = require('../packages/listing.cjs')
 const { githubSource } = require('../packages/identity.cjs')
 const { manifestFor, releaseInfo, limitFor } = require('./manifest.cjs')
 const { validBranch, validCommit } = require('./history.cjs')
@@ -205,9 +206,9 @@ async function publicSnapshot(spec, cancellation, send = https.request) {
   if (previous) check(await history.contains(commit, previous))
   const revision = Object.freeze({ ...head, commit })
   const blobs = new Map()
-  let loading, releases, tag
+  let loading, artwork, releases, tag
 
-  async function load() {
+  async function load(commit) {
     const detail = await api.read('/git/commits/' + commit)
     const sha = detail?.tree?.sha
     check(detail?.sha === commit && validCommit(sha))
@@ -217,20 +218,37 @@ async function publicSnapshot(spec, cancellation, send = https.request) {
 
   async function index() {
     api.signal.throwIfAborted()
-    const tree = await (loading ??= load())
+    const tree = await (loading ??= load(commit))
     api.signal.throwIfAborted()
     return tree
   }
 
+  async function blob(tree, name, maximum, cached) {
+    api.signal.throwIfAborted()
+    const { sha, size } = tree.file(name, maximum)
+    if (Buffer.isBuffer(cached) && cached.length === size) {
+      try { return Buffer.from(tree.verify(name, cached, maximum)) } catch { /* a changed image */ }
+    }
+    if (!blobs.has(sha)) blobs.set(sha, api.read('/git/blobs/' + sha, true, size))
+    const data = await blobs.get(sha)
+    api.signal.throwIfAborted()
+    // Expose a private copy. A decoder cannot mutate the shared response.
+    return Buffer.from(tree.verify(name, data, maximum))
+  }
+
   return Object.freeze({ revision, head, index,
-    async file(name, maximum) {
-      const tree = await index()
-      const { sha, size } = tree.file(name, maximum)
-      if (!blobs.has(sha)) blobs.set(sha, api.read('/git/blobs/' + sha, true, size))
-      const data = await blobs.get(sha)
-      api.signal.throwIfAborted()
-      // Expose a private copy. A decoder cannot mutate the shared response.
-      return Buffer.from(tree.verify(name, data, maximum))
+    async file(name, maximum, cached) {
+      return blob(await index(), name, maximum, cached)
+    },
+
+    // The optional rolling cover shares the pin's transfer budget. Never
+    // substitute this tree for the package tree or supply an entry page.
+    async coverFile(name, cached) {
+      check(!shop && pin === commit && commit !== head.commit && typeof name === 'string')
+      const xml = name.split('/').at(-1) === manifestFor(kind)
+      if (!xml) imagePath(name)
+      const tree = await (artwork ??= load(head.commit))
+      return blob(tree, name, xml ? limitFor(kind) : 4 * MiB, cached)
     },
 
     async published(version) {
