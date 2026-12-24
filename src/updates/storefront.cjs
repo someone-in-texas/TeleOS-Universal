@@ -11,7 +11,7 @@ const { verifiedTag } = require('./releases.cjs')
 const { offers } = require('./resolver.cjs')
 const { shopSnapshot } = require('./github.cjs')
 const { fetchMedia, readMedia, manifest } = require('./shop-media.cjs')
-const { reconcileShop } = require('./shop-history.cjs')
+const { reconcileShop, rememberListing } = require('./shop-history.cjs')
 const { loadPreview } = require('./preview.cjs')
 
 function check(ok) {
@@ -105,11 +105,13 @@ async function reviewStorefront(source, {
       const result = reconcileShop(next.shop, previous?.history, !changed)
       const allowed = ({ item }) => !!(item.expectedID && item.identity && !item.access && permit(item) === true)
       check(result.changed.every(allowed))
+      let history = result.history
       for (const change of result.changed) {
         check(allowed(change))
-        await loadPreview(change.item, { reader: packages, signal, previousCommit: change.previous })
+        const { release } = await loadPreview(change.item, { reader: packages, signal, previousCommit: change.previous })
+        history = rememberListing(history, change.item, release)
       }
-      next.history = result.history
+      next.history = history
     }
   }
   signal?.throwIfAborted()
