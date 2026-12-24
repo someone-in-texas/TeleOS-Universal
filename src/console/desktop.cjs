@@ -49,6 +49,8 @@ const macEdition = 'https://github.com/someone-in-texas/TeleOS-for-Mac'
 function homeView(home, smoke, previews) {
   const partition = session.fromPartition('teleos-universal-home', { cache: false })
   protocol.install(partition, home.media, previews)
+  // Share the one-way receipt painter only within the isolated Home session.
+  partition.registerPreloadScript({ type: 'frame', filePath: path.join(__dirname, 'notice-preload.cjs') })
   const prefs = preferences(partition, path.join(__dirname, 'preload.cjs'))
   const view = new WebContentsView({ webPreferences: { ...prefs, offscreen: smoke, backgroundThrottling: !smoke,
     autoplayPolicy: 'no-user-gesture-required' } })
@@ -335,7 +337,13 @@ class Desktop {
     const result = { origin: source, contents, serial: this.serial }
     if (contents === this.contents) {
       const view = this.lastView
-      result.painted = () => protocol.painted(contents, view)
+      result.painted = () => {
+        if (this.screenReader) contents.send('notice:capturing', true)
+        return protocol.painted(contents, view)
+      }
+      if (this.screenReader) result.restoreNotices = () => {
+        if (!contents.isDestroyed()) contents.send('notice:capturing', false)
+      }
     }
     if (menu.phase === 'playing') result.rect = rect(live.view)
     if (log) {

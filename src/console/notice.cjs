@@ -1,11 +1,10 @@
 'use strict'
 const { BrowserWindow, WebContentsView } = require('electron')
-const path = require('node:path')
 const { preferences, limitNavigation } = require('../host/isolation.cjs')
 const { wayland } = require('../host/linux-desktop.cjs')
 const { fitView } = require('../runtime/view.cjs')
 const { noticeFrame, showView, detachView } = require('./window.cjs')
-const { origin } = require('./protocol.cjs')
+const { origin, entry } = require('./protocol.cjs')
 const page = origin + 'notice.html'
 
 // Keep receipts outside both the cartridge DOM and the content captured
@@ -31,7 +30,7 @@ class Notice {
   }
 
   place() {
-    if (!this.visible || !this.contents || this.contents.isDestroyed() || this.parent.isDestroyed()) return
+    if (!this.visible || this.inHome || !this.contents || this.contents.isDestroyed() || this.parent.isDestroyed()) return
     const frame = this.parent.getContentBounds()
     if (this.inline) frame.x = frame.y = 0
     const bounds = noticeFrame(frame, this.kind, this.belowHeader, this.opposite)
@@ -61,7 +60,7 @@ class Notice {
   }
 
   create() {
-    const webPreferences = { ...preferences(this.host.contents.session, path.join(__dirname, 'notice-preload.cjs')),
+    const webPreferences = { ...preferences(this.host.contents.session),
       autoplayPolicy: 'no-user-gesture-required' }
     if (this.inline) {
       // Loading an attached document can give it focus, even when hidden.
@@ -87,25 +86,42 @@ class Notice {
 
   async show(text, success, sound, preview) {
     if (this.closed || this.parent.isDestroyed()) return
+    // An extra visible document switches Orca out of focus mode even if
+    // it never gets the keyboard. Keep the receipt in the active Home page.
+    const { host, kind } = this
+    const inHome = host.screenReader && !host.log && host.menu.phase === 'home'
+    if (this.visible && this.inHome !== inHome) this.hide()
     const id = ++this.generation
+    const info = { text, success, sound, kind,
+      preview: kind === 'capture' && success && text ? preview : undefined }
+    this.inHome = inHome
+    if (inHome) {
+      if (host.contents.isDestroyed() || host.contents.getURL() !== entry) return
+      host.contents.send('notice:home', kind, info)
+    } else if (!await this.showSurface(id, info)) return
+    if (id !== this.generation || !text) return
+    this.visible = true
+    clearTimeout(this.timer)
+    if (kind !== 'power') {
+      this.timer = setTimeout(() => this.hide(), kind === 'player' ? 4000 : success ? 1600 : 3000)
+    }
+  }
+
+  async showSurface(id, info) {
     if (!this.contents || this.contents.isDestroyed()) this.create()
     await this.ready
     if (this.generation !== id || this.parent.isDestroyed()) return
     const { contents, surface } = this
     if (contents.isDestroyed() || contents.getURL() !== page) return
-    contents.send('notice:view', { text, success, sound, kind: this.kind,
-      preview: this.kind === 'capture' && success && text ? preview : undefined })
-    if (!text) return
+    contents.send('notice:view', info)
+    if (!info.text) return
     this.visible = true
     this.opposite = this.crossing = false
     if (this.inline) this.parent.contentView.addChildView(surface)
     this.place()
     if (this.inline) surface.setVisible(true)
     else if (!this.host.smoke) surface.showInactive()
-    clearTimeout(this.timer)
-    if (this.kind !== 'power') {
-      this.timer = setTimeout(() => this.hide(), this.kind === 'player' ? 4000 : success ? 1600 : 3000)
-    }
+    return true
   }
 
   hide() {
@@ -113,6 +129,12 @@ class Notice {
     this.visible = false
     clearTimeout(this.timer)
     clearTimeout(this.reset)
+    if (this.inHome) {
+      this.inHome = false
+      const { contents } = this.host
+      if (!contents.isDestroyed() && contents.getURL() === entry) contents.send('notice:home', this.kind, null)
+      return
+    }
     const { contents, surface } = this
     if (contents && !contents.isDestroyed()) {
       if (this.inline) showView(this.host, surface, false)

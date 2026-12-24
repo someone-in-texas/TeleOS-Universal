@@ -1,16 +1,32 @@
-body { margin: 0; color: white; font: 600 17px ui-rounded, system-ui, sans-serif }
-[hidden] { display: none }
-div {
+body.noticePage { margin: 0 }
+.receipt {
   box-sizing: border-box; margin: 2px; height: 54px; border: 1px solid #ffffff53; border-radius: 24px;
   background: #0c1238f5; display: flex; align-items: center; justify-content: center; gap: 12px;
+  color: white; font: 600 17px ui-rounded, system-ui, sans-serif;
 }
-p { margin: 0; white-space: nowrap; text-overflow: ellipsis; overflow: hidden }
-div:has(canvas[hidden])::before { content: "✓"; font-size: 1.3em; color: #73faff; flex: none }
-div.error:has(canvas[hidden])::before { content: "!"; color: #ffc761 }
-div.player:has(canvas[hidden])::before { content: "⌂"; color: #73faff }
-.capture {
-  margin: 0; width: 100vw; height: 100vh; padding: 0 4.28vw; gap: 4.28vw;
-  background: #060a25f5; border: max(1px, .34vw) solid #73faff85; border-radius: 5.14vw; font-size: 6vw;
+.receipt[hidden], .receipt [hidden] { display: none }
+.receipt p { margin: 0; white-space: nowrap; text-overflow: ellipsis; overflow: hidden }
+.receipt:has(canvas[hidden])::before { content: "✓"; font-size: 1.3em; color: #73faff; flex: none }
+.receipt.error:has(canvas[hidden])::before { content: "!"; color: #ffc761 }
+.receipt[data-kind=player]:has(canvas[hidden])::before { content: "⌂"; color: #73faff }
+.receipt[data-kind=capture] {
+  --unit: 1vw;
+  margin: 0; width: 100vw; height: 100vh; padding: 0 calc(4.28 * var(--unit)); gap: calc(4.28 * var(--unit));
+  background: #060a25f5; border: max(1px, .34 * var(--unit)) solid #73faff85;
+  border-radius: calc(5.14 * var(--unit)); font-size: calc(6 * var(--unit));
 }
-.capture canvas { width: 24.86vw; height: 14.86vw; object-fit: contain; border-radius: 1.72vw; flex: none }
-.capture.error { font-size: 5.25vw }
+.receipt[data-kind=capture] canvas {
+  width: calc(24.86 * var(--unit)); height: calc(14.86 * var(--unit)); object-fit: contain;
+  border-radius: calc(1.72 * var(--unit)); flex: none;
+}
+.receipt[data-kind=capture].error { font-size: calc(5.25 * var(--unit)) }
+
+/* In reader mode Home announcements share the existing document.
+   Preserve the live region during captures while omitting its pixels. */
+#receipts { position: absolute; inset: 0; z-index: 100; pointer-events: none }
+#receipts.capturing { opacity: 0 }
+#receipts .receipt { position: absolute }
+#receipts [data-kind=capture] { --unit: .35rem; left: 2.8rem; top: 2.6rem; width: 35rem; height: 7.8rem }
+#receipts [data-kind=player] { left: calc(50% - 212.5px); bottom: 40px; width: 421px }
+#receipts [data-kind=power] { right: 24px; top: 24px; width: 336px }
+#home:not([inert]) ~ #receipts [data-kind=power] { top: 15% }

@@ -198,3 +198,42 @@ test('PHOTO-02 wait for Home and reject transitions before reading any pixels', 
   assert.equal(reads, 1)
   assert.equal(writes, 1)
 })
+
+test('PHOTO-02 restore Home announcements after stale, failed and overlapping captures', async () => {
+  let outstanding = 0, serial = 1, mode = 'pass'
+  const release = []
+  const contents = {
+    capturePage: async () => {
+      assert.ok(outstanding > 0)
+      if (mode === 'failed') throw new Error('No image')
+      await new Promise(resolve => release.push(resolve))
+      return image
+    }
+  }
+  const feedback = [], writes = []
+  const gate = new Capture({ request: async kind => { writes.push(kind) } }, '0', () => ({
+    contents, serial, painted: async () => {
+      outstanding++
+      if (mode === 'stale') serial++
+      return mode !== 'missed'
+    },
+    restoreNotices() { outstanding-- }
+  }), (...args) => feedback.push(args))
+  for (mode of ['failed', 'stale', 'missed']) {
+    await gate.take()
+    assert.equal(outstanding, 0)
+  }
+  assert.deepEqual(writes, [])
+  assert.equal(feedback.length, 2)
+  mode = 'pass'
+  const first = gate.take(), second = gate.take()
+  await Promise.resolve()
+  assert.equal(outstanding, 2)
+  release[1]()
+  await second
+  assert.equal(outstanding, 1)
+  release[0]()
+  await first
+  assert.equal(outstanding, 0)
+  assert.deepEqual(writes, ['capture', 'capture'])
+})

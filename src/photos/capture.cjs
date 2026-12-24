@@ -99,20 +99,26 @@ class Capture {
     } finally { this.pending.delete(frame) }
   }
 
-  async snapshot({ contents, origin, rect, header, serial, painted }, at) {
+  async snapshot({ contents, origin, rect, header, serial, painted, restoreNotices }, at) {
     const offset = -new Date(at).getTimezoneOffset() * 60
     const unchanged = () => {
       const current = this.permitted()
       return current?.contents === contents && current.serial === serial &&
         current.header?.generation === header?.generation && current.header?.contents === header?.contents
     }
-    if (painted) {
-      const ready = await painted()
-      if (!unchanged()) return
-      if (!ready) throw new Error('Home capture unavailable')
+    let image, bar
+    try {
+      if (painted) {
+        const ready = await painted()
+        if (!unchanged()) return
+        if (!ready) throw new Error('Home capture unavailable')
+      }
+      const page = contents.capturePage(rect)
+      if (header) [image, bar] = await Promise.all([page, header.contents.capturePage(header.rect)])
+      else image = await page
+    } finally {
+      restoreNotices?.()
     }
-    const page = contents.capturePage(rect)
-    const [image, bar] = header ? await Promise.all([page, header.contents.capturePage(header.rect)]) : [await page]
     if (!unchanged()) return
     if (image.isEmpty() || bar?.isEmpty()) throw new Error('Empty capture')
     const { width, height } = image.getSize()

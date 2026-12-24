@@ -1,7 +1,10 @@
 'use strict'
 const assert = require('node:assert/strict')
 const { entry } = require('../console/protocol.cjs')
-const { read } = require('./renderer.cjs')
+const { read, until } = require('./renderer.cjs')
+const { Notice } = require('../console/notice.cjs')
+const { inspect: inspectPNG } = require('../photos/png.cjs')
+const { decode } = require('../photos/pixels.cjs')
 const { snapshot } = require('./snapshot.cjs')
 
 function has(node, name, value) {
@@ -138,4 +141,62 @@ async function quietHeader(desktop) {
   assert.equal(changes, 0, 'An unchanged view repeated a live announcement')
 }
 
-module.exports = { accessibleHome, panelControls, quietHeader, contrast }
+async function homeReceipts(desktop) {
+  const host = Object.create(desktop)
+  host.screenReader = true
+  const { contents } = host
+  const notice = new Notice(host)
+  const warnings = new Notice(host, 'power')
+  try {
+    const rgba = Uint8Array.from({ length: 16 }, (_, i) => i % 2 ? 255 : 0)
+    await notice.show('Screenshot saved', true, false, { width: 2, height: 2, rgba })
+    await warnings.show('Low battery', false, false)
+    assert.ok(!notice.surface && !warnings.surface)
+    await until(contents, function samePage() {
+      const card = document.querySelector('#receipts [data-kind=capture]')
+      return card?.querySelector('[role=status]')?.textContent === 'Screenshot saved' &&
+        card.querySelector('canvas').width === 2 && card.clientWidth > 50 &&
+        document.querySelector('#receipts [data-kind=power] p')?.textContent === 'Low battery' &&
+        document.activeElement.matches('.cover.current') && getComputedStyle(card).pointerEvents === 'none'
+    })
+    const sample = await read(contents, async function marker() {
+      await new Promise(requestAnimationFrame)
+      await new Promise(requestAnimationFrame)
+      const rect = document.querySelector('#receipts canvas').getBoundingClientRect()
+      return { x: Math.round(rect.x + rect.width / 2) - 2, y: Math.round(rect.y + rect.height / 2) - 2,
+        width: 4, height: 4 }
+    })
+    const visible = async () => {
+      const image = await contents.capturePage(sample)
+      const { width, height, rgba } = decode(inspectPNG(image.toPNG(), false))
+      const i = (Math.floor(height / 2) * width + Math.floor(width / 2)) * 4
+      return rgba[i] < 40 && rgba[i + 1] > 220 && rgba[i + 2] < 40
+    }
+    assert.ok(await visible(), 'Missing test thumbnail')
+    const a = host.captureTarget(), b = host.captureTarget()
+    try {
+      try {
+        assert.deepEqual(await Promise.all([a.painted(), b.painted()]), [true, true])
+        assert.ok(!await visible(), 'A Home receipt entered the saved frame')
+      } finally {
+        a.restoreNotices()
+      }
+      assert.ok(!await visible(), 'A concurrent capture revealed a receipt too soon')
+    } finally {
+      b.restoreNotices()
+    }
+    await until(contents, function visibleAgain() {
+      return getComputedStyle(document.getElementById('receipts')).opacity === '1'
+    })
+  } finally {
+    notice.close()
+    warnings.close()
+  }
+  await until(contents, function cleared() {
+    const region = document.getElementById('receipts')
+    return !region.textContent && !region.querySelector('canvas[width]:not([width="0"])') &&
+      document.activeElement.matches('.cover.current')
+  })
+}
+
+module.exports = { accessibleHome, panelControls, quietHeader, contrast, homeReceipts }
