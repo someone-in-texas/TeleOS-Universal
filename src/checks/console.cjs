@@ -316,6 +316,32 @@ async function homeLegends(desktop) {
   await until(contents, function gameAgain() { return document.activeElement.dataset.id === 'game' })
 }
 
+async function galleryLayout(desktop, mode) {
+  const { contents, window } = desktop
+  for (const [width, height] of [[850, 510], [910, 940], [1530, 590], [1152, 648]]) {
+    window.setContentSize(width, height)
+    desktop.resize()
+    const layout = await read(contents, async function checkGallery(mode) {
+      await new Promise(requestAnimationFrame)
+      await new Promise(requestAnimationFrame)
+      const page = document.querySelector('.albumPage.' + mode)
+      const rect = selector => page.querySelector(selector).getBoundingClientRect()
+      const area = rect(mode === 'grid' ? '.photoGrid' : '.photoFrame')
+      const end = rect('.albumActions').top
+      const controls = [...page.querySelectorAll('button')].map(b => b.getBoundingClientRect())
+      const visible = controls.every(r => r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight)
+      const distinct = mode === 'grid'
+        ? getComputedStyle(page.querySelector('.photoCaption')).textAlign === 'left' &&
+          parseFloat(getComputedStyle(page.querySelector('.photoTile.current'), '::after').borderTopWidth) >= 2
+        : rect('.mainPhoto').left > rect('[data-action="left"]').right &&
+          rect('.mainPhoto').right < rect('[data-action="right"]').left &&
+          rect('.filterStrip').top > area.bottom && rect('.filterStrip').bottom < end
+      return [visible, area.top > rect('.titleBar').bottom, area.bottom < end, distinct]
+    }, mode)
+    assert.deepEqual(layout, [true, true, true, true], mode + ' ' + width + ' × ' + height + ' ' + layout)
+  }
+}
+
 async function verifyGallery(desktop, gameShot) {
   const { gallery, contents, menu } = desktop
   assert.equal(desktop.openPhotoFolder, null)
@@ -328,7 +354,9 @@ async function verifyGallery(desktop, gameShot) {
   assert.equal(folders.length, 0)
   await desktop.dispatch('gallery')
   await until(contents, function album() {
-    return document.querySelectorAll('.photoTile img').length === 6 && !!document.querySelector('.photoTile.current')
+    return document.querySelectorAll('.photoTile img').length === 6 &&
+      document.querySelector('.photoTile.current')?.getAttribute('aria-label').includes('Original') &&
+      document.querySelector('.photoSort span')?.textContent === 'Newest first'
   }, 10000)
   assert.equal(gallery.items.length, 6)
   await desktop.dispatch('openPhotos', true)
@@ -347,6 +375,7 @@ async function verifyGallery(desktop, gameShot) {
   await changed(function firstPhoto() { return gallery.cursor === 0 })
   const index = gallery.items.findIndex(item => item.id === gameShot.id)
   assert.ok(index >= 0)
+  await galleryLayout(desktop, 'grid')
   await desktop.dispatch('hover-photo-' + index)
   await paint(contents, 'album')
   const blocked = await read(desktop.live.game.contents, async function privatePhotos() {
@@ -354,7 +383,16 @@ async function verifyGallery(desktop, gameShot) {
   })
   assert.ok(blocked)
   await desktop.dispatch('select')
-  await until(contents, function viewer() { return !!document.querySelector('.mainPhoto img') })
+  await until(contents, function viewer() {
+    return !!document.querySelector('.mainPhoto img') &&
+      !!document.querySelector('.photoFrame [aria-label="Previous photo"]')
+  })
+  const details = await read(contents, function photoDetails() {
+    return document.querySelector('.viewerDetail').textContent
+  })
+  assert.ok(details.includes(gameShot.width + ' × ' + gameShot.height))
+  if (gameShot.origin.version) assert.ok(details.startsWith('v' + gameShot.origin.version))
+  await paint(contents, 'photo')
   await desktop.dispatch('openPhotos')
   assert.equal(folders.length, 1)
   desktop.openPhotoFolder = null
@@ -363,6 +401,14 @@ async function verifyGallery(desktop, gameShot) {
   keys(contents, 'Escape')
   await changed(function labels() { return !gallery.clean && gallery.mode === 'viewer' })
   await desktop.dispatch('select')
+  for (let i = 0; i < 3; i++) await desktop.dispatch('right', true)
+  await until(contents, function neon() {
+    return document.querySelectorAll('.filter img').length === 8 &&
+      document.querySelector('.effectName')?.textContent === 'Neon Glow' &&
+      document.querySelector('.usingPad .albumActions [data-action="select"]:enabled kbd')?.textContent === 'A'
+  }, 10000)
+  await paint(contents, 'filterPad')
+  await galleryLayout(desktop, 'filters')
   await desktop.dispatch('click-filter-5')
   await until(contents, function twilight() {
     return document.querySelectorAll('.filter img').length === 8 &&
@@ -372,7 +418,8 @@ async function verifyGallery(desktop, gameShot) {
   await paint(contents, 'filter')
   await desktop.dispatch('details')
   await until(contents, function compare() {
-    return document.querySelector('.effectName')?.textContent === 'Original' &&
+    return document.querySelector('.effectName')?.textContent === 'Before' &&
+      !!document.querySelector('.photoFrame [aria-label="Next filter"]') &&
       !!document.querySelector('.albumActions [data-action="select"]:disabled')
   })
   await desktop.dispatch('details')
@@ -381,11 +428,28 @@ async function verifyGallery(desktop, gameShot) {
   assert.equal(gallery.items.length, 7)
   assert.equal(gallery.selected.originalID, gameShot.id)
   assert.equal(gallery.selected.effect, 'Twilight')
-  await desktop.dispatch('back')
+  await changed(function copyReceipt() { return desktop.notice.visible })
+  await until(desktop.notice.window.webContents, function copySaved() {
+    return document.querySelector('p')?.textContent === 'Copy saved'
+  })
+  await until(contents, function saved() {
+    return document.querySelector('.viewerTitle b')?.textContent === 'Twilight copy' &&
+      !!document.querySelector('.photoFrame [aria-busy="false"] img')
+  })
+  await desktop.dispatch('back', true)
+  await until(contents, function twoPages() {
+    return document.querySelectorAll('.usingPad .photoTile img').length === 6 &&
+      document.querySelector('.photoTile.current .filterName')?.textContent === 'Twilight' &&
+      !!document.querySelector('[aria-label="Next page"]:enabled')
+  })
+  await paint(contents, 'albumPad')
+  await desktop.dispatch('next', true)
+  assert.equal(gallery.page, 1)
+  await desktop.dispatch('previous', true)
+  assert.equal(gallery.page, 0)
   await desktop.dispatch('back')
   assert.equal(menu.layer, undefined)
   assert.equal(gallery.media.size, 0)
-  assert.equal(desktop.notice.visible, true)
 }
 
 async function verifyHomeButton(desktop) {
@@ -507,6 +571,13 @@ async function verifyConsole(desktop) {
   await homeLegends(desktop)
   await verifyCoverMenu(desktop)
   await verifyPower(desktop)
+  await desktop.dispatch('gallery')
+  await until(contents, function noScreenshots() {
+    return document.querySelector('.noPhotos h3')?.textContent === 'Your screenshots will appear here' &&
+      !document.querySelector('.photoTile') && !document.querySelector('.photoCount')
+  })
+  await paint(contents, 'emptyGallery')
+  await desktop.dispatch('back')
   const powerAPI = await read(contents, function powerSupport() {
     return typeof navigator.getBattery === 'function'
   })
