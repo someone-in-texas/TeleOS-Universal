@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict')
 const { entry } = require('../console/protocol.cjs')
 const { read } = require('./renderer.cjs')
+const { snapshot } = require('./snapshot.cjs')
 
 function has(node, name, value) {
   return node.properties?.some(property => property.name === name && property.value?.value === value)
@@ -9,19 +10,58 @@ function has(node, name, value) {
 
 // Only a temporary Home window is inspected. Discard the tree in memory.
 // No OS accessibility permission or connection to assistive software.
-async function inspect(contents, task) {
+async function withClient(contents, task) {
   assert.ok(process.argv.includes('--smoke') && contents.isOffscreen() && !contents.session.isPersistent())
   assert.equal(contents.getURL(), entry)
   const client = contents.debugger
   client.attach('1.3')
   try {
+    await task(client)
+  } finally {
+    if (client.isAttached()) client.detach()
+  }
+}
+
+async function inspect(contents, task) {
+  await withClient(contents, async client => {
     await client.sendCommand('Accessibility.enable')
     const { nodes } = await client.sendCommand('Accessibility.getFullAXTree')
     assert.equal(contents.getURL(), entry)
     await task(nodes.filter(node => !node.ignored))
-  } finally {
-    if (client.isAttached()) client.detach()
-  }
+  })
+}
+
+async function contrast(contents, screen) {
+  await withClient(contents, async client => {
+    const media = features => client.sendCommand('Emulation.setEmulatedMedia', { features })
+    try {
+      for (const [name, value, prefix] of [['prefers-contrast', 'more', 'contrast'], ['forced-colors', 'active', 'forced']]) {
+        await media([{ name, value }])
+        const visible = await read(contents, async function selection(name, value) {
+          await new Promise(requestAnimationFrame)
+          await new Promise(requestAnimationFrame)
+          if (!matchMedia('(' + name + ': ' + value + ')').matches || document.querySelector('.sky').clientHeight) return false
+          const node = document.activeElement
+          if (!node.matches('.current')) return false
+          if (node.matches('.cover')) {
+            const ring = getComputedStyle(node, '::before')
+            return ring.borderLeftStyle === 'solid' && parseFloat(ring.borderLeftWidth) >= 3 && ring.maskImage === 'none'
+          }
+          const style = getComputedStyle(node)
+          return style.outlineStyle === 'solid' && parseFloat(style.outlineWidth) >= 3 &&
+            getComputedStyle(document.querySelector('#home')).visibility === 'hidden'
+        }, name, value)
+        assert.ok(visible, 'Check the active control under ' + name + ' on ' + screen)
+        await snapshot(contents, prefix + screen)
+      }
+    } finally {
+      await media([])
+      await read(contents, async function restored() {
+        await new Promise(requestAnimationFrame)
+        await new Promise(requestAnimationFrame)
+      })
+    }
+  })
 }
 
 async function accessibleHome(contents, state, title) {
@@ -89,4 +129,4 @@ async function quietHeader(desktop) {
   assert.equal(changes, 0, 'An unchanged view repeated a live announcement')
 }
 
-module.exports = { accessibleHome, panelControls, quietHeader }
+module.exports = { accessibleHome, panelControls, quietHeader, contrast }

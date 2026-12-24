@@ -75,7 +75,7 @@ APP_FILES = (
     "src/console/desktop.cjs", "src/console/guide.cjs", "src/checks/console.cjs", "src/checks/controllers.cjs",
     "src/console/protocol.cjs", "src/console/preload.cjs", "src/console/ui/index.html",
     "src/console/ui/home.js", "src/console/ui/panels.js", "src/console/ui/sound.js", "src/console/ui/pointer.js",
-    "src/console/ui/home.css", "src/console/ui/panels.css",
+    "src/console/ui/home.css", "src/console/ui/panels.css", "src/console/ui/contrast.css",
     "src/console/ui/shops.js", "src/console/ui/shops.css",
     "src/console/ui/gallery.css", "src/console/ui/gallery.js",
     "src/console/ui/controllers.css", "src/console/ui/controllers.js",

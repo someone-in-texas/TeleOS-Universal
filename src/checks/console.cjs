@@ -7,7 +7,7 @@ const { setTimeout: wait } = require('node:timers/promises')
 const { app } = require('electron')
 const { read, until, wheel } = require('./renderer.cjs')
 const { snapshot } = require('./snapshot.cjs')
-const { accessibleHome, panelControls, quietHeader } = require('./accessibility.cjs')
+const { accessibleHome, panelControls, quietHeader, contrast } = require('./accessibility.cjs')
 const { summary } = require('../console/history.cjs')
 const { artInfo } = require('../packages/art.cjs')
 
@@ -425,6 +425,7 @@ async function verifyConsole(desktop) {
   await paint(contents, 'home')
   await accessibleHome(contents, 'home', menu.home.game.title)
   await quietHeader(desktop)
+  await contrast(contents, 'Home')
   await homeLegends(desktop)
   await verifyPower(desktop)
   const powerAPI = await read(contents, function powerSupport() {
@@ -473,6 +474,7 @@ async function verifyConsole(desktop) {
   }), true)
   await paint(contents, 'settings')
   await accessibleHome(contents, 'settings', 'Settings')
+  await contrast(contents, 'Settings')
   keys(contents, 'Left')
   await changed(function volume() { return storage.values.settings?.music === 1 })
   await verifyShortcuts(desktop, command)
@@ -596,6 +598,7 @@ async function verifyConsole(desktop) {
   })
   assert.equal(menu.view().panel.calendar.activeDays, 1)
   await paint(contents, 'stats')
+  await contrast(contents, 'Stats')
   assert.equal((await desktop.dispatch('capture'))?.origin.screen, 'Play Stats')
   await desktop.dispatch('back')
   await desktop.dispatch('library')
@@ -661,7 +664,7 @@ async function verifyConsole(desktop) {
   await require('./profiles.cjs').verifyProfiles(desktop)
   const simulatedPairing = await require('./paired.cjs').verifyPaired(desktop, { paint, changed })
   return { temporaryRoot: true, simulatedPairing, isolated: true, home: true, layout: true, guide: true, navigation: true,
-    accessibilityTree: true,
+    accessibilityTree: true, simulatedContrast: true,
     resume: true, profiles: true,
     confirm: true, reader: true, toolbar: true, stats: true, theme: themed, ...shops, edition: storage.values.edition || 'native',
     id: menu.home.game.id, images, music, liveFlight: comet, photos: true, syntheticPower: true, powerAPI,

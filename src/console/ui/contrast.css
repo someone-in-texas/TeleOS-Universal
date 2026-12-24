@@ -1,0 +1,40 @@
+/* Keep the selected control visible when the system removes shadows,
+   gradients or the wallpaper behind the shelf. */
+@media (prefers-contrast: more), (forced-colors: active) {
+  :root { --ring: max(3px, .38rem); --selection: var(--ice) }
+  .sky, .skyArt, .tileBackdrop, .shop::after { display: none }
+  #home:has(~ #layer:not([hidden])) { visibility: hidden }
+  .sheet, .albumPage, #layer[data-panel], .shop { background: var(--night); backdrop-filter: none }
+  .sheet, kbd, .tools span, .status .power { border: max(1px, .16rem) solid currentColor }
+  .cover.current::before, .all.current::before {
+    background: none; mask: none; border: max(3px, .44rem) solid var(--selection);
+  }
+  .tools .current:enabled span { outline: var(--ring) solid var(--selection) }
+  .choice.current:enabled, .auxiliary.current, button.date.current, .testDone.current,
+  .sheet input:focus, .binding button.current, .sheet button:focus-visible:not([data-id]) {
+    outline: var(--ring) solid var(--selection); outline-offset: calc(-1 * var(--ring));
+  }
+  .date.adjacent { opacity: 1; background: none; font-weight: 400; color: var(--mist) }
+  .players b, .seatLamps i, .chargeMeter i { border: 1px solid currentColor; background: transparent }
+  .players b.connected, .seatLamps i.on, .chargeMeter .on { background: currentColor }
+  .unread { background: var(--night); border: max(2px, .32rem) solid white }
+  .cover.new::after { border-width: max(2px, .3rem) }
+  .status .power:disabled, button:disabled, .tools button:disabled { opacity: .8 }
+}
+
+@media (forced-colors: active) {
+  :root { --selection: Highlight }
+  .tools .current:enabled span, .shopCard.current img, .shopCard.current .missingCover, .pill.current, .storeCard.current,
+  .photoTile.current, .filter.current .filterThumb { outline-color: Highlight }
+  .date.today::after { background: ButtonText; forced-color-adjust: none }
+  .periods button[aria-pressed="true"] { background: Highlight; color: HighlightText; forced-color-adjust: none }
+  button:disabled, .tools button:disabled { color: GrayText; opacity: 1 }
+  .players b.connected, .seatLamps i.on, .chargeMeter .on, .charge b {
+    background: ButtonText; forced-color-adjust: none;
+  }
+  .unread { background: Highlight; border-color: Canvas; forced-color-adjust: none }
+  .cover.new::after { border-style: dashed }
+  .cover .suspended { border: 1px solid ButtonText }
+  .shelves [aria-current] { text-decoration: underline }
+  .cover.add, .tools span, .pill, .choice, .albumActions button, .photoAction { border: 1px solid ButtonText }
+}

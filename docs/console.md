@@ -245,6 +245,10 @@ The [optional SDL helper](controllers.md) adds four player seats, Change Order, 
 
 **Controllers → Paired Controllers** shows how to manage connections in Bluetooth Settings. An [optional local helper](controllers.md#paired-controllers) can list paired Classic controllers here. Find Controllers waits up to 25 seconds for a device to join. A keyboard or mouse in a normal window is required to start a search or change a connection.
 
+## Contrast and focus
+
+Home responds to [increased contrast](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/prefers-contrast) and [forced system colors](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/forced-colors). These modes hide decorative backgrounds and use solid borders or outlines for selection. Game art and the contents of photos stay visible. Cartridges control their own appearance. The smoke test simulates each preference within the Home view on the shelf, in Settings and on the Play Stats calendar. It leaves desktop settings alone.
+
 ## Power indicators
 
 The interactive host checks [Electron power events](https://www.electronjs.org/docs/latest/api/power-monitor) and the [Battery Status API](https://www.w3.org/TR/battery-status/) in the trusted Home document. It refreshes at launch, wake, supported power changes and every ten seconds. A plug indicates external power and a bolt indicates charging. A discharging pack shows a meter in quarter steps with the reported percentage beside it. Some systems cannot distinguish an absent battery from a full one. Until there is evidence of a battery, Home omits the percentage. An unknown supply has no indicator. Verify estimates, charging limits, multiple batteries, UPS behavior and sleep on each real target.
