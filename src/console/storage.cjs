@@ -2,7 +2,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { randomUUID } = require('node:crypto')
-const { readDirect } = require('../packages/files.cjs')
+const { readDirect, separateProject } = require('../packages/files.cjs')
 const { storeID } = require('../runtime/session.cjs')
 
 const marker = 'TeleOS Universal developer storage 1\n'
@@ -113,6 +113,14 @@ function storageBase(appDir, home, disposable) {
   return disposable ? home : local
 }
 
+// A relocated preview uses a distinct marked folder outside the package.
+// Never create or inspect that folder during a disposable runtime check.
+function previewBase(appData, root) {
+  const name = 'TeleOS Universal Preview'
+  separateProject(path.join(appData, name), root)
+  return claim(appData, name)
+}
+
 function openStorage(base) {
   const root = claim(base, 'console-v1')
   const lock = path.join(root, 'running')
@@ -200,4 +208,4 @@ function openStorage(base) {
   }
 }
 
-module.exports = { storageBase, openStorage }
+module.exports = { storageBase, previewBase, openStorage }

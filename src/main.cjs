@@ -4,28 +4,33 @@ const fs = require('node:fs')
 const path = require('node:path')
 const assert = require('node:assert/strict')
 const isolation = require('./host/isolation.cjs')
+const portable = require('./host/portable.cjs')
 const { createServices } = require('./host/services.cjs')
 const { host } = require('../tools/targets.cjs')
 const { electron } = require('../targets.json')
 
+app.enableSandbox()
+const target = host()
+const preview = portable.verifyPreview(app.getAppPath(), target, process.execPath, process.argv)
 const smoke = process.argv.includes('--smoke')
 const play = process.argv.includes('--play')
-const consoleMode = process.argv.includes('--console')
+const consoleMode = !!preview || process.argv.includes('--console')
 const storage = smoke && process.argv.includes('--storage')
-const target = host()
-app.setName(play || consoleMode ? 'TeleOS Universal Developer' : 'TeleOS Universal Diagnostic')
-app.setAppUserModelId('org.teleos.universal.diagnostic')
-app.enableSandbox()
+app.setName(preview ? 'TeleOS Universal Preview' :
+  play || consoleMode ? 'TeleOS Universal Developer' : 'TeleOS Universal Diagnostic')
+app.setAppUserModelId(preview ? 'org.teleos.universal.preview' : 'org.teleos.universal.diagnostic')
 
-// The development launcher supplies a fresh home and removes it after every exit.
+// Only the checkout launcher can supply a home. A relocated preview creates its own.
 // macOS can ignore TMPDIR in app.getPath('temp'). Set every path explicitly.
-const home = process.env.TELEOS_PROBE_HOME
+const home = preview ? portable.scratch(require('node:os').tmpdir()) : process.env.TELEOS_PROBE_HOME
+if (preview && smoke) process.env.TELEOS_PROBE_HOME = home
 if (!home || fs.realpathSync(home) !== home || !/^universal-[a-zA-Z0-9]{6}$/.test(path.basename(home))) {
   throw new Error('Start this diagnostic with the supplied development launcher')
 }
 app.setPath('temp', home)
 assert.equal(app.getPath('temp'), home)
 const folder = fs.mkdtempSync(path.join(home, 'profile-'))
+const appData = preview && !smoke ? app.getPath('appData') : null
 function scratch(label) {
   const dir = path.join(folder, label)
   fs.mkdirSync(dir)
@@ -34,8 +39,9 @@ function scratch(label) {
 for (const key of ['appData', 'userData', 'sessionData', 'crashDumps']) app.setPath(key, scratch(key))
 let store
 if (storage || consoleMode) {
-  const { storageBase, openStorage } = require('./console/storage.cjs')
-  store = openStorage(storageBase(app.getAppPath(), home, smoke))
+  const { storageBase, previewBase, openStorage } = require('./console/storage.cjs')
+  const base = preview ? (smoke ? home : previewBase(appData, preview)) : storageBase(app.getAppPath(), home, smoke)
+  store = openStorage(base)
   const sessions = store.sessionRoot()
   app.setPath('sessionData', sessions)
   assert.equal(app.getPath('sessionData'), sessions)
@@ -112,5 +118,5 @@ app.whenReady().then(async () => {
 app.on('window-all-closed', () => app.quit())
 app.on('quit', () => {
   store?.close()
-  try { fs.rmSync(folder, { recursive: true, force: true }) } catch { /* launcher removes the whole session */ }
+  try { fs.rmSync(preview ? home : folder, { recursive: true, force: true }) } catch { /* temporary session */ }
 })

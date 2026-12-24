@@ -152,7 +152,9 @@ The indicator turns amber at 15% and red below it while on battery. During a dis
 
 ## Data and limits
 
-The interactive console uses a marked `.local/console-v1/` in this checkout and holds a single-writer lock while running. Preferences, local wishes and history use a small state file. Each game has a separate Chromium storage directory keyed by its stable cartridge ID. Reopening an unchanged ID can restore game-owned progress. The suspended document lasts only within a session. Close confirms before discarding it. A reader never inherits game or console storage. No Mac paths are read or migrated.
+The checkout launcher uses a marked `.local/console-v1/` and holds a single-writer lock while running. Preferences, local wishes and history use a small state file. Each game has a separate Chromium storage directory keyed by its stable cartridge ID. Reopening an unchanged ID can restore game-owned progress. The suspended document lasts only within a session. Close confirms before discarding it. A reader never inherits game or console storage. The host never looks for a TeleOS for Mac installation.
+
+In a relocated desktop preview the same folders live under `TeleOS Universal Preview/console-v1/` in the current user's [application data directory](https://www.electronjs.org/docs/latest/api/app#appgetpathname). Copies of that preview on one account share this single-writer store. Keep the app and data in separate directories. There is no import from the checkout or from another product. An unrecognized folder stops startup. The preview's `--smoke` check uses a fresh temporary directory and skips the persistent store.
 
 Preserve this directory when changing development builds. Never commit it, replace a lock, combine profiles, or run two writers against one directory. If the launcher refuses unexpected state, leave the files intact, close any other instance and inspect a private backup before attempting recovery. Smoke runs under `.local/tmp/` have their own marked store that is removed on exit.
 

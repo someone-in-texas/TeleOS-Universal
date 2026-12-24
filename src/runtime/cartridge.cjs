@@ -7,6 +7,7 @@ const { Profiles } = require('../input/profiles.cjs')
 const { artInfo } = require('../packages/art.cjs')
 const { presentShop, orbitShop } = require('./shops.cjs')
 const { track } = require('./game-files.cjs')
+const { matchesBuild } = require('../host/portable.cjs')
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 
@@ -68,7 +69,8 @@ function readCatalog(appDir, target) {
   const stat = fs.lstatSync(buildFile)
   check(stat.isFile() && stat.nlink === 1 && stat.size <= 2 * 1024 ** 2)
   const bytes = fs.readFileSync(buildFile)
-  check(path.basename(folder) === target + '-' + hash(bytes).slice(0, 16))
+  const digest = hash(bytes)
+  check(matchesBuild(folder, target, digest))
   const build = JSON.parse(bytes)
   check(build.format === 1 && build.target.id === target)
   const catalog = JSON.parse(readFile(folder, 'app/catalog.json', build.files['app/catalog.json'], 2 * 1024 ** 2))
@@ -82,11 +84,11 @@ function readCatalog(appDir, target) {
   for (const [name, digest] of Object.entries(game.assets)) {
     check(bundle.files[game.root + '/' + name] === digest)
   }
-  return { folder, build, root, bundle, game, catalog }
+  return { folder, build, root, bundle, game, catalog, buildID: digest.slice(0, 16) }
 }
 
 function openHome(appDir, target) {
-  const { folder, build, root, bundle, game, catalog } = readCatalog(appDir, target)
+  const { folder, build, root, bundle, game, catalog, buildID } = readCatalog(appDir, target)
   const media = new Map()
   const { id, title, developer, description, controls, updated, genre, version, minPlayers, maxPlayers } = game
   let cover = null
@@ -135,7 +137,7 @@ function openHome(appDir, target) {
   const selected = Object.freeze({ id, title, developer, description, controls, updated, genre, version, minPlayers,
     maxPlayers, cover, hasLog: !!game.log, entryHash: game.assets[game.entry] })
   return {
-    media, profiles, inputProfiles: new Profiles(profiles), shops, buildID: path.basename(folder).slice(-16),
+    media, profiles, inputProfiles: new Profiles(profiles), shops, buildID,
     game: track(selected, path.join(root, game.directory, 'cartridge.xml'), path.join(root, game.root, game.entry))
   }
 }

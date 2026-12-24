@@ -1,5 +1,5 @@
 'use strict'
-const path = require('node:path')
+const { exclusions } = require('./portable.cjs')
 const { app, dialog } = require('electron')
 
 // A modal sheet is shared by every game in the parent window. If a
@@ -7,8 +7,7 @@ const { app, dialog } = require('electron')
 const busy = new WeakSet()
 
 function fileDialogs(window, title, current, present) {
-  const checkout = path.resolve(app.getAppPath(), '../../..')
-  const excluded = [path.join(checkout, '.local'), path.join(checkout, 'out'), app.getPath('temp')]
+  const excluded = exclusions(app.getAppPath(), app.getPath('temp'), app.getPath('sessionData'))
   const available = () => !window.isDestroyed() && window.isVisible() && window.isFocused() &&
     !window.isMinimized() && !window.isFullScreen() && !window.isSimpleFullScreen?.() && current()
   async function sheet(show) {

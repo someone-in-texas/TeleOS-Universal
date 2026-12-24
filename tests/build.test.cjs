@@ -7,6 +7,7 @@ const path = require('node:path')
 const fs = require('node:fs')
 const { validate } = require('../tools/targets.cjs')
 const { openCartridge, openHome } = require('../src/runtime/cartridge.cjs')
+const { verifyPreview } = require('../src/host/portable.cjs')
 
 const root = path.resolve(__dirname, '..')
 const { scratch } = require('../tools/scratch.cjs')
@@ -83,6 +84,37 @@ test('build all six payloads offline, check every selected byte and preserve alt
       const bytes = fs.readFileSync(path.join(dir, file))
       assert.equal(createHash('sha256').update(bytes).digest('hex'), hash)
     }
+    // Exercise the same application bytes in the relocated desktop layout.
+    assert.equal(verifyPreview(app, target, process.execPath, []), undefined)
+    const copy = path.join(cwd, 'Relocated preview ' + target.id)
+    const resources = path.join(copy, 'resources')
+    const portableApp = path.join(resources, 'app')
+    const name = { win32: 'TeleOS-Universal.exe', linux: 'TeleOS-Universal',
+      darwin: 'Electron.app/Contents/MacOS/Electron' }[target.platform]
+    const binary = path.join(copy, name)
+    const check = (...args) => verifyPreview(portableApp, target, binary, args)
+    fs.cpSync(dir, resources, { recursive: true })
+    const stamp = path.join(resources, 'teleos.sha256')
+    assert.throws(() => check())
+    fs.writeFileSync(stamp, 'a'.repeat(64) + '\n')
+    assert.throws(() => openHome(portableApp, target.id))
+    const digest = createHash('sha256').update(fs.readFileSync(path.join(dir, 'build.json'))).digest('hex')
+    fs.writeFileSync(stamp, digest + '\n')
+    assert.equal(check(), copy)
+    assert.equal(check('--smoke'), copy)
+    assert.equal(openHome(portableApp, target.id).buildID, home.buildID)
+    assert.equal(openCartridge(portableApp, target.id).access.entry, opened.access.entry)
+    assert.throws(() => verifyPreview(portableApp, target, process.execPath, []))
+    assert.throws(() => verifyPreview(portableApp, { ...target, arch: 'wrong' }, binary, []))
+    for (const flag of ['--storage', '--controllers=0', '--no-sandbox', '--remote-debugging-port=9222']) {
+      assert.throws(() => check(flag))
+    }
+    const extra = path.join(portableApp, 'unrecognized')
+    fs.writeFileSync(extra, 'preserve')
+    assert.throws(() => check())
+    fs.unlinkSync(extra)
+    fs.appendFileSync(path.join(portableApp, 'NOTICE'), 'unreviewed')
+    assert.throws(() => check())
   }
   const target = validate()[0]
   assert.equal(build(target.id).status, 0)
