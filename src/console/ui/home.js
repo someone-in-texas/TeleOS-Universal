@@ -103,15 +103,18 @@ function setText(node, value) {
 function fitTitle() {
   const title = $('#title')
   title.style.removeProperty('--fit')
-  const width = title.clientWidth
-  let scale = 1
-  // Font hinting can round the first estimate back over the limit.
-  for (let pass = 0; pass < 3 && width && scale > .59; pass++) {
-    const needed = title.scrollWidth
-    if (needed <= width) break
-    scale = Math.max(.59, Math.min(scale - .01, scale * (width - 1) / needed))
-    title.style.setProperty('--fit', String(scale))
+  if (!title.clientWidth || title.scrollWidth <= title.clientWidth) return
+  // Hinted fonts can use the same glyph widths at several adjacent sizes.
+  // Find the largest whole percentage that fits, down to the Mac minimum.
+  let low = 59
+  let high = 99
+  while (low < high) {
+    const size = Math.ceil((low + high) / 2)
+    title.style.setProperty('--fit', String(size / 100))
+    if (title.scrollWidth > title.clientWidth) high = size - 1
+    else low = size
   }
+  title.style.setProperty('--fit', String(low / 100))
 }
 new ResizeObserver(fitTitle).observe(home)
 

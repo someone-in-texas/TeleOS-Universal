@@ -305,14 +305,16 @@ async function homeAtSizes(desktop) {
         const letters = Math.min(80, Math.ceil(longest.width * 1.25 * 4 / sample('WWWW').width))
         const fit = sample('W'.repeat(letters))
         const mixed = sample('A Very Long Title Only a Few Characters Too Wide for the Home Screen')
-        return { regular, longest, fit, mixed, restored: sample('Peak') }
+        const accented = sample('Résumé '.repeat(7))
+        const wide = sample('W'.repeat(Math.min(80, letters + 3)))
+        return { regular, longest, fit, mixed, accented, wide, restored: sample('Peak') }
       } finally { renderShelf(state) }
     })
-    const { regular, longest, fit, mixed, restored } = heading
+    const { regular, fit, restored, ...other } = heading
     assert.ok(Object.values(heading).every(row => row.separate && row.fullText && row.width > 0), JSON.stringify(heading))
     assert.deepEqual(regular, restored)
     assert.ok(!regular.overflow && !fit.overflow && fit.size < regular.size, JSON.stringify(heading))
-    for (const row of [longest, mixed]) {
+    for (const row of Object.values(other)) {
       if (row.overflow) assert.ok(Math.abs(row.size / regular.size - .59) < .002, JSON.stringify(heading))
     }
     if (width === 850) await paint(contents, 'smallHome')
