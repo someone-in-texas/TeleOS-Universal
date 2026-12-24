@@ -2,7 +2,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { EventEmitter } = require('node:events')
-const { resources, action, address, painted, entry, origin } = require('../src/console/protocol.cjs')
+const { resources, action, address, painted, entry, origin, listen } = require('../src/console/protocol.cjs')
 const { shortcut, routeKeys } = require('../src/console/keys.cjs')
 
 test('Home exposes a closed resource map with a strict policy and bounded media reads', async () => {
@@ -214,6 +214,38 @@ test('MENU-03 native editing in the repository field cannot dispatch console com
     assert.ok(send({ code: 'Escape' }))
     assert.deepEqual(actions, ['back'])
   }
+})
+
+test('HOME-05 keyboard activation accepts one reply from the requested Home view', () => {
+  const frame = { url: entry }
+  const requests = [], actions = []
+  const home = Object.assign(new EventEmitter(), {
+    mainFrame: frame, ipc: new EventEmitter(), getURL: () => entry, isDestroyed: () => false,
+    send: (...args) => requests.push(args), setWindowOpenHandler() {}, setWebRTCIPHandlingPolicy() {}
+  })
+  const event = { sender: home, senderFrame: frame }
+  const handle = listen(home, (...args) => actions.push(args))
+  const reply = (...args) => home.ipc.emit('console:activate', event, ...args)
+  reply(21, 'select')
+  for (const value of [0, -1, 0.1, '21', null, Number.MAX_SAFE_INTEGER + 1]) handle(value)
+  handle(21)
+  handle(22)
+  reply(21, 'select')
+  for (const bad of [[22], [22, 'select', 5], [22, 'ready'], [22, 'padReady-1'], [22, 'quit'],
+    ['22', 'select'], [22, 'click-../'], [22, ''], [22, {}]]) reply(...bad)
+  home.ipc.emit('console:activate', { ...event, senderFrame: { ...frame } }, 22, 'select')
+  home.ipc.emit('console:activate', { ...event, sender: {} }, 22, 'select')
+  frame.detached = true
+  reply(22, 'select')
+  frame.detached = false
+  reply(22, 'click-back')
+  reply(22, 'click-confirmClose')
+  handle(23)
+  reply(23, 'select')
+  home.isDestroyed = () => true
+  handle(24)
+  assert.deepEqual(requests, [21, 22, 23].map(id => ['console:activate', id]))
+  assert.deepEqual(actions, [['click-back', 22], ['select', 23]])
 })
 
 test('Home waits for only its own current paint and always removes pending receivers', async () => {

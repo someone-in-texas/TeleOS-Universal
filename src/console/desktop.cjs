@@ -143,7 +143,14 @@ class Desktop {
       } catch (error) { this.fail(error) }
     }
     routeKeys(contents, menu.mac, scope, (key, command) => this.run(() => {
-      if (scope()) return this.dispatch(key, false, command)
+      if (!scope()) return
+      if (area === 'home' && key === 'select' && !command && menu.phase === 'home') {
+        // The display may have a different focused button after a screen
+        // reader command. Never fall back to a previously selected action.
+        this.activateHome?.(this.lastView)
+        return
+      }
+      return this.dispatch(key, false, command)
     }), { menu, held, record })
   }
 
@@ -206,14 +213,18 @@ class Desktop {
     const { contents, menu } = this
     this.resize()
     const ready = new Promise(resolve => {
-      protocol.listen(contents, key => {
+      this.activateHome = protocol.listen(contents, (key, view) => {
         if (key === 'ready') {
           this.ready = true
           this.present()
           resolve()
         } else if (key.startsWith('padReady-')) {
           menu.packages?.presented(key.slice('padReady-'.length))
-        } else if (menu.phase !== 'playing' && !this.log) this.run(() => this.dispatch(key))
+        } else if (menu.phase !== 'playing' && !this.log) this.run(() => {
+          if (view !== undefined && (view !== this.lastView || this.log || menu.phase !== 'home' ||
+              menu.changing || menu.recording || menu.layer?.key === 'repository')) return
+          return this.dispatch(key)
+        })
       }, (id, source) => this.run(() => menu.repositories.submit(id, source)))
     })
     await deadline(Promise.all([contents.loadURL(protocol.entry), this.toolbar.open(), ready]), 15000, 'Home did not start')

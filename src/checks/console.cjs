@@ -856,8 +856,34 @@ async function verifyConsole(desktop) {
   await desktop.dispatch('close')
   assert.equal(menu.layer.key, 'confirmClose')
   assert.equal(menu.layer.focus, 'back')
+  // An assistive tool can move DOM focus independently of arrow navigation.
+  // First move back to Cancel with the host poised on Close, then reverse it.
   await desktop.dispatch('down')
-  await desktop.dispatch('select')
+  await until(contents, function closeSelected() {
+    return document.activeElement.matches('#layer [data-id=confirmClose].current')
+  })
+  assert.equal(await read(contents, function focusCancel() {
+    const cancel = document.querySelector('#layer .choice[data-id=back]')
+    cancel.focus()
+    return document.activeElement === cancel
+  }), true)
+  assert.equal(menu.layer.focus, 'confirmClose')
+  keys(contents, 'Return')
+  await changed(function dismissedClose() { return !menu.layer })
+  assert.ok(game.suspended && !game.closing && desktop.live?.game === game)
+  await desktop.dispatch('close')
+  await until(contents, function selectedCancel() {
+    return document.activeElement.matches('#layer .choice[data-id=back].current') &&
+      !!document.querySelector('#layer [data-id=confirmClose]')
+  })
+  assert.equal(await read(contents, function focusClose() {
+    const close = document.querySelector('#layer [data-id=confirmClose]')
+    close.focus()
+    return document.activeElement === close
+  }), true)
+  assert.equal(menu.layer.focus, 'back')
+  keys(contents, 'Space')
+  await changed(function userClosedGame() { return !desktop.live && menu.phase === 'home' })
   assert.ok(game.contents.isDestroyed())
   assert.equal(menu.phase, 'home')
   assert.equal(desktop.live, null)

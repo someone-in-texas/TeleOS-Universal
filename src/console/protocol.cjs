@@ -122,10 +122,26 @@ function listen(contents, callback, review) {
     const key = action(contents, event, args)
     if (key) callback(key)
   })
+  let pending
+  contents.ipc.on('console:activate', (event, ...args) => {
+    const [view, value] = args
+    if (args.length !== 2 || !pending || view !== pending) return
+    const key = action(contents, event, [value])
+    if (!key || key === 'ready' || key.startsWith('padReady-')) return
+    pending = undefined
+    callback(key, view)
+  })
   if (review) contents.ipc.on('console:repository', (event, ...args) => {
     const result = address(contents, event, args)
     if (result) review(result.id, result.source)
   })
+  // Only a keyboard request can arm this listener. The desktop also
+  // compares the reply's view with the current one at dispatch time.
+  return view => {
+    if (!Number.isSafeInteger(view) || view < 1 || contents.isDestroyed()) return
+    pending = view
+    contents.send('console:activate', view)
+  }
 }
 
 module.exports = { entry, origin, resources, install, action, address, painted, listen }

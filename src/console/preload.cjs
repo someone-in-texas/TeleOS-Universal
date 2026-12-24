@@ -7,11 +7,12 @@ if (process.sandboxed && process.contextIsolated && process.isMainFrame && locat
     start(render, report) {
       if (started || typeof render !== 'function' || typeof report !== 'function') return
       started = true
-      let waiting, rendered
+      let waiting, rendered, selected
       ipcRenderer.on('console:view', (_, state, cue, view) => {
         rendered = undefined
         editor = state.foreground && state.panel?.key === 'repository' && state.panel.editor
         render(state, cue)
+        selected = document.activeElement
         if (state.foreground && state.phase === 'home') rendered = view
         const id = state.foreground && state.panel?.key === 'packagePad' && state.panel.padReady
         if (waiting === id) return
@@ -21,6 +22,16 @@ if (process.sandboxed && process.contextIsolated && process.isMainFrame && locat
         if (id) requestAnimationFrame(() => requestAnimationFrame(() => {
           if (waiting === id) ipcRenderer.send('console:action', 'padReady-' + id)
         }))
+      })
+      // Enter and Space belong to the focused control. Preserve the host's
+      // Select behavior for the normal highlight (e.g. a calendar date).
+      ipcRenderer.on('console:activate', (_, view) => {
+        if (!rendered || rendered !== view || editor) return
+        const node = document.activeElement
+        if (!node?.matches('button:enabled') || node.closest('[hidden], [inert]')) return
+        const key = node === selected ? 'select' :
+          node.dataset.action || (node.dataset.id && 'click-' + node.dataset.id)
+        if (key) ipcRenderer.send('console:activate', view, key)
       })
       // Allow the requested menu to paint before the host reads pixels.
       // The page and cartridges never receive this handshake.
