@@ -5,6 +5,7 @@ const { info, directory, folders, readDirect, readLocked, portable } = require('
 const { readGame } = require('../packages/cartridge.cjs')
 const { reviewedGame } = require('./package.cjs')
 const { openCartridge } = require('./cartridge.cjs')
+const { LocalGames } = require('./local-games.cjs')
 const { orbitRoot, orbitID } = require('./shops.cjs')
 const orbit = require('../../reference/mac/orbit.json')
 
@@ -16,8 +17,12 @@ const gameLock = Object.freeze(Object.fromEntries(Object.entries(orbit.files)
 
 // Probe declared IDs in the two owned library folders. Never start a game
 // to test for conflicts. A new package cannot shadow either package kind.
-function unused(storage, home, id) {
-  if ([...(home.games || [home.game]), ...home.profiles].some(item => item.id === id)) return false
+function unused(storage, home, id, reviewingLocal = false) {
+  const games = home.games || [home.game]
+  if (home.profiles.some(item => item.id === id) ||
+      games.some(item => item.id === id && (!reviewingLocal || !item.external))) return false
+  if (!reviewingLocal && storage.values.localGames &&
+      new LocalGames(storage).records().some(item => item.id === id)) return false
   let budget = 32 * 1024 ** 2
   for (const [root, name, max] of [[storage.cartridgeFolder(), 'cartridge.xml', 8 * 1024 ** 2],
     [storage.controllerFolder(), 'Controller.xml', 65536]]) {
@@ -50,8 +55,8 @@ function installedInfo(files, media) {
   return Object.freeze({ ...game.info, cover })
 }
 
-// Only the reviewed local example can join the selected build in this
-// development host. Unrecognized folders never expand execution authority.
+// Use the reviewed local example, the selected build and then explicitly
+// registered folders. Discovery alone never expands execution authority.
 class GameLibrary {
   constructor(appDir, target, storage, home) {
     this.appDir = appDir
@@ -59,6 +64,7 @@ class GameLibrary {
     this.storage = storage
     this.home = home
     this.bundled = home.game
+    this.local = new LocalGames(storage)
     this.refresh()
   }
 
@@ -82,6 +88,7 @@ class GameLibrary {
       issues.push('MyCartridges is unavailable. Check the folder and its size.')
     }
     games.push(this.bundled)
+    this.home.missingGames = this.local.refresh(games, this.home.profiles, this.home.media, issues, running)
     // A suspended document survives removal of its files. It must remain
     // reachable for Resume until the player explicitly closes it.
     this.retained = running && !games.some(game => game.id === running.id)
@@ -92,12 +99,14 @@ class GameLibrary {
   }
 
   open(id) {
-    check(this.home.games.some(game => game.id === id), 'Game unavailable')
+    const selected = this.home.games.find(game => game.id === id)
+    check(selected, 'Game unavailable')
     if (id === this.bundled.id) {
       const cartridge = openCartridge(this.appDir, this.target)
       check(cartridge.metadata.id === id, 'Cartridge identity changed')
       return cartridge
     }
+    if (selected.external) return this.local.open(id)
     check(id === relayID)
     const cartridge = reviewedGame(gameBytes(this.storage.cartridgeFolder()))
     check(cartridge.metadata.id === id)

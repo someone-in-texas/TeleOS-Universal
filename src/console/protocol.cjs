@@ -25,14 +25,14 @@ function resources(media, previews = new Map()) {
     if (!/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.(?:png|jpe?g|webp|m4a|mp3|wav)$/i.test(name)) {
       throw new Error('Invalid Home media name')
     }
-    bytes.set(origin + name, data)
+    if (!name.startsWith('game/')) bytes.set(origin + name, data)
   }
   function get(url) {
     if (bytes.has(url)) return bytes.get(url)
     if (!url.startsWith(origin)) return
     const key = url.slice(origin.length)
     if (/^preview-\d+\.png$/.test(key)) return previews.get(key)
-    if (/^shop\/[a-f0-9]{64}\.(?:png|jpe?g|webp)$/.test(key)) return media.get(key)
+    if (/^(?:shop|game)\/[a-f0-9]{64}\.(?:png|jpe?g|webp)$/.test(key)) return media.get(key)
   }
   function allow({ method, url, resourceType }) {
     return (method === 'GET' || method === 'HEAD') && !!get(url) && resourceType !== 'subFrame' &&
