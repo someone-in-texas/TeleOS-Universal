@@ -1,6 +1,8 @@
 'use strict'
 const { pickerOptions } = require('./profile-manager.cjs')
 const { developerSite, sitePrompt } = require('./developer-site.cjs')
+const { seed } = require('../packages/gallery.cjs')
+const { shopKey } = require('./wishlist.cjs')
 
 const actions = new Map([
   ['addLocalShop', 'add'], ['refreshLocalShop', 'refresh'], ['removeLocalShop', 'remove']
@@ -45,7 +47,7 @@ class ShopManagement {
     const { profiles, navigation, menu } = this.host
     return this.#work === job && profiles.available(job.layer) && !profiles.busy &&
       navigation === job.navigation && job.layer.focus === job.focus &&
-      !(job.remote ? menu.home.publicShops?.blocked : menu.home.localShops.blocked)
+      (job.gallery || !(job.remote ? menu.home.publicShops?.blocked : menu.home.localShops.blocked))
   }
 
   sync() {
@@ -123,30 +125,35 @@ class ShopManagement {
     }
   }
 
-  async removePublic() {
+  async removePublic(effect) {
     const { host, library } = this
     const { menu, navigation, profiles } = host
     const { layer } = menu
-    if (this.#work || !this.confirm || host.sheetOpen || layer?.key !== 'publicShop' ||
-        layer.focus !== 'removePublicShop' || !profiles.available(layer) ||
-        !menu.items.some(row => row.key === 'removePublicShop')) return
-    const store = library.public.store(layer.source)
-    if (!store?.revision || store.working) return
-    const revision = store.revision
-    const job = this.#work = { layer, navigation, focus: layer.focus, remote: true }
-    const active = () => this.current(job) && !host.sheetOpen && !store.working && store.revision === revision
+    const gallery = effect === 'removeGallery'
+    if (this.#work || !this.confirm || host.sheetOpen || layer?.key !== (gallery ? 'shops' : 'publicShop') ||
+        layer.focus !== effect || !profiles.available(layer) || !menu.items.some(row => row.key === effect)) return
+    const store = gallery ? menu.catalogChecks?.gallery : library.public.store(layer.source)
+    if (!(gallery ? store?.registered : store?.revision) || store.working) return
+    const { shop, revision } = store
+    const key = gallery ? shopKey(seed) : store.key
+    const details = gallery ? { name: 'Game Gallery', ...seed } : revision
+    const job = this.#work = { layer, navigation, focus: layer.focus, gallery, remote: true }
+    const active = () => this.current(job) && !host.sheetOpen && !store.working && store.revision === revision &&
+      store.shop === shop && (!gallery || (store.registered && menu.shops.gallery === shop)) &&
+      !menu.catalogChecks?.busy && !menu.packages?.busy && !menu.repositories?.busy && !menu.software?.busy
     try {
       if (!active()) return
       const answer = await this.confirm({ type: 'question', message: 'Remove this shop?',
-        detail: [revision.name, revision.source, revision.id, '',
+        detail: [details.name, details.source, details.id, '',
           'Trust, pad approvals and automatic checks will be cleared. Installed games and controllers stay in ' +
           'your library with their saves. Updates from this shop pause.'].join('\n'),
         buttons: ['Cancel', 'Remove Shop'], defaultId: 0, cancelId: 0, noLink: true })
       if (!active() || answer?.response !== 1) return
-      library.public.remove(store)
+      if (gallery) store.remove(shop)
+      else library.public.remove(store)
       menu.catalogChecks?.previews.clear()
       this.#work = undefined
-      if (menu.shops.changed('remove', store.key)) host.toast('Shop removed. Installed packages are unchanged.')
+      if (menu.shops.changed('remove', key)) host.toast('Shop removed. Installed packages are unchanged.')
     } catch {
       if (active()) menu.problem('Couldn’t remove the shop', 'Check the saved subscriptions and try again.')
     } finally {
@@ -156,7 +163,7 @@ class ShopManagement {
 
   async action(effect) {
     if (effect === 'site') return this.visit()
-    if (effect === 'removePublicShop') return this.removePublic()
+    if (effect === 'removePublicShop' || effect === 'removeGallery') return this.removePublic(effect)
     const kind = actions.get(effect)
     const { host } = this
     const { menu, navigation, profiles } = host

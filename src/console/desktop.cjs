@@ -695,6 +695,7 @@ class Desktop {
       case 'refreshLocalShop':
       case 'removeLocalShop':
       case 'removePublicShop':
+      case 'removeGallery':
       case 'site':
         await this.management.action(effect)
         break

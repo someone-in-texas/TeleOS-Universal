@@ -70,7 +70,7 @@ The [controller prompt](../src/console/package-consent.cjs) can display a checke
 
 The [media reader](../src/updates/shop-media.cjs) requests declared artwork, music and folder descriptions. The tree can establish that an entry page or log exists without downloading the page. No linked repository is fetched on add. [Listing history](../src/updates/shop-history.cjs) retains the previous pin across withdrawals. A change needs a reviewed source and verification before acceptance. Missing evidence keeps the prior catalog in place.
 
-[Subscriptions](../src/runtime/public-shops.cjs) keep separate digest-checked histories and catalog files in `MyShops/Cache/Repositories/`. An unreadable catalog can be checked again with an intact history. A missing history blocks repair. Removal withdraws game trust, pad permissions and the shop schedule in the settings write. It leaves cached files, personal receipts and installs alone. The original source can resume package checks after a new review. A new subscription has its own identifier for daily permission, even when it uses the same URL and revision.
+[Subscriptions](../src/runtime/public-shops.cjs) keep separate digest-checked histories and catalog files in `MyShops/Cache/Repositories/`. An unreadable catalog can be checked again with an intact history. A missing history blocks repair. Removal withdraws game trust, pad permissions and the shop schedule in the settings write. It retires unshared catalog files with matching digests and preserves personal receipts and installs. The original source can resume package checks after a new review. A new subscription has its own identifier for daily permission, even when it uses the same URL and revision.
 
 ```sh
 node --test tests/storefront.test.cjs tests/public-shops.test.cjs tests/public-shop-manager.test.cjs tests/shop-inventory.test.cjs
@@ -78,7 +78,13 @@ node --test tests/storefront.test.cjs tests/public-shops.test.cjs tests/public-s
 
 ## Game Gallery
 
-The [included catalog](../src/packages/gallery.cjs) has a reviewed origin, version, manifest and media set. Its host association comes from validated bytes in the official bundle. A new local shop cannot adopt it by copying a label, URL, XML or registration. The reader also recognizes two older exact seed records. A damaged registration or cache keeps the included catalog available and blocks refresh.
+The [included catalog](../src/packages/gallery.cjs) has a reviewed origin, version, manifest and media set. Its host association comes from validated bytes in the official bundle. A new local shop cannot adopt it by copying a label, URL, XML or registration. The reader also recognizes two older exact seed records. A damaged automatic registration or cache keeps the included catalog available and blocks refresh.
+
+The [subscription record](../src/runtime/gallery-membership.cjs) distinguishes the original bundled default, an offline removal and a manually reviewed subscription. Manual addition checks that the public default branch still descends from the shipped commit. It requires the exact shipped manifest and artwork or a later free edition, then repeats the branch check before accepting. The cache includes the reviewed files even when they match the shipped edition. An unavailable manual cache never restores default trust. Removal keeps installed packages and clears the shop’s permissions. A failed settings write keeps the last selection intact.
+
+```sh
+node --test tests/gallery-membership.test.cjs tests/gallery-refresh.test.cjs tests/gallery-store.test.cjs tests/trust.test.cjs
+```
 
 [Catalog checks](../src/console/catalog-checks.cjs) require a separate desktop decision. An attempt has a two-minute ceiling. The [daily schedule](../src/updates/catalog-schedule.cjs) waits for at least 1.5 seconds at Home. It records a timestamp and a digest of the reviewed source list including numeric identities, package IDs, kinds and subdirectories. A changed list pauses repeat checks. The public catalog can introduce entries but it cannot authorize contact with their repositories. A pass checks up to two eligible shops in order of oldest check, with up to four featured listings across those shops.
 

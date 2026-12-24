@@ -15,6 +15,14 @@ h2 { flex: 1; font-size: 3.4rem; font-weight: 700; line-height: 1.16; letter-spa
 .description img { width: 14rem; height: 14rem; object-fit: cover; border-radius: 1.5rem }
 .description p { overflow-wrap: anywhere; white-space: pre-line }
 .description p + p { margin-top: 1rem }
+:is([data-panel="shops"], [data-panel="publicShop"], [data-panel="localShop"]) .description {
+  flex-shrink: 0; scrollbar-width: thin;
+}
+:is([data-panel="shops"], [data-panel="publicShop"], [data-panel="localShop"]) .choices {
+  grid-template-columns: minmax(0, 1fr);
+}
+[data-panel="shops"] .choice { min-height: 5.1rem }
+[data-panel="shops"] .choice .value { flex-shrink: 0 }
 .byline { color: var(--ice); font-weight: 630; font-size: 1.95rem }
 .instructions, .sub { font-size: 1.85rem; color: var(--mist) }
 .developerAddress {

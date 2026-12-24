@@ -70,6 +70,8 @@ After [preparing the optional Orbit Arcade export](resources.md#optional-offline
 
 The verified included Gallery has game trust on by default. In **Manage Shops** you can turn that preference off while offline. Restoring trust needs a separate desktop confirmation in a normal window. This applies only to games and never approves drivers or system actions. Orbit Arcade always requires a local desktop review.
 
+**Remove Game Gallery…** also works offline. This choice survives a restart, including when you reopen the official bundle. Use [Add Shop from GitHub](#add-a-public-shop) with `https://github.com/someone-in-texas/TeleOS-Game-Gallery` to subscribe again. The same address works in a fork without a bundled Gallery. A manually added Gallery has a verified identity and starts with game trust, pad installs and daily checks off.
+
 ### Add a public shop
 
 In a normal window, finish any game and go to **Discover → Manage Shops → Add Shop from GitHub…**. Enter a public `https://github.com/OWNER/REPOSITORY` URL. Review the address before **Check Source**. GitHub receives the repository name. Universal checks the catalog and declared media without an account. Linked package repositories stay offline during this step. A private repository, a renamed project or an anonymous rate limit can prevent a check.

@@ -1,5 +1,6 @@
 'use strict'
 const { githubSource } = require('../packages/identity.cjs')
+const { seed } = require('../packages/gallery.cjs')
 const { inspectRepository, receiveRepository, PackageRequirement } = require('../updates/public-package.cjs')
 const { reviewRepository } = require('../updates/repository.cjs')
 const { receipts, receiptKey } = require('../updates/receipts.cjs')
@@ -54,6 +55,8 @@ class RepositoryManager {
   }
 
   #live(request) {
+    if (request?.gallery && (this.host.menu.catalogChecks?.gallery !== request.gallery ||
+        this.host.menu.catalogChecks.reader !== request.galleryReader)) return false
     return !!request && request === this.#request && this.#allowed(request.layer, request.kind) &&
       (request.kind === 'shop' ? this.subscriptions.reader === request.reader :
         this.reader === request.reader && this.host.library.channels === request.channels)
@@ -64,7 +67,7 @@ class RepositoryManager {
     const { menu } = this.host
     this.#request = undefined
     request.stop?.abort()
-    if (request.kind === 'shop') this.subscriptions.cancel()
+    if (request.kind === 'shop') (request.gallery ?? this.subscriptions).cancel()
     if (menu.layer === request.layer) {
       menu.back()
       if (message && !this.#closed) menu.problem('GitHub Repository', message)
@@ -112,7 +115,14 @@ class RepositoryManager {
     if (!this.#live(request) || request.step !== 'editing' || editor !== request.editor) return
     const { menu } = this.host
     try {
-      check(githubSource(source).url === source)
+      const address = githubSource(source)
+      check(address.url === source)
+      if (request.kind === 'shop' && address.identity === githubSource(seed.source).identity) {
+        check(menu.catalogChecks?.gallery)
+        source = seed.source
+        request.gallery = menu.catalogChecks.gallery
+        request.galleryReader = menu.catalogChecks.reader
+      }
     } catch {
       request.layer.invalid = true
       request.layer.editor = request.editor = ++this.#serial
@@ -193,12 +203,14 @@ class RepositoryManager {
     const { library, profiles, menu } = this.host
     const { installed, pending, item } = request
     if (request.kind === 'shop') {
+      const shops = request.gallery ?? this.subscriptions
+      if (request.gallery) options.reader = request.galleryReader
       if (checking) {
-        request.review = await this.subscriptions.prepare(item.source, options)
+        request.review = await shops.prepare(item.source, options)
         check(options.active())
         return this.#model(request, shopDetails(request.review, menu.home.shops), 'review')
       }
-      const store = await this.subscriptions.approve(request.review, options)
+      const store = await shops.approve(request.review, options)
       this.#dismiss(request)
       if (menu.shops.changed('add', store.key)) this.host.toast('Shop added. Review each game before installing.')
       return

@@ -432,6 +432,7 @@ class ConsoleMenu {
       case 'refreshLocalShop':
       case 'removeLocalShop':
       case 'removePublicShop':
+      case 'removeGallery':
       case 'gameTrust':
       case 'installProfile':
       case 'openProfiles': return key

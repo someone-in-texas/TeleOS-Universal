@@ -80,7 +80,9 @@ function panelRows(panel) {
     else if (row.key.startsWith('confirmPower-')) choice.append(icon('power'))
     else if (icons.has(row.key)) choice.append(icon(icons.get(row.key)))
     else choice.append(element('i', 'bullet'))
-    if (row.key.startsWith('confirm') || row.key === 'removeLocalShop') choice.classList.add('danger')
+    if (row.key.startsWith('confirm') || ['removeLocalShop', 'removePublicShop', 'removeGallery'].includes(row.key)) {
+      choice.classList.add('danger')
+    }
     if (row.detail || (row.key.startsWith('pair-') && Number.isInteger(row.seat))) {
       choice.classList.toggle('twoLines', !!row.detail)
       choice.append(padTitle(row))

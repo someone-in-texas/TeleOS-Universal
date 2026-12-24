@@ -298,7 +298,8 @@ function shopPanel(menu, layer) {
       const hint = local?.blocked || remote?.blocked ? 'Check saved shops' : menu.desktopBlocked ? 'Windowed desktop only' :
         local?.canAdd ? '' : 'Limit reached'
       const github = hint || menu.repositories?.shopReason
-      const reason = trust.readOnly ? 'Check preferences' : menu.desktopBlocked ? 'Windowed desktop only' :
+      const registration = menu.catalogChecks?.gallery?.registered
+      const reason = trust.blocked(gallery) ? 'Check preferences' : menu.desktopBlocked ? 'Windowed desktop only' :
         !trusted && menu.suspended ? 'Close the game first' : ''
       return { title: 'Manage Shops', detail: 'Catalogs and permissions',
       text: local?.blocked || remote?.blocked ? 'Check the saved subscriptions. Unreadable records are unchanged.' :
@@ -311,10 +312,12 @@ function shopPanel(menu, layer) {
           !item.available ? 'Check files' : 'Public  ·  v' + item.version)),
         ...pages.stores.flatMap((shop, i) => ['local', 'public'].includes(shop.channel) ? [] :
           [row('openStore-' + i, shop.name, 'v' + shop.version)]),
-        ...(gallery ? [row('gameTrust', trusted ? 'Turn Off Gallery Trust' : 'Trust Gallery for Games…',
-          reason || (trusted ? 'Trusted' : 'Review each game'), !!reason)] : []),
+        ...(gallery ? [{ ...row('gameTrust', trusted ? 'Turn Off Gallery Trust' : 'Trust Gallery for Games…',
+          reason || (trusted ? 'Trusted' : 'Review each game'), !!reason), checked: trusted }] : []),
         ...(menu.catalogChecks?.included ? [row('catalogChecks', 'Gallery Checks…', menu.catalogChecks.status)] : []),
         ...(gallery ? permissions(menu) : []),
+        ...(registration ? [row('removeGallery', 'Remove Game Gallery…',
+          menu.desktopBlocked ? 'Windowed desktop only' : gallery ? '' : 'Saved files unavailable', menu.desktopBlocked)] : []),
         row('refresh', 'Check Included Files', '', !pages.stores.some(shop =>
           !['local', 'public'].includes(shop.channel))), done] }
     }

@@ -87,6 +87,22 @@ function readCatalog(appDir, target) {
   return { folder, build, root, bundle, game, catalog, buildID: digest.slice(0, 16) }
 }
 
+function shopFiles(root, bundle, base) {
+  return {
+    get(name, limit) {
+      const file = base + '/' + name
+      check(Object.hasOwn(bundle.files, file))
+      return readFile(root, file, bundle.files[file], limit)
+    }
+  }
+}
+
+function bundledShop(appDir, target, id) {
+  const { root, bundle } = readCatalog(appDir, target)
+  const resource = bundle.resources.find(item => item.kind === 'shop' && item.id === id)
+  if (resource) return shopFiles(root, bundle, resource.destination)
+}
+
 function openHome(appDir, target) {
   const { folder, build, root, bundle, game, catalog, buildID } = readCatalog(appDir, target)
   const media = new Map()
@@ -121,13 +137,7 @@ function openHome(appDir, target) {
   }).sort((a, b) => a.name.localeCompare(b.name))
   const shops = catalog.shops.map(shop => {
     const base = manifestPath(shop, 'shop', 'TeleOS-Shop.xml')
-    const result = presentShop({
-      get(name, limit) {
-        const file = base + '/' + name
-        check(Object.hasOwn(bundle.files, file))
-        return readFile(root, file, bundle.files[file], limit)
-      }
-    }, media)
+    const result = presentShop(shopFiles(root, bundle, base), media)
     check(result.id === shop.id && result.version === shop.version && result.manifest === shop.manifest)
     return result
   })
@@ -161,4 +171,4 @@ function bundledManifest(appDir, target, id) {
   return path.join(root, name)
 }
 
-module.exports = { capture, openCartridge, openHome, bundledManifest }
+module.exports = { capture, openCartridge, openHome, bundledManifest, bundledShop }

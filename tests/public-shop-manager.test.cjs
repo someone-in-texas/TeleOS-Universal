@@ -12,6 +12,10 @@ const { LocalShops } = require('../src/runtime/local-shops.cjs')
 const { openStorage } = require('../src/console/storage.cjs')
 const { scratch } = require('../tools/scratch.cjs')
 const { address, remote, market } = require('./storefront.cjs')
+const { CatalogChecks } = require('../src/console/catalog-checks.cjs')
+const { galleryStore } = require('../src/runtime/shops.cjs')
+const { seed } = require('../src/packages/gallery.cjs')
+const { publicFiles } = require('./public-gallery.cjs')
 
 async function setup(t, api = remote()) {
   const base = fs.mkdtempSync(path.join(scratch().temp, 'manage-public-'))
@@ -45,7 +49,7 @@ async function setup(t, api = remote()) {
     host.navigation++
     const result = menu.action('click-' + key, pad)
     if (result?.type === 'repository') manager.action(result.key)
-    if (['removePublicShop', 'site'].includes(result)) await host.management.action(result)
+    if (['removePublicShop', 'removeGallery', 'site'].includes(result)) await host.management.action(result)
     if (['gameTrust', 'confirmTrust'].includes(result)) await host.shopManager.action(result)
     host.present()
     await manager.finished
@@ -57,7 +61,7 @@ async function setup(t, api = remote()) {
   menu.action('shop')
   await click('shops')
   await click('githubShop')
-  return { library, menu, host, api, click, enter, accept, add, manage, dialogs, sites, storage }
+  return { library, menu, host, api, click, enter, accept, add, manage, dialogs, sites, storage, subscriptions }
 }
 
 test('SHOP-10 address review, single-use add and unchecked trust work without an install helper', async t => {
@@ -168,4 +172,50 @@ test('SHOP-14 a public access gate is displayed and confirmed independently with
   assert.deepEqual(sites, [url])
   assert.equal(dialogs[0].defaultId, 0)
   assert.equal(api.requests.length, 2)
+})
+
+test('SHOP-11 Discover uses a separate Gallery reader for manual subscriptions and forgets the old schedule', async t => {
+  const { host, menu, storage, api, subscriptions, click, accept, dialogs } = await setup(t)
+  const store = galleryStore(subscriptions, storage)
+  const files = publicFiles()
+  const checks = menu.catalogChecks = new CatalogChecks(host, store, files.reader, Date.now, subscriptions.public)
+  t.after(() => checks.close())
+  const add = async () => {
+    menu.repositories.submit(menu.layer.editor, seed.source.toLowerCase())
+    assert.equal(menu.layer.model.fields.at(-1).source, seed.source)
+    await accept()
+    assert.equal(menu.layer.model.button, 'Add Shop')
+    await accept()
+    assert.equal(menu.shop, store.shop)
+    assert.equal(menu.shops.gallery, store.shop)
+    assert.equal(menu.shops.trust.trusted(store.shop), false)
+    assert.equal(checks.status, 'Off')
+    await click('shops')
+  }
+  await add()
+  await click('gameTrust')
+  await accept()
+  assert.equal(menu.shops.trust.trusted(store.shop), true)
+  checks.schedule.save(checks.review, 1)
+  assert.equal(checks.status, 'On')
+  const first = store.shop
+  await click('removeGallery', true)
+  assert.equal(first, store.shop)
+  menu.pad = false
+  checks.reader = null
+  await click('removeGallery')
+  assert.equal(menu.layer.key, 'shop')
+  assert.equal(menu.shops.gallery, undefined)
+  assert.equal(checks.included, undefined)
+  assert.equal(dialogs.length, 1)
+  assert.equal(dialogs[0].defaultId, 0)
+  assert.ok(dialogs[0].detail.includes(seed.source))
+  assert.equal(storage.values.galleryChecks, undefined)
+  await click('shops')
+  assert.equal(menu.items.some(row => row.key === 'gameTrust'), false)
+  checks.reader = files.reader
+  await click('githubShop')
+  await add()
+  assert.equal(api.requests.length, 0)
+  assert.equal(files.requests.length, 4)
 })

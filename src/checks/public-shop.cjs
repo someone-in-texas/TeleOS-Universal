@@ -269,7 +269,8 @@ async function verifyPublicShop(desktop, { paint, keys, changed }) {
     await desktop.stop()
     menu.shelf()
   }
-  return { publicShop: true, publicRemoval: true, freshTrust: true, publicRefresh: true, publicPreview: true,
+  await require('./gallery-membership.cjs').verifyMembership(desktop, { paint, keys, changed })
+  return { galleryMembership: true, publicShop: true, publicRemoval: true, freshTrust: true, publicRefresh: true, publicPreview: true,
     publicInstall: installable, publicUpdate: installable }
 }
 
