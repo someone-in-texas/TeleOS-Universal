@@ -54,8 +54,8 @@ function image(width, height, color) {
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const i = (y * width + x) * 4
-      rgba.set(color(x, y), i)
       rgba[i + 3] = 255
+      rgba.set(color(x, y), i)
     }
   }
   return { width, height, rgba }
@@ -78,24 +78,64 @@ function fixtures() {
   ]
 }
 
+function translucent() {
+  return [
+    image(256, 192, x => [255, 63, 143, x]),
+    image(256, 176, (x, y) => [x, y, 240, [0, 32, 64, 127, 128, 192, 254, 255][x >> 5]]),
+    image(321, 161, (x, y) => {
+      const d = Math.hypot(x - 166, y - 81)
+      if (d >= 70) return x > 160 ? [255, 255, 255, 0] : [0, 0, 0, 0]
+      return [254, 50, 16, Math.min(255, Math.round((70 - d) / 8 * 255))]
+    }),
+    image(243, 255, (x, y) => x % 31 === 0 || y % 17 === 0 ? [255, 255, 25, 235] : [80, 30, 220, 0])
+  ]
+}
+
 function write(store, frames) {
   fs.writeFileSync(path.join(samples, 'invalid.png'), 'Synthetic invalid frame', { flag: 'wx' })
   return frames.map((frame, n) => {
     const at = Date.UTC(2024, 1, 28 + n, 23, 59, 59, 123)
-    const origin = n ? { source: 'Game', title: ['', 'Orbit 2', 'Orbit 10', '星 & Moon' + 'e\u0301👩‍👧'.repeat(36)][n],
+    const index = n % 4
+    const origin = index ? { source: 'Game', title: ['', 'Orbit 2', 'Orbit 10', '星 & Moon' + 'e\u0301👩‍👧'.repeat(36)][index],
       gameID: 'example.photo' + n, version: '1', screen: 'Game' }
       : { source: 'TeleOS', title: 'TeleOS', version: '0.0.0', screen: 'Home' }
-    const original = store.capture(encode(frame), origin, '0.0.0', at, [0, 20700, -21600, 3600][n])
+    const original = store.capture(encode(frame), origin, '0.0.0', at, [0, 20700, -21600, 3600][index])
     const copies = effects.slice(1).map((effect, i) => store.copy(original.id, effect, at + (i + 1) * 1000))
     return { original, copies }
   })
+}
+
+// Compare visible sRGB values over black and white. Requiring identical
+// unassociated RGB would count colors invisible through transparent pixels.
+function measure(stats, a, b) {
+  for (let i = 0; i < a.length; i += 4) {
+    const alpha = a[i + 3], other = b[i + 3]
+    stats.alpha = Math.max(stats.alpha, Math.abs(alpha - other))
+    for (let k = i; k < i + 3; k++) {
+      const black = (a[k] * alpha - b[k] * other) / 255
+      const white = black + other - alpha
+      const error = Math.max(Math.abs(black), Math.abs(white))
+      stats.total += error
+      stats.peak = Math.max(stats.peak, error)
+      stats.channels++
+    }
+  }
+}
+
+function summary(frames, results) {
+  const errors = {}
+  for (const [effect, stats] of Object.entries(results)) {
+    errors[effect] = { mean: +(stats.total / stats.channels).toFixed(4), peak: +stats.peak.toFixed(2), alpha: stats.alpha }
+  }
+  return { images: frames.length, pixels: frames.reduce((n, f) => n + f.width * f.height, 0), errors }
 }
 
 function compare() {
   compile()
   fs.mkdirSync(samples)
   const store = new PhotoStore(samples)
-  const frames = fixtures()
+  const opaque = fixtures(), transparent = translucent()
+  const frames = [...opaque, ...transparent]
   const inputs = write(store, frames)
   const expected = JSON.parse(run(exe, []))
   // Revalidate the original digests before refreshing the catalog.
@@ -114,7 +154,7 @@ function compare() {
   assert.equal(copy.originalID, nested.originalID)
   assert.equal(copy.parentID, nested.id)
 
-  const results = {}
+  const solid = {}, mixed = {}
   for (const [i, { original, copies }] of inputs.entries()) {
     assert.ok(decode(store.source(original.id)).rgba.equals(frames[i].rgba))
     for (const sample of copies) {
@@ -127,29 +167,22 @@ function compare() {
       const a = decode(store.source(sample.id)).rgba
       const b = decode(store.source(other.id)).rgba
       assert.equal(a.length, b.length)
-      const stats = results[effect] ??= { total: 0, peak: 0, channels: 0 }
-      for (let j = 0; j < a.length; j++) {
-        if (j % 4 === 3) {
-          assert.equal(a[j], b[j])
-          continue
-        }
-        const error = Math.abs(a[j] - b[j])
-        stats.total += error
-        stats.peak = Math.max(stats.peak, error)
-        stats.channels++
-      }
+      const results = i < opaque.length ? solid : mixed
+      const stats = results[effect] ??= { total: 0, peak: 0, alpha: 0, channels: 0 }
+      measure(stats, a, b)
     }
   }
-  const errors = {}
-  for (const [effect, stats] of Object.entries(results)) {
-    errors[effect] = { mean: +(stats.total / stats.channels).toFixed(4), peak: stats.peak }
-  }
-  console.log(JSON.stringify({ arch: process.arch, images: frames.length, photos: photos.length,
-    pixels: frames.reduce((n, f) => n + f.width * f.height, 0), orders: orders.length, errors }))
+  const report = { arch: process.arch, photos: photos.length, orders: orders.length,
+    opaque: summary(opaque, solid), translucent: summary(transparent, mixed) }
+  console.log(JSON.stringify(report))
   // Regression budgets for these samples, never a declaration of parity.
-  for (const [effect, { mean }] of Object.entries(errors)) {
-    const budget = effect === 'Instant' ? 4 : effect === 'Neon Glow' ? 1 : .75
-    assert.ok(mean <= budget, effect + ' mean channel difference exceeds ' + budget)
+  for (const group of [report.opaque, report.translucent]) {
+    for (const [effect, { mean, alpha }] of Object.entries(group.errors)) {
+      const budget = effect === 'Instant' ? 4 : effect === 'Neon Glow' ? 1 : .75
+      assert.ok(mean <= budget, effect + ' mean channel difference exceeds ' + budget)
+      const allowance = group === report.translucent && ['Neon Glow', 'Pixel'].includes(effect) ? 2 : 0
+      assert.ok(alpha <= allowance, effect + ' alpha difference exceeds ' + allowance)
+    }
   }
 }
 

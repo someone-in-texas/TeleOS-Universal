@@ -71,8 +71,8 @@ test('PHOTO-05 Neon Glow spreads colored edges over a darkened background', () =
 })
 
 test('PHOTO-05 bloom preserves flat fields at every boundary, including thin photos', () => {
-  const source = [1.3, -3.9, 10.2]
-  const rgb = new Float64Array(3)
+  const source = [1.3, -3.9, 10.2, .27]
+  const rgba = new Float64Array(4)
   for (const [width, height] of [[1, 1], [1440, 1], [3, 4096], [16384, 13]]) {
     const blur = bloom(width, height, Math.max(3, width / 144, height / 144), (x, y, values) => {
       assert.ok(x >= 0 && x < width && y >= 0 && y < height)
@@ -80,8 +80,8 @@ test('PHOTO-05 bloom preserves flat fields at every boundary, including thin pho
     })
     for (const x of [0, width >> 1, width - 1]) {
       for (const y of [0, height >> 1, height - 1]) {
-        blur(x, y, rgb)
-        assert.ok(rgb.every((v, i) => Math.abs(v - source[i]) < .0001))
+        blur(x, y, rgba)
+        assert.ok(rgba.every((v, i) => Math.abs(v - source[i]) < .0001))
       }
     }
   }
@@ -119,14 +119,59 @@ test('PHOTO-05 Instant lifts black, warms midtones and keeps saturated primaries
     [76, 74, 188], [190, 165, 160], [81, 103, 146]], 5)
 })
 
-test('PHOTO-05 filters preserve every alpha byte on thin and translucent images', () => {
+test('PHOTO-05 Pixel samples coverage with color at each block center', () => {
+  const source = image(8, 8, x => x === 1 ? [255, 0, 0, 255] : [0, 255, 255, 0])
+  const output = render(source, 'Pixel')
+  for (let i = 0; i < output.rgba.length; i += 4) {
+    const expected = (i / 4) % 8 < 4 ? [255, 0, 0, 128] : [0, 0, 0, 0]
+    assert.deepEqual([...output.rgba.subarray(i, i + 4)], expected)
+  }
+})
+
+// Samples from the translucent Mac comparison. The last channel specifies
+// coverage, so rounding straight RGB near zero alpha carries little weight.
+function visible(result, x, y, [r, g, b, a]) {
+  assert.ok(Math.abs(result.rgba[(y * result.width + x) * 4 + 3] - a) <= 1)
+  const expected = [r, g, b]
+  pixel(result, x, y).forEach((value, i) => assert.ok(Math.abs(value - expected[i]) * a / 255 < 2))
+}
+
+test('PHOTO-05 Neon Glow blends coverage and brightens transparent edges', () => {
+  const result = render(image(256, 1, x => [255, 63, 143, x]), 'Neon Glow')
+  visible(result, 0, 0, [0, 0, 0, 2])
+  visible(result, 32, 0, [213, 0, 81, 60])
+  visible(result, 127, 0, [226, 0, 88, 191])
+  visible(result, 190, 0, [238, 0, 96, 238])
+  visible(result, 255, 0, [255, 0, 107, 255])
+})
+
+test('PHOTO-05 Wireframe and Halftone measure light after applying opacity', () => {
+  const steps = image(256, 176, (x, y) => [x, y, 240, [0, 32, 64, 127, 128, 192, 254, 255][x >> 5]])
+  const edges = render(steps, 'Wireframe')
+  visible(edges, 95, 32, [20, 112, 96, 64])
+  visible(edges, 191, 32, [15, 90, 80, 192])
+  const dots = render(image(256, 192, x => [255, 63, 143, x]), 'Halftone')
+  visible(dots, 132, 32, [6, 6, 21, 132])
+  visible(dots, 168, 32, [5, 6, 20, 168])
+})
+
+test('PHOTO-05 no filtered copy exposes hidden RGB, even at an opaque boundary', () => {
+  const ramp = hidden => image(32, 5, x => x % 3 ? [220, 90, 110, 180] : hidden)
+  for (const name of effects.slice(1)) {
+    assert.deepEqual(render(ramp([0, 0, 0, 0]), name), render(ramp([240, 255, 20, 0]), name), name)
+  }
+})
+
+test('PHOTO-05 thin and translucent images retain their source and coverage outside Pixel and Neon Glow', () => {
   for (const [w, h] of [[1, 1], [7, 1], [1, 9], [9, 9]]) {
     const input = image(w, h, (x, y) => [16, 80, 240, x * 21 + y * 9])
     const seed = Buffer.from(input.rgba)
     for (const name of effects) {
       const output = render(input, name)
       assert.equal(output.rgba.length, seed.length)
-      for (let i = 3; i < seed.length; i += 4) assert.equal(output.rgba[i], seed[i])
+      if (name !== 'Pixel' && name !== 'Neon Glow') {
+        for (let i = 3; i < seed.length; i += 4) assert.equal(output.rgba[i], seed[i])
+      }
       assert.deepEqual(input.rgba, seed)
     }
   }

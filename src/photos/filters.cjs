@@ -71,10 +71,14 @@ function instant(rgba, i, out) {
 
 // Compare both diagonals of a 2×2 footprint in each color channel. Keep
 // values above 1 through the tint so the strongest edges turn white.
-function edgePower(rgba, i, right, down) {
-  const a = light[rgba[i]] - light[rgba[right + down]]
-  const b = light[rgba[right]] - light[rgba[i + down]]
+function edgePower(rgba, i, right, down, channel) {
+  const a = premultiplied(rgba, i, channel) - premultiplied(rgba, right + down, channel)
+  const b = premultiplied(rgba, right, channel) - premultiplied(rgba, i + down, channel)
   return a * a + b * b
+}
+
+function premultiplied(rgba, i, channel) {
+  return light[rgba[i + channel]] * (rgba[i + 3] / 255)
 }
 
 function centers(size, block, inverted) {
@@ -103,42 +107,59 @@ function pixelate({ width, height, rgba }, out, block) {
     for (let x = 0; x < width; x++) {
       const i = 4 * (y * width + x)
       const left = columns[2 * x], right = columns[2 * x + 1]
-      // Block centers land on pixels or halfway between. Average the
-      // neighboring samples in the encoded image before color conversion.
-      for (let c = 0; c < 3; c++) {
-        out[i + c] = Math.round((rgba[4 * (top + left) + c] + rgba[4 * (top + right) + c] +
-          rgba[4 * (bottom + left) + c] + rgba[4 * (bottom + right) + c]) / 4)
+      const a = 4 * (top + left), b = 4 * (top + right)
+      const c = 4 * (bottom + left), d = 4 * (bottom + right)
+      // The sampled area supplies both color and opacity. Interpolate
+      // premultiplied samples so invisible color cannot tint a visible block.
+      const aa = rgba[a + 3], ab = rgba[b + 3], ac = rgba[c + 3], ad = rgba[d + 3]
+      const sum = aa + ab + ac + ad
+      out[i + 3] = Math.round(sum / 4)
+      for (let k = 0; k < 3; k++) {
+        out[i + k] = out[i + 3] ? Math.round((rgba[a + k] * aa + rgba[b + k] * ab +
+          rgba[c + k] * ac + rgba[d + k] * ad) / sum) : 0
       }
-      out[i + 3] = rgba[i + 3]
     }
   }
 }
 
+// Bloom extends the edge in premultiplied color and opacity together.
+function glow(edge, halo) {
+  return edge + 1.5 * Math.max(0, halo - edge)
+}
+
+// The screen blend is bounded where both layers overlap. Keep the
+// colors of the two non-overlapping regions until the final conversion.
+function screen(base, a, layer, b) {
+  const mixed = base * b + layer * a - base * layer
+  return base * (1 - b) + layer * (1 - a) + Math.min(a * b, Math.max(0, mixed))
+}
+
 function neon({ width, height, rgba }, out, sigma) {
-  const outline = (x, y, rgb) => {
+  const outline = (x, y, edge) => {
     const i = 4 * (x + y * width)
     const right = x === width - 1 ? i : i + 4
     const down = y === height - 1 ? 0 : 4 * width
-    for (let c = 0; c < 3; c++) rgb[c] = edgePower(rgba, i + c, right + c, down)
-    const value = luma(rgb[0], rgb[1], rgb[2])
-    for (let c = 0; c < 3; c++) rgb[c] = 3.2 * (1.9 * rgb[c] - .9 * value)
+    for (let c = 0; c < 3; c++) edge[c] = edgePower(rgba, i, right, down, c)
+    const value = luma(edge[0], edge[1], edge[2])
+    for (let c = 0; c < 3; c++) edge[c] = 3.2 * (1.9 * edge[c] - .9 * value)
+    edge[3] = rgba[i + 3] / 255
   }
   const blurred = bloom(width, height, sigma, outline)
-  const edge = new Float64Array(3), halo = new Float64Array(3)
+  const edge = new Float64Array(4), halo = new Float64Array(4)
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       outline(x, y, edge)
       blurred(x, y, halo)
-      const i = (y * width + x) * 4
+      const i = (x + y * width) * 4
+      const a = edge[3], b = glow(a, halo[3])
+      const alpha = a + b - a * b
+      out[i + 3] = clamp(255 * alpha)
       const level = luma(light[rgba[i]], light[rgba[i + 1]], light[rgba[i + 2]])
       for (let c = 0; c < 3; c++) {
-        // Mix only where the blur is brighter than the edge. Preserve
-        // out-of-gamut values through the final screen blend.
-        const glow = edge[c] + 1.5 * Math.max(0, halo[c] - edge[c])
-        const base = 1.55 * light[rgba[i + c]] - .55 * level - .13
-        out[i + c] = encode(base + (1 - base) * glow)
+        const base = a * (1.55 * light[rgba[i + c]] - .55 * level - .13)
+        const value = screen(base, a, glow(edge[c], halo[c]), b)
+        out[i + c] = out[i + 3] ? encode(value / alpha) : 0
       }
-      out[i + 3] = rgba[i + 3]
     }
   }
 }
@@ -164,6 +185,10 @@ function render(image, effect) {
   for (let i = 0; i < rgba.length; i += 4) {
     const r = rgba[i], g = rgba[i + 1], b = rgba[i + 2]
     out[i + 3] = rgba[i + 3]
+    if (rgba[i + 3] === 0) {
+      out[i] = out[i + 1] = out[i + 2] = 0
+      continue
+    }
     switch (effect) {
       case 'Sepia': {
         const t = luma(light[r], light[g], light[b]) ** (1 / 2.4)
@@ -178,8 +203,9 @@ function render(image, effect) {
       case 'Wireframe': {
         const right = i / 4 % width === width - 1 ? i : i + 4
         const down = i + width * 4 >= rgba.length ? 0 : width * 4
-        teal(out, i, 5.5 * luma(edgePower(rgba, i, right, down),
-          edgePower(rgba, i + 1, right + 1, down), edgePower(rgba, i + 2, right + 2, down)))
+        const edges = luma(edgePower(rgba, i, right, down, 0),
+          edgePower(rgba, i, right, down, 1), edgePower(rgba, i, right, down, 2))
+        teal(out, i, 5.5 * edges * 255 / rgba[i + 3])
         break
       }
       case 'Twilight':
@@ -193,7 +219,8 @@ function render(image, effect) {
         const v = height - Math.floor(i / 4 / width) - .5 - 150
         const waves = Math.sin(u * cos + v * sin) + Math.sin(v * cos - u * sin)
         const threshold = .5 + .825 * waves / 4
-        const tone = .5 + (luma(light[r], light[g], light[b]) - threshold) / .17
+        const brightness = luma(light[r], light[g], light[b]) * (rgba[i + 3] / 255)
+        const tone = .5 + (brightness - threshold) / .17
         paper(out, i, Math.min(1, Math.max(0, tone)))
         break
       }

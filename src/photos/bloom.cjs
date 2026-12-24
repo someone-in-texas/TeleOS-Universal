@@ -1,6 +1,6 @@
 'use strict'
 
-// A separate RGB plane for every full-size intermediate would cost hundreds
+// A separate RGBA plane for every full-size intermediate would cost hundreds
 // of MB at the capture limit. Keep the bright edge itself at full resolution
 // and blur only its halo on a coarser grid. Each source pixel contributes
 // to its four nearest samples, so thin lines survive at large scales.
@@ -23,27 +23,30 @@ function kernel(sigma, step) {
 // pass also reads consecutive samples. Extend the image at its edges.
 function pass(source, dest, width, height, weights) {
   const radius = (weights.length - 1) / 2
-  const row = new Float32Array(3 * (width + 2 * radius))
+  const row = new Float32Array(4 * (width + 2 * radius))
   for (let y = 0; y < height; y++) {
-    for (let j = 0; j < row.length; j += 3) {
-      const x = Math.min(width - 1, Math.max(0, j / 3 - radius))
-      const i = 3 * (y * width + x)
+    for (let j = 0; j < row.length; j += 4) {
+      const x = Math.min(width - 1, Math.max(0, j / 4 - radius))
+      const i = 4 * (y * width + x)
       row[j] = source[i]
       row[j + 1] = source[i + 1]
       row[j + 2] = source[i + 2]
+      row[j + 3] = source[i + 3]
     }
     for (let x = 0; x < width; x++) {
-      let r = 0, g = 0, b = 0
+      let r = 0, g = 0, b = 0, a = 0
       for (let j = 0; j < weights.length; j++) {
-        const i = 3 * (x + j)
+        const i = 4 * (x + j)
         r += row[i] * weights[j]
         g += row[i + 1] * weights[j]
         b += row[i + 2] * weights[j]
+        a += row[i + 3] * weights[j]
       }
-      const dst = 3 * (x * height + y)
+      const dst = 4 * (x * height + y)
       dest[dst] = r
       dest[dst + 1] = g
       dest[dst + 2] = b
+      dest[dst + 3] = a
     }
   }
 }
@@ -68,23 +71,24 @@ function add(buffer, i, values, weight) {
   buffer[i] += values[0] * weight
   buffer[i + 1] += values[1] * weight
   buffer[i + 2] += values[2] * weight
+  buffer[i + 3] += values[3] * weight
 }
 
 function bloom(width, height, sigma, read) {
   const step = Math.max(1, Math.floor(sigma / 4))
   const { count: w, points: cols } = axis(width, step)
   const { count: h, points: rows } = axis(height, step)
-  const rgb = new Float64Array(3)
-  const grid = new Float32Array(3 * w * h)
+  const rgba = new Float64Array(4)
+  const grid = new Float32Array(4 * w * h)
   for (const y of rows) {
     for (const x of cols) {
-      read(x.pos, y.pos, rgb)
-      const i = 3 * (y.low * w + x.low)
-      add(grid, i, rgb, x.a * y.a)
-      if (x.b) add(grid, i + 3, rgb, x.b * y.a)
+      read(x.pos, y.pos, rgba)
+      const i = 4 * (y.low * w + x.low)
+      add(grid, i, rgba, x.a * y.a)
+      if (x.b) add(grid, i + 4, rgba, x.b * y.a)
       if (y.b) {
-        add(grid, i + 3 * w, rgb, x.a * y.b)
-        if (x.b) add(grid, i + 3 * w + 3, rgb, x.b * y.b)
+        add(grid, i + 4 * w, rgba, x.a * y.b)
+        if (x.b) add(grid, i + 4 * w + 4, rgba, x.b * y.b)
       }
     }
   }
@@ -95,11 +99,11 @@ function bloom(width, height, sigma, read) {
   return (x, y, out) => {
     const left = Math.floor(x / step), top = Math.floor(y / step)
     const dx = x / step - left, dy = y / step - top
-    const i = 3 * ((top + 1) * w + left + 1)
-    for (let c = 0; c < 3; c++) {
-      const j = i + c, k = j + 3 * w
-      out[c] = (1 - dy) * (grid[j] * (1 - dx) + grid[j + 3] * dx) +
-        dy * (grid[k] * (1 - dx) + grid[k + 3] * dx)
+    const i = 4 * ((top + 1) * w + left + 1)
+    for (let c = 0; c < 4; c++) {
+      const j = i + c, k = j + 4 * w
+      out[c] = (1 - dy) * (grid[j] * (1 - dx) + grid[j + 4] * dx) +
+        dy * (grid[k] * (1 - dx) + grid[k + 4] * dx)
     }
   }
 }

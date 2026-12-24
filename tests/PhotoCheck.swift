@@ -21,7 +21,7 @@ struct PhotoCheck {
         let before = try await store.index()
         guard before.skipped == 1 else { throw CartridgeError("Unexpected invalid entries") }
         let originals = before.photos.filter { $0.metadata.effect == .original }
-        guard originals.count == 4, before.photos.count == originals.count * PhotoEffect.allCases.count else {
+        guard originals.count == 8, before.photos.count == originals.count * PhotoEffect.allCases.count else {
             throw CartridgeError("Incomplete Universal samples")
         }
         for photo in originals {

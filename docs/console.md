@@ -273,7 +273,7 @@ The [PNG reader](../src/photos/png.cjs) accepts non-interlaced 8-bit RGB and RGB
 
 The [portable filters](../src/photos/filters.cjs) run in a worker. Sepia, B&W, Twilight, Halftone, Neon Glow and Wireframe use [linear light](https://developer.apple.com/library/archive/documentation/GraphicsImaging/Conceptual/CoreImaging/ci_performance/ci_performance.html) and the [sRGB transfer functions](https://www.w3.org/TR/css-color-4/#predefined-sRGB). Wireframe measures each color channel across neighboring pixels before applying the two-color ramp. Pixel samples a grid centered on the image. Halftone uses a fixed screen origin and rotates the dot pattern by 0.53 radians. Sepia mixes a smooth tint fitted to a synthetic gray ramp with 8% of the original color. Neon Glow brightens a darkened base using sharp edges and a [Gaussian blur](../src/photos/bloom.cjs). The fine edges use the original resolution. Larger images use a smaller grid for the blur to bound temporary memory. Instant uses a smooth approximation fitted to synthetic swatches. The largest visible color differences tend to occur in Instant and around saturated Neon Glow edges.
 
-The [synthetic color strip and grid](../tests/photo-filters.test.cjs) check sRGB output against samples rendered by the pinned Mac PhotoStore. Alpha stays unchanged. Other color profiles, translucent input and different graphics backends can produce different results.
+The [synthetic color strip and grid](../tests/photo-filters.test.cjs) check sRGB output against samples rendered by the pinned Mac PhotoStore. Thumbnail reduction and Pixel weight sampled colors by opacity. Pixel also samples opacity with each block. Neon Glow blends the softened edges over the image, which can change opacity near a boundary. The other filters keep the original opacity. The source remains untouched.
 
 ## Compare the Gallery with Mac PhotoStore
 
@@ -285,9 +285,11 @@ mkdir .local/inputs/photos && git -C "$PUBLIC_MAC" archive fc3e814f16f52e65c06a2
 node tests/mac-photos.cjs
 ```
 
-The [test](../tests/mac-photos.cjs) verifies both source hashes, compiles a [small Swift program](../tests/PhotoCheck.swift) in disposable storage and generates four opaque sRGB frames. Neither console app starts. Each store reads the other's images with TeleOS Photo 1 metadata. One game title combines accents and joined emoji and exceeds 128 Unicode code points while staying within 128 displayed characters. The round trip preserves the title. The test checks all six sort orders, skips an invalid file and traces copies made in both directions to the same original. It never takes a library path.
+The [test](../tests/mac-photos.cjs) verifies both source hashes, compiles a [small Swift program](../tests/PhotoCheck.swift) in disposable storage and generates four opaque and four translucent sRGB frames. Neither console app starts. Each store reads the other's images with TeleOS Photo 1 metadata. One game title combines accents and joined emoji and exceeds 128 Unicode code points while staying within 128 displayed characters. The round trip preserves the title. The test checks all six sort orders, skips an invalid file and traces copies made in both directions to the same original. It never takes a library path.
 
-Compare the printed mean absolute difference and largest difference on the 0–255 scale per RGB channel. The regression limits are specific to these synthetic images. An Apple Silicon run compared 1,028,802 pixels per filter. Six filters differed by at most two steps. Neon Glow averaged 0.22 with a peak of 33. Instant averaged 2.34 with a peak of 23. Test other color profiles, screen captures, locale settings and displays separately.
+The report gives the mean and peak absolute difference per color channel on a 0–255 scale. Each comparison takes the larger visible difference over black or white and reports the peak alpha difference separately. The limits apply to these synthetic images only.
+
+On Apple Silicon each filter processed 1,028,802 opaque pixels. Six filters differed by at most two steps. Neon Glow averaged 0.22 with a peak of 33. Instant averaged 2.34 with a peak of 23. Across 207,854 translucent test pixels, alpha differed by at most one step. Neon Glow had the largest visible peak at 25.8. Test other color profiles, screen captures, locale settings and displays separately.
 
 ## Controllers
 
