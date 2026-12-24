@@ -33,31 +33,43 @@ function galleryInstance(shop) { return verified.get(shop)?.instance }
 // Keep the exact package and presentation declarations in the host.
 // A projected card, screenshot address or clone cannot select a source.
 function recordShop(shop, revision, history, catalog, bytes, instance) {
-  const entries = new Map(), folders = new Map()
+  const entries = new Map(), folders = new Map(), lookups = new Map(), rolling = new Map()
+  const records = new Map(shop.channel === 'public' ? history.map(row => [row[0], row]) : [])
+  const cards = new Map(Object.values(shop.items).map(card => [card.entryID, card]))
   for (const entry of catalog.entries) {
-    const { kind, expectedID, repository, commit, identity, subdirectory, cover, screenshots, previews } = entry
+    const { kind, repository, commit, subdirectory, cover, screenshots, previews } = entry
+    const item = cards.get(entry.id)
+    check(item)
     if (entry.folder && !entry.access && !repository) {
-      const item = shop.items[entry.packageID]
-      check(shop.channel === 'public' && item?.entryID === entry.id && item.folder === entry.folder &&
+      check(shop.channel === 'public' && item.id === entry.packageID && item.folder === entry.folder &&
         entry.package.manifest === item.details.manifest)
       folders.set(item, Object.freeze({ revision, kind, folder: item.folder, expectedID: item.id,
         listing: item.entryID, digest: item.details.manifest }))
       continue
     }
-    if (entry.access || entry.folder || !expectedID || !commit || !identity || !repository) {
+    if (entry.access || entry.folder || !repository) {
       check(shop.channel === 'public')
       continue
     }
-    const item = shop.items[expectedID]
-    check(item && item.entryID === entry.id)
-    entries.set(item, freeze({ kind, expectedID, repository, commit, identity, subdirectory, cover, screenshots, previews }))
+    const { packageID: expectedID, identity } = item
+    const review = records.get(sourceKey(entry.sourceKey))?.[7]
+    const spec = freeze({ kind, expectedID, repository, commit, identity, subdirectory, cover, screenshots, previews,
+      ...(review && { review }) })
+    if (expectedID && commit && identity) entries.set(item, spec)
+    else {
+      check(shop.channel === 'public')
+      lookups.set(item, spec)
+      if (!commit && review) rolling.set(item, freeze({ ...spec, rolling: true, commit: review[1] }))
+    }
   }
   check(hash(bytes) === revision.manifest)
-  verified.set(freeze(shop), { revision, history, entries, folders, bytes: Buffer.from(bytes), instance })
+  verified.set(freeze(shop), { revision, history, entries, folders, lookups, rolling, bytes: Buffer.from(bytes), instance })
 }
 
 function shopEntry(shop, item) { return verified.get(shop)?.entries.get(item) }
 function folderEntry(shop, item) { return verified.get(shop)?.folders.get(item) }
+function lookupEntry(shop, item) { return verified.get(shop)?.lookups.get(item) }
+function rollingEntry(shop, item) { return verified.get(shop)?.rolling.get(item) }
 function galleryEntry(shop, item) { if (gallerySeed(shop)) return shopEntry(shop, item) }
 
 function reviewedShop(shop, item) {
@@ -152,7 +164,7 @@ function presentShop(files, media, channel = 'included', previous) {
 function projectShop(catalog, media, channel, previous) {
   const { id, name, publisher, description, version, policy, shelves, entries, art, manifest, collectionRevision } = catalog
   const key = hash(channel + '\n' + id)
-  const retained = new Map(previous?.history.map(([key, , id]) => [key, id]))
+  const retained = new Map(previous?.history.map(row => [row[0], row]))
   function asset(item) {
     if (!item) return null
     const url = (item === art.music ? 'music/' : 'shop/') + hash(item.bytes) + '.' + item.format
@@ -161,9 +173,12 @@ function projectShop(catalog, media, channel, previous) {
   }
   const keys = new Map()
   const items = Object.fromEntries(entries.map(entry => {
-    const { kind, title, summary, genre, artwork, pictures, repository, commit, identity, folder,
+    const { kind, title, summary, genre, artwork, pictures, repository, commit, folder,
       subdirectory, access, note, label, package: pkg } = entry
-    const packageID = entry.packageID ?? retained.get(sourceKey(entry.sourceKey)) ?? undefined
+    const prior = retained.get(sourceKey(entry.sourceKey))
+    const packageID = entry.packageID ?? prior?.[2] ?? undefined
+    const identity = entry.identity ?? (channel === 'public' && prior?.[5] ?
+      { owner: prior[5], repository: prior[6] } : undefined)
     const id = packageID ?? 'unresolved/' + hash(entry.id)
     keys.set(entry.id, id)
     return [id, {
@@ -187,4 +202,4 @@ function projectShop(catalog, media, channel, previous) {
 
 module.exports = { presentShop, orbitShop, orbitSource, orbitID, orbitRoot, localOffer, personalOffer,
   gallerySeed, galleryInstance, galleryEntry, reviewedGallery, galleryStore,
-  shopRevision, shopEntry, folderEntry, reviewedShop, publicView }
+  shopRevision, shopEntry, folderEntry, lookupEntry, rollingEntry, reviewedShop, publicView }

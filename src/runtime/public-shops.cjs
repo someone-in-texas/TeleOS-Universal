@@ -5,9 +5,10 @@ const { limit } = require('../packages/subscription.cjs')
 const { shopKey } = require('../updates/approvals.cjs')
 const { independent, checkedRevision, reviewStorefront } = require('../updates/storefront.cjs')
 const { maximum } = require('../updates/shop-media.cjs')
-const { encodeHistory, readHistory, historyLimit } = require('../updates/shop-history.cjs')
+const { encodeHistory, readHistory, historyLimit, rememberListing } = require('../updates/shop-history.cjs')
+const { resolvePreview } = require('../updates/preview.cjs')
 const { contentCache } = require('./catalog-cache.cjs')
-const { publicView } = require('./shops.cjs')
+const { publicView, lookupEntry } = require('./shops.cjs')
 const { resetPublic, publicSlots, retireApprovals } = require('./shop-permissions.cjs')
 
 const hash = data => createHash('sha256').update(data).digest('hex')
@@ -121,6 +122,9 @@ class PublicShops {
         check(shop)
         return library.#run(options, () => library.#refresh(current(), options, shop))
       },
+      identify(shop, item, options) {
+        return library.#run(options, () => library.#identify(current(), shop, item, options))
+      },
       refresh(options) {
         return library.#run(options, () => library.#refresh(current(), options))
       }
@@ -202,6 +206,29 @@ class PublicShops {
     } finally {
       if (this.#pending === pending) this.cancel()
     }
+  }
+
+  // One explicit preview may complete an identity in the current catalog.
+  // It never advances the catalog check time, trust or install permissions.
+  async #identify(row, shop, item, options) {
+    const spec = lookupEntry(shop, item)
+    check(spec)
+    this.#files(row, shop)
+    const reader = this.reader
+    const result = await resolvePreview(spec, options)
+    this.#live(options)
+    check(reader === this.reader && this.#rows.get(shop.key) === row)
+    this.#files(row, shop)
+    const history = rememberListing(row.history, spec, result.preview.release)
+    if (!isDeepStrictEqual(history, row.history)) {
+      const { revision, checked } = row.record
+      const cache = { digest: revision.contents, bytes: this.#cache.read(revision.contents) }
+      this.#accept(row, { revision, history, cache }, { ...options, now: () => checked })
+    }
+    const updated = row.store.shop
+    const card = updated.items[result.preview.release.id]
+    check(card?.entryID === item.entryID)
+    return { shop: updated, item: card, preview: result.preview }
   }
 
   async #refresh(row, options, verifyShop) {

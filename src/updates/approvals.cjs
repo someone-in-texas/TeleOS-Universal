@@ -74,7 +74,10 @@ function reviewPin({ revision, bytes, listing, release, hostVersion }, installed
     digest(payload) && compatible(hostVersion, minimum))
   packageVersion(version)
   if (installed) {
-    checkUpdateRoute(item, { installed, revision, listing })
+    // An omitted XML constraint can be supplied by the installed
+    // receipt only when the live repository and ID agree with it.
+    checkUpdateRoute({ ...item, expectedID: item.expectedID ?? id, identity: item.identity ?? { owner, repository } },
+      { installed, revision, listing })
     check(branch === installed.branch && compareVersions(version, installed.version) > 0)
   }
   const tag = tagFor(release, installed?.policy === 'release' ? 'release' : policy, version)

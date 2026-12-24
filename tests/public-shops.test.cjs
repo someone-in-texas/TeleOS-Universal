@@ -240,3 +240,88 @@ test('SHOP-10 remove offline and clear only the chosen shop’s permissions in t
   await assert.rejects(one.verify(old, options))
   assert.throws(() => permissions.enable(shopRevision(old)))
 })
+
+function sparseShop(pinned) {
+  return remote({ xml: market({ transform: text => {
+    const sparse = text.replace(' id="example.one"', '').replace(/<identity .*<\/subdirectory>/, '')
+    return pinned ? sparse : sparse.replace(/<commit>.*<\/commit>/, '')
+  } }) })
+}
+
+test('SHOP-04 retain verified IDs and branch through reopening without turning an open recommendation into a pin', async t => {
+  const { lookupEntry, rollingEntry, shopEntry } = require('../src/runtime/shops.cjs')
+  const { repository } = require('./repository.cjs')
+  const { pinnedListing } = require('../src/updates/listing.cjs')
+  const { sourceReview } = require('../src/updates/catalog-schedule.cjs')
+  for (const pinned of [true, false]) {
+    const open = fixture(t)
+    const { add, files, storage } = await open()
+    const service = sparseShop(pinned)
+    const store = await add(address, service)
+    const initial = store.shop
+    const entry = Object.values(initial.items)[0]
+    assert.equal(entry.packageID, undefined)
+    assert.ok(lookupEntry(initial, entry))
+    assert.equal(shopEntry(initial, entry), undefined)
+    assert.equal(rollingEntry(initial, entry), undefined)
+    assert.deepEqual(service.listings.requests, [])
+    const api = repository()
+    const config = { ...options, ...api.settings, repositories: api.settings.reader, now: () => 1000 }
+    await assert.rejects(store.identify(initial, { ...entry }, config))
+    assert.deepEqual(api.requests, [])
+    const history = storage.values.publicShops.entries[0].history
+    const { shop, item, preview } = await store.identify(initial, entry, config)
+    assert.notEqual(storage.values.publicShops.entries[0].history, history)
+    assert.equal(store.checked, 100)
+    assert.equal(store.shop, shop)
+    assert.equal(lookupEntry(shop, entry), undefined)
+    assert.equal(item.packageID, 'example.one')
+    assert.equal(preview.release.id, item.packageID)
+    assert.equal(item.entryID, entry.entryID)
+    assert.deepEqual(item.identity, { owner: '123', repository: '456' })
+    assert.equal(files().length, 3)
+    assert.equal(!!rollingEntry(shop, item), !pinned)
+    assert.equal(!!shopEntry(shop, item), pinned)
+    assert.equal(sourceReview(shop, store.revision).permit(item), pinned)
+    assert.deepEqual(api.transfers, [])
+    await assert.rejects(store.identify(initial, entry, config))
+    const restored = await open()
+    const retained = restored.library.store(store.key)
+    const current = retained.shop
+    assert.deepEqual(current, shop)
+    const card = current.items['example.one']
+    assert.equal(!!rollingEntry(current, card), !pinned)
+    const moved = repository({ revision: { branch: 'different' } })
+    const spec = shopEntry(current, card) || rollingEntry(current, card)
+    assert.equal(spec.review[0], 'main')
+    await assert.rejects(pinnedListing(spec, moved.settings))
+    if (!pinned) {
+      restored.library.reader = service.reader
+      await assert.rejects(retained.identify(current, card, { ...config, repositories: moved.settings.reader }))
+      assert.equal(retained.shop, current)
+    }
+  }
+})
+
+test('SHOP-04 reject interrupted previews and preserve the former source history after failed writes', async t => {
+  const { repository } = require('./repository.cjs')
+  const { storage, add, files } = await fixture(t)()
+  const store = await add(address, sparseShop(false))
+  const shop = store.shop
+  const item = Object.values(shop.items)[0]
+  const before = structuredClone(storage.values)
+  const original = files()
+  let active = true
+  const api = repository({ recheck: () => { active = false } })
+  const config = { ...options, active: () => active, repositories: api.settings.reader }
+  await assert.rejects(store.identify(shop, item, config))
+  assert.equal(store.shop, shop)
+  assert.deepEqual(files(), original)
+  active = true
+  storage.values.unrelated = 'a'.repeat(4 * 1024 * 1024)
+  await assert.rejects(store.identify(shop, item, { ...config, repositories: repository().settings.reader }))
+  delete storage.values.unrelated
+  assert.deepEqual(storage.values, before)
+  assert.equal(store.shop, shop)
+  assert.deepEqual(files(), original)
+})

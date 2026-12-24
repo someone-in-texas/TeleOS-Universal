@@ -213,3 +213,20 @@ test('SHOP-12 an offline grant stays in one library and never follows a copy or 
   assert.ok(access.status(revision, item).blocked && !allowed())
   assert.throws(() => access.enable(revision))
 })
+
+test('UPD-08 omitted catalog constraints still require the installed source, branch, identity and package ID', () => {
+  const { exportReceipt } = require('../src/updates/receipts.cjs')
+  function evidence(commit, version) {
+    const release = { commit, version, subdirectory: undefined, kind: 'game', id: 'demo.garden' }
+    const item = '<cartridge><repository>' + source + '</repository><commit>' + commit + '</commit></cartridge>'
+    return { ...scenario({ release, item }), listing: 'game/' + source }
+  }
+  const first = evidence('a'.repeat(40), '1')
+  const receipt = exportReceipt(first, '7'.repeat(64))
+  const next = evidence('d'.repeat(40), '2')
+  assert.equal(reviewPin(next, receipt).id, receipt.id)
+  for (const change of [{ owner: '5' }, { repository: '3' }, { branch: 'changed' },
+    { source: source + '-new' }, { id: 'other.game' }, { subdirectory: 'extra' }]) {
+    assert.throws(() => reviewPin({ ...next, release: { ...next.release, ...change } }, receipt))
+  }
+})

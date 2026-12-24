@@ -79,13 +79,23 @@ function reconcileShop(shop, previous = [], restoring = false) {
   return { history: Object.freeze([...prior.values()]), changed }
 }
 
+function checkReview(previous, { branch, commit, digest, tag }) {
+  const review = Object.freeze([branch, commit, digest, tag?.name ?? null])
+  if (previous) {
+    check(previous[0] === branch)
+    if (previous[1] === commit) check(isDeepStrictEqual(previous, review))
+    if (previous[3] && previous[3] === review[3]) check(previous[1] === commit)
+  }
+  return review
+}
+
 // A preview can establish missing IDs for one accepted source. A later
 // change of layout, pin or media cache cannot reset that identity. There
 // is no install permission here. A publisher can move a branch forward
 // but cannot reuse the same tag for a different commit.
 function rememberListing(history, item, release) {
   const { prior, ids } = index(history)
-  const { source, kind, id, owner, repository, branch, commit, digest, tag, policy, version } = release
+  const { source, kind, id, owner, repository, commit, tag, policy, version } = release
   identity(release)
   packageInfo(release)
   if (policy === 'release') verifiedTag(tag, commit, version)
@@ -98,13 +108,7 @@ function rememberListing(history, item, release) {
   if (item.identity) check(item.identity.owner === owner && item.identity.repository === repository)
   check(row[1] === kind && (!row[2] || row[2] === id) && (!ids.has(id) || ids.get(id) === key) &&
     (!row[5] || row[5] === owner && row[6] === repository))
-  const review = Object.freeze([branch, commit, digest, tag?.name ?? null])
-  const old = row[7]
-  if (old) {
-    check(old[0] === branch)
-    if (old[1] === commit) check(isDeepStrictEqual(old, review))
-    if (old[3] && old[3] === review[3]) check(old[1] === commit)
-  }
+  const review = checkReview(row[7], release)
   prior.set(key, Object.freeze([key, kind, id, row[3], row[4], owner, repository, review]))
   return Object.freeze([...prior.values()])
 }
@@ -126,4 +130,4 @@ function readHistory(revision, bytes, expected) {
   return history
 }
 
-module.exports = { reconcileShop, rememberListing, encodeHistory, readHistory, historyLimit }
+module.exports = { reconcileShop, rememberListing, checkReview, encodeHistory, readHistory, historyLimit }

@@ -13,6 +13,7 @@ const { validCommit } = require('./history.cjs')
 const { manifestFor, limitFor, releaseInfo } = require('./manifest.cjs')
 const { pinnedListing } = require('./listing.cjs')
 const { repositoryListing } = require('./repository.cjs')
+const { checkReview } = require('./shop-history.cjs')
 
 const MiB = 1024 ** 2
 function check(ok) {
@@ -70,6 +71,7 @@ function renderPreview(item, record, now = Date.now()) {
   if (!item.rolling) packageVersion(release.version)
   const expected = describe(item, manifest, release.branch, release.tag)
   check(isDeepStrictEqual(release, expected))
+  checkReview(item.review, release)
   if (release.policy === 'release') verifiedTag(release.tag, item.commit, release.version)
   else check(release.tag === undefined)
   const { pkg, icon: path, images: frames } = plan(item, manifest)

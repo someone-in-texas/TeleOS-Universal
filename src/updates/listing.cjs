@@ -7,6 +7,7 @@ const { verifiedTag } = require('./releases.cjs')
 const { identity, packageInfo } = require('./check.cjs')
 const { validCommit } = require('./history.cjs')
 const { publicSnapshot } = require('./github.cjs')
+const { checkReview } = require('./shop-history.cjs')
 
 function check(ok) {
   if (!ok) throw new Error('The public package differs from this listing')
@@ -18,7 +19,7 @@ async function pinnedListing(item, { signal, previous, installed, reader = publi
   const { kind, commit, repository: source, subdirectory, expectedID, access } = item
   const { owner, repository } = item.identity ?? {}
   const name = manifestFor(kind)
-  check(!access && validCommit(commit) && source && expectedID && owner && repository)
+  check(!access && !item.rolling && validCommit(commit) && source && expectedID && owner && repository)
   const prefix = subdirectory === undefined ? '' : mediaPath(subdirectory) + '/'
   signal?.throwIfAborted()
   const request = { source, kind, owner, repository, pin: commit, previous }
@@ -45,6 +46,7 @@ async function pinnedListing(item, { signal, previous, installed, reader = publi
   if (requireTag) verifiedTag(tag, commit, info.version)
   const release = Object.freeze({ ...revision, ...info, subdirectory, tag })
   packageInfo(release)
+  checkReview(item.review, release)
   signal?.throwIfAborted()
   return { release, snapshot, bytes, prefix }
 }
