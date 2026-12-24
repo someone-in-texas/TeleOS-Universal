@@ -39,7 +39,7 @@ APP_FILES = (
     "src/input/catalog.cjs", "src/packages/files.cjs", "src/console/profile-manager.cjs", "src/checks/profiles.cjs",
     "src/console/desktop.cjs", "src/console/guide.cjs", "src/checks/console.cjs", "src/checks/controllers.cjs",
     "src/console/protocol.cjs", "src/console/preload.cjs", "src/console/ui/index.html",
-    "src/console/ui/home.js", "src/console/ui/panels.js", "src/console/ui/sound.js",
+    "src/console/ui/home.js", "src/console/ui/panels.js", "src/console/ui/sound.js", "src/console/ui/pointer.js",
     "src/console/ui/home.css", "src/console/ui/panels.css",
     "src/console/ui/shops.js", "src/console/ui/shops.css",
     "src/console/ui/gallery.css", "src/console/ui/gallery.js",

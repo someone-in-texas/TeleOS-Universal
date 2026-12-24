@@ -22,6 +22,8 @@ From a checkout with the [native dependencies](../README.md), run `npm run conso
 
 On Mac use ⌘ in place of Ctrl for the ordinary shortcuts. Escape stays with the game. On Home, Add Game follows the last cover. Down enters the shortcuts. Down again reaches All Games. Power closes TeleOS alone.
 
+Move the mouse and rest it on a cover for 180 ms to focus it. Scroll either way along the Home shelf or through Gallery photos. In Discover, scroll vertically for shelves and horizontally for listings. Pixel scrolling uses the dominant axis and a 50-pixel threshold. When the renderer lacks gesture phases, a continuous burst in one direction advances once until a 150 ms pause. Physical trackpad inertia and discrete wheel behavior still need checking on each desktop.
+
 **Settings → TeleOS Developer Log** shows the running Universal package version and its 16-character build ID. The ID comes from the verified build manifest. The table below it summarizes the [Mac release history](../reference/mac/README.md). Those entries describe the official Mac edition. Back and Done return to the same Settings row without resuming a game. The nearby controls guide uses your current shortcuts, with AirPlay guidance on Mac and display help elsewhere.
 
 ### Add a local game

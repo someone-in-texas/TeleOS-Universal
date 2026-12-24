@@ -1,6 +1,6 @@
 'use strict'
 const assert = require('node:assert/strict')
-const { read, until } = require('./renderer.cjs')
+const { read, until, wheel } = require('./renderer.cjs')
 const { orbitID, gallerySeed } = require('../runtime/shops.cjs')
 const { ShopTrust } = require('../console/shop-trust.cjs')
 
@@ -105,6 +105,12 @@ async function verifyShops(desktop, { keys, paint, changed }) {
     if (!i) await paint(contents, 'shop')
     if (example) await paint(contents, 'orbit')
     if (!example) {
+      await wheel(contents, 60, 20)
+      await changed(function secondItem() { return menu.layer.focus === 'item-1' })
+      await wheel(contents, -12, 50)
+      await changed(function secondShelf() { return menu.layer.shelf === 1 })
+      await wheel(contents, 0, -50)
+      await changed(function rememberItem() { return menu.layer.shelf === 0 && menu.layer.focus === 'item-1' })
       await dispatch('shelf-' + (menu.shops.shelves.length - 1))
       await until(contents, function finalShelfInView() {
         const shelves = document.querySelector('.shelves')

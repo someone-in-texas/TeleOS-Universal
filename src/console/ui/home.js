@@ -6,6 +6,7 @@ const layer = $('#layer')
 const showPanel = panelRenderer(layer)
 const playSound = menuAudio()
 const press = key => window.consoleMenu.press(key)
+const updatePointer = pointerNavigation(press)
 let state
 
 for (const [id, name, glyph, tint] of [
@@ -160,6 +161,7 @@ function renderShelf(view) {
 
 function render(view, cue) {
   state = view
+  updatePointer(view)
   const busy = ['loading', 'stopping'].includes(view.phase)
   document.body.classList.toggle('themed', view.theme)
   document.body.classList.toggle('reduced', view.settings.reduced)
@@ -181,33 +183,7 @@ function render(view, cue) {
   playSound(view, cue)
 }
 
-let hover
-let hovering
-let lastMotion = -Infinity
-function resetHover() {
-  clearTimeout(hover)
-  hovering = null
-}
-document.addEventListener('pointermove', event => {
-  if (event.pointerType !== 'mouse' || (!event.movementX && !event.movementY)) return
-  if (state?.players.some(Boolean) && event.timeStamp - lastMotion > 60) {
-    lastMotion = event.timeStamp
-    press('motion')
-  }
-  const node = event.target.closest('button[data-id]:enabled')
-  if (hovering === node) return
-  resetHover()
-  if (!node || node.classList.contains('current') || node.classList.contains('danger') ||
-      node.dataset.id.startsWith('install')) return
-  hovering = node
-  hover = setTimeout(() => {
-    if (hovering === node && node.matches(':hover') && !node.closest('[inert]')) press('hover-' + node.dataset.id)
-  }, 180)
-})
-document.addEventListener('pointerleave', resetHover)
-document.addEventListener('keydown', resetHover)
 document.addEventListener('click', event => {
-  resetHover()
   if (event.target === layer) return press('back')
   const node = event.target.closest('button:enabled')
   if (node && !node.closest('[inert]')) press(node.dataset.action || 'click-' + node.dataset.id)
@@ -217,23 +193,5 @@ document.addEventListener('contextmenu', event => {
   const target = event.target.closest('.game')
   if (target && !home.inert) press(target.dataset.id.replace('game', 'gameDetails'))
 })
-let wheelTime = 0
-let wheelSum = 0
-let wheelKey
-document.addEventListener('wheel', event => {
-  if (state?.phase !== 'home' || state.panel || event.ctrlKey) return
-  event.preventDefault()
-  const horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY)
-  const value = horizontal ? event.deltaX : event.deltaY
-  const key = horizontal ? value > 0 ? 'right' : 'left' : value > 0 ? 'down' : 'up'
-  if (key !== wheelKey || event.timeStamp - wheelTime > 150) wheelSum = 0
-  wheelTime = event.timeStamp
-  wheelKey = key
-  // Some desktops have no inertial phase flag. Limit a continuous pixel
-  // gesture to one step so the tail cannot keep moving the cursor.
-  if (!value || event.momentumPhase || wheelSum >= 50) return
-  wheelSum += event.deltaMode === 0 ? Math.abs(value) : 50
-  if (wheelSum >= 50) press(key)
-}, { passive: false })
 
 document.fonts.ready.then(() => window.consoleMenu.start(render, padReport))

@@ -8,9 +8,10 @@ const { barURL } = require('./window.cjs')
 const origin = scheme + '://home/'
 const entry = origin + 'index.html'
 const sources = ['index.html', 'home.css', 'panels.css', 'home.js', 'panels.js', 'sound.js', 'gallery.js', 'gallery.css',
-  'shops.js', 'shops.css',
+  'shops.js', 'shops.css', 'pointer.js',
   'notice.html', 'notice.css', 'notice.js', 'controllers.css', 'controllers.js', 'toolbar.html', 'toolbar.css']
 const direct = new Set(['ready', 'left', 'right', 'up', 'down', 'back', 'previous', 'next', 'select',
+  'wheelNext', 'wheelPrevious',
   'gameDetails', 'details', 'controllers', 'mute', 'power', 'close', 'sortBack', 'hideControls', 'refresh', 'motion'])
 const policy = [
   "default-src 'none'", "script-src 'self'", "style-src 'self'", "img-src 'self'", "media-src 'self'",

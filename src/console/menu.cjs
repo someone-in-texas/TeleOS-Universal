@@ -426,6 +426,12 @@ class ConsoleMenu {
     }
     const layer = this.layer
     if (pad && layer?.key === 'power') return
+    if (!layer && !pad && ['wheelNext', 'wheelPrevious'].includes(command)) {
+      const cards = this.cards
+      const index = cards.indexOf(this.card) + (command === 'wheelNext' ? 1 : -1)
+      this.point(cards[clamp(index, cards.length - 1)])
+      return
+    }
     if (layer && !this.items.some(item => item.key === layer.focus)) layer.focus = this.items[0]?.key
     if (layer?.key === 'stats' && /^day-\d{1,2}$/.test(command)) {
       const dates = describe(this, layer).calendar.data

@@ -18,6 +18,22 @@ function press(menu, ...keys) {
   return keys.map(key => menu.action(key)).at(-1)
 }
 
+test('HOME-06 wheel input returns to the selected cover, clamps both ends and respects overlays', () => {
+  const menu = build()
+  press(menu, 'down', 'down', 'wheelPrevious')
+  assert.equal(menu.focus, 'game')
+  press(menu, 'down', 'wheelNext')
+  assert.equal(menu.home.game, alpha)
+  press(menu, 'wheelNext', 'wheelNext', 'wheelNext')
+  assert.equal(menu.focus, 'add')
+  press(menu, 'wheelPrevious', 'details', 'wheelPrevious')
+  assert.equal(menu.layer.key, 'details')
+  assert.equal(menu.home.game, beta)
+  press(menu, 'back')
+  menu.action('wheelPrevious', true)
+  assert.equal(menu.focus, 'game-2')
+})
+
 test('HOME-01, HOME-02, HOME-05 stable unplayed group, per-title badges, indexed details and Add at the end', () => {
   const menu = build()
   assert.deepEqual(menu.games, [gamma, alpha, beta])

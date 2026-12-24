@@ -48,7 +48,8 @@ test('only the live main Home frame can issue pointer commands', () => {
   const frame = { url: entry }
   const contents = { isDestroyed: () => false, mainFrame: frame, getURL: () => entry }
   const event = { sender: contents, senderFrame: frame }
-  for (const key of ['ready', 'hover-game', 'click-game', 'gameDetails-1', 'click-item-11', 'day-42', 'shelf-3', 'close']) {
+  for (const key of ['ready', 'hover-game', 'click-game', 'gameDetails-1', 'click-item-11', 'day-42', 'shelf-3', 'close',
+    'wheelNext', 'wheelPrevious']) {
     assert.equal(action(contents, event, [key]), key)
   }
   for (const args of [[], ['ready', true], [''], ['quit'], ['click-'], ['getMac'], ['gameDetails-0'], ['gameDetails-1000'],

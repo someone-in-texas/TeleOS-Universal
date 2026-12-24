@@ -139,4 +139,10 @@ async function lifecycle(game) {
     game.metadata.id === 'example.bench' ? 'Pulse 3' : null])
 }
 
-module.exports = { read, until, boundaries, display, lifecycle }
+async function wheel(contents, x, y) {
+  assert.equal(await read(contents, function scroll(deltaX, deltaY) {
+    return document.dispatchEvent(new WheelEvent('wheel', { cancelable: true, deltaX, deltaY }))
+  }, x, y), false)
+}
+
+module.exports = { read, until, boundaries, display, lifecycle, wheel }

@@ -3,7 +3,7 @@ const { app } = require('electron')
 const fs = require('node:fs')
 const path = require('node:path')
 const assert = require('node:assert/strict')
-const { read, until } = require('./renderer.cjs')
+const { read, until, wheel } = require('./renderer.cjs')
 
 function sample(root, index) {
   const folder = path.join(root, 'Example ' + index)
@@ -134,6 +134,13 @@ async function verifyLocalGames(desktop, paint) {
     return node.getBoundingClientRect().right <= innerWidth && document.querySelector('.game').getBoundingClientRect().right < 0
   })
   await paint(contents, 'longShelf')
+  await dispatch('down')
+  await until(contents, function tools() { return document.activeElement.dataset.id === 'controllers' })
+  await wheel(contents, 12, -51)
+  await until(contents, function finalGame() { return [...document.querySelectorAll('.game')].at(-1) === document.activeElement })
+  assert.equal(menu.focus, menu.cards.at(-2))
+  await wheel(contents, 50, -2)
+  await until(contents, function addAgain() { return document.activeElement.dataset.id === 'add' })
   for (let i = 0; i < menu.cards.length; i++) await dispatch('left')
   await until(contents, function firstCard() {
     const node = document.querySelector('.game.current')

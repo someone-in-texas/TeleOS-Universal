@@ -53,6 +53,7 @@ class Desktop {
       show: false, ...work, useContentSize: true, minWidth: 850, minHeight: 510,
       ...(this.menu.mac ? { titleBarStyle: 'hiddenInset' } : {}) })
     this.serial = 0
+    this.navigation = 0
     const notify = (...args) => this.photoNotice(...args)
     this.photos = new Photos(storage)
     this.gallery = new Gallery(this.photos, () => this.present(), notify)
@@ -217,7 +218,7 @@ class Desktop {
     const view = menu.view()
     view.power = this.power.update()
     if (gallery) Object.assign(view.panel, { gallery: this.gallery.view(), mac: menu.mac, pad: menu.pad })
-    contents.send('console:view', { ...view, foreground }, cue)
+    contents.send('console:view', { ...view, foreground, navigation: this.navigation }, cue)
     if (menu.layer?.key === 'test' && foreground) this.controllers.test()
     if (live && !live.game.closing) live.view.setVisible(playing)
     screen.setVisible(!playing)
@@ -531,12 +532,15 @@ class Desktop {
     const { menu } = this
     if (!this.active || this.ending || this.transitioning || this.sheetOpen) return
     if (command && !enabled(this, key)) return
+    const hover = key.startsWith('hover-')
+    const motion = key === 'motion' || hover
+    if (hover && menu.pad) return
+    if (!motion) this.navigation++
     if (menu.recording) {
       menu.action(key, pad)
       return this.present()
     }
     if (!pad) {
-      const motion = key === 'motion' || key.startsWith('hover-')
       this.controllers.hub.desktop(motion)
       const wasPad = menu.pad
       menu.pad = false
@@ -652,7 +656,7 @@ class Desktop {
         }
         break
     }
-    const moving = ['up', 'down', 'left', 'right', 'previous', 'next'].includes(key) || key.startsWith('hover-')
+    const moving = hover || ['up', 'down', 'left', 'right', 'previous', 'next', 'wheelNext', 'wheelPrevious'].includes(key)
     const changed = previous !== menu.layer || before !== (menu.layer?.focus || menu.focus)
     const cue = moving ? changed ? 'move' : undefined : key === 'back' || key === 'click-back' ? 'back' : 'select'
     this.present(cue)
