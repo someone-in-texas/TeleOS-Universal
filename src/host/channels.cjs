@@ -66,13 +66,16 @@ function channels(root, id, scratch) {
     }
   }
 
-  function inspect(folder, create) {
+  function inspect(folder, create, checkout = false) {
     const stat = directory(folder)
-    check(!info(path.join(folder, '.git')))
+    const dot = path.join(folder, '.git')
+    const clone = checkout && directory(dot)
+    if (!checkout) check(!info(dot))
     if (create) check(!fs.readdirSync(folder).length)
     const value = invoke([create ? 'mark' : 'read'], [[folder, stat]])
     directory(folder, stat)
-    check(!info(path.join(folder, '.git')))
+    if (checkout) directory(dot, clone)
+    else check(!info(dot))
     check(value === 'pinned' || (!create && value === 'direct'))
     return value
   }
@@ -100,6 +103,13 @@ function channels(root, id, scratch) {
   return Object.freeze({
     mark(folder) { inspect(folder, true) },
     read(folder) { return inspect(folder, false) },
+    checkout(folder) {
+      const marker = path.join(folder, '.git', 'teleos-shop-pin')
+      const value = inspect(folder, false, true)
+      if (!info(marker)) return value
+      check(readDirect(marker, 0, true).length === 0)
+      return 'pinned'
+    },
     exchange
   })
 }
