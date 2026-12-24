@@ -53,6 +53,7 @@ function open(window, cartridge, files, permission) {
 async function documents({ window }) {
   await firstFrame(window)
   const bridge = await require('./api.cjs').bridge(window, open)
+  const closeFallback = await blockedClose(window)
   const id = 'example.lifecycle'
   const cartridge = fixture(id, '1')
   const first = open(window, cartridge)
@@ -121,8 +122,62 @@ async function documents({ window }) {
   await require('./files.cjs').fileExports(window, open, fixture('example.downloads', '1'))
   return { rendering, bridge, syntheticPads: true, syntheticRumble: true, documentStart: true, reload: true,
     cooperative: true, idIsolation: true,
-    closeOrder: true, editing: true, sourceLog: true, simulatedNetwork: true,
+    closeOrder: true, closeFallback, editing: true, sourceLog: true, simulatedNetwork: true,
     fileGuard: true, fileInputs: true, fileExports: true }
+}
+
+// Stop only this synthetic page inside its close handler. A debugger
+// breakpoint holds the reply without spinning a CPU or opening a port.
+async function blockedClose(window) {
+  const id = 'example.late-close'
+  const first = open(window, fixture(id, '1'))
+  const { contents, game } = first
+  await game.load()
+  const client = contents.debugger
+  let stops = 0
+  let timeouts = 0
+  let elapsed
+  const observe = (_event, method) => { if (method === 'Debugger.paused') stops++ }
+  client.on('message', observe)
+  game.callbacks.closeTimeout = () => {
+    timeouts++
+    elapsed = performance.now() - start
+  }
+  await client.sendCommand('Debugger.enable')
+  await read(contents, function interrupt() {
+    window.ephemeral = true
+    localStorage.setItem('marker', 'before')
+    addEventListener('teleos:close', () => {
+      debugger
+      // Detaching the debugger can allow synchronous work to finish
+      // during teardown. A timeout does not roll back game-owned saves.
+      localStorage.setItem('on-close', 'written')
+      TeleOS.home()
+      TeleOS.setPlayerCount(2)
+    })
+  })
+  const start = performance.now()
+  const done = first.close()
+  assert.equal(game.close(), game.close())
+  await done
+  client.removeListener('message', observe)
+  assert.equal(stops, 1)
+  assert.equal(timeouts, 1)
+  assert.deepEqual(first.requests, [])
+  assert.equal(game.playerCount, 4)
+  assert.ok(elapsed >= 1450 && elapsed < 3000, 'Close fallback outside the expected time')
+  const next = open(window, fixture(id, '2'))
+  try {
+    await next.game.load()
+    const result = await read(next.contents, function fresh() {
+      return [window.ephemeral === undefined, window.loadedMarker, TeleOS.suspended, localStorage.getItem('on-close')]
+    })
+    assert.deepEqual(result.slice(0, 3), [true, 'before', false])
+    assert.ok([null, 'written'].includes(result[3]))
+    return { milliseconds: Math.round(elapsed), closeWrite: result[3] === 'written' }
+  } finally {
+    await next.close()
+  }
 }
 
 async function firstFrame(window) {

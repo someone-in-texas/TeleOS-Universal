@@ -156,7 +156,9 @@ function accepted(line, phase) {
     Array.isArray(result.bridge) && result.bridge.length === 2 && result.bridge.every(value => /^[0-9a-f]{64}$/.test(value)) &&
     result.offline && result.mode && result.syntheticPads && result.syntheticRumble && result.documentStart && result.reload && result.editing &&
     result.cooperative && result.sourceLog && result.simulatedNetwork && result.fileGuard && result.fileInputs && result.fileExports &&
-    result.idIsolation && result.closeOrder && (result.id === 'example.bench' ||
+    result.idIsolation && result.closeOrder && result.closeFallback?.milliseconds >= 1450 &&
+    result.closeFallback.milliseconds <= 3000 && typeof result.closeFallback.closeWrite === 'boolean' &&
+    (result.id === 'example.bench' ||
     (result.id === 'teleos.comet-run' && result.comet?.campaign && result.comet.replay &&
       result.comet.players === 4 && result.comet.canvas && result.comet.resize &&
       result.comet.courses === 14 && result.comet.stars === 42 && result.comet.upgrades === 12 && result.comet.ghosts === 14 &&
