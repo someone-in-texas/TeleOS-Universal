@@ -57,22 +57,28 @@ function channels(root, id, scratch) {
 
   // The helper checks the exact combination of markers for each action.
   // Both names must match and recovery stays outside normal discovery.
-  function exchange(action, live, backup, current, prepared) {
+  function exchange(action, gap, live, backup, current, prepared) {
     const root = path.dirname(live), recovery = path.dirname(backup)
     const name = path.basename(live), shelf = path.basename(recovery)
     check(current && prepared && portable(name) && path.basename(backup) === name &&
       path.dirname(recovery) === root && /^\.teleos-recovery-[0-9a-f-]{36}$/.test(shelf))
     const parent = directory(root), hidden = directory(recovery)
-    const before = directory(live, current), next = directory(backup, prepared)
+    const held = path.join(recovery, '.previous')
+    const first = gap === 'live' ? held : live
+    const second = gap === 'backup' ? held : backup
+    const before = directory(first, current), next = directory(second, prepared)
     check(before.dev === next.dev && before.dev === parent.dev && before.ino !== next.ino &&
-      !info(path.join(live, '.git')) && !info(path.join(backup, '.git')) && !info(path.join(recovery, '.previous')))
-    const value = invoke([action, name, shelf], [[root, parent], [recovery, hidden],
-      [live, before], [backup, next]])
+      !info(path.join(first, '.git')) && !info(path.join(second, '.git')) && !info(path.join(recovery, '.git')) &&
+      !info(gap === 'live' ? live : gap === 'backup' ? backup : held))
+    const args = [action, name, shelf]
+    if (gap) args.push(gap)
+    const value = invoke(args, [[root, parent], [recovery, hidden], [first, before], [second, next]])
     check(!value)
     directory(root, parent)
     directory(recovery, hidden)
-    directory(live, next)
-    directory(backup, before)
+    directory(live, gap ? before : next)
+    directory(backup, gap ? next : before)
+    check(!info(held))
   }
 
   return Object.freeze({
@@ -89,9 +95,13 @@ function channels(root, id, scratch) {
       check(readDirect(marker, 0, true).length === 0)
       return 'pinned'
     },
-    exchange: exchange.bind(null, 'exchange'),
-    adopt: exchange.bind(null, 'adopt'),
-    undoAdoption: exchange.bind(null, 'undo-adoption')
+    exchange: exchange.bind(null, 'exchange', null),
+    adopt: exchange.bind(null, 'adopt', null),
+    undoAdoption: exchange.bind(null, 'undo-adoption', null),
+    settle(action, gap, live, backup, current, prepared) {
+      check(['exchange', 'adopt', 'undo-adoption'].includes(action) && ['live', 'backup'].includes(gap))
+      exchange(action, gap, live, backup, current, prepared)
+    }
   })
 }
 

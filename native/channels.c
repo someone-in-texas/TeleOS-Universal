@@ -9,6 +9,7 @@
 
 enum status { UNKNOWN, DIRECT, PINNED, REPOSITORY };
 enum operation { SWAP_MARKED, ADOPT_LOCAL, UNDO_ADOPTION };
+enum gap { COMPLETE, MISSING_LIVE, MISSING_BACKUP };
 
 // DIRECT means neither marker is present. A conflicting or unreadable
 // pair may never fall back to an upstream suggested by the package.
@@ -106,7 +107,7 @@ static int no_checkout(const wchar_t *folder)
 
 // NTFS has no directory exchange primitive. Never replace an existing
 // target. Preserve a stranded previous folder on a conflicting rename.
-static int exchange(enum operation mode, const wchar_t *root, const wchar_t *name, const wchar_t *shelf)
+static int exchange(enum operation mode, enum gap gap, const wchar_t *root, const wchar_t *name, const wchar_t *shelf)
 {
     wchar_t live[4096], backup[4096], held[4096], parent[4096];
     if (!name[0] || name[0] == L'.' || wcspbrk(name, L"/\\:") ||
@@ -117,8 +118,14 @@ static int exchange(enum operation mode, const wchar_t *root, const wchar_t *nam
         swprintf(parent, 4096, L"%ls\\%ls", root, shelf) < 0 ||
         swprintf(backup, 4096, L"%ls\\%ls", parent, name) < 0 ||
         swprintf(held, 4096, L"%ls\\.previous", parent) < 0 ||
-        !direct(parent) || !compatible(mode, inspect(live, UNKNOWN), inspect(backup, UNKNOWN)) ||
-        !no_checkout(live) || !no_checkout(backup)) return 1;
+        !direct(parent) || !no_checkout(parent)) return 1;
+    const wchar_t *first = gap == MISSING_LIVE ? held : live;
+    const wchar_t *second = gap == MISSING_BACKUP ? held : backup;
+    if (!compatible(mode, inspect(first, UNKNOWN), inspect(second, UNKNOWN)) ||
+        !no_checkout(first) || !no_checkout(second)) return 1;
+    // Resolve only one missing name, with replacement disabled. The host
+    // rechecks the two copies before requesting any further operation.
+    if (gap != COMPLETE) return !MoveFileExW(held, gap == MISSING_LIVE ? live : backup, 0);
     if (!MoveFileExW(live, held, 0)) return 1;
     if (!MoveFileExW(backup, live, 0)) {
         MoveFileExW(held, live, 0);
@@ -131,10 +138,17 @@ static int exchange(enum operation mode, const wchar_t *root, const wchar_t *nam
 
 int wmain(int argc, wchar_t *argv[])
 {
-    if (argc == 5) {
-        if (!wcscmp(argv[1], L"exchange")) return exchange(SWAP_MARKED, argv[4], argv[2], argv[3]);
-        if (!wcscmp(argv[1], L"adopt")) return exchange(ADOPT_LOCAL, argv[4], argv[2], argv[3]);
-        if (!wcscmp(argv[1], L"undo-adoption")) return exchange(UNDO_ADOPTION, argv[4], argv[2], argv[3]);
+    if (argc == 5 || argc == 6) {
+        enum gap gap = COMPLETE;
+        if (argc == 6) {
+            if (!wcscmp(argv[4], L"live")) gap = MISSING_LIVE;
+            else if (!wcscmp(argv[4], L"backup")) gap = MISSING_BACKUP;
+            else return 64;
+        }
+        const wchar_t *root = argv[argc - 1];
+        if (!wcscmp(argv[1], L"exchange")) return exchange(SWAP_MARKED, gap, root, argv[2], argv[3]);
+        if (!wcscmp(argv[1], L"adopt")) return exchange(ADOPT_LOCAL, gap, root, argv[2], argv[3]);
+        if (!wcscmp(argv[1], L"undo-adoption")) return exchange(UNDO_ADOPTION, gap, root, argv[2], argv[3]);
     }
     if (argc != 3) return 64;
     enum status create = !wcscmp(argv[1], L"mark") ? PINNED :
@@ -205,27 +219,39 @@ static int no_checkout(int fd)
 
 // Directory descriptors 3 and 4 anchor the two parents. Descriptors 5
 // and 6 identify the exact folders that the host has just verified.
-static int exchange(enum operation mode, const char *name, const char *shelf)
+static int exchange(enum operation mode, enum gap gap, const char *name, const char *shelf)
 {
     if (!name[0] || name[0] == '.' || strchr(name, '/') ||
         strncmp(shelf, ".teleos-recovery-", 17) || strlen(shelf) != 53 ||
         strspn(shelf + 17, "0123456789abcdef-") != 36 ||
-        !matches(3, shelf, 4) || !matches(3, name, 5) || !matches(4, name, 6) ||
+        !matches(3, shelf, 4) || !no_checkout(4) ||
+        !(gap == MISSING_LIVE ? matches(4, ".previous", 5) : matches(3, name, 5)) ||
+        !matches(4, gap == MISSING_BACKUP ? ".previous" : name, 6) ||
         !compatible(mode, inspect(5, UNKNOWN), inspect(6, UNKNOWN)) ||
         !no_checkout(5) || !no_checkout(6)) return 1;
 #ifdef __APPLE__
+    if (gap != COMPLETE)
+        return renameatx_np(4, ".previous", gap == MISSING_LIVE ? 3 : 4, name, RENAME_EXCL) != 0;
     return renameatx_np(3, name, 4, name, RENAME_SWAP) != 0;
 #elif defined(__linux__)
+    if (gap != COMPLETE)
+        return renameat2(4, ".previous", gap == MISSING_LIVE ? 3 : 4, name, RENAME_NOREPLACE) != 0;
     return renameat2(3, name, 4, name, RENAME_EXCHANGE) != 0;
 #endif
 }
 
 int main(int argc, char *argv[])
 {
-    if (argc == 4) {
-        if (!strcmp(argv[1], "exchange")) return exchange(SWAP_MARKED, argv[2], argv[3]);
-        if (!strcmp(argv[1], "adopt")) return exchange(ADOPT_LOCAL, argv[2], argv[3]);
-        if (!strcmp(argv[1], "undo-adoption")) return exchange(UNDO_ADOPTION, argv[2], argv[3]);
+    if (argc == 4 || argc == 5) {
+        enum gap gap = COMPLETE;
+        if (argc == 5) {
+            if (!strcmp(argv[4], "live")) gap = MISSING_LIVE;
+            else if (!strcmp(argv[4], "backup")) gap = MISSING_BACKUP;
+            else return 64;
+        }
+        if (!strcmp(argv[1], "exchange")) return exchange(SWAP_MARKED, gap, argv[2], argv[3]);
+        if (!strcmp(argv[1], "adopt")) return exchange(ADOPT_LOCAL, gap, argv[2], argv[3]);
+        if (!strcmp(argv[1], "undo-adoption")) return exchange(UNDO_ADOPTION, gap, argv[2], argv[3]);
     }
     if (argc != 2) return 64;
     enum status create = !strcmp(argv[1], "mark") ? PINNED :

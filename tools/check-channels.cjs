@@ -148,9 +148,40 @@ try {
       assert.equal(body(b), 'new')
       assert.equal(service.read(a), live)
       assert.equal(service.read(b), staged)
+      const held = path.join(recovery, '.previous')
+      for (const gap of ['live', 'backup']) {
+        const vacant = gap === 'live' ? a : b
+        const command = action === 'undoAdoption' ? 'undo-adoption' : action
+        const settle = () => service.settle(command, gap, a, b, first, second)
+        fs.renameSync(vacant, held)
+        assert.throws(() => service.settle(command, 'other', a, b, first, second))
+        assert.throws(() => service.settle(command, gap, a, b, second, first))
+        fs.writeFileSync(vacant, 'preserve', { flag: 'wx' })
+        assert.throws(settle)
+        assert.equal(fs.readFileSync(vacant, 'utf8'), 'preserve')
+        fs.unlinkSync(vacant)
+        fs.mkdirSync(vacant)
+        assert.throws(settle)
+        fs.rmdirSync(vacant)
+        fs.writeFileSync(path.join(held, '.git'), 'worktree', { flag: 'wx' })
+        assert.throws(settle)
+        fs.unlinkSync(path.join(held, '.git'))
+        if (allowed) {
+          settle()
+          assert.throws(settle)
+        } else {
+          assert.throws(settle)
+          assert.equal(fs.existsSync(vacant), false)
+          fs.renameSync(held, vacant)
+        }
+        assert.equal(body(a), 'original')
+        assert.equal(body(b), 'new')
+        assert.equal(service.read(a), live)
+        assert.equal(service.read(b), staged)
+      }
     }
   }
-  console.log(host().id, 'verified shop and repository markers, isolation, move, exchange, adoption and rollback')
+  console.log(host().id, 'verified markers, isolation, move, exchange, adoption, rollback and both missing folder names')
 } finally {
   fs.rmSync(temp, { recursive: true })
 }
