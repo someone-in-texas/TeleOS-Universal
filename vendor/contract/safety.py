@@ -77,15 +77,48 @@ def allowed_file(path):
           "file type is outside the build allowlist")
 
 
+# Compile the alternatives separately. Literal prefixes let Python skip
+# through media without trying every rule at each byte.
+_CONTENT = tuple(map(re.compile, (
+    rb"-----BEGIN [A-Z ]*PRIVATE KEY-----",
+    rb"github_pat_[a-zA-Z0-9_]{30,}",
+    rb"gh[pousr]_[a-zA-Z0-9]{30,}",
+    rb"AKIA[A-Z0-9]{16}",
+    rb"/Users/[^/\s]+/",
+    rb"/home/[^/\s]+/",
+)))
+_WINDOWS_HOME = re.compile(rb"[A-Za-z]:\\Users\\[^\\\r\n]+\\")
+_ASSIGNMENT = rb'''["']?\s*[:=]\s*["'][^"'\n]{6,}'''
+_PREFIXES = {word: re.compile(re.escape(word) + suffix, re.I) for word, suffix in (
+    (rb"http", rb"s?://[^\s/<>]{1,200}:[^\s/<>]{1,200}@"),
+    (rb"password", _ASSIGNMENT),
+    (rb"api", rb"[_-]?key" + _ASSIGNMENT),
+    (rb"access", rb"[_-]?token" + _ASSIGNMENT),
+    (rb"client", rb"[_-]?secret" + _ASSIGNMENT),
+)}
+_BLOCK = 1024**2
+_OVERLAP = max(map(len, _PREFIXES)) - 1
+
+
 def check_content(data):
-    # A guard against accidental inclusion. Every digest still needs human review.
-    check(not re.search(rb"-----BEGIN [A-Z ]*PRIVATE KEY-----|github_pat_[a-zA-Z0-9_]{30,}|"
-                        rb"gh[pousr]_[a-zA-Z0-9]{30,}|AKIA[A-Z0-9]{16}|"
-                        rb"(?i:https?://[^\s/<>]{1,200}:[^\s/<>]{1,200}@)|"
-                        rb"(?i:(?:password|api[_-]?key|access[_-]?token|client[_-]?secret)"
-                        rb'''["']?\s*[:=]\s*["'][^"'\n]{6,})|'''
-                        rb"/Users/[^/\s]+/|[A-Za-z]:\\Users\\[^\\\r\n]+\\|/home/[^/\s]+/", data),
-          "possible credential or machine-specific content")
+    # These rules are a guard against accidents. Every digest still needs review.
+    message = "possible credential or machine-specific content"
+    check(not any(pattern.search(data) for pattern in _CONTENT), message)
+    if b":\\Users\\" in data:
+        check(not _WINDOWS_HOME.search(data), message)
+    # Only the URL and assignment rules ignore ASCII case. Fold a bounded
+    # window to locate their first word. Always check the full original
+    # input there, since the remaining text can cross a window boundary.
+    pending = _PREFIXES.copy()
+    for start in range(0, len(data), _BLOCK):
+        folded = data[start:start + _BLOCK + _OVERLAP].lower()
+        for prefix in tuple(pending):
+            where = folded.find(prefix)
+            if where != -1:
+                pattern = pending.pop(prefix)
+                check(not pattern.search(data, start + where), message)
+        if not pending:
+            break
 
 
 def link_or_reparse(info):
