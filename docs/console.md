@@ -88,7 +88,7 @@ In a normal window, finish any game and go to **Discover → Manage Shops → Ad
 
 Review the publisher, source URL, numeric owner and repository IDs, branch, commit and policy. Names and shop IDs can repeat. **Add Shop** checks the selection again and saves the catalog for offline browsing. The shop starts with daily checks, game trust and pad installs off. Choose the public shop in **Manage Shops** to change each setting separately. **Trust for Games…** also covers future listings. **Turn Off Game Trust** works offline.
 
-Browsing and adding a shop work without the channel helper. For listings that link to another repository, public previews and installs require a free, pinned version with a known package ID and numeric owner and repository IDs. Use the [same package review](#installing-a-gallery-package) as for the Gallery.
+Browsing, adding a shop and [checking previews](#public-previews) work without the channel helper. Free listings with a pinned version and verified IDs use the [same package review](#installing-a-gallery-package) as the Gallery. A listing that omits the package ID or numeric GitHub IDs needs an explicit preview first.
 
 If the saved catalog is missing but the listing history is intact, open **Shop Checks… → Restore Catalog…**. **Remove Shop…** works offline. It clears permissions and pauses updates from that shop. Bookmarks, installed games, mappings and saves stay in the library. Adding the same source again requires fresh permission. A listing in another shop cannot take over updates.
 
@@ -128,7 +128,9 @@ Daily checks start off for each shop. Enabling them starts a check now. A subseq
 
 On an eligible public listing, use **Check Preview…** to review one public repository in a normal window. **About** shows the version and any available developer excerpt. Open **Previews** for stills. **Refresh Preview…** repeats the check. Failing to fetch a new preview leaves any previous one available. The game never starts during a preview.
 
-One daily pass can check up to two shops, oldest first, and refresh covers and descriptions for up to four featured listings in total. Screenshots and log excerpts wait for an explicit check on the listing. Only the cover may use a more recent revision than the listed game. See [preview storage and verification](updates.md#listing-previews).
+If a shop links to a repository without specifying a commit, an explicit preview checks its default branch or published release. **About** shows the last checked commit. The shop remembers the verified package ID, owner and repository even if the publisher later removes the card. Returning to the shelf keeps the same listing selected. Existing bookmarks still work.
+
+One daily pass can check up to two shops, oldest first, and refresh covers and descriptions for up to four featured listings in total. Unpinned listings, unresolved identities, screenshots and log excerpts wait for an explicit check on the listing. Only the cover may use a more recent revision than the listed game. See [preview storage and verification](updates.md#listing-previews).
 
 ### Developer sites
 

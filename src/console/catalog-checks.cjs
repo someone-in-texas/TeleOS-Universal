@@ -1,6 +1,6 @@
 'use strict'
 const { CatalogSchedule, sourceReview } = require('../updates/catalog-schedule.cjs')
-const { shopEntry } = require('../runtime/shops.cjs')
+const { shopEntry, lookupEntry } = require('../runtime/shops.cjs')
 const { publicSlots } = require('../runtime/shop-permissions.cjs')
 const { PreviewShelf } = require('./preview-shelf.cjs')
 
@@ -173,8 +173,11 @@ class CatalogChecks {
     if (layer.key === 'listing' && key === 'catalogPreview') {
       const { current, selected: item } = menu.shops
       const spec = shopEntry(current, item)
-      if (!spec || current !== store.shop || !review.permit(spec) || this.previews.blocked) return
-      menu.show('catalogReview', { preview: true, sources: [{ title: item.label, source: item.repository +
+      const lookup = lookupEntry(current, item)
+      if (current !== store.shop || this.previews.blocked || (!lookup && !(spec && review.permit(spec)))) return
+      const rolling = !!lookup && !lookup.commit
+      if (rolling && !menu.repositories?.reader) return
+      menu.show('catalogReview', { preview: true, rolling, sources: [{ title: item.label, source: item.repository +
         (item.subdirectory ? '  ·  ' + item.subdirectory : '') }], action })
       this.#pending = { layer: menu.layer, store, review, item }
       return
@@ -190,7 +193,8 @@ class CatalogChecks {
     const { store, item } = requests[0]
     if (!this.#allowed(layer, store) || this.busy || store.working || this.previews.working) return
     const controller = new AbortController()
-    const job = this.#job = { controller, layer, item, store, reader: this.reader }
+    const job = this.#job = { controller, layer, item, store, reader: this.reader,
+      repositories: this.host.menu.repositories?.reader }
     if (layer) layer.focus = 'catalogStop'
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(120000)])
     this.finished = this.#run(requests, job, signal).finally(() => {
@@ -210,7 +214,9 @@ class CatalogChecks {
       if (state.review !== review || store.working || this.previews.working) continue
       if (!layer && state.schedule.delay(review, store.checked, this.now()) !== 0) continue
       job.store = store
-      const active = () => this.#job === job && reader === this.reader && this.#allowed(layer, store) &&
+      const open = () => this.#job === job && reader === this.reader && this.#allowed(layer, store) &&
+        (!item || job.repositories === this.host.menu.repositories?.reader)
+      const active = () => open() &&
         (!item || (store.shop === old && shops.current === old && shops.selected === item))
       if (!active()) break
       if (daily) {
@@ -220,21 +226,32 @@ class CatalogChecks {
         }
       }
       const options = { signal, active, reader, permit: review.permit, now: this.now }
-      if (item) await this.#detail(old, item, layer, options)
+      if (item) await this.#detail(store, old, item, layer, { ...options, open, repositories: job.repositories })
       else await this.#catalog(state, !layer, options, budget)
     }
   }
 
-  async #detail(shop, item, layer, options) {
+  async #detail(store, shop, item, layer, options) {
     layer.previewMessage = 'Checking this listing…'
     try {
-      const card = await this.previews.refresh(shop, item, { ...options, details: true })
-      if (!options.active() || !card) return
+      let card
+      if (lookupEntry(shop, item)) {
+        const { shops } = this.host.menu
+        const resolved = await this.previews.identify(store, shop, item, options)
+        if (!options.open() || store.shop !== resolved.shop || shops.current !== resolved.shop ||
+            layer.id !== item.id) return
+        shops.identify(shop, item, resolved)
+        card = shops.card
+        if (!card.preview) throw new Error('Check the saved preview files')
+      } else {
+        card = await this.previews.refresh(shop, item, { ...options, details: true })
+        if (!options.active() || !card) return
+      }
       layer.photo = 0
       layer.focus = card.screenshots.length ? 'shopPreview' : 'shopAbout'
       layer.previewMessage = 'Listing checked'
     } catch {
-      if (options.active()) layer.previewMessage = 'Couldn’t verify this preview.'
+      if (options.open()) layer.previewMessage = 'Couldn’t verify or save this preview.'
     }
   }
 

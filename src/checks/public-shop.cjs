@@ -271,8 +271,9 @@ async function verifyPublicShop(desktop, { paint, keys, changed }) {
   }
   await require('./gallery-membership.cjs').verifyMembership(desktop, { paint, keys, changed })
   const folderPad = await require('./folder-shop.cjs').verifyFolderShop(desktop, { paint, changed })
+  await require('./listing-identity.cjs').verifyListingIdentity(desktop, { paint })
   return { galleryMembership: true, publicShop: true, publicRemoval: true, freshTrust: true, publicRefresh: true,
-    publicPreview: true, folderGame: true, folderMapping: true, folderPad,
+    publicPreview: true, identityPreview: true, folderGame: true, folderMapping: true, folderPad,
     publicInstall: installable, publicUpdate: installable }
 }
 

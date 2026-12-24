@@ -1,6 +1,6 @@
 'use strict'
 const { installed } = require('./discovery.cjs')
-const { localOffer, personalOffer, shopEntry, folderEntry } = require('../runtime/shops.cjs')
+const { localOffer, personalOffer, shopEntry, folderEntry, lookupEntry, rollingEntry } = require('../runtime/shops.cjs')
 const { developerSite } = require('./developer-site.cjs')
 
 const row = (key, label, value = '', disabled = false) => ({ key, label, value, disabled })
@@ -123,7 +123,9 @@ function listing(menu, layer) {
   const count = item.screenshots?.length || 0
   const checks = menu.catalogChecks
   const online = shopEntry(current, selected) && checks
-  const state = local ? 'In your library' : item.preview ? 'v' + item.details.version + '  ·  Saved preview'
+  const lookup = checks && lookupEntry(current, selected)
+  const savedVersion = item.details?.version && 'v' + item.details.version
+  const state = local ? 'In your library' : item.preview ? detail([savedVersion, 'Saved preview'])
     : item.repository ? 'Unchecked repository' : current.channel === 'public' ? 'Shop folder' : 'Local package'
   const status = (online || folderEntry(current, selected)) && menu.packages?.status(selected)
   const limit = status?.limit && local ? 'The update ' + status.limit.replace(/^Requires /, 'requires ') +
@@ -140,9 +142,10 @@ function listing(menu, layer) {
       ...(!local && item.access ? [row('site', site ? site.title + '…' : 'Developer site',
         !site ? 'Check address' : menu.desktopBlocked ? 'Windowed desktop only' : '', !site || menu.desktopBlocked)] : []),
       row('shopAbout', 'About'), ...(count ? [row('shopPreview', 'Previews', (layer.photo + 1) + ' / ' + count)] : []),
-      ...(online ? [checks.busy ? row('catalogStop', 'Stop Checking') :
+      ...(online || lookup ? [checks.busy ? row('catalogStop', 'Stop Checking') :
         row('catalogPreview', item.preview?.details ? 'Refresh Preview…' : 'Check Preview…',
           menu.desktopBlocked ? 'Windowed desktop only' : '', checks.blocked || !checks.reader ||
+          (lookup && !lookup.commit && !menu.repositories?.reader) ||
           checks.previews.blocked || checks.previews.working || menu.home.localShops?.blocked ||
           menu.software.busy || menu.desktopBlocked)] : []),
       ...(game && local.hasLog ? [row('log', 'Developer Log')] : []),
@@ -170,6 +173,11 @@ function about(menu) {
     lines.push(item.repository)
     if (item.subdirectory) lines.push('Package folder  ·  ' + item.subdirectory)
     if (item.commit) lines.push('Commit  ·  ' + item.commit)
+    const rolling = rollingEntry(menu.shops.current, menu.shops.selected)
+    if (rolling) {
+      const [branch, commit, , tag] = rolling.review
+      lines.push(tag ? 'Release  ·  ' + tag : 'Branch  ·  ' + branch, 'Last checked  ·  ' + commit)
+    }
     if (item.preview) {
       lines.push('Saved public preview. Check the package again before installing.')
       if (item.preview.log) lines.push('Developer Log', item.preview.log)
@@ -249,7 +257,9 @@ function shopPanel(menu, layer) {
       layer.remote ? layer.daily ? 'Check this shop daily?' : 'Check this shop now?' :
       layer.daily ? 'Check the Gallery daily?' : 'Check the Gallery now?',
       detail: layer.daily ? 'Now and daily on Home' : 'One check only',
-      text: layer.preview ? 'GitHub receives this public repository name. Save details, stills and a log excerpt from ' +
+      text: layer.rolling ? 'GitHub receives this repository name. Check its default branch or published release and save the ' +
+        'package identity, details, stills and a log excerpt. No game will run or install.' :
+        layer.preview ? 'GitHub receives this public repository name. Save details, stills and a log excerpt from ' +
         'the listed version. Only the cover can come from a newer revision. No game will run or install.' :
         'GitHub receives public repository names. Universal checks the catalog, artwork and listed versions ' +
         'without signing in or installing software.', sources: layer.sources,

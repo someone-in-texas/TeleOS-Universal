@@ -220,11 +220,18 @@ class PublicShops {
     check(reader === this.reader && this.#rows.get(shop.key) === row)
     this.#files(row, shop)
     const history = rememberListing(row.history, spec, result.preview.release)
-    if (!isDeepStrictEqual(history, row.history)) {
+    const publish = storage => {
+      check(storage === this.#storage)
+      if (isDeepStrictEqual(history, row.history)) {
+        if (options.previews) storage.write()
+        return
+      }
       const { revision, checked } = row.record
       const cache = { digest: revision.contents, bytes: this.#cache.read(revision.contents) }
       this.#accept(row, { revision, history, cache }, { ...options, now: () => checked })
     }
+    if (options.previews) options.previews.save(result.spec, result.preview, options, publish)
+    else publish(this.#storage)
     const updated = row.store.shop
     const card = updated.items[result.preview.release.id]
     check(card?.entryID === item.entryID)

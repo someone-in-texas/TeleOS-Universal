@@ -1,7 +1,7 @@
 'use strict'
 const { createHash } = require('node:crypto')
 const { PreviewStore } = require('../runtime/preview-store.cjs')
-const { shopEntry } = require('../runtime/shops.cjs')
+const { shopEntry, rollingEntry } = require('../runtime/shops.cjs')
 
 // Display-only projections. Keep the original listing for identity,
 // consent and wishlist decisions. Renderer addresses select image bytes
@@ -59,7 +59,7 @@ class PreviewShelf {
   }
 
   display(shop, item) {
-    const spec = this.#lookup(shop, item)
+    const spec = this.#lookup(shop, item) ?? rollingEntry(shop, item)
     if (!spec || this.blocked) return item
     if (!this.#entries.has(item)) {
       this.#entries.set(item, null)
@@ -69,6 +69,12 @@ class PreviewShelf {
       } catch { /* A damaged preview leaves the accepted catalog visible. */ }
     }
     return this.#entries.get(item)?.display ?? item
+  }
+
+  async identify(store, shop, item, options) {
+    const resolved = await store.identify(shop, item, { ...options, previews: this.#store })
+    this.clear()
+    return resolved
   }
 
   async refresh(shop, item, options) {

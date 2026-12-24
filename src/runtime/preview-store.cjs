@@ -1,7 +1,7 @@
 'use strict'
 const { isDeepStrictEqual } = require('node:util')
 const { contentCache } = require('./catalog-cache.cjs')
-const { previewKey, loadPreview, encodePreview, decodePreview, maximum } = require('../updates/preview.cjs')
+const { previewKey, loadPreview, renderPreview, encodePreview, decodePreview, maximum } = require('../updates/preview.cjs')
 
 const capacity = 96 * 1024 ** 2
 const count = 32
@@ -69,11 +69,27 @@ class PreviewStore {
   async load(item, { active, signal, reader, details = false, now }) {
     check(active() && !this.#working && typeof reader === 'function' && !signal.aborted)
     this.#working = true
-    let pending
     try {
       this.#current()
       const previous = this.read(item)
       const result = await loadPreview(item, { signal, reader, details, previous, now })
+      return this.#save(item, result, previous, active, signal)
+    } finally {
+      this.#working = false
+    }
+  }
+
+  // Stage these display-only bytes before publishing the matching shop
+  // history, so either both settings references change or neither does.
+  save(item, result, { active, signal }, publish) {
+    check(!this.#working && active() && !signal.aborted)
+    const verified = renderPreview(item, result.record)
+    return this.#save(item, verified, this.read(item), active, signal, publish)
+  }
+
+  #save(item, result, previous, active, signal, publish) {
+    let pending
+    try {
       check(active() && !signal.aborted)
       this.#current()
       const key = previewKey(item)
@@ -96,7 +112,10 @@ class PreviewStore {
       check(active() && !signal.aborted)
       const storage = this.#storage
       storage.values.galleryPreviews = next
-      try { storage.write() } catch (error) {
+      try {
+        if (publish) publish(storage)
+        else storage.write()
+      } catch (error) {
         if (this.#saved === undefined) delete storage.values.galleryPreviews
         else storage.values.galleryPreviews = structuredClone(this.#saved)
         throw error
@@ -109,7 +128,6 @@ class PreviewStore {
       return result
     } finally {
       if (pending?.created) this.#cache.retire(pending.digest)
-      this.#working = false
     }
   }
 }

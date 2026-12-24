@@ -21,7 +21,7 @@ test('SHOP-16 daily consent covers exact package identities and paths independen
   assert.ok(review.permit({ ...item, label: 'Two', commit: '2'.repeat(40) }))
   for (const change of [{ kind: 'controller' }, { subdirectory: 'one' }, { repository: repository + 's' },
     { identity: { ...identity, owner: '456' } }, { identity: { ...identity, repository: '1' } },
-    { packageID: 'example.two' }]) {
+    { packageID: 'example.two' }, { rolling: true }]) {
     const altered = { ...item, ...change }
     assert.equal(review.permit(altered), false)
     assert.notEqual(sourceReview({ ...shop, items: { altered } }).scope, review.scope)

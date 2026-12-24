@@ -92,6 +92,8 @@ The [refresh reader](../src/updates/gallery.cjs) checks the pinned branch, stabl
 
 ## Listing previews
 
+For a public subscription, an explicit check can establish missing package and numeric GitHub IDs. A listing without a commit uses the repository root and the [direct repository rules](../src/updates/repository.cjs) to select a branch tip or published release. It has a separate cache key and stays outside daily checks and pin approvals. The [history](../src/updates/shop-history.cjs) retains the verified IDs, branch, reviewed commit, declaration digest and optional tag independently of cached images. A changed branch or ID, a changed declaration at the same commit or a moved reviewed tag stops the check. The console stages both files before connecting them to the library in one settings write.
+
 The [reader](../src/updates/preview.cjs) checks the identity and pin, the manifest, a published tag when required and the presence of the game entry and any declared log. A package icon belongs to its package folder. A shop override wins over developer artwork. A newer cover is eligible only from the checked default branch for the same package ID. Broken or unsupported art cannot replace a working cover. The shelf pass reads manifests and covers only. It skips recent cards and stops when Home loses focus.
 
 An explicit check can also read up to eight stills. Curated shop files stay local. Repository screenshots use the repository root. Developer screenshots use the package root. The optional [log excerpt](../src/packages/preview-log.cjs) takes up to 4,000 characters of plain text from 128 KiB of UTF-8 HTML. It skips script and style contents and can omit text from malformed or unsupported markup.
@@ -100,6 +102,7 @@ The [preview store](../src/runtime/preview-store.cjs) retains up to 32 records t
 
 ```sh
 node --test tests/preview-log.test.cjs tests/shop-preview.test.cjs tests/preview-store.test.cjs tests/preview-shelf.test.cjs
+node --test tests/listing-identity.test.cjs tests/shop-history.test.cjs tests/public-shops.test.cjs
 ```
 
 ## Game export transport

@@ -325,3 +325,43 @@ test('SHOP-04 reject interrupted previews and preserve the former source history
   assert.equal(store.shop, shop)
   assert.deepEqual(files(), original)
 })
+
+test('SHOP-16 publish a preview and its newly identified package together, including later revisions', async t => {
+  const { PreviewShelf } = require('../src/console/preview-shelf.cjs')
+  const { repository, next } = require('./repository.cjs')
+  const open = fixture(t)
+  const { storage, home, add, files } = await open()
+  const shelf = new PreviewShelf(home, storage)
+  const previews = () => fs.readdirSync(storage.previewFolder()).sort()
+  const store = await add(address, sparseShop(false))
+  const initial = store.shop
+  const entry = Object.values(initial.items)[0]
+  const first = repository()
+  const config = { ...options, repositories: first.settings.reader, now: () => 1000 }
+  const { shop, item } = await shelf.identify(store, initial, entry, config)
+  assert.equal(shelf.display(shop, item).preview.details, 1000)
+  assert.equal(previews().length, 2)
+  const before = structuredClone(storage.values)
+  const previous = [files(), previews()]
+  const api = repository({ revision: { commit: next } })
+  const update = { ...config, repositories: api.settings.reader, now: () => 2000 }
+  storage.values.unrelated = 'a'.repeat(4 * 1024 * 1024)
+  await assert.rejects(shelf.identify(store, shop, item, update))
+  delete storage.values.unrelated
+  assert.deepEqual([files(), previews()], previous)
+  assert.deepEqual(storage.values, before)
+  assert.equal(store.shop, shop)
+  shelf.clear()
+  assert.equal(shelf.display(shop, item).preview.details, 1000)
+  const latest = await shelf.identify(store, shop, item, update)
+  assert.equal(shelf.display(latest.shop, latest.item).preview.details, 2000)
+  assert.notEqual(storage.values.publicShops.entries[0].history, before.publicShops.entries[0].history)
+  const refresh = await shelf.identify(store, latest.shop, latest.item, { ...update, now: () => 3000 })
+  assert.equal(refresh.shop, latest.shop)
+  assert.equal(shelf.display(latest.shop, latest.item).preview.details, 3000)
+  const restored = await open()
+  const card = restored.library.store(store.key).shop
+  const offline = new PreviewShelf(restored.home, restored.storage)
+  assert.equal(offline.display(card, card.items[item.id]).preview.details, 3000)
+  assert.deepEqual([...first.transfers, ...api.transfers], [])
+})

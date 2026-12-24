@@ -36,6 +36,18 @@ class ShopPages {
   get detail() { return this.menu.layers.find(layer => layer.key === 'listing') }
   get selected() { return this.current?.items[this.detail?.id] }
   get card() { return this.display(this.current, this.selected) }
+  identify(shop, item, next) {
+    const memory = this.positions.get(shop)
+    if (memory) {
+      for (const [key, id] of memory.choices) {
+        if (id === item.id) memory.choices.set(key, next.item.id)
+      }
+      this.positions.delete(shop)
+      this.positions.set(next.shop, memory)
+    }
+    this.detail.id = next.item.id
+  }
+
   display(shop, item) { return this.menu.catalogChecks?.previews.display(shop, item) ?? item }
   offer(shop, item) { return this.menu.software?.shopOffer(shopEntry(shop, item)) }
   get shelves() {

@@ -15,7 +15,7 @@ async function snapshot(contents, name, rectangle) {
     'padGame', 'padConfirm', 'padSource', 'padUpdate', 'mappingUpdate', 'gameUpdate', 'shopOffer', 'updateShelf',
     'previousCopy', 'requiredVersion', 'starter', 'beacon', 'search', 'paired', 'player',
     'repositoryEntry', 'repositoryReview', 'repositoryUpdate', 'shopSource', 'publicShop', 'shopAccess', 'galleryAccess',
-    'folderPackage', 'personalGames']
+    'folderPackage', 'personalGames', 'identityPreview']
   if (app.getPath('temp') !== home || !allowed.includes(name)) {
     throw new Error('Invalid diagnostic preview location')
   }
