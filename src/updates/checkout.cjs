@@ -6,6 +6,8 @@ const { createHash } = require('node:crypto')
 const { isDeepStrictEqual } = require('node:util')
 const { directory, local, info } = require('../packages/files.cjs')
 const { identity } = require('../packages/tree.cjs')
+const { readGame } = require('../packages/cartridge.cjs')
+const { projectPath, projectLimit } = require('../packages/project.cjs')
 const { githubSource } = require('../packages/identity.cjs')
 const { validCommit, validBranch } = require('./history.cjs')
 const { checkoutTree, verifyIndex } = require('./checkout-tree.cjs')
@@ -25,13 +27,33 @@ function indexAt(git, kind, commit) {
   return { sha, files: checkoutTree(sha, bytes, kind) }
 }
 
-function declaration(git, files, kind) {
-  const file = files.get(manifestFor(kind))
-  check(file.size <= limitFor(kind))
-  const data = git.run(['cat-file', 'blob', file.sha], limitFor(kind))
+function readBlob(git, file, limit) {
+  check(file && file.size > 0 && file.size <= limit, 'Check the declared files in the selected revision.')
+  const data = git.run(['cat-file', 'blob', file.sha], file.size)
   check(data.length === file.size &&
     createHash('sha1').update('blob ' + data.length + '\0').update(data).digest('hex') === file.sha)
-  return releaseInfo(kind, data)
+  return data
+}
+
+function declaration(git, files, kind, candidate = false) {
+  const manifest = manifestFor(kind)
+  const bytes = readBlob(git, files.get(manifest), limitFor(kind))
+  const release = releaseInfo(kind, bytes)
+  // The current working tree cannot stand in for the proposed commit.
+  // Check required pages and art from the exact candidate blobs. An old
+  // copy with a missing page can still receive a repair.
+  if (candidate && kind === 'game') {
+    let total = bytes.length
+    const game = readGame({ get(name, maximum) {
+      if (name === manifest) return bytes
+      projectPath(name)
+      const data = readBlob(git, files.get(name), projectLimit(total, maximum))
+      total += data.length
+      return data
+    } })
+    check(game.id === release.id && game.manifest === release.digest)
+  }
+  return release
 }
 
 // Check actual bytes even if Git has cached that a path is clean. Do not
@@ -134,7 +156,7 @@ function inspect(git, selection) {
   let from, to
   if (kind === 'game' || kind === 'controller') {
     from = declaration(git, before.files, kind)
-    to = declaration(git, after.files, kind)
+    to = declaration(git, after.files, kind, true)
     check(from.id === to.id)
   }
   return Object.freeze({ ...selection, config, fromTree: before.sha, toTree: after.sha, from, to })

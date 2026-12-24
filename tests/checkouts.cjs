@@ -105,6 +105,53 @@ test('UPD-11 check an exact SHA pair, tracking branch and SSH origin without cha
   assert.equal(fs.readFileSync(file, 'utf8'), 'unrelated')
 })
 
+test('UPD-11 validate candidate pages and art from Git before review without switching the checkout', t => {
+  const { encode } = require('../src/photos/pixels.cjs')
+  const h = fixture(t, ({ write }) => {
+    const xml = game('1.1').replace('type="web"', 'type="web" root="art/site"')
+    write('cartridge.xml', xml.replace('</cartridge>',
+      '<developerLog src="news.html"/><icon src="art/icon.png"/></cartridge>'))
+    write('art/site/index.html', '<p>Next</p>')
+    write('art/site/news.html', '<p>Release notes</p>')
+    write('art/icon.png', encode({ width: 1, height: 1, rgba: Buffer.from([0, 5, 25, 255]) }))
+  }, ({ write, git }) => {
+    write('index.html', '')
+    git('add', '--', 'index.html')
+  })
+  const item = h.review()
+  assert.equal(item.to.version, '1.1')
+  assert.equal(h.git('rev-parse', 'HEAD'), h.selection.commit)
+  assert.equal(fs.existsSync(h.file('art/site')), false)
+  assert.equal(fs.readFileSync(h.file('index.html')).length, 0)
+  assert.deepEqual(fs.readdirSync(h.options.scratch), [])
+  h.apply(item)
+  assert.equal(fs.readFileSync(h.file('art/site/index.html'), 'utf8'), '<p>Next</p>')
+  assert.equal(fs.readFileSync(h.file('art/site/news.html'), 'utf8'), '<p>Release notes</p>')
+})
+
+test('UPD-11 absent or unusable candidate pages and covers cannot borrow a file from the old checkout', t => {
+  for (const problem of ['missing', 'empty', 'case', 'log', 'image', 'reserved']) {
+    const h = fixture(t, ({ write }) => {
+      let xml = game('1.1')
+      if (problem === 'empty') write('index.html', '')
+      if (problem === 'case') xml = xml.replace('type="web"', 'type="web" entry="Index.html"')
+      if (problem === 'missing') xml = xml.replace('type="web"', 'type="web" root="art"')
+      if (problem === 'log') xml = xml.replace('</cartridge>', '<developerLog src="art/news.html"/></cartridge>')
+      if (problem === 'image') xml = xml.replace('</cartridge>', '<icon src="art/New.txt"/></cartridge>')
+      if (problem === 'reserved') {
+        xml = xml.replace('type="web"', 'type="web" entry="art/token.html"')
+        write('art/token.html', '<p>Excluded from game snapshots</p>')
+      }
+      write('cartridge.xml', xml)
+    })
+    assert.throws(h.review, undefined, problem)
+    assert.equal(h.git('rev-parse', 'HEAD'), h.selection.commit)
+    assert.equal(h.git('for-each-ref', 'refs/teleos'), '')
+    assert.equal(fs.readFileSync(h.file('index.html'), 'utf8'), '<p>Before</p>')
+    assert.deepEqual(fs.readdirSync(h.options.scratch), [])
+  }
+})
+
 test('UPD-11 a different branch, fork, upstream, push URL or checkout cannot inherit a review', t => {
   const h = fixture(t)
   const { git, selection, options, review } = h

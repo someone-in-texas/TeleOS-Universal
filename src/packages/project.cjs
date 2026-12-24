@@ -25,6 +25,16 @@ function validName(name) {
   return portable(name) && !excluded.has(key(name)) && !reserved.test(name) && !/[#%?]/.test(name)
 }
 
+function projectPath(name) {
+  const parts = name.split('/')
+  check(parts.length <= 64 && Buffer.byteLength(name) <= 1024 && parts.every(validName))
+  return parts
+}
+
+function projectLimit(total, maximum = 128 * MiB) {
+  return Math.min(256 * MiB - total, maximum)
+}
+
 function gameFolderName(name) {
   return validName(name) && !/\.asar$/i.test(name)
 }
@@ -85,8 +95,7 @@ function project(value, { stagedManifest, canceled, records } = {}) {
   let total = 0, entries = 0
 
   function checked(name) {
-    const components = name.split('/')
-    check(components.length <= 64 && Buffer.byteLength(name) <= 1024 && components.every(validName))
+    const components = projectPath(name)
     const folded = key(name)
     check(!names.has(folded) || names.get(folded) === name, 'Ambiguous asset name')
     names.set(folded, name)
@@ -99,7 +108,7 @@ function project(value, { stagedManifest, canceled, records } = {}) {
       const file = name === manifest && stagedManifest ? stagedManifest : checked(name)
       directory(folder, root)
       const before = records && stamp(info(file))
-      const bytes = readDirect(file, Math.min(256 * MiB - total, maximum), name !== manifest)
+      const bytes = readDirect(file, projectLimit(total, maximum), name !== manifest)
       if (records) records.push([file, before, hash(bytes)])
       total += bytes.length
       files.set(name, bytes)
@@ -159,4 +168,4 @@ function project(value, { stagedManifest, canceled, records } = {}) {
   return { folder, files, game, total, fingerprint: fingerprint(files) }
 }
 
-module.exports = { project, projectFolder, candidates, gameFolderName, fingerprint, exportPath }
+module.exports = { project, projectFolder, candidates, gameFolderName, fingerprint, exportPath, projectPath, projectLimit }
