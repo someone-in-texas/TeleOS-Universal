@@ -4,6 +4,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { readers } = require('./mac-readers.cjs')
+const { checkResults } = require('./recorded.cjs')
 const { grant } = require('../src/runtime/assets.cjs')
 
 // Use the same bytes on each side. The Mac implementation reads regular
@@ -39,7 +40,7 @@ for (const origin of ['teleos://other.game/', 'teleos://user:@example.assets/',
   'teleos://example.assets:77/', 'https://example.assets/']) add('', null, 'GET', origin)
 add('index.html', null, 'POST')
 
-const reference = readers(({ home, env, compile }) => {
+const readMac = () => readers(({ home, env, compile }) => {
   const exe = compile(`import Foundation
 
 @main enum Compare {
@@ -83,39 +84,51 @@ const reference = readers(({ home, env, compile }) => {
   return JSON.parse(result.stdout)
 })
 
-async function compare() {
-  assert.equal(reference.length, checks.length)
+// Project only the shared headers. Keep Universal's stricter document
+// policy, worker policy and the Windows/Linux WAVE spelling explicit.
+async function check(mac) {
+  const responses = []
   const counts = {}
-  for (const [i, check] of checks.entries()) {
-    const label = JSON.stringify(check)
-    const mac = reference[i]
-    const headers = new Headers(check.range === null ? {} : { Range: check.range })
-    const current = access.serve({ ...check, headers }, true)
-    counts[current.status] = (counts[current.status] || 0) + 1
-    if (!mac) {
-      assert.equal(current.status, check.url.endsWith('/absent.js') ? 404 : 403, label)
-      assert.equal(current.body, null)
+  const extra = "; frame-ancestors 'none'; worker-src 'self'"
+  for (const [index, query] of checks.entries()) {
+    const label = JSON.stringify(query)
+    const request = new Headers(query.range === null ? {} : { Range: query.range })
+    const current = access.serve({ ...query, headers: request }, true)
+    const status = current.status
+    counts[status] = (counts[status] || 0) + 1
+    if (status === 403 || status === 404) {
+      assert.equal(status, query.url.endsWith('/absent.js') ? 404 : 403, label)
+      assert.equal(current.body, null, label)
+      responses.push(null)
       continue
     }
-    assert.equal(current.status, mac.status, label)
-    assert.equal(Buffer.from(await current.arrayBuffer()).toString('base64'), mac.data, label)
-    for (const [key, value] of Object.entries(mac.headers)) {
-      const observed = current.headers.get(key)
-      if (key === 'Content-Security-Policy') {
-        assert.equal(observed, value + "; frame-ancestors 'none'; worker-src 'self'", label)
-      } else if (key === 'Content-Type' && check.url.endsWith('.wav')) {
-        assert.ok(['audio/wav', 'audio/vnd.wave', 'audio/x-wav'].includes(value), label)
-        assert.equal(observed, 'audio/wav')
-      } else {
-        assert.equal(observed, value, label + ' ' + key)
+    const headers = {}
+    for (const name of ['Accept-Ranges', 'Access-Control-Allow-Origin', 'Cache-Control',
+      'Content-Length', 'Content-Type', 'Content-Range', 'X-Content-Type-Options']) {
+      if (current.headers.has(name)) headers[name] = current.headers.get(name)
+    }
+    if (headers['Content-Type']?.startsWith('text/html')) {
+      const policy = current.headers.get('Content-Security-Policy')
+      assert.ok(policy?.endsWith(extra), label)
+      headers['Content-Security-Policy'] = policy.slice(0, -extra.length)
+    }
+    if (query.url.endsWith('.wav')) {
+      assert.equal(headers['Content-Type'], 'audio/wav')
+      if (mac) {
+        const raw = mac[index].headers['Content-Type']
+        assert.ok(['audio/wav', 'audio/vnd.wave', 'audio/x-wav'].includes(raw), label)
+        mac[index].headers['Content-Type'] = 'audio/wav'
       }
     }
-    assert.equal(current.headers.has('content-range'), Object.hasOwn(mac.headers, 'Content-Range'), label)
+    responses.push({ status, headers, data: Buffer.from(await current.arrayBuffer()).toString('base64') })
   }
-  console.log(JSON.stringify({ checks: checks.length, counts }))
+  const files = Array.from(site, ([name, bytes]) => [name, bytes.toString('base64')])
+  checkResults('assets', { checks, files, tree }, { responses }, mac && { responses: mac })
+  return { checks: checks.length, counts }
 }
 
-compare().catch(error => {
+if (require.main === module) check(readMac()).then(result => console.log(JSON.stringify(result))).catch(error => {
   console.error(error)
   process.exitCode = 1
 })
+module.exports = () => check()

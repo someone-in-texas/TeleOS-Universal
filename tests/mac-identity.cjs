@@ -1,5 +1,5 @@
 'use strict'
-const assert = require('node:assert/strict')
+const { checkResults } = require('./recorded.cjs')
 const { compare } = require('./mac-readers.cjs')
 const { packageVersion, compareVersions, githubSource } = require('../src/packages/identity.cjs')
 const { tagMatches } = require('../src/updates/releases.cjs')
@@ -46,26 +46,23 @@ for (const end of ['\n', '\r\n', '\r']) {
   }
 }
 
-const expected = compare('Identity', { sources, versions, tags, branches, messages })
+const cases = { sources, versions, tags, branches, messages }
 function parse(read) {
   try { return read() } catch { return null }
 }
-let index = 0
-for (const input of sources) {
-  for (const clone of [false, true]) {
-    const result = parse(() => githubSource(input, clone).url)
-    assert.equal(result, expected.urls[index++], JSON.stringify({ input, clone }))
-  }
+
+function check(mac) {
+  const urls = sources.flatMap(input => [false, true].map(clone => parse(() => githubSource(input, clone).url)))
+  const normalized = versions.map(v => parse(() => packageVersion(v).normalized))
+  const valid = versions.filter((_, i) => normalized[i] !== null)
+  checkResults('identity', cases, {
+    urls, normalized, branches: branches.map(validBranch), quiet: messages.map(quiet),
+    ordering: valid.map(a => valid.map(b => compareVersions(a, b))),
+    matches: tags.map(tag => versions.map(v => parse(() => tagMatches(tag, v)) ?? false))
+  }, mac)
+  return { urls: urls.length, branches: branches.length, messages: messages.length,
+    versions: versions.length, pairs: valid.length ** 2, tags: tags.length * versions.length }
 }
-assert.deepEqual(branches.map(validBranch), expected.branches)
-assert.deepEqual(messages.map(quiet), expected.quiet)
-assert.deepEqual(versions.map(v => parse(() => packageVersion(v).normalized)), expected.normalized)
-const valid = versions.filter((_, i) => expected.normalized[i] !== null)
-for (const [i, a] of valid.entries()) {
-  assert.deepEqual(valid.map(b => compareVersions(a, b)), expected.ordering[i], a)
-}
-for (const [i, tag] of tags.entries()) {
-  assert.deepEqual(versions.map(v => parse(() => tagMatches(tag, v)) ?? false), expected.matches[i], tag)
-}
-console.log(JSON.stringify({ urls: index, branches: branches.length, messages: messages.length,
-  versions: versions.length, pairs: valid.length ** 2, tags: tags.length * versions.length }))
+
+if (require.main === module) console.log(JSON.stringify(check(compare('Identity', cases))))
+module.exports = () => check()

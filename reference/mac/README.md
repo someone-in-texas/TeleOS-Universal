@@ -7,3 +7,20 @@ Universal's [console history](../../src/console/guide.cjs) summarizes the 20 pub
 [The builder](../../tools/bridge.py) checks SHA-256 before adapting the document-start script for Electron. Keep this copy byte-identical. Refresh only after reviewing the Platform baseline, diffing the game API and repeating the isolated native and simulation tests. The bridge source is host code. It is never served through the game's asset map. Unavailable rumble has no actuator, device handle or output channel.
 
 [Gallery identity and hashes](gallery.json) come from the same commit's [GameGallery.swift](https://github.com/someone-in-texas/TeleOS-for-Mac/blob/fc3e814f16f52e65c06a2c87944fab8f150630aa/Sources/CartridgeKit/GameGallery.swift). The manifest digest, ordered listing art digest and each theme digest bind the included catalog to the reviewed public [Gallery revision](https://github.com/someone-in-texas/TeleOS-Game-Gallery/tree/b787ae33de420c4ab0c47ee071278cb2bbbc7076). A shop name, an ID, a local copy or a logo alone confers no identity. The [theme](home.json) and [local example](orbit.json) are optional, separately checked inputs. See the [resource guide](../../docs/resources.md) for required notices.
+
+## Run the recorded Mac comparisons
+
+Run `node --test tests/recorded.test.cjs` in the Universal checkout on any target with a supported Node version. This is part of `npm test`. The standalone test needs no Swift installation, Mac source, desktop, package download or network access.
+
+[checks.json](checks.json) records SHA-256 digests from the pinned Swift readers. The [test helper](../../tests/recorded.cjs) compares the ordered synthetic inputs and each group of results. It sorts dictionary keys, preserves array order and counts the rows. Manifest inputs use the hashes of the original bytes so invalid UTF-8 and large inputs survive the comparison. The asset check compares shared headers and bodies, accepts the documented Mac WAVE aliases and checks Universal’s additional document policy separately.
+
+A successful replay means the sampled results match a previous Mac run. It does not run the Mac host or establish timing, hardware or native platform support. To investigate a difference, [prepare the pinned validation sources](../../docs/resources.md#compare-the-mac-validators) on a Mac and run the relevant comparison directly.
+
+```sh
+node tests/mac-input.cjs
+node tests/mac-identity.cjs
+node tests/mac-cartridges.cjs
+node tests/mac-assets.cjs
+```
+
+Each command compares individual results against the Swift implementation before checking the recorded digests. For an intentional refresh, review the source and case changes first. Add `--show-reference` to the direct comparison on a Mac to print new digests after both readers agree. Review changes to the inputs, counts, expected behavior and results together. Replace only the reviewed entries and rerun both checks. No command updates the pins automatically.

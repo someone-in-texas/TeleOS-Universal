@@ -12,6 +12,8 @@ npm run targets
 npm test
 ```
 
+For a quick comparison with the pinned Mac behavior, run `node --test tests/recorded.test.cjs`. This checks controller input, update rules, cartridge manifests and asset requests on the current host. See [the comparison procedure](../reference/mac/README.md#run-the-recorded-mac-comparisons) for a direct Swift run or an intentional refresh.
+
 The lockfile and [matrix](../targets.json) pin Electron and the release archive digests. These checks compare configuration with npm's embedded checksum table and inspect the extractor package. They do not run a foreign binary. No sibling repositories or workspace preferences are required.
 
 For a [local desktop report](targets.md#collect-a-local-desktop-report), preview the checks with `npm run desktop:check -- --plan windows-arm64`. Replace the target ID to suit the computer. On physical hardware, confirm its native OS and CPU before repeating with `--native` in place of `--plan`. In a virtual machine with the same CPU architecture as the host, use `--virtualized` for a separate guest report. If the CPU is emulated, select `--emulated`. Reports stay in ignored local storage. No command uploads test data.

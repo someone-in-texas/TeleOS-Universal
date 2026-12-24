@@ -4,6 +4,8 @@ const { spawnSync } = require('node:child_process')
 const fs = require('node:fs')
 const path = require('node:path')
 const { readers } = require('./mac-readers.cjs')
+const { checkResults } = require('./recorded.cjs')
+const { createHash } = require('node:crypto')
 const { readGame } = require('../src/packages/cartridge.cjs')
 
 // Both readers see identical manifest and page bytes. No game, script,
@@ -133,7 +135,7 @@ for (const value of [
   selectors(limit + 'x')
 ]) check(value, false)
 
-const reference = readers(({ home, env, compile }) => {
+const readMac = () => readers(({ home, env, compile }) => {
   const exe = compile(`import Foundation
 @main enum Compare {
     static func main() throws {
@@ -193,13 +195,21 @@ function inspect(bytes) {
     repository, policy, entryHash: Buffer.from(entryHash, 'hex').toString('base64') }).filter(([, v]) => v != null))
 }
 
-const counts = { accepted: 0, rejected: 0 }
-assert.equal(reference.length, checks.length)
-for (const [i, item] of checks.entries()) {
-  const observed = inspect(item.bytes)
-  assert.equal(Boolean(reference[i]), item.accepted, 'Mac case ' + (i + 1))
-  assert.equal(Boolean(observed), item.accepted, 'Universal case ' + (i + 1))
-  assert.deepEqual(observed, reference[i], 'Cartridge fields in case ' + (i + 1))
-  counts[item.accepted ? 'accepted' : 'rejected']++
+function run(mac) {
+  const counts = { accepted: 0, rejected: 0 }
+  const games = checks.map((item, i) => {
+    const observed = inspect(item.bytes)
+    if (mac) assert.equal(Boolean(mac[i]), item.accepted, 'Mac case ' + (i + 1))
+    assert.equal(Boolean(observed), item.accepted, 'Universal case ' + (i + 1))
+    counts[item.accepted ? 'accepted' : 'rejected']++
+    return observed
+  })
+  const hash = bytes => createHash('sha256').update(bytes).digest('hex')
+  const cases = { pages: Array.from(pages, ([name, bytes]) => [name, hash(bytes)]),
+    manifests: checks.map(item => hash(item.bytes)) }
+  checkResults('cartridges', cases, { games }, mac && { games: mac })
+  return counts
 }
-console.log(JSON.stringify(counts))
+
+if (require.main === module) console.log(JSON.stringify(run(readMac())))
+module.exports = () => run()

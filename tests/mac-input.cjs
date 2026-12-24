@@ -1,5 +1,5 @@
 'use strict'
-const assert = require('node:assert/strict')
+const { checkResults } = require('./recorded.cjs')
 const { compare } = require('./mac-readers.cjs')
 const { InputGate, beganInput, neutral } = require('../src/input/gate.cjs')
 const { centered, GameInputs } = require('../src/input/frames.cjs')
@@ -54,28 +54,27 @@ for (let cycle = 0; cycle < 12; cycle++) {
   }
 }
 
-function check({ traces, moves, visible }) {
+const cases = { reports, seats }
+function check(mac) {
   const slots = new Seats()
-  const actual = seats.map(([op, a, b]) => {
+  const moves = seats.map(([op, a, b]) => {
     let value = 0
     if (op === 0) value = slots.add(a, a)
     else if (op === 1) slots.remove(a)
     else value = Number(slots.move(a, b))
     return [value, ...slots.slots.map(id => id ?? -1)]
   })
-  assert.deepEqual(actual, moves)
-  const masks = []
+  const visible = []
   for (let count = 1; count <= 4; count++) {
     for (let mask = 0; mask < 16; mask++) {
       const game = new GameInputs(4)
       game.limit(count)
       game.update(Array.from({ length: 4 }, (_, i) => mask & (1 << i) ? { id: 'Pad', ...neutral } : null))
-      masks.push(game.visible().map(frame => frame?.index ?? -1))
+      visible.push(game.visible().map(frame => frame?.index ?? -1))
     }
   }
-  assert.deepEqual(masks, visible)
 
-  let index = 0
+  const traces = []
   for (const flip of [false, true]) {
     const gate = new InputGate()
     for (const [step, state] of reports.entries()) {
@@ -87,11 +86,12 @@ function check({ traces, moves, visible }) {
       const flags = [gate.repeating, centered(state), beganInput(gate.state, last)]
       const ticks = [339, 341, 455, 457].map(delta => gate.tick(now + delta))
       const row = [...flags.map(n => n ? '1' : '0'), ...[action, ...ticks].map(name => name ?? '')]
-      assert.deepEqual(row, traces[index++], JSON.stringify({ step, state, flip }))
+      traces.push(row)
     }
   }
-  assert.equal(index, traces.length)
-  console.log(JSON.stringify({ traces: index, moves: moves.length, masks: masks.length }))
+  checkResults('input', cases, { moves, visible, traces }, mac)
+  return { traces: traces.length, moves: moves.length, masks: visible.length }
 }
 
-check(compare('Input', { reports, seats }))
+if (require.main === module) console.log(JSON.stringify(check(compare('Input', cases))))
+module.exports = () => check()
