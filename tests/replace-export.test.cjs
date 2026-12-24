@@ -7,6 +7,7 @@ const { exported } = require('./activate.cjs')
 const { updateSource } = require('./upgrade.cjs')
 const { verifiedCopy } = require('../src/runtime/verified-copy.cjs')
 const { replaceExport } = require('../src/runtime/replace-export.cjs')
+const { previousCopy } = require('../src/runtime/recovery.cjs')
 const { receipts, receiptKey } = require('../src/updates/receipts.cjs')
 const { reviewPin } = require('../src/updates/approvals.cjs')
 const { tree } = require('../src/packages/tree.cjs')
@@ -59,7 +60,7 @@ async function ready(t, controller) {
 for (const controller of [false, true]) {
   const kind = controller ? 'mapping' : 'game'
   test('UPD-08 exchange the verified ' + kind + ' once and reopen with an intact independent backup', async t => {
-    const { h, installed, event, apply, original, target } = await ready(t, controller)
+    const { h, installed, api, event, apply, original, target } = await ready(t, controller)
     let sequence = 0
     const folder = h.storage.gameFolder(installed.id)
     const progress = path.join(folder, 'progress.txt')
@@ -97,6 +98,12 @@ for (const controller of [false, true]) {
     h.reopen()
     assert.deepEqual(receipts(h.storage).get(installed.id), result)
     assert.deepEqual(inventory(h.library).items, [])
+    const found = inventory(h.library, () => ({ ...api.upgrade, spec: api.spec }))
+    const [item] = found.items
+    assert.ok(found.current(item))
+    assert.equal(item.previous, installed.version)
+    assert.ok(!JSON.stringify(item).includes(path.basename(files[0])))
+    assert.equal(previousCopy(h.library, item), backup)
     assert.equal(fs.readFileSync(progress, 'utf8'), 'keep this test record')
     await verifiedCopy(h.library, result, h.stop.signal)
     await assert.rejects(apply())
@@ -114,6 +121,46 @@ for (const controller of [false, true]) {
       assert.equal(note.after.copy.pin, receiptKey(result))
       assert.deepEqual(h.home.gameIssues, [])
     }
+  })
+
+  test('UPD-03 refuse a changed or misplaced previous ' + kind + ' copy', async t => {
+    const { h, installed, api, apply } = await ready(t, controller)
+    await apply()
+    h.reopen()
+    const found = inventory(h.library, () => ({ ...api.upgrade, spec: api.spec }))
+    const [item] = found.items
+    const reveal = () => previousCopy(h.library, item)
+    const folder = reveal()
+    const shelf = path.dirname(folder)
+    const note = path.join(shelf, '.receipts.json')
+    const original = fs.readFileSync(note)
+    fs.appendFileSync(note, ' ')
+    assert.throws(reveal)
+    fs.writeFileSync(note, original)
+    const moved = path.join(shelf, '.old')
+    fs.renameSync(folder, moved)
+    assert.throws(reveal)
+    if (process.platform !== 'win32') {
+      fs.symlinkSync(moved, folder)
+      assert.throws(reveal)
+      fs.unlinkSync(folder)
+    }
+    fs.renameSync(moved, folder)
+    assert.equal(reveal(), folder)
+    assert.throws(() => previousCopy(h.library, { ...item, commit: installed.commit }))
+    const data = h.storage.values.shopReceipts
+    const { createHash } = require('node:crypto')
+    for (const change of [{ name: '..' }, { after: '1'.repeat(64) }, { version: item.version }, { extra: true }]) {
+      const recovery = [{ ...data.recovery[0], ...change }]
+      const checksum = createHash('sha256').update(JSON.stringify([data.entries, recovery])).digest('hex')
+      h.storage.values.shopReceipts = { ...data, recovery, checksum }
+      assert.throws(reveal)
+      assert.throws(() => receipts(h.storage))
+    }
+    h.storage.values.shopReceipts = data
+    fs.appendFileSync(path.join(folder, path.basename(h.file)), ' ')
+    assert.throws(reveal)
+    assert.ok(found.current(item))
   })
 
   test('UPD-08 a stale approval or interrupted ' + kind + ' transfer cannot replace the original', async t => {

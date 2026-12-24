@@ -4,7 +4,7 @@ const { createHash } = require('node:crypto')
 const { directory, info, readDirect } = require('../packages/files.cjs')
 const { githubSource } = require('../packages/identity.cjs')
 const { location } = require('../packages/installed.cjs')
-const { receipts, receiptKey } = require('./receipts.cjs')
+const { receipts, receiptBook, receiptKey } = require('./receipts.cjs')
 const { checkRoute, catalogKey } = require('./approvals.cjs')
 const { releaseInfo, limitFor, manifestFor } = require('./manifest.cjs')
 
@@ -29,7 +29,7 @@ function inventory(library, lookup) {
   // different update channel. Read both even when the shelf is empty.
   const grants = new Map(library.local.records().map(record => [record.id, record]))
   const copies = library.copies.records()
-  const pinned = receipts(storage)
+  const { book: pinned, recovery } = receiptBook(storage)
   const items = [], issues = [], checks = new WeakMap()
   const listings = new WeakMap()
   let remaining = 32 * 1024 ** 2
@@ -114,7 +114,7 @@ function inventory(library, lookup) {
       const fields = [scope, key, folder, token, manifest]
       if (pin) fields.push(saved, pin.catalog, pin.offered)
       const origin = receipt && { pin, owner: receipt.owner, repository: receipt.repository,
-        branch: receipt.branch, commit: receipt.commit, tag: receipt.tag }
+        branch: receipt.branch, commit: receipt.commit, tag: receipt.tag, previous: recovery.get(id)?.version }
       const value = Object.freeze({ ...item, source, key, binding: hash(fields), ...origin })
       items.push(value)
       if (route) listings.set(value, route.spec)

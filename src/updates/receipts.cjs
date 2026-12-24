@@ -67,29 +67,61 @@ function ledger(entries) {
   return result
 }
 
-function receipts(storage) {
+// Store a generated directory name relative to the library. The receipt
+// and recovery metadata must be saved in the same write as the switch.
+function recoveryIndex(book, entries) {
+  check(Array.isArray(entries) && entries.length <= book.size)
+  const recovery = new Map(), names = new Set()
+  for (const item of entries) {
+    const { id, name, version, metadata, before, after } = item
+    const current = book.get(id)
+    check(current && Object.keys(item).length === 6 && !recovery.has(id) && !names.has(name) &&
+      typeof name === 'string' && /^\.teleos-recovery-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(name) &&
+      digest(metadata) && digest(before) && before !== after && after === receiptKey(current) &&
+      compareVersions(version, current.version) < 0)
+    recovery.set(id, Object.freeze({ ...item }))
+    names.add(name)
+  }
+  return recovery
+}
+
+function receiptBook(storage) {
   const { shopReceipts: saved, shopReceiptsInitialized: initialized } = storage.values
-  if (saved === undefined && initialized === undefined) return new Map()
-  check(initialized === true && saved?.format === 1 && Object.keys(saved).length === 3 &&
-    Array.isArray(saved.entries) && saved.checksum === hash(saved.entries))
-  return ledger(saved.entries)
+  if (saved === undefined && initialized === undefined) return { book: new Map(), recovery: new Map() }
+  check(initialized === true && (saved?.format === 1 || saved?.format === 2))
+  const { entries, format, checksum } = saved
+  const previous = format === 2 ? saved.recovery : []
+  check(Object.keys(saved).length === (format === 1 ? 3 : 4) && Array.isArray(entries) &&
+    checksum === hash(format === 1 ? entries : [entries, previous]))
+  const book = ledger(entries)
+  return { book, recovery: recoveryIndex(book, previous) }
+}
+
+function receipts(storage) { return receiptBook(storage).book }
+
+function follows(previous, record) {
+  return previous.commit !== record.commit && compareVersions(previous.version, record.version) < 0 &&
+    previous.source.toLowerCase() === record.source.toLowerCase() &&
+    ['id', 'kind', 'folder', 'owner', 'repository', 'branch', 'subdirectory', 'shopKey', 'listing']
+      .every(key => previous[key] === record[key])
 }
 
 // First installs reserve before linking. Replacements commit only after
 // verifying the exchanged directories. Both ledgers share one write.
-function reserveReceipt(storage, record, copies, previous) {
+function reserveReceipt(storage, record, copies, previous, backup) {
   storage.checkCurrent()
   check(record.xmlOnly === (copies === undefined))
-  const book = receipts(storage)
+  const { book, recovery } = receiptBook(storage)
   if (previous) {
-    check(receiptKey(book.get(record.id)) === receiptKey(previous) && previous.commit !== record.commit &&
-      compareVersions(previous.version, record.version) < 0 && previous.source.toLowerCase() === record.source.toLowerCase() &&
-      ['id', 'kind', 'folder', 'owner', 'repository', 'branch', 'subdirectory', 'shopKey', 'listing']
-        .every(key => previous[key] === record[key]))
-  } else check(!book.has(record.id))
+    check(receiptKey(book.get(record.id)) === receiptKey(previous) && follows(previous, record))
+    check(backup?.id === record.id && backup.before === receiptKey(previous) && backup.version === previous.version)
+    recovery.set(record.id, backup)
+  } else check(!book.has(record.id) && !backup)
   book.set(record.id, record)
   const entries = [...book.values()]
   ledger(entries)
+  const saved = [...recovery.values()]
+  recoveryIndex(book, saved)
   const { values } = storage
   const before = { shopReceipts: values.shopReceipts, shopReceiptsInitialized: values.shopReceiptsInitialized,
     gameCopies: values.gameCopies }
@@ -99,7 +131,9 @@ function reserveReceipt(storage, record, copies, previous) {
       else values[key] = value
     }
   }
-  values.shopReceipts = { format: 1, entries, checksum: hash(entries) }
+  values.shopReceipts = saved.length ?
+    { format: 2, entries, recovery: saved, checksum: hash([entries, saved]) } :
+    { format: 1, entries, checksum: hash(entries) }
   values.shopReceiptsInitialized = true
   if (copies) values.gameCopies = copies
   try { storage.write() } catch (error) {
@@ -112,4 +146,4 @@ function reserveReceipt(storage, record, copies, previous) {
   }
 }
 
-module.exports = { exportReceipt, receiptKey, receipts, reserveReceipt }
+module.exports = { exportReceipt, receiptKey, receipts, receiptBook, reserveReceipt, follows }

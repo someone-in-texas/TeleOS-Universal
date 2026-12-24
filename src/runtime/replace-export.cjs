@@ -1,7 +1,7 @@
 'use strict'
 const fs = require('node:fs')
 const path = require('node:path')
-const { randomUUID } = require('node:crypto')
+const { randomUUID, createHash } = require('node:crypto')
 const { beginExport, fillExport, publish, discard } = require('../packages/install.cjs')
 const { directory, readDirect, readLocked } = require('../packages/files.cjs')
 const { reviewPin } = require('../updates/approvals.cjs')
@@ -28,6 +28,8 @@ function saveRecovery(recovery, prior, record, oldCopy, newCopies) {
   const file = path.join(recovery, '.receipts.json')
   fs.writeFileSync(file, text, { flag: 'wx', mode: 0o600, flush: true })
   check(readDirect(file, 65536).toString() === text)
+  return Object.freeze({ id: record.id, name: path.basename(recovery), version: prior.version,
+    metadata: createHash('sha256').update(text).digest('hex'), before: receiptKey(prior), after: receiptKey(record) })
 }
 
 function matches(folder, stat) {
@@ -101,7 +103,7 @@ async function replaceExport(download, event, installed, target, services) {
     // visible change and keep enough information for offline diagnosis.
     readLocked(backup, hashes)
     directory(recovery, hidden)
-    saveRecovery(recovery, installed, record, oldCopy, newCopies)
+    const saved = saveRecovery(recovery, installed, record, oldCopy, newCopies)
     target.current()
     check(live())
     try {
@@ -113,7 +115,7 @@ async function replaceExport(download, event, installed, target, services) {
       readLocked(folder, hashes)
       if (mapping) profile(readDirect(path.join(folder, manifest), 65536))
       check(live())
-      reserveReceipt(library.storage, record, newCopies, installed)
+      reserveReceipt(library.storage, record, newCopies, installed, saved)
     } catch (error) {
       try { restore(target, backup, next) } catch {
         throw new Error('Update interrupted. Preserve both folders and check the recovery copy.',
