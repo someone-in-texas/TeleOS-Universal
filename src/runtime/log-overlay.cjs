@@ -37,7 +37,7 @@ class LogOverlay {
       reader.handle(action === 'toggle' ? 'home' : action).catch(() => reader.failed())
     })
     await reader.load()
-    if (this.reader === reader) {
+    if (this.reader === reader && !reader.failure) {
       this.resize()
       view.webContents.focus()
     }

@@ -123,6 +123,52 @@ test('only the startup hash can change and a wrong or missing API fails closed',
   await assert.rejects(deadline(new Promise(() => {}), 5, 'deadline'), /deadline/)
 })
 
+test('CART-07 the startup deadline stops a late guard from navigating to the game', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { game, contents, calls } = fixture()
+  const delayed = Promise.withResolvers()
+  contents.debugger.sendCommand = () => delayed.promise
+  const loading = game.load()
+  t.mock.timers.tick(29999)
+  await new Promise(setImmediate)
+  assert.deepEqual(calls, [])
+  t.mock.timers.tick(1)
+  await assert.rejects(loading, /Game loading timed out/)
+  assert.deepEqual(calls, ['stop', 'Game loading timed out'])
+  delayed.resolve()
+  await new Promise(setImmediate)
+  assert.deepEqual(calls, ['stop', 'Game loading timed out'])
+  assert.equal(game.ready, false)
+})
+
+test('CART-07 a pending launch settles when closed or failed even before navigation replies', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  for (const action of ['close', 'fail']) {
+    const { game, contents, calls, send } = fixture()
+    const navigation = Promise.withResolvers()
+    const begun = Promise.withResolvers()
+    contents.loadURL = async url => {
+      if (url === 'about:blank') return
+      begun.resolve()
+      await navigation.promise
+    }
+    const outcome = []
+    const loading = game.load().then(() => outcome.push('closed'), error => outcome.push(error.message))
+    await begun.promise
+    if (action === 'close') await game.close()
+    else send('script-error')
+    await new Promise(setImmediate)
+    assert.deepEqual(outcome, [action === 'close' ? 'closed' : 'A cartridge startup script failed'])
+    const before = calls.slice()
+    navigation.resolve()
+    t.mock.timers.tick(31000)
+    await loading
+    await new Promise(setImmediate)
+    assert.deepEqual(calls, before)
+    assert.equal(game.ready, false)
+  }
+})
+
 test('a script, preload or renderer failure ends the session once', () => {
   for (const [event, pattern] of [['script-error', /startup/], ['preload-error', /preload/],
     ['render-process-gone', /exited/]]) {

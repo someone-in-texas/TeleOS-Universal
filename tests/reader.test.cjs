@@ -37,7 +37,7 @@ test('LOG-02 only owned entry or slash links return a fragment for play', () => 
   }
 })
 
-test('reader binds links to a live reader document and retires only once', async () => {
+function fixture() {
   const frame = { url: access.log }
   const calls = []
   const contents = Object.assign(new EventEmitter(), {
@@ -55,6 +55,11 @@ test('reader binds links to a live reader document and retires only once', async
     failure: () => { calls.push('failure') }
   })
   const event = { sender: contents, senderFrame: frame }
+  return { calls, contents, reader, frame, event }
+}
+
+test('reader binds links to a live reader document and retires only once', async () => {
+  const { calls, contents, reader, frame, event } = fixture()
   await reader.load()
   contents.ipc.emit('document:editing', event, true)
   assert.equal(reader.editing, true)
@@ -71,4 +76,88 @@ test('reader binds links to a live reader document and retires only once', async
   contents.ipc.emit('reader:link', event, access.entry)
   reader.close()
   assert.deepEqual(calls, [access.log, 'play', 'history', access.log, 'stop', 'close'])
+})
+
+test('a newer log link supersedes a delayed guard before it can start navigation', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { calls, reader } = fixture()
+  const guard = Promise.withResolvers()
+  reader.choosers.ensure = () => guard.promise
+  let settled = false
+  const initial = reader.load().then(() => { settled = true })
+  const url = access.origin + 'news/details.htm#tips'
+  const latest = reader.follow(url)
+  await new Promise(setImmediate)
+  assert.equal(settled, true)
+  assert.deepEqual(calls, [])
+  guard.resolve()
+  await Promise.all([initial, latest])
+  assert.deepEqual(calls, [url])
+})
+
+test('superseding and closing log pages settle both waits and silence late failures', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { calls, reader, contents } = fixture()
+  const pages = []
+  reader.choosers.ensure = async () => {}
+  contents.loadURL = () => {
+    const page = Promise.withResolvers()
+    pages.push(page)
+    return page.promise
+  }
+  const settled = []
+  const initial = reader.load().then(() => settled.push('initial'))
+  await new Promise(setImmediate)
+  const latest = reader.handle('details').then(() => settled.push('latest'))
+  await new Promise(setImmediate)
+  assert.equal(pages.length, 2)
+  assert.deepEqual(settled, ['initial'])
+  pages[0].reject(new Error('Old page failed'))
+  await new Promise(setImmediate)
+  assert.deepEqual(calls, [])
+  reader.close()
+  await new Promise(setImmediate)
+  assert.deepEqual(settled, ['initial', 'latest'])
+  pages[1].reject(new Error('Closed page failed'))
+  t.mock.timers.tick(31000)
+  await Promise.all([initial, latest])
+  assert.deepEqual(calls, ['stop', 'close'])
+})
+
+test('a stalled log reports the active timeout once and ignores late success', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { calls, reader, contents } = fixture()
+  const blocked = Promise.withResolvers()
+  reader.choosers.ensure = async () => {}
+  contents.loadURL = () => blocked.promise
+  const active = reader.load()
+  await new Promise(setImmediate)
+  t.mock.timers.tick(29999)
+  await new Promise(setImmediate)
+  assert.deepEqual(calls, [])
+  t.mock.timers.tick(1)
+  await active
+  assert.deepEqual(calls, ['failure'])
+  blocked.resolve()
+  contents.emit('render-process-gone')
+  await reader.follow(access.entry + '#play')
+  await reader.handle('home')
+  await new Promise(setImmediate)
+  assert.deepEqual(calls, ['failure'])
+})
+
+test('a detached reader settles its pending guard without a stale navigation or a second failure', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { calls, reader, contents } = fixture()
+  const guard = Promise.withResolvers()
+  reader.choosers.ensure = () => guard.promise
+  let settled = false
+  const loading = reader.load().then(() => { settled = true })
+  contents.emit('preload-error')
+  await new Promise(setImmediate)
+  assert.equal(settled, true)
+  guard.resolve()
+  await loading
+  await new Promise(setImmediate)
+  assert.deepEqual(calls, ['failure'])
 })

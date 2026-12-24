@@ -51,6 +51,8 @@ function interact(action) {
 }
 
 class LogReader {
+  #pending
+
   constructor(contents, access, callbacks) {
     if (!access.log) throw new Error('No developer log for this cartridge')
     this.contents = contents
@@ -60,47 +62,61 @@ class LogReader {
     this.choosers = new FileChoosers(this)
     trackEditing(this)
     contents.ipc.on('reader:link', (event, ...args) => {
-      if (args.length !== 1 || this.closed || !owned(contents, access, event)) return
+      if (args.length !== 1 || this.closed || this.failure || !owned(contents, access, event)) return
       this.follow(args[0]).catch(() => this.failed())
     })
     for (const name of ['render-process-gone', 'preload-error']) contents.on(name, () => this.failed())
   }
 
   failed() {
-    if (!this.closed) this.callbacks.failure(new Error('The developer log could not load'))
+    if (this.closed || this.failure) return
+    this.failure = new Error('The developer log could not load')
+    this.#cancelLoad()
+    this.callbacks.failure(this.failure)
+  }
+
+  #cancelLoad() {
+    this.#pending?.resolve()
+    this.#pending = null
   }
 
   async load(url = this.access.log) {
-    if (this.closed) return
+    if (this.closed || this.failure) return
     if (!destination(this.access, url)?.url) throw new Error('Invalid reader document')
+    // A second link may arrive while the first page still awaits the guard.
+    this.#cancelLoad()
+    const pending = Promise.withResolvers()
+    this.#pending = pending
     try {
-      await deadline(this.choosers.ensure(), 5000, 'File input guard unavailable')
-      if (this.closed) return
-      await deadline(this.contents.loadURL(url), 30000, 'Log loading timed out')
+      await deadline(this.choosers.ensure(), 5000, 'File input guard unavailable', pending.promise)
+      if (this.#pending !== pending) return
+      await deadline(this.contents.loadURL(url), 30000, 'Log loading timed out', pending.promise)
     } catch (error) {
-      if (!this.closed && error.code !== 'ERR_ABORTED') this.failed()
+      if (this.#pending === pending && error?.code !== 'ERR_ABORTED') this.failed()
+    } finally {
+      if (this.#pending === pending) this.#pending = null
     }
   }
 
   resize(width) {
-    if (!this.closed) this.contents.setZoomFactor(logZoom(width))
+    if (!this.closed && !this.failure) this.contents.setZoomFactor(logZoom(width))
   }
 
   async follow(url) {
-    if (this.closed) return
+    if (this.closed || this.failure) return
     const next = destination(this.access, url)
     if (next?.play) return this.callbacks.play(next.fragment)
     if (next?.url) await this.load(next.url)
   }
 
   async handle(action) {
-    if (this.closed) return
+    if (this.closed || this.failure) return
     if (action === 'home') return this.callbacks.dismiss()
     if (action === 'details') return this.load()
     if (!['back', 'up', 'down', 'left', 'right', 'select'].includes(action)) return
     const code = '(' + interact.toString() + ')(' + JSON.stringify(action) + ')'
     const result = await this.contents.executeJavaScriptInIsolatedWorld(1001, [{ code }])
-    if (this.closed) return
+    if (this.closed || this.failure) return
     if (action === 'select' && result) return this.follow(result)
     if (action === 'back' && !result) {
       const history = this.contents.navigationHistory
@@ -112,6 +128,7 @@ class LogReader {
   close() {
     if (this.closed) return
     this.closed = true
+    this.#cancelLoad()
     if (!this.contents.isDestroyed()) {
       this.contents.setAudioMuted(true)
       this.contents.stop()

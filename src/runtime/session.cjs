@@ -41,15 +41,21 @@ function trackEditing(guest) {
   })
 }
 
-function deadline(operation, milliseconds, reason) {
+function deadline(operation, milliseconds, reason, cancellation) {
   let alarm
   const timeout = new Promise((resolve, reject) => {
     alarm = setTimeout(() => reject(new Error(reason)), milliseconds)
   })
-  return Promise.race([operation, timeout]).finally(() => clearTimeout(alarm))
+  const contenders = [operation, timeout]
+  if (cancellation) contenders.push(cancellation)
+  return Promise.race(contenders).finally(() => clearTimeout(alarm))
 }
 
 class GameSession {
+  // The browser can leave startup commands outstanding after cancellation.
+  // Release the caller immediately and ignore any late completion.
+  #stopped = Promise.withResolvers()
+
   constructor(contents, cartridge, callbacks = {}) {
     this.contents = contents
     this.access = cartridge.access
@@ -112,6 +118,7 @@ class GameSession {
   failed(error) {
     if (this.closing || this.failure) return
     this.failure = error
+    this.#stopped.resolve()
     this.ready = false
     this.callbacks.stopRumble?.()
     this.callbacks.failure?.(error)
@@ -146,23 +153,26 @@ class GameSession {
   }
 
   async load(fragment) {
+    if (this.failure) throw this.failure
+    if (this.closing) return
     try {
       const url = new URL(this.access.entry)
       if (fragment) url.hash = fragment
       const startup = async () => {
         await this.choosers.ensure()
-        if (this.closing) return
+        if (this.closing || this.failure) return
         await this.contents.loadURL(url.href)
-        if (this.failure) throw this.failure
-        if (this.closing) return
+        if (this.closing || this.failure) return
         const value = await this.contents.executeJavaScript('window.TeleOS?.id')
         if (value !== this.metadata.id) throw new Error('Missing game API at startup')
       }
-      await deadline(startup(), 30000, 'Game loading timed out')
+      await deadline(startup(), 30000, 'Game loading timed out', this.#stopped.promise)
+      if (this.failure) throw this.failure
     } catch (error) {
-      if (!this.contents.isDestroyed()) this.contents.stop()
+      if (this.closing && !this.failure) return
+      if (!this.closing && !this.contents.isDestroyed()) this.contents.stop()
       this.failed(error)
-      throw error
+      throw this.failure || error
     }
   }
 
@@ -214,6 +224,7 @@ class GameSession {
   close() {
     if (this.closing) return this.finished
     this.closing = true
+    this.#stopped.resolve()
     this.choosers.invalidate()
     this.callbacks.stopRumble?.()
     this.finished = deadline(this.#send('close'), 1500, 'Close reply timed out')

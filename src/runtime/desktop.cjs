@@ -77,6 +77,7 @@ async function play(target, smoke, fail) {
   }
   if (!smoke) {
     await game.load()
+    if (quitting || game.closing || window.isDestroyed()) return
     window.show()
     contents.focus()
     return
