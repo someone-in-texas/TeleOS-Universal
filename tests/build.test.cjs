@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { spawnSync } = require('node:child_process')
+const { command } = require('./build-command.cjs')
 const { createHash } = require('node:crypto')
 const path = require('node:path')
 const fs = require('node:fs')
@@ -21,8 +21,7 @@ test('build all six payloads offline, check every selected byte and preserve alt
     fs.cpSync(path.join(root, file), path.join(cwd, file), { recursive: true })
   }
   fs.writeFileSync(path.join(cwd, 'src/unreviewed.txt'), 'do not include')
-  const build = (...args) => spawnSync(process.execPath, ['tools/build.cjs', ...args],
-    { cwd, encoding: 'utf8', timeout: 60000 })
+  const build = (...args) => command(process.execPath, ['tools/build.cjs', ...args], { cwd, timeout: 60000 })
   const result = build('all')
   assert.equal(result.status, 0, result.stderr)
   const folders = fs.readdirSync(path.join(cwd, 'out'))

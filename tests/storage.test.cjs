@@ -230,7 +230,9 @@ test('a retiring cache directory cannot block a launch or hide a replaced browse
       return result
     })
     if (action === 'retire') assert.equal(storage.gameFolder(id), profile)
-    else assert.throws(() => storage.gameFolder(id))
+    // A failed rename or unsupported junction in the test itself must
+    // not count as the profile guard rejecting a changed directory.
+    else assert.throws(() => storage.gameFolder(id), /Unrecognized developer state/)
     assert.ok(applied)
     replaced.mock.restore()
     if (action === 'link') fs.unlinkSync(cache)
