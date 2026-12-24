@@ -9,6 +9,7 @@ const { manifestFor } = require('../updates/manifest.cjs')
 const { channelOf, reviewExport, exportReceipt, reserveReceipt } = require('../updates/receipts.cjs')
 const { unused } = require('./library.cjs')
 const { packageJob } = require('./shop-copy.cjs')
+const { projectCurrent, reserveProject } = require('./shared-project.cjs')
 
 function check(ok) {
   if (!ok) throw new Error('Check the package, source and destination again')
@@ -16,11 +17,12 @@ function check(ok) {
 
 // A package may not claim another item's save identity or a partially
 // populated folder. Even a different case spelling is a collision.
-function copyDestination(library, release, staged) {
+function copyDestination(library, release, staged, project) {
   const { storage, home } = library
   const { id, kind } = release
   storage.checkCurrent()
-  check(unused(storage, home, id))
+  if (project) projectCurrent(project, library, release)
+  check(unused(storage, home, id, !!project))
   const game = kind === 'game'
   const root = game ? storage.cartridgeFolder() : storage.controllerFolder()
   if (game) library.copies.available(id)
@@ -34,21 +36,24 @@ function copyDestination(library, release, staged) {
   return { root, name }
 }
 
-function destination(library, release, staged) {
+function destination(library, release, staged, project) {
   check(library.channels?.mark)
-  return copyDestination(library, release, staged)
+  return copyDestination(library, release, staged, project)
 }
 
 async function activateExport(download, event, services) {
   const result = claimExport(download)
   const { release } = result.plan
-  check(event.release === release && !event.shared && !result.plan.shared)
+  const { project } = services
+  check(event.release === release && event.shared === result.plan.shared && project?.shared === event.shared)
+  if (project) projectCurrent(project, services.library, release)
   const review = reviewExport(event)
   return activate(result, services, review, channelOf(release), (content, runtime) => {
     const receipt = exportReceipt(event, content)
     const { library } = services
     const copies = receipt.xmlOnly ? undefined : library.copies.withExport(receipt, runtime)
-    return { receipt, reserve: () => reserveReceipt(library.storage, receipt, copies) }
+    const reserve = () => reserveReceipt(library.storage, receipt, copies)
+    return { receipt, reserve: project ? () => reserveProject(project, library, release, reserve) : reserve }
   })
 }
 
@@ -70,7 +75,7 @@ async function activateFolder(download, shop, item, services) {
 
 // Every new copy requires the same checks on the source, live consent,
 // staged files and vacant destination. Replacement is a separate operation.
-async function activate(result, { library, catalog, signal, active, verify, confirm }, review, channel, prepare) {
+async function activate(result, { library, catalog, signal, active, verify, confirm, project }, review, channel, prepare) {
   const { files, hashes, plan, recheck } = result
   const { release } = plan
   const { kind, id, digest } = release
@@ -78,8 +83,9 @@ async function activate(result, { library, catalog, signal, active, verify, conf
   const mapping = kind === 'controller'
   const live = () => !signal.aborted && active() === true
   check(live() && plan.replacing === undefined && hashes[manifest] === digest)
+  check(!project || channel === 'repository' && project.shared === plan.shared)
   const location = channel ? destination : copyDestination
-  const { root, name } = location(library, release)
+  const { root, name } = location(library, release, undefined, project)
   const origin = directory(root)
   const channels = library.channels
   if (mapping) {
@@ -111,7 +117,7 @@ async function activate(result, { library, catalog, signal, active, verify, conf
       if (channel) check(channels.read(stage.target) === channel)
       else if (channels) check(channels.read(stage.target) === 'direct')
       directory(root, origin)
-      check(location(library, release, stage.target).root === root)
+      check(location(library, release, stage.target, project).root === root)
       if (mapping) {
         const bytes = readDirect(stage.staged, 65536)
         const { profile, root: checked } = catalog.checkExport(bytes, stage.target)

@@ -5,6 +5,7 @@ const { directory, info, readDirect } = require('../packages/files.cjs')
 const { githubSource } = require('../packages/identity.cjs')
 const { location } = require('../packages/installed.cjs')
 const { matchesReceipt } = require('../runtime/game-copies.cjs')
+const { relative } = require('../runtime/game-grants.cjs')
 const { receipts, receiptBook, receiptKey, channelOf } = require('./receipts.cjs')
 const { fromReceipt, linkedRepository } = require('./repository.cjs')
 const { checkRoute, catalogKey } = require('./approvals.cjs')
@@ -35,6 +36,7 @@ function inventory(library, lookup) {
   const items = [], issues = [], checks = new WeakMap()
   const listings = new WeakMap()
   const direct = new WeakMap()
+  const projects = new WeakSet()
   let remaining = 32 * 1024 ** 2
 
   function include(view, kind) {
@@ -141,6 +143,7 @@ function inventory(library, lookup) {
       items.push(value)
       if (route) listings.set(value, route.spec)
       if (managed) direct.set(value, receipt)
+      if (!receipt && game && view.external && relative(scope, folder) === undefined) projects.add(value)
       checks.set(value, () => {
         registered(true)
         return folderReady(folder) && library.channels?.read(folder) === channel &&
@@ -158,6 +161,8 @@ function inventory(library, lookup) {
   check(new Set(items.map(item => item.key)).size === items.length)
   return Object.freeze({ items: Object.freeze(items), issues: Object.freeze(issues), current(item) {
     try { return checks.get(item)?.() === true } catch { return false }
+  }, project(item) {
+    return projects.has(item)
   }, lists(item, spec) {
     return !!spec && listings.get(item) === spec
   }, recommended(item, spec, details) {

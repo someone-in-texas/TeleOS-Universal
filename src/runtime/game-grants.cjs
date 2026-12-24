@@ -94,4 +94,40 @@ function personalFolder(root, folder) {
   }
 }
 
-module.exports = { maximum, records, store, relative, personalFolder }
+// Keep the prior external reference outside the list of playable games.
+// It can locate the author's original folder, never grant launch rights.
+function originals(storage) {
+  const saved = storage.values.originalProjects
+  if (saved === undefined) return []
+  check(saved?.version === 1 && Array.isArray(saved.entries) && saved.entries.length <= 128 &&
+    Object.keys(saved).length === 2)
+  const ids = new Set()
+  for (const entry of saved.entries) {
+    check(entry && gameID(entry.id) && !ids.has(entry.id) && digest(entry.manifest) &&
+      Object.keys(entry).length === 3)
+    separateProject(entry.folder, path.dirname(storage.cartridgeFolder()))
+    ids.add(entry.id)
+  }
+  return saved.entries
+}
+
+// The caller commits the changed reference and the installation receipt
+// together. Restore both in memory before rolling back a failed link.
+function detach(storage, record) {
+  const { values } = storage
+  const { localGames, originalProjects } = values
+  const { id, folder, manifest } = record
+  const active = localGames.entries.find(entry => entry.id === id)
+  check(active?.folder === folder && active.manifest === manifest && active.fingerprint === record.fingerprint)
+  const archived = originals(storage)
+  check(archived.length < 128 && !archived.some(entry => entry.id === id))
+  values.localGames = { version: 1, entries: localGames.entries.filter(entry => entry.id !== id) }
+  values.originalProjects = { version: 1, entries: [...archived, { id, folder, manifest }] }
+  return () => {
+    values.localGames = localGames
+    if (originalProjects === undefined) delete values.originalProjects
+    else values.originalProjects = originalProjects
+  }
+}
+
+module.exports = { maximum, records, store, relative, personalFolder, originals, detach }

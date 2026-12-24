@@ -5,6 +5,7 @@ const { createHash } = require('node:crypto')
 const { check } = require('./xml.cjs')
 const { readGame } = require('./cartridge.cjs')
 const { local, directory, folders, info, portable, readDirect } = require('./files.cjs')
+const { identity: stamp, recheck } = require('./tree.cjs')
 
 const manifest = 'cartridge.xml'
 const MiB = 1024 ** 2
@@ -68,9 +69,10 @@ function fingerprint(files) {
 
 // During installation the manifest is still private to the host. Check
 // exactly what the completed directory would expose before publishing it.
-function project(value, { stagedManifest, canceled } = {}) {
+function project(value, { stagedManifest, canceled, records } = {}) {
   const folder = projectFolder(value)
   const root = directory(folder)
+  if (records) records.push([folder, stamp(root)])
   const files = new Map()
   const names = new Map()
   const visited = new Set()
@@ -90,6 +92,7 @@ function project(value, { stagedManifest, canceled } = {}) {
     if (!files.has(name)) {
       const file = name === manifest && stagedManifest ? stagedManifest : checked(name)
       directory(folder, root)
+      if (records) records.push([file, stamp(info(file))])
       const bytes = readDirect(file, Math.min(256 * MiB - total, maximum), name !== manifest)
       total += bytes.length
       files.set(name, bytes)
@@ -102,6 +105,7 @@ function project(value, { stagedManifest, canceled } = {}) {
     visited.add(name)
     const base = name ? checked(name) : folder
     const identity = directory(base)
+    if (records) records.push([base, stamp(identity)])
     const stream = fs.opendirSync(base)
     try {
       for (let entry; (entry = stream.readSync());) {
@@ -142,6 +146,7 @@ function project(value, { stagedManifest, canceled } = {}) {
     }
   }
   directory(folder, root)
+  if (records) recheck(records)
   return { folder, files, game, total, fingerprint: fingerprint(files) }
 }
 

@@ -62,7 +62,7 @@ APP_FILES = (
     "src/updates/preferences.cjs", "src/runtime/catalog-cache.cjs", "src/runtime/preview-store.cjs",
     "src/updates/approvals.cjs", "src/updates/public-package.cjs", "src/checks/public-source.cjs",
     "src/runtime/shop-permissions.cjs", "src/runtime/gallery-membership.cjs",
-    "src/updates/receipts.cjs", "src/runtime/public-install.cjs",
+    "src/updates/receipts.cjs", "src/runtime/public-install.cjs", "src/runtime/shared-project.cjs",
     "src/runtime/verified-copy.cjs", "src/runtime/replace-export.cjs", "src/runtime/recovery.cjs",
     "src/checks/package-update.cjs", "src/checks/repository.cjs", "src/checks/public-shop.cjs",
     "src/checks/gallery-membership.cjs", "src/checks/folder-shop.cjs", "src/checks/listing-identity.cjs",

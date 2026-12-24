@@ -10,8 +10,8 @@ const { personalProfile } = require('../input/manifest.cjs')
 const { registration } = require('./local-games.cjs')
 const { reviewedGame } = require('./package.cjs')
 
-function runtime(folder, id, manifest, canceled, stagedManifest) {
-  const snapshot = project(folder, { stagedManifest, canceled })
+function runtime(folder, id, manifest, canceled, stagedManifest, records) {
+  const snapshot = project(folder, { stagedManifest, canceled, records })
   const record = registration(snapshot)
   check(record.id === id && record.manifest === manifest)
   check(reviewedGame(snapshot.files).metadata.id === id)
@@ -37,8 +37,15 @@ function inspectExport({ stage, files, hashes, id, manifest }, canceled) {
 
 // Never execute or return source code from the worker. The review covers
 // all visible files, even when importing only a controller manifest.
-function inspect({ folder, id, kind, manifest, review, root, origin, pinned }, canceled) {
+function inspect({ folder, id, kind, manifest, review, root, origin, pinned, reference }, canceled) {
   check(kind === 'game' || kind === 'controller')
+  if (reference) {
+    // An external game grants access only to its reviewed assets. Keep
+    // unrelated author files outside the scan and the worker response.
+    check(kind === 'game' && !review && !pinned)
+    const records = []
+    return { runtime: runtime(folder, id, manifest, canceled, undefined, records), records }
+  }
   if (kind === 'game' && review) {
     check(root && origin && review.runtime)
     const stage = stageGame(folder, root, id, review.digest, origin, canceled)
