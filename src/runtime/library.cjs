@@ -3,10 +3,14 @@ const path = require('node:path')
 const { check, parse } = require('../packages/xml.cjs')
 const { info, directory, folders, readDirect, readLocked, portable } = require('../packages/files.cjs')
 const { readGame } = require('../packages/cartridge.cjs')
+const { gameFolderName } = require('../packages/project.cjs')
+const { location } = require('../packages/installed.cjs')
 const { reviewedGame } = require('./package.cjs')
 const { openCartridge, bundledManifest } = require('./cartridge.cjs')
 const { LocalGames, details } = require('./local-games.cjs')
 const { GameCopies, records } = require('./game-copies.cjs')
+const { GameSearch } = require('./game-search.cjs')
+const { personalFolder } = require('./game-grants.cjs')
 const { receipts } = require('../updates/receipts.cjs')
 const { track, changed } = require('./game-files.cjs')
 const { orbitRoot, orbitID } = require('./shops.cjs')
@@ -20,26 +24,40 @@ const gameLock = Object.freeze(Object.fromEntries(Object.entries(orbit.files)
 
 // Probe declared IDs in the two owned library folders. Never start a game
 // to test for conflicts. A new package cannot shadow either package kind.
-function unused(storage, home, id, reviewingLocal = false) {
+function unused(storage, home, id, reviewingLocal = false, original) {
   const games = home.games || [home.game]
   if (records(storage).has(id) || receipts(storage).has(id)) return false
   if (home.profiles.some(item => item.id === id) ||
       games.some(item => item.id === id && (!reviewingLocal || !item.external))) return false
-  if (!reviewingLocal && storage.values.localGames &&
+  if (!reviewingLocal && (storage.values.localGames || storage.values.personalGames) &&
       new LocalGames(storage).records().some(item => item.id === id)) return false
-  return noOtherCopy(storage, id)
+  if (original !== undefined) {
+    check(reviewingLocal)
+    personalFolder(storage.cartridgeFolder(), original)
+    if (original !== storage.cartridgeFolder() && reservedNames(storage).has(fold(path.basename(original)))) return false
+  }
+  return noOtherCopy(storage, id, original)
+}
+
+const fold = name => name.normalize().toLowerCase()
+
+function reservedNames(storage) {
+  const names = [relayID, ...records(storage).keys()]
+  for (const row of receipts(storage).values()) if (row.kind === 'game') names.push(row.folder)
+  return new Set(names.map(fold))
 }
 
 function noOtherCopy(storage, id, original) {
   let budget = 32 * 1024 ** 2
   for (const [root, name, max] of [[storage.cartridgeFolder(), 'cartridge.xml', 8 * 1024 ** 2],
     [storage.controllerFolder(), 'Controller.xml', 65536]]) {
-    if (info(path.join(root, name))) return false
+    if (root !== original && info(path.join(root, name))) return false
     for (const folder of folders(root)) {
       if (!portable(folder)) return false
+      if (name === 'cartridge.xml' && fold(folder) === 'myshops') continue
       const parent = path.join(root, folder)
       if (parent === original) continue
-      if (original && parent.normalize().toLowerCase() === original.normalize().toLowerCase()) return false
+      if (original && fold(parent) === fold(original)) return false
       directory(parent)
       const file = path.join(parent, name)
       if (!info(file)) continue
@@ -80,16 +98,50 @@ class GameLibrary {
     this.refresh()
   }
 
+  // Never reinterpret an installed package as an unowned drop-in. Reserve
+  // both its directory and its ID even if the installed files disappear.
+  discover(root, names, issues, allowed) {
+    const saved = this.local.records()
+    const reserved = reservedNames(this.storage)
+    const occupied = new Set([this.bundled.id, relayID, ...this.home.profiles.map(p => p.id),
+      ...this.copies.records().keys(), ...receipts(this.storage).keys()])
+    const search = new GameSearch(root, [...occupied, ...saved.map(entry => entry.id)])
+    const found = []
+    for (const name of names) {
+      if (name && !gameFolderName(name)) continue
+      const folder = path.join(root, name)
+      const record = saved.find(row => row.folder === folder)
+      if (record) {
+        if (!reserved.has(fold(name)) && !occupied.has(record.id)) allowed.add(folder)
+        continue
+      }
+      try {
+        check(!reserved.has(fold(name)))
+        personalFolder(root, folder)
+        found.push(search.inspect(folder))
+      } catch {
+        issues.push('Skipped a game folder with missing files, an ID conflict or an unsupported source.')
+      }
+    }
+    directory(root, search.identity)
+    return Object.freeze(found)
+  }
+
   refresh(running) {
     const games = [], issues = []
+    const order = new Map(), allowed = new Set()
+    let relayRank
+    this.home.pendingGames = []
     let installed = new Map()
     try { installed = this.copies.records() } catch {
       issues.push('Check the saved game receipts. Existing copies are unchanged.')
     }
     try {
       const root = this.storage.cartridgeFolder()
-      const names = folders(root)
+      const names = info(path.join(root, 'cartridge.xml')) ? [''] : folders(root)
+      const unmanaged = []
       for (const name of names) {
+        order.set(path.join(root, name), order.size)
         if (installed.has(name) && name !== relayID) {
           const record = installed.get(name)
           installed.delete(name)
@@ -103,21 +155,34 @@ class GameLibrary {
           continue
         }
         if (name !== relayID || this.bundled.id === relayID) {
-          issues.push('Unrecognized game folder. Only reviewed offline games can run.')
+          unmanaged.push(name)
           continue
         }
         try {
+          relayRank = order.get(path.join(root, relayID))
           games.push(installedInfo(root, this.home.media))
         } catch {
           issues.push('Orbit Relay is incomplete or changed. The original folder was preserved.')
         }
       }
+      if (unmanaged.length) this.home.pendingGames = this.discover(root, unmanaged, issues, allowed)
     } catch {
+      allowed.clear()
       issues.push('MyCartridges is unavailable. Check the folder and its size.')
     }
     if (installed.size) issues.push('A game with a saved installation receipt is missing.')
     games.push(this.bundled)
-    this.home.missingGames = this.local.refresh(games, this.home.profiles, this.home.media, issues, running)
+    this.home.missingGames = this.local.refresh(games, this.home.profiles, this.home.media, issues, running, allowed)
+    if (allowed.size) {
+      // Local references are verified together. Restore folder order for
+      // personal copies before the bundled game and remembered externals.
+      const rank = game => {
+        if (game === this.bundled) return order.size
+        if (game.id === relayID && !game.external) return relayRank
+        return order.get(location(game)?.folder) ?? order.size + 1
+      }
+      games.sort((a, b) => rank(a) - rank(b))
+    }
     // A suspended document survives removal of its files. It must remain
     // reachable for Resume until the player explicitly closes it.
     this.retained = running && !games.some(game => game.id === running.id)

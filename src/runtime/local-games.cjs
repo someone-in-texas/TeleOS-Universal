@@ -2,10 +2,10 @@
 const path = require('node:path')
 const { createHash } = require('node:crypto')
 const { isDeepStrictEqual } = require('node:util')
-const { check, plain } = require('../packages/xml.cjs')
-const { directory, readDirect, separateProject } = require('../packages/files.cjs')
+const { check } = require('../packages/xml.cjs')
+const { directory, readDirect } = require('../packages/files.cjs')
 const { project, projectFolder } = require('../packages/project.cjs')
-const { gameID } = require('../packages/cartridge.cjs')
+const grants = require('./game-grants.cjs')
 const { installed } = require('../packages/installed.cjs')
 const { reviewedGame } = require('./package.cjs')
 const { track } = require('./game-files.cjs')
@@ -18,26 +18,7 @@ const reserved = new Map([
   ['teleos.comet-run', '8136d725adf500bb62ac7e43aeb06589e64650e9d5cfa28b6aca169508b2554e'],
   ['local.orbit-arcade.relay', '8b6e3fd13b8b50131614fa48dd1074f0345d47e99e440c6bbd09b8780d4d3ec7']
 ])
-const digest = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value)
 const fold = value => value.normalize().toLowerCase()
-const maximum = 64
-
-function readRecords(storage, library) {
-  const raw = storage.values.localGames
-  if (raw === undefined) return []
-  check(raw?.version === 1 && Array.isArray(raw.entries) && raw.entries.length <= maximum)
-  const ids = new Set(), roots = new Set()
-  for (const entry of raw.entries) {
-    check(entry && gameID(entry.id) && !ids.has(entry.id) && digest(entry.fingerprint) &&
-      digest(entry.manifest) && Object.keys(entry).length === 5)
-    plain(entry.title, 80)
-    separateProject(entry.folder, library)
-    check(!roots.has(fold(entry.folder)))
-    ids.add(entry.id)
-    roots.add(fold(entry.folder))
-  }
-  return raw.entries
-}
 
 function registration(snapshot) {
   const { game, folder, fingerprint } = snapshot
@@ -49,11 +30,14 @@ function registration(snapshot) {
   return { id, title, folder, fingerprint, manifest: game.manifest }
 }
 
-function verified(record) {
+function verified(record, root) {
+  const personal = grants.relative(root, record.folder) !== undefined
+  if (personal) grants.personalFolder(root, record.folder)
   const xml = readDirect(path.join(record.folder, 'cartridge.xml'), 8 * 1024 ** 2)
   check(createHash('sha256').update(xml).digest('hex') === record.manifest)
   const snapshot = project(record.folder)
   check(isDeepStrictEqual(record, registration(snapshot)), 'Review this game again')
+  if (personal) grants.personalFolder(root, record.folder)
   return snapshot
 }
 
@@ -80,40 +64,33 @@ class LocalGames {
   }
 
   get library() { return path.dirname(this.storage.cartridgeFolder()) }
-  records() { return this.storage.values.localGames === undefined ? [] : readRecords(this.storage, this.library) }
-
-  store(entries) {
-    const prior = this.storage.values.localGames
-    this.storage.values.localGames = { version: 1, entries }
-    try {
-      this.records()
-      this.storage.write()
-    } catch (error) {
-      if (prior === undefined) delete this.storage.values.localGames
-      else this.storage.values.localGames = prior
-      throw error
-    }
-  }
+  records() { return grants.records(this.storage) }
+  store(entries) { grants.store(this.storage, entries) }
 
   cancel() { this.#pending = undefined }
 
   preview(value, choice) {
     this.cancel()
     const folder = projectFolder(value)
-    separateProject(folder, this.library)
+    const root = this.storage.cartridgeFolder()
+    const records = this.records()
+    const personal = grants.relative(root, folder) !== undefined
+    if (personal) {
+      check(choice ? locate(choice) === folder : records.some(item => item.folder === folder))
+      grants.personalFolder(root, folder)
+    }
     const identity = directory(folder)
     const snapshot = project(folder)
     const record = registration(snapshot)
     if (choice) check(locate(choice, record.manifest) === folder)
-    const records = this.records()
     const old = records.find(item => item.id === record.id)
     check(!old || old.folder === folder, 'Remove the other reference before changing folders')
-    check(old || records.length < maximum)
+    check(old || records.length < grants.maximum)
     check(!records.some(item => item.id !== record.id && fold(item.folder) === fold(folder)))
     const { info, minimum } = snapshot.game
     const review = Object.freeze({ id: info.id, title: info.title, version: info.version, developer: info.developer,
       fingerprint: record.fingerprint, files: snapshot.files.size, bytes: snapshot.total, minimum,
-      replacing: !!old, played: Object.hasOwn(this.storage.values.records || {}, record.id) })
+      personal, replacing: !!old, played: Object.hasOwn(this.storage.values.records || {}, record.id) })
     this.#pending = { record, review, identity, choice, before: structuredClone(records) }
     return review
   }
@@ -124,7 +101,7 @@ class LocalGames {
     check(pending && pending.review === review && valid() === true, 'Review this game again')
     const { record, before, identity, choice } = pending
     directory(record.folder, identity)
-    verified(record)
+    verified(record, this.storage.cartridgeFolder())
     directory(record.folder, identity)
     if (choice) check(locate(choice, record.manifest) === record.folder)
     check(isDeepStrictEqual(before, this.records()) && valid() === true)
@@ -145,7 +122,7 @@ class LocalGames {
     return record.folder
   }
 
-  refresh(games, profiles, media, issues, running) {
+  refresh(games, profiles, media, issues, running, allowed = new Set()) {
     const old = new Set([...media.keys()].filter(name => name.startsWith('game/')))
     if (running) old.delete(running.cover)
     for (const game of games) old.delete(game.cover)
@@ -159,7 +136,9 @@ class LocalGames {
           continue
         }
         try {
-          const game = details(verified(record), media)
+          const root = this.storage.cartridgeFolder()
+          if (grants.relative(root, record.folder) !== undefined) check(allowed.has(record.folder))
+          const game = details(verified(record, root), media)
           old.delete(game.cover)
           games.push(game)
         } catch {
@@ -177,7 +156,7 @@ class LocalGames {
   open(id) {
     const record = this.records().find(item => item.id === id)
     check(record)
-    return reviewedGame(verified(record).files)
+    return reviewedGame(verified(record, this.storage.cartridgeFolder()).files)
   }
 }
 
