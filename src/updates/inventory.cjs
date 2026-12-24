@@ -22,6 +22,7 @@ function folderReady(folder) {
 function inventory(library) {
   const { home, storage } = library
   storage.checkCurrent()
+  const scope = storage.cartridgeFolder()
   // A malformed record book must not silently turn a copy into a
   // different update channel. Read both even when the shelf is empty.
   const grants = new Map(library.local.records().map(record => [record.id, record]))
@@ -67,7 +68,7 @@ function inventory(library) {
       const item = releaseInfo(kind, bytes)
       check(item.id === id && item.digest === manifest && item.title === name && item.upstream === source)
       const key = hash([kind, id, githubSource(source).identity])
-      const binding = hash([key, folder, token, manifest])
+      const binding = hash([scope, key, folder, token, manifest])
       const value = Object.freeze({ ...item, source, key, binding })
       items.push(value)
       checks.set(value, () => {

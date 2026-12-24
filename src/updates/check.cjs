@@ -76,7 +76,7 @@ function observationFor(item, observed) {
 // All decisions below take data from a separately supplied, read-only
 // repository service. Checks cannot run Git, change receipts or activate
 // software. A local revision never becomes a remote history cursor.
-async function checkUpdate(installed, service, { pin: nextPin, observed, hostVersion, signal } = {}) {
+async function checkUpdate(installed, service, { pin: nextPin, observed, origin, hostVersion, signal } = {}) {
   const current = structuredClone(installed)
   const pin = structuredClone(nextPin)
   const shared = current.commit === undefined
@@ -96,6 +96,8 @@ async function checkUpdate(installed, service, { pin: nextPin, observed, hostVer
   check((shared && githubSource(branch.source).identity === githubSource(current.source).identity) ||
     sameSource(branch, current))
   if (previous) check(sameSource(branch, previous))
+  if (origin) check(branch.repository === origin.repository && branch.owner === origin.owner &&
+    branch.branch === origin.branch, 'The public update source changed')
   if (current.tag) {
     verifiedTag(current.tag, current.commit, current.version)
     await releases.recheck(current.tag)
@@ -167,4 +169,4 @@ async function recheckUpdate(current, expected, service, options) {
   return result
 }
 
-module.exports = { checkUpdate, recheckUpdate, compatible, identity, packageInfo }
+module.exports = { checkUpdate, recheckUpdate, compatible, identity, packageInfo, numericID }
