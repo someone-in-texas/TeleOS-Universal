@@ -65,9 +65,11 @@ class Desktop {
     this.catalog = galleryStore(subscriptions, storage)
     this.menu = new ConsoleMenu(home, storage, target.id)
     const work = smoke ? { width: 1152, height: 648 } : initialSize(require('electron').screen.getPrimaryDisplay().workAreaSize)
+    // Offscreen surfaces can include the parent frame (37 px on Weston).
+    // Only the hidden check needs its outer and content sizes to match.
     this.window = new BaseWindow({ title: 'TeleOS Universal', backgroundColor: '#060a25',
       show: false, ...work, useContentSize: true, minWidth: 850, minHeight: 510,
-      ...(this.menu.mac ? { titleBarStyle: 'hiddenInset' } : {}) })
+      ...(smoke ? { frame: false } : this.menu.mac ? { titleBarStyle: 'hiddenInset' } : {}) })
     this.serial = 0
     this.navigation = 0
     const notify = (...args) => this.photoNotice(...args)

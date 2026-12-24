@@ -281,6 +281,10 @@ async function homeAtSizes(desktop) {
           card.top - outset > title.bottom && card.bottom + outset < tools.top,
         buttons.every(rect => rect.left >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight)]
     })
+    assert.deepEqual(window.getSize(), window.getContentSize(), 'Native frame included in offscreen view')
+    const size = window.getContentSize()
+    assert.ok(layout.slice(0, 2).every((n, i) => Math.abs(n - size[i]) <= 1),
+      'Home viewport ' + layout.slice(0, 2) + ' differs from window contents ' + size)
     assert.ok(layout[0] >= 800 && layout[1] >= 440, JSON.stringify(layout))
     assert.deepEqual(layout.slice(2), [275, true, true, true, true, true, true], JSON.stringify(layout))
     if (width === 850) await paint(contents, 'smallHome')
