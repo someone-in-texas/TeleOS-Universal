@@ -1,24 +1,28 @@
 'use strict'
 
-// All sources are in the Home session's fixed, reviewed resource map.
+// Home and the six cues are fixed resources. Shop URLs are content
+// digests and can change on every refresh. Keep only the current shop.
 function menuAudio() {
+  const home = 'Audio/NightWindow.m4a'
   const players = new Map()
   function player(file) {
     if (!players.has(file)) players.set(file, new Audio(file))
     return players.get(file)
   }
   let requested
+  let current
   let music
   let level = 0
   let fade
-  function ramp(to, ms, done) {
+  function ramp(to, ms, done, finish = ms) {
     clearInterval(fade)
     const start = performance.now()
     const from = music.volume
     fade = setInterval(() => {
-      const f = Math.min(1, (performance.now() - start) / ms)
+      const elapsed = performance.now() - start
+      const f = Math.min(1, elapsed / ms)
       music.volume = from + (to - from) * f
-      if (f < 1) return
+      if (elapsed < finish) return
       clearInterval(fade)
       fade = null
       done?.()
@@ -26,29 +30,40 @@ function menuAudio() {
   }
   function silence() {
     clearInterval(fade)
-    music?.pause()
-    if (music) music.volume = 0
-    fade = music = null
+    if (music) {
+      music.pause()
+      music.volume = 0
+      if (current !== home) {
+        music.removeAttribute('src')
+        music.load()
+      }
+    }
+    fade = music = current = null
   }
   function apply() {
-    if (music !== requested) {
+    if (current !== requested) {
       silence()
-      music = requested
-      if (!music) return
-      music.volume = 0
+      current = requested
+      if (!current) return
+      music = current === home ? player(home) : new Audio(current)
       music.loop = true
     }
     if (!music) return
-    if (music.paused) music.play().catch(() => {})
+    if (music.paused) {
+      music.volume = 0
+      music.play().catch(() => {})
+    }
     ramp(level, 750)
   }
   function choose(next, volume) {
     if (requested === next && volume === level && (!next || fade || !music?.paused)) return
-    const switching = fade && music !== requested
+    const switching = fade && current !== requested
     requested = next
     level = volume
-    if (!music || music === requested || music.paused) apply()
-    else if (!switching) ramp(0, 180, apply)
+    if (!music || current === requested || music.paused) apply()
+    // The Mac player reaches zero at 180 ms and switches at 200 ms.
+    // Only the final destination needs a decoder.
+    else if (!switching) ramp(0, 180, apply, 200)
   }
   return function update(state, cue) {
     const { settings, theme, foreground, phase, shopMusic } = state
@@ -57,8 +72,8 @@ function menuAudio() {
       level = 0
       silence()
     } else {
-      const file = state.browsing ? shopMusic : theme && 'Audio/NightWindow.m4a'
-      const track = file && phase === 'home' ? player(file) : null
+      const file = state.browsing ? shopMusic : theme && home
+      const track = file && phase === 'home' ? file : null
       choose(track, track ? settings.music * .075 : 0)
     }
     if (!foreground || !settings.chimes || !theme ||
