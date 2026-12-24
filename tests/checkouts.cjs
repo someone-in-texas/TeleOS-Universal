@@ -23,12 +23,12 @@ const game = version => '<cartridge schema="1" id="example.one"><title>Test</tit
 
 // Never take a checkout from the command line. Every operation below is
 // on a new, disposable repository with no shared objects or real remote.
-function fixture(t, change, setup) {
+function fixture(t, change, setup, workspace = '') {
   const base = fs.mkdtempSync(path.join(scratch().temp, 'fast-forward-'))
   t.after(() => fs.rmSync(base, { recursive: true, force: true }))
-  const root = path.join(base, 'One game Å')
+  const root = path.join(base, workspace, 'One game Å')
   const empty = path.join(base, 'scratch space')
-  fs.mkdirSync(root)
+  fs.mkdirSync(root, { recursive: true })
   fs.mkdirSync(empty)
   const file = name => path.join(root, name)
   const write = (name, bytes) => {
@@ -382,4 +382,27 @@ test('AGENT-03 website review is opt-in and returns one literal value without re
   }
   fs.unlinkSync(file(siteName))
   assert.deepEqual(review(), present)
+})
+
+test('AGENT-02 an independent checkpoint root is required even inside a Git parent', t => {
+  const { checkpoint } = require('../tools/project.cjs')
+  const h = fixture(t, null, null, path.join('Personal', 'MyCartridges'))
+  const index = fs.readFileSync(h.file('.git/index'))
+  h.write('AGENTS.md', 'Read these instructions.')
+  h.write('CLAUDE.md', 'More instructions.')
+  const report = checkpoint('game', h.options)
+  assert.ok(report.independent)
+  assert.deepEqual(report.instructions, ['AGENTS.md', 'CLAUDE.md'])
+  assert.deepEqual(fs.readFileSync(h.file('.git/index')), index)
+  assert.throws(() => checkpoint('controller', h.options))
+  h.write('MyCartridges/Untracked/cartridge.xml', 'inner')
+  assert.throws(() => checkpoint('game', { ...h.options, root: h.file('MyCartridges/Untracked') }))
+  const alias = h.file('MyCartridges/Linked')
+  fs.mkdirSync(alias)
+  fs.writeFileSync(path.join(alias, '.git'), 'gitdir: ../../.git\n')
+  assert.throws(() => checkpoint('game', { ...h.options, root: alias }))
+  fs.linkSync(h.file('AGENTS.md'), h.file('copy'))
+  assert.throws(() => checkpoint('game', h.options))
+  assert.deepEqual(fs.readFileSync(h.file('.git/index')), index)
+  assert.equal(h.git('rev-parse', 'HEAD'), h.selection.commit)
 })

@@ -1,0 +1,47 @@
+# Make a personal project
+
+Choose one project with its author. Read the [player agreement](../player/AGENTS.md.in) and any instructions in the chosen folder. A creative request leaves contributor settings, the console and other projects alone.
+
+## Start with the player
+
+Ask one or two questions at a time. What should the player do in the opening seconds? Who will play, how many people are at the same TV, and which keys or controllers will they use? Agree on a title, one short goal and an easy retry. Ask about reading level, movement, audio, and rights to any supplied artwork. Try a first playable round together before deciding what to add.
+
+Use a trusted Universal checkout for the following commands. Replace each uppercase path with the intended absolute path and keep the quotes. The existing tools require Node.js 22.12 or newer. They work offline without installing packages. For a custom game, check available tools with the following command.
+
+```sh
+node "UNIVERSAL/tools/project.cjs" --tools
+```
+
+It checks known filenames on the search path and standard Mac Blender locations. It never runs the tools. Check versioned installations separately. Offer Blender if missing and explain its use for original models, lighting and sprites. Ask before installing it, a package manager or any other optional tool. A player can decline and keep working with local web graphics. Ask separately before network use, paid services, browser downloads, accounts or publishing. Keep credentials and shell settings private.
+
+## Choose a workspace
+
+Use an author-owned folder outside the console checkout, installed app, linked game copies, existing libraries and other repositories. Inside it use these exact locations. Keep a separate working tree for each project.
+
+| Type | Project folder | Definition |
+| --- | --- | --- |
+| `game` | `MyCartridges/Game Name` | [cartridge.xml](https://github.com/someone-in-texas/TeleOS-for-Mac/blob/fc3e814f16f52e65c06a2c87944fab8f150630aa/CARTRIDGE-SPEC.md) |
+| `controller` | `MyControllers/Profile Name` | [Controller.xml](https://github.com/someone-in-texas/TeleOS-for-Mac/blob/fc3e814f16f52e65c06a2c87944fab8f150630aa/CONTROLLER-SPEC.md) |
+| `shop` | `MyShops/Projects/Shop Name` | [TeleOS-Shop.xml](https://github.com/someone-in-texas/TeleOS-for-Mac/blob/fc3e814f16f52e65c06a2c87944fab8f150630aa/SHOP-SPEC.md) |
+
+A project is one real directory directly under its personal folder. Avoid links, borrowed repositories, ambiguous names and ID changes. Keep subscriptions, grants, receipts, photos and caches separate. For edits, first confirm the exact existing project with its owner. Respect uncommitted changes. Never search a home directory to find a project.
+
+## Check one project
+
+```sh
+node "UNIVERSAL/tools/project.cjs" --check game "WORKSPACE/MyCartridges/Game Name"
+node "UNIVERSAL/tools/project.cjs" --check controller "WORKSPACE/MyControllers/Profile Name"
+node "UNIVERSAL/tools/project.cjs" --check shop "WORKSPACE/MyShops/Projects/Shop Name"
+```
+
+Run only the relevant line. The [review tool](../tools/project.cjs) reads the selected project without executing scripts or requesting a listing. The game checker covers the declared site, so leave private assets and packaging output outside that site. A shop may include local packages. Check each independently before deciding to distribute it. A companion website path never grants write or deployment permission.
+
+## Make a checkpoint
+
+Keep work, dependencies, ignored output, tests and checkpoints in the chosen project. For a new project without Git, initialize its own repository with `git init -b main` **inside the new project**. Verify the Git executable and inspect repository configuration first. Never fall through to a parent repository. For an independent root check using an existing, empty scratch directory outside the project, run the relevant form of this command.
+
+```sh
+node "UNIVERSAL/tools/project.cjs" --checkpoint game "WORKSPACE/MyCartridges/Game Name" "GIT_EXECUTABLE" "EMPTY_FOLDER"
+```
+
+The check reads only local metadata and identifies instruction files. It requires a recent Git with `--no-lazy-fetch` and refuses linked storage, custom filters and ambiguous roots. Read the identified instructions and inspect the full status, branch and any remote URLs. Recheck `git rev-parse --show-toplevel` immediately before staging named files. Verify the staged diff and exclude credentials, local settings, caches, captures and saves. Make a local checkpoint before risky edits. Review [rights and notices](resources.md#check-the-distribution-notices) and ask separately before publishing.

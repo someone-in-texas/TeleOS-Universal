@@ -54,6 +54,10 @@ Use `npm run build -- all` for the six deterministic application payloads and `n
 
 To bundle a runtime for a clean desktop, see [standalone development previews](docs/previews.md). For example, `python3 -I tools/portable.py windows-arm64 --download` fetches the pinned Windows ARM64 runtime and builds an unsigned test ZIP. Check the original build hashes before running a preview. These copies keep data separate from the checkout.
 
+## Create or review a project
+
+Use the [authoring guide](docs/authoring.md) to work on one personal game, mapping or shop, check the required tools and verify its own Git root. Keep projects separate from console state.
+
 ## Inspect a cartridge
 
 Run `npm run cartridge:check -- vendor/contract/fixtures/Bench` or supply a folder or its `cartridge.xml`. The [local checker](docs/resources.md#local-cartridge-validation) reads the declaration and its resources without executing a game, installing software or starting Electron.
