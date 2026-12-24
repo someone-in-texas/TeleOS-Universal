@@ -7,9 +7,10 @@ import stat
 import unicodedata
 from zipfile import ZipFile
 
-from archives import MACHINES, MATRIX, verify
+from archives import MACHINES, MATRIX, ROOT, verify
 
 INDEX = "teleos-preview.json"
+DEFAULT = "Settings/Contributor.conf"
 MAC = "Electron.app/Contents/Frameworks/"
 NAMES = {"win32": "TeleOS-Universal.exe", "linux": "TeleOS-Universal", "darwin": "TeleOS-Universal.command"}
 LIMIT = 512 * 1024 ** 2
@@ -57,6 +58,16 @@ def framework_link(name, link):
         return MAC + framework + "/Versions/A"
     check(tail in (stem, "Resources", "Helpers", "Libraries") and link == "Versions/Current/" + tail)
     return MAC + framework + "/Versions/A/" + tail
+
+
+def player_files(records):
+    settings = {name for name in records if name.split("/")[0].casefold() == "settings"}
+    check(settings == {"Settings", DEFAULT} and records["Settings"] == {"kind": "directory"}
+          and records[DEFAULT] == {"kind": "file", "size": 2, "sha256": digest(b"0\n"), "executable": False}
+          and records.get("AGENTS.md", {}).get("kind") == "file", "expected player defaults")
+    for name in records:
+        check(not {"contributor.local.conf", "website.local.conf"}.intersection(name.casefold().split("/")),
+              "unexpected local setting")
 
 
 class Layout:
@@ -151,6 +162,14 @@ class Layout:
         self.add("resources/teleos.sha256", (fingerprint + "\n").encode())
 
     def finish(self):
+        # Read exactly two files from the trusted checkout. Local settings,
+        # exclusions and any other files beside the templates stay behind.
+        for source, dest in (("AGENTS.md.in", "AGENTS.md"), (DEFAULT, DEFAULT)):
+            file = ROOT / "player" / source
+            check(file.resolve() == file and file.is_file() and file.stat().st_nlink == 1
+                  and file.stat().st_size <= 16384, "invalid player template")
+            self.add(dest, file.read_bytes())
+        player_files(self.records)
         record = {"format": 1, "target": self.target, "electron": MATRIX["electron"],
                   "entry": NAMES[self.system], "members": self.records}
         self.add(INDEX, (json.dumps(record, sort_keys=True, indent=2) + "\n").encode())

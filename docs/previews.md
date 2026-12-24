@@ -13,7 +13,7 @@ python3 -I tools/portable.py linux-arm64 --directory PATH_TO_ELECTRON_ZIPS
 
 The first explicitly downloads the pinned Electron release into memory. The second is offline and takes the original ZIP names from `npm run targets`. Substitute any of the six target IDs or `all`. The [builder](../tools/portable.py) needs no system installation, npm modules or cross-compiler. The output volume must support hard links.
 
-After [preparing the public inputs](resources.md), you can append `--bundle official --theme` to either command for a private compatibility test. Verify the media notices and obtain any needed rights before distribution. The packaging path omits Orbit Arcade, the optional controller service, personal projects, settings, captures and links to a local repository or library. It does not enable contributor access. Controller hardware checks use the [checkout launcher](controllers.md).
+After [preparing the public inputs](resources.md), you can append `--bundle official --theme` to either command for a private compatibility test. Verify the media notices and obtain any needed rights before distribution. The packaging path omits Orbit Arcade, the optional controller service, personal projects, settings, captures and links to a local repository or library. The archive carries the [agent agreement](../player/AGENTS.md.in) and an exact zero followed by a newline in `Settings/Contributor.conf`. The builder and external checker reject additional settings and local overrides. Older unsigned archives without this default need a fresh build. No contributor access is enabled. Controller hardware checks use the [checkout launcher](controllers.md).
 
 ## Inspect and run
 

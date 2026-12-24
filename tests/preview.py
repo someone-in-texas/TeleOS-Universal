@@ -13,7 +13,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from archives import MACHINES, MATRIX
 from check_preview import verify, temporary_root
-from preview_layout import Layout, NAMES, digest, framework_link, MAC, permissions
+from preview_layout import Layout, NAMES, digest, framework_link, MAC, permissions, DEFAULT, player_files
 from portable import publish, file_digest
 
 
@@ -88,6 +88,20 @@ class Tests(unittest.TestCase):
         for link in ("../../Helpers", "Versions/Current/Other", "Versions/Current/Helpers/", "/Helpers"):
             with self.assertRaises(ValueError):
                 framework_link(prefix + "Helpers", link)
+
+    def test_player_defaults(self):
+        for target in MATRIX["targets"]:
+            image = miniature(target)
+            image.finish()
+            self.assertEqual(image.data[DEFAULT], b"0\n")
+            self.assertIn(b"Yes, I understand", image.data["AGENTS.md"])
+            for name in ["Settings/CONTRIBUTOR.local.conf", "settings/More.txt",
+                         "Settings/Website.local.conf", "resources/app/Contributor.local.conf"]:
+                with self.assertRaises(ValueError):
+                    player_files({**image.records, name: image.records[DEFAULT]})
+            for changes in [{"sha256": digest(b"1\n")}, {"executable": True}, {"kind": "link"}]:
+                with self.assertRaises(ValueError):
+                    player_files({**image.records, DEFAULT: {**image.records[DEFAULT], **changes}})
 
     def test_repeat_and_preserve(self):
         with tempfile.TemporaryDirectory(dir=temporary_root()) as base:

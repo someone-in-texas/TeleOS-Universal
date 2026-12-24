@@ -14,7 +14,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from archives import MATRIX, ROOT
 from portable import file_digest
-from preview_layout import INDEX, NAMES, check, digest, framework_link
+from preview_layout import INDEX, NAMES, check, digest, framework_link, player_files
 
 
 def regular(file, size):
@@ -36,6 +36,7 @@ def verify(root, trusted):
     check(index["format"] == 1 and target in MATRIX["targets"] and index["electron"] == MATRIX["electron"]
           and index["entry"] == NAMES[target["platform"]])
     members = index["members"]
+    player_files(members)
     check({index["entry"], "LICENSE", "LICENSES.chromium.html", "resources/app/package.json",
            "resources/teleos.sha256", "resources/build.json"}.issubset(members) and INDEX not in members)
 
