@@ -36,7 +36,8 @@ function repository(options = {}) {
       recheck() { options.recheck?.(stop); return revision }
     }
   }
-  const settings = { reader, signal: stop.signal, active: () => true, upgrade: installed && { installed } }
+  const settings = { reader, signal: stop.signal, active: () => true, upgrade: installed && { installed },
+    authenticated: options.authenticated }
   const inspect = () => inspectRepository(item, settings)
   const event = plan => ({ ...item, release: plan.release, hostVersion: '0.0.0' })
   async function request() {

@@ -19,6 +19,13 @@ const fields = ['id', 'kind', 'folder', 'source', 'owner', 'repository', 'branch
 
 const repositoryFields = ['channel', 'id', 'kind', 'folder', 'source', 'owner', 'repository', 'branch', 'commit',
   'version', 'tag', 'minimum', 'policy', 'selection', 'network', 'digest', 'xmlOnly', 'payload', 'content']
+const privateFields = [...repositoryFields, 'privateSource']
+
+function receiptFields(row) {
+  if (!Object.hasOwn(row, 'privateSource')) return row.channel === 'repository' ? repositoryFields : fields
+  check(row.channel === 'repository' && row.privateSource === true)
+  return privateFields
+}
 
 function check(ok) {
   if (!ok) throw new Error('Check the original installation receipt for this package')
@@ -36,7 +43,7 @@ function priorVersion(value) {
 
 function validate(row) {
   const direct = channelOf(row) === 'repository'
-  const keys = direct ? repositoryFields : fields
+  const keys = receiptFields(row)
   check(Object.keys(row).length === keys.length && keys.every(key => Object.hasOwn(row, key) && row[key] !== undefined))
   identity(row)
   packageInfo({ ...row, version: row.version ?? undefined, policy: row.policy ?? undefined, minimum: row.minimum ?? undefined })
@@ -65,6 +72,7 @@ function validate(row) {
 // upstream is never the source of a pinned receipt.
 function reviewExport(event, installed) {
   const channel = channelOf(event.release)
+  check(channel === 'repository' || !Object.hasOwn(event.release, 'privateSource'))
   check(!installed || channelOf(installed) === channel)
   return channel === 'repository' ? reviewRepository(event, installed) : reviewPin(event, installed)
 }
@@ -83,6 +91,7 @@ function exportReceipt(event, content, installed, local) {
     policy: policy ?? null, network, digest, xmlOnly, payload, content }
   if (review.channel === 'repository') {
     result.channel = 'repository'
+    if (event.release.privateSource) result.privateSource = true
     result.selection = installed ? installed.policy : event.shared ? (event.shared.current.policy ?? null) : result.policy
   } else {
     result.subdirectory = subdirectory ?? null
@@ -102,7 +111,7 @@ function localKey(row, record) {
   const keys = ['id', 'kind', 'folder', 'source', 'network', 'version', 'policy', 'minimum',
     'observed', 'digest', 'content']
   validate(record)
-  check(record.channel === 'repository' && Object.keys(row).length === keys.length &&
+  check(record.channel === 'repository' && !record.privateSource && Object.keys(row).length === keys.length &&
     keys.every(key => Object.hasOwn(row, key) && row[key] !== undefined) &&
     ['id', 'kind', 'folder', 'source'].every(key => row[key] === record[key]) &&
     row.policy === record.selection && (row.observed === null ||
@@ -117,7 +126,7 @@ function localKey(row, record) {
 
 function receiptKey(record) {
   validate(record)
-  const keys = record.channel === 'repository' ? repositoryFields : fields
+  const keys = receiptFields(record)
   return hash(keys.map(key => record[key]))
 }
 
@@ -158,12 +167,13 @@ function recoveryIndex(book, entries) {
 function receiptBook(storage) {
   const { shopReceipts: saved, shopReceiptsInitialized: initialized } = storage.values
   if (saved === undefined && initialized === undefined) return { book: new Map(), recovery: new Map() }
-  check(initialized === true && [1, 2, 3].includes(saved?.format))
+  check(initialized === true && [1, 2, 3, 4].includes(saved?.format))
   const { entries, format, checksum } = saved
   const previous = format === 1 ? [] : saved.recovery
   check(Object.keys(saved).length === (format === 1 ? 3 : 4) && Array.isArray(entries) &&
     checksum === hash(format === 1 ? entries : [entries, previous]))
-  check(entries.some(row => row.channel === 'repository') === (format === 3))
+  check(entries.some(row => row.channel === 'repository') === (format >= 3))
+  check(entries.some(row => row.privateSource === true) === (format === 4))
   const book = ledger(entries)
   return { book, recovery: recoveryIndex(book, previous) }
 }
@@ -172,6 +182,7 @@ function receipts(storage) { return receiptBook(storage).book }
 
 function follows(previous, record) {
   if (channelOf(previous) !== channelOf(record) || previous.commit === record.commit ||
+      previous.privateSource !== record.privateSource ||
       previous.source.toLowerCase() !== record.source.toLowerCase() ||
       !['id', 'kind', 'folder', 'owner', 'repository', 'branch', 'subdirectory', 'shopKey', 'listing']
         .every(key => previous[key] === record[key])) return false
@@ -211,7 +222,8 @@ function reserveReceipt(storage, record, copies, { previous, backup, local, writ
       else values[key] = value
     }
   }
-  const format = entries.some(row => row.channel === 'repository') ? 3 : saved.length ? 2 : 1
+  const format = entries.some(row => row.privateSource === true) ? 4 :
+    entries.some(row => row.channel === 'repository') ? 3 : saved.length ? 2 : 1
   values.shopReceipts = format > 1 ?
     { format, entries, recovery: saved, checksum: hash([entries, saved]) } :
     { format: 1, entries, checksum: hash(entries) }

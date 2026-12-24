@@ -15,8 +15,10 @@ function check(ok) {
 
 function fromReceipt(row) {
   check(row.channel === 'repository' && row.shopKey === undefined && row.subdirectory === undefined)
+  check(!Object.hasOwn(row, 'privateSource') || row.privateSource === true)
   const { id, kind, source, branch, owner, repository, commit, version, digest, policy, network, minimum } = row
   const current = { id, kind, source, branch, owner, repository, commit, digest, network,
+    ...(row.privateSource && { privateSource: true }),
     version: version ?? undefined, policy: policy ?? undefined, minimum: minimum ?? undefined,
     tag: row.tag ? Object.freeze({ name: row.tag, commit }) : undefined }
   identity(current)
@@ -67,9 +69,11 @@ function verifyRelease(source, kind, release, current, shared) {
   packageInfo(release)
   const { id, branch, owner, repository, commit, head, version, tag, policy } = release
   check(release.channel === 'repository' && release.kind === kind && release.source === source &&
-    !release.pin && release.subdirectory === undefined && validCommit(head))
+    !release.pin && release.subdirectory === undefined && validCommit(head) &&
+    (!Object.hasOwn(release, 'privateSource') || release.privateSource === true))
   if (current) {
-    check(current.id === id && current.kind === kind && current.source === source && current.branch === branch &&
+    check(current.privateSource === release.privateSource &&
+      current.id === id && current.kind === kind && current.source === source && current.branch === branch &&
       current.owner === owner && current.repository === repository && offers(current, release))
   }
   if ((current ? current.policy : policy) === 'release') verifiedTag(tag, commit, version)
@@ -84,12 +88,13 @@ function verifyRelease(source, kind, release, current, shared) {
 // A typed URL chooses a root package, never a shop path or a branch.
 // Use the installed channel through the entire review, including a
 // candidate that proposes to change the policy on the next check.
-async function repositoryListing(item, { reader, signal, installed, shared }) {
+async function repositoryListing(item, { reader, signal, installed, shared, authenticated }) {
   const { source, kind } = item
   const name = manifestFor(kind)
   check(Object.keys(item).length === 2 && githubSource(source).url === source)
   const current = prior(installed, shared)
   if (current) check(current.source === source && current.kind === kind)
+  if (current?.privateSource) check(authenticated === true)
   signal.throwIfAborted()
   // Shared copies track the public default branch. No local digest or
   // path and no unverified commit can become an upstream request.
@@ -97,6 +102,8 @@ async function repositoryListing(item, { reader, signal, installed, shared }) {
   const snapshot = await reader({ source, kind, current: selection }, signal)
   const { revision, head, tag, discovered } = snapshot
   identity(head)
+  check(head.privateSource === revision.privateSource &&
+    (head.privateSource === undefined || (head.privateSource === true && authenticated === true && !shared)))
   check(head.source === source && head.owner === revision.owner && head.repository === revision.repository &&
     head.branch === revision.branch)
   const bytes = await snapshot.file(name, limitFor(kind))
@@ -107,6 +114,7 @@ async function repositoryListing(item, { reader, signal, installed, shared }) {
     if (head.commit === revision.commit) check(discovered.digest === info.digest)
   }
   const release = Object.freeze({ channel: 'repository', source, owner: revision.owner,
+    ...(revision.privateSource && { privateSource: true }),
     repository: revision.repository, branch: revision.branch, commit: revision.commit, head: head.commit,
     ...info, tag })
   check(revision.source === source)
@@ -129,7 +137,8 @@ function reviewRepository(event, installed) {
     /^[0-9a-f]{64}$/.test(payload))
   const fingerprint = createHash('sha256').update(JSON.stringify([
     'repository', source, kind, id, owner, repository, branch, commit, head, tag?.name,
-    policy, minimum, version, network, digest, payload, current, installed?.content, ...(shared ? [shared.binding] : [])
+    policy, minimum, version, network, digest, payload, current, installed?.content, ...(shared ? [shared.binding] : []),
+    ...(release.privateSource ? ['private'] : [])
   ])).digest('hex')
   return Object.freeze({ channel: 'repository', source, kind, id, version, fingerprint, xmlOnly: kind === 'controller' })
 }

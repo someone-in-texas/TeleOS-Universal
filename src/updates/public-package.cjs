@@ -69,7 +69,8 @@ async function inspect(item, options, listing) {
     check(previous === undefined && (!upgrade || (Object.keys(upgrade).length === 1 &&
       upgrade.installed.channel === 'repository')))
   } else if (upgrade) checkUpdateRoute(item, upgrade)
-  const pin = await listing(item, { reader, signal, previous, installed: upgrade?.installed, shared })
+  const pin = await listing(item, { reader, signal, previous, installed: upgrade?.installed, shared,
+    ...(listing === repositoryListing && options.authenticated === true && { authenticated: true }) })
   allowed(options)
   const { snapshot, release, bytes, prefix } = pin
   // Older callers cannot approve a network declaration they never display.

@@ -289,3 +289,60 @@ test('UPD-04 bind Internet access changes to the exact selected repository, incl
   assert.equal(restored.network, 'offline')
   assert.ok(follows(result, restored))
 })
+
+test('UPD-01 private visibility binds the direct receipt, follow-up selection and recovery key', async () => {
+  const { fromReceipt } = require('../src/updates/repository.cjs')
+  for (const controller of [false, true]) {
+    const options = { controller, authenticated: true, revision: { privateSource: true } }
+    const initial = await receipt(options)
+    const ordinary = await receipt({ controller })
+    assert.ok(initial.privateSource)
+    assert.equal(fromReceipt(initial).privateSource, true)
+    assert.equal(fromReceipt(ordinary).privateSource, undefined)
+    assert.notEqual(receiptKey(initial), receiptKey(ordinary))
+    const storage = { checkCurrent() {}, write() {}, values: {} }
+    const undo = reserveReceipt(storage, initial, controller ? undefined : {})
+    assert.equal(storage.values.shopReceipts.format, 4)
+    assert.equal(receiptKey(receiptBook(storage).book.get(initial.id)), receiptKey(initial))
+    for (const value of [undefined, false, 1, 'private', null]) {
+      assert.throws(() => receiptKey({ ...ordinary, privateSource: value }))
+    }
+    storage.values.shopReceipts.format = 3
+    assert.throws(() => receiptBook(storage))
+    undo()
+    const upgrade = await receipt({ ...options, installed: initial })
+    assert.ok(follows(initial, upgrade))
+    assert.equal(follows(ordinary, upgrade), false)
+    assert.equal(follows(initial, { ...ordinary, commit: next }), false)
+    await assert.rejects(receipt({ ...options, installed: ordinary }))
+    await assert.rejects(receipt({ installed: initial, authenticated: true }))
+    const denied = repository({ installed: initial })
+    await assert.rejects(denied.inspect())
+    assert.equal(denied.requests.length, 0)
+    reserveReceipt(storage, ordinary, controller ? undefined : {})
+    assert.equal(storage.values.shopReceipts.format, 3)
+    storage.values.shopReceipts.format = 4
+    assert.throws(() => receiptBook(storage))
+  }
+})
+
+test('UPD-10 private metadata needs an authenticated selection and cannot replace a public review', async () => {
+  const revision = { privateSource: true }
+  for (const options of [{ revision }, { revision, authenticated: 'true' },
+    { revision, authenticated: true, head: { privateSource: undefined } },
+    { revision: { privateSource: false }, authenticated: true }]) {
+    const api = repository(options)
+    await assert.rejects(api.inspect())
+    assert.deepEqual(api.reads, [])
+  }
+  const signed = repository({ revision, authenticated: true })
+  const other = repository({ authenticated: true })
+  const privatePlan = await signed.inspect()
+  const publicPlan = await other.inspect()
+  assert.notEqual(reviewExport(signed.event(privatePlan)).fingerprint,
+    reviewExport(other.event(publicPlan)).fingerprint)
+  await assert.rejects(receiveRepository(signed.item, privatePlan, other.settings))
+  await assert.rejects(receiveRepository(other.item, publicPlan, signed.settings))
+  assert.deepEqual(signed.transfers, [])
+  assert.deepEqual(other.transfers, [])
+})
