@@ -50,7 +50,7 @@ Only the two exact offline example packages have this option. Installing through
 
 ### Play Stats
 
-Use arrows for days and weeks, brackets for months, T for today, Enter to cycle periods and I to change the filter. The calendar uses local days. Time includes a foreground game’s menus and excludes loading, Home, logs, inactive windows and suspension. Time checkpoints run about every 20 seconds and on transitions.
+Use arrows for days and weeks, brackets for months, T for today, Enter to cycle periods and I to change the filter. The calendar uses local days. Time includes a foreground game’s menus and excludes loading, Home, logs, inactive windows, native file dialogs and suspension. Time checkpoints run about every 20 seconds and on transitions.
 
 ### Update checks
 
@@ -75,6 +75,8 @@ These controls use a separate [child view](https://www.electronjs.org/docs/lates
 In a normal window, a game's own file input can request up to eight regular files totaling 8 MiB. Choose only files you intend to share with that game. It gets a snapshot with the selected name. A game can also offer a local asset or a file it generates, up to 8 MiB. Use a **new filename** outside the application's data folders. Cancel to keep the current state. The host never replaces an existing file, even if the system dialog offers to do so.
 
 The development host accepts common data, text and media extensions for exports. Other suggested names fall back to `Game export.bin`. Links, hidden names, directories, automatic downloads and transfers during suspension or full screen are unavailable. The destination filesystem must support hard links. The host does not open the saved file. Native dialogs and file portals still need interactive testing on each desktop.
+
+While a native file dialog is open, the console pauses time tracking and blocks shortcuts, controller input, screenshots and other file dialogs. A display transition or interruption cancels a pending choice. Controls must return to neutral before controller input resumes.
 
 ### Keyboard & Mouse
 

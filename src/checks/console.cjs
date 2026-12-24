@@ -398,6 +398,22 @@ async function verifyConsole(desktop) {
   assert.equal(contents.isAudioMuted(), true)
   assert.equal(game.contents.isAudioMuted(), false)
   await until(game.contents, function awake() { return !TeleOS.suspended && !TeleOS.fullscreen })
+  await desktop.withSheet(async () => {
+    const before = summary(menu.history.entry(menu.home.game)).total
+    assert.equal(desktop.menus.main.getMenuItemById('home').enabled, false)
+    assert.equal(desktop.menus.main.getMenuItemById('capture').enabled, false)
+    assert.equal(desktop.controllers.hub.active, false)
+    assert.equal(desktop.captureTarget(), undefined)
+    assert.equal(await desktop.withSheet(async () => true), undefined)
+    await desktop.dispatch('home')
+    await desktop.dispatch('capture', true)
+    assert.equal(menu.phase, 'playing')
+    await wait(60)
+    menu.history.checkpoint()
+    assert.equal(summary(menu.history.entry(menu.home.game)).total, before)
+  })
+  assert.ok(!desktop.sheetOpen && !menu.history.playing.interrupted)
+  assert.equal(desktop.menus.main.getMenuItemById('home').enabled, true)
   await verifyHomeButton(desktop)
   const comet = game.metadata.id === 'teleos.comet-run'
   if (comet) await require('./comet.cjs').startFlight(game)

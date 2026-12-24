@@ -119,7 +119,7 @@ class History {
   }
 
   checkpoint() {
-    if (!this.playing) return
+    if (!this.playing || this.playing.interrupted) return
     const now = Math.floor(this.clock.now())
     const elapsed = now - this.playing.since
     if (!(elapsed > 0)) return
@@ -131,6 +131,13 @@ class History {
   pause() {
     this.checkpoint()
     this.playing = null
+  }
+
+  sheet(open) {
+    if (!this.playing || !!this.playing.interrupted === open) return
+    if (open) this.checkpoint()
+    else this.playing.since = Math.floor(this.clock.now())
+    this.playing.interrupted = open
   }
 
   timeline(id) {

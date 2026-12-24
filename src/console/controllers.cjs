@@ -77,12 +77,12 @@ class Controllers {
 
   sync() {
     if (!this.mode) return
-    const { menu, live, active, transitioning, ending, log } = this.desktop
+    const { menu, live, active, transitioning, ending, log, sheetOpen } = this.desktop
     const panel = log ? 'reader' : menu.phase === 'home' ? menu.layer?.key || null : menu.phase
-    this.hub.context({ active: active && !transitioning && !ending,
+    this.hub.context({ active: active && !transitioning && !ending && !sheetOpen,
       playing: menu.phase === 'playing', count: live?.game.playerCount ?? 4,
       panel, usingPad: menu.pad, haptics: menu.settings.haptics })
-    if (panel !== 'test' || !active || transitioning) this.cancelHold()
+    if (panel !== 'test' || !active || transitioning || sheetOpen) this.cancelHold()
   }
 
   hint(index) {

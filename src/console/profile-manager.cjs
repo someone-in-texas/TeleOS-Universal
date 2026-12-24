@@ -72,7 +72,7 @@ class ProfileManager {
         if (error && this.available(layer)) throw new Error('Folder unavailable')
       } else if (layer?.key === 'types' && effect === 'importProfile' && this.choose) {
         const result = await this.choose(pickerOptions(process.platform))
-        if (!this.available(layer) || result.canceled || result.filePaths.length !== 1) return
+        if (!this.available(layer) || !result || result.canceled || result.filePaths.length !== 1) return
         const profile = this.catalog.preview(result.filePaths[0])
         if (!unused(storage, menu.home, profile.id)) throw new Error('The package ID is in use')
         menu.show('importReview', { profile })

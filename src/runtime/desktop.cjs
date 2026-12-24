@@ -15,10 +15,18 @@ async function play(target, smoke, fail) {
   const contents = view.webContents
   window.contentView.addChildView(view)
   const players = []
+  let sheetOpen = false
+  async function present(show) {
+    sheetOpen = true
+    try { return await show() } finally {
+      sheetOpen = false
+      if (!window.isDestroyed() && !window.isFocused()) await game.suspend()
+    }
+  }
   const game = new GameSession(contents, cartridge, {
-    files: smoke ? null : fileDialogs(window, cartridge.metadata.title, () => !quitting && !log.reader),
+    files: smoke ? null : fileDialogs(window, cartridge.metadata.title, () => !quitting && !log.reader, present),
     players: smoke ? count => players.push(count) : undefined,
-    home: () => window.minimize(),
+    home: () => { if (!sheetOpen) window.minimize() },
     failure: fail
   })
   const restore = async () => {
@@ -33,7 +41,7 @@ async function play(target, smoke, fail) {
     if (!game.closing) await log.open()
   }
   contents.on('before-input-event', (event, input) => {
-    if (game.editing || input.isComposing || logKey(input) !== 'toggle') return
+    if (sheetOpen || game.editing || input.isComposing || logKey(input) !== 'toggle') return
     event.preventDefault()
     if (input.type === 'keyDown' && !input.isAutoRepeat) openLog().catch(fail)
   })
@@ -59,9 +67,9 @@ async function play(target, smoke, fail) {
   window.on('enter-full-screen', () => game.displayMode(true).catch(fail))
   window.on('leave-full-screen', () => game.displayMode(false).catch(fail))
   if (!smoke) {
-    window.on('blur', () => game.suspend().catch(fail))
+    window.on('blur', () => { if (!sheetOpen) game.suspend().catch(fail) })
     window.on('focus', () => {
-      if (!log.reader) game.resume().catch(fail)
+      if (!log.reader && !sheetOpen) game.resume().catch(fail)
     })
   }
   await game.load()

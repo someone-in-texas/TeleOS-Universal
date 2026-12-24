@@ -6,7 +6,7 @@ const { app, dialog } = require('electron')
 // document retires while one is open, its successor must wait for dismissal.
 const busy = new WeakSet()
 
-function fileDialogs(window, title, current) {
+function fileDialogs(window, title, current, present) {
   const checkout = path.resolve(app.getAppPath(), '../../..')
   const excluded = [path.join(checkout, '.local'), path.join(checkout, 'out'), app.getPath('temp')]
   const available = () => !window.isDestroyed() && window.isVisible() && window.isFocused() &&
@@ -14,7 +14,7 @@ function fileDialogs(window, title, current) {
   async function sheet(show) {
     if (!available() || busy.has(window)) return
     busy.add(window)
-    try { return await show() } finally { busy.delete(window) }
+    try { return await present(show) } finally { busy.delete(window) }
   }
   return {
     excluded, available, scratch: app.getPath('temp'),

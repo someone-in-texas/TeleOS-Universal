@@ -38,6 +38,31 @@ test('STAT-01 only active time counts once, with a monotonic clock', () => {
     activeDays: 2, peak: '2027-01-01', peakTime: 4000 })
 })
 
+test('STAT-01 modal sheets skip checkpoints and cannot restart a session interrupted by sleep', () => {
+  const { history, advance } = clock()
+  history.start(game)
+  const original = history.entry(game).lastPlayed
+  advance(1500)
+  history.sheet(true)
+  advance(5000)
+  history.sheet(true)
+  history.checkpoint()
+  assert.equal(summary(history.entry(game)).total, 1500)
+  history.sheet(false)
+  advance(400)
+  history.sheet(false)
+  advance(600)
+  history.sheet(true)
+  advance(20000)
+  history.pause()
+  history.sheet(false)
+  advance(20000)
+  history.checkpoint()
+  assert.equal(history.playing, null)
+  assert.equal(history.entry(game).lastPlayed, original)
+  assert.deepEqual(history.timeline(game.id), { '2026-12-31': 1500, '2027-01-01': 1000 })
+})
+
 test('STAT-02 local day boundaries stay fixed after a zone or title change', () => {
   const before = process.env.TZ
   try {

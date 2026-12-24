@@ -21,7 +21,13 @@ async function verifyProfiles(desktop) {
   const broken = path.join(root, 'Broken')
   fs.mkdirSync(broken)
   fs.writeFileSync(path.join(broken, 'Controller.xml'), '<unknown/>')
-  profiles.choose = async () => ({ filePaths: [path.join(source, 'Controller.xml')], canceled: false })
+  const choice = { filePaths: [path.join(source, 'Controller.xml')], canceled: false }
+  profiles.choose = () => desktop.withSheet(async () => {
+    assert.ok(!desktop.captureTarget())
+    await desktop.display(true)
+    await desktop.display(false)
+    return choice
+  })
   const dispatch = (key, pad = false) => desktop.dispatch(key, pad)
   await dispatch('controllers')
   await dispatch('click-types')
@@ -30,6 +36,9 @@ async function verifyProfiles(desktop) {
   await dispatch('click-profileIssues')
   assert.equal(menu.layer.key, 'profileIssues')
   await dispatch('back')
+  await dispatch('click-importProfile')
+  assert.equal(menu.layer.key, 'types')
+  profiles.choose = () => desktop.withSheet(async () => choice)
   await dispatch('click-importProfile')
   assert.equal(menu.layer.key, 'importReview')
   assert.equal(menu.layer.focus, 'back')

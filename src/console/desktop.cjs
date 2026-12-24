@@ -61,7 +61,8 @@ class Desktop {
     this.window.contentView.addChildView(this.screen)
     this.contents = this.screen.webContents
     this.notice = new Notice(this.window, this.contents.session, smoke)
-    this.profiles = new ProfileManager(this, smoke ? null : options => dialog.showOpenDialog(this.window, options),
+    this.profiles = new ProfileManager(this,
+      smoke ? null : options => this.withSheet(() => dialog.showOpenDialog(this.window, options)),
       smoke ? null : folder => shell.openPath(folder))
     this.shopManager = new ShopManager(this)
     this.controllers = new Controllers(this)
@@ -72,6 +73,8 @@ class Desktop {
     this.ending = false
     this.ready = false
     this.transitioning = false
+    this.sheetOpen = false
+    this.sheetRevision = 0
     this.held = new Map()
     this.toolbar = new Toolbar(this)
     this.menus = new Menus(this)
@@ -84,7 +87,7 @@ class Desktop {
 
   bindKeys(contents, area, current) {
     const { menu, held } = this
-    const scope = () => this.active && !this.ending && !this.transitioning && current() ? area : null
+    const scope = () => this.active && !this.ending && !this.transitioning && !this.sheetOpen && current() ? area : null
     const record = input => {
       try {
         menu.record(input)
@@ -107,7 +110,9 @@ class Desktop {
       window.on(event, () => this.run(() => this.display(window.isFullScreen())))
     }
     if (!smoke) {
-      window.on('blur', () => this.run(() => this.background()))
+      window.on('blur', () => {
+        if (!this.sheetOpen) this.run(() => this.background())
+      })
       window.on('minimize', () => this.run(() => this.background()))
       window.on('focus', () => {
         this.active = true
@@ -201,7 +206,7 @@ class Desktop {
     if (gallery && !this.gallery.active) this.gallery.open().catch(this.fail)
     if (!gallery && this.gallery.active) this.gallery.close()
     const playing = menu.phase === 'playing'
-    const foreground = active && !this.log
+    const foreground = active && !this.log && !this.sheetOpen
     contents.setAudioMuted(!foreground || playing)
     const view = menu.view()
     view.power = this.power.update()
@@ -221,7 +226,8 @@ class Desktop {
   }
 
   captureTarget() {
-    if (!this.active || this.transitioning || this.window.isDestroyed() || this.window.isMinimized()) return
+    if (!this.active || this.ending || this.transitioning || this.sheetOpen ||
+        this.window.isDestroyed() || this.window.isMinimized()) return
     const { menu, log, live } = this
     const source = origin(menu, version, log, live?.revision)
     const contents = menu.phase === 'playing' ? live?.game.contents : log ? log.reader?.contents : this.contents
@@ -241,7 +247,7 @@ class Desktop {
   photoNotice(text, success, record) {
     if (this.ending) return
     if (record) this.gallery.include(record)
-    if (!this.active) return
+    if (!this.active || this.sheetOpen) return
     const sound = !!record && this.menu.settings.chimes && this.menu.home.media.has('Audio/capture.m4a')
     this.notice.show(text, success, sound).catch(() => {
       if (this.smoke) this.fail(new Error('Photo receipt unavailable'))
@@ -261,8 +267,33 @@ class Desktop {
     }, 2700)
   }
 
+  async withSheet(show) {
+    const { window, menu } = this
+    const allowed = () => this.active && !this.ending && !this.transitioning && !menu.full &&
+      !window.isDestroyed() && !window.isFullScreen() && !window.isMinimized()
+    if (this.sheetOpen || !allowed()) return
+    const revision = ++this.sheetRevision
+    this.sheetOpen = true
+    try {
+      this.held.clear()
+      this.notice.hide()
+      menu.history.sheet(true)
+      this.present()
+      const result = await show()
+      if (revision === this.sheetRevision && allowed()) return result
+    } finally {
+      this.sheetOpen = false
+      if (!this.smoke && !this.ending && !window.isDestroyed() && !window.isFocused()) {
+        await this.background()
+      }
+      menu.history.sheet(false)
+      this.present()
+    }
+  }
+
   async background() {
     if (this.ending) return
+    this.sheetRevision++
     this.notice.hide()
     this.menu.cancelRecording()
     this.held.clear()
@@ -272,7 +303,7 @@ class Desktop {
   }
 
   toggleFull() {
-    if (this.smoke || this.transitioning || this.ending) return
+    if (this.smoke || this.sheetOpen || this.transitioning || this.ending) return
     this.menu.cancelRecording()
     this.transitioning = true
     this.live?.game.choosers.invalidate()
@@ -287,6 +318,7 @@ class Desktop {
 
   async display(full) {
     if (this.ending) return
+    this.sheetRevision++
     clearTimeout(this.displayTimer)
     this.transitioning = false
     const menu = this.menu
@@ -337,8 +369,9 @@ class Desktop {
       const game = new GameSession(view.webContents, cartridge, {
         files: this.smoke ? null : fileDialogs(this.window, cartridge.metadata.title, () =>
           this.live === live && menu.phase === 'playing' && !menu.full && !this.log && this.active &&
-          !this.transitioning && !this.ending && !this.profiles.busy),
-        home: controllers => this.run(() => this.live === live && this.home(controllers ? 'controllers' : null)),
+          !this.transitioning && !this.ending && !this.profiles.busy, show => this.withSheet(show)),
+        home: controllers => this.run(() => this.live === live && !this.sheetOpen &&
+          this.home(controllers ? 'controllers' : null)),
         players: () => { if (this.live === live) this.controllers.sync() },
         rumble: request => this.live === live && this.controllers.hub.rumble(request),
         stopRumble: first => {
@@ -478,7 +511,7 @@ class Desktop {
 
   async dispatch(key, pad = false, command = false) {
     const { menu } = this
-    if (!this.active || this.ending || this.transitioning) return
+    if (!this.active || this.ending || this.transitioning || this.sheetOpen) return
     if (command && !enabled(this, key)) return
     if (menu.recording) {
       menu.action(key, pad)
@@ -597,7 +630,7 @@ class Desktop {
   }
 
   async requestQuit() {
-    if (this.ending) return
+    if (this.ending || this.sheetOpen) return
     if (!this.live || this.live.game.closing || this.menu.phase === 'loading') return this.quit()
     if (!this.smoke) {
       if (this.window.isMinimized()) this.window.restore()

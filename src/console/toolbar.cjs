@@ -68,7 +68,7 @@ class Toolbar {
     const { menu, window, active, transitioning, ending, live, log } = this.host
     if (!this.ready || ending) return
     const reader = log?.reader
-    const playing = menu.phase === 'playing' && active && !transitioning && !live?.game.closing
+    const playing = menu.phase === 'playing' && active && !this.host.sheetOpen && !transitioning && !live?.game.closing
     const next = reader && !reader.closed ? reader : playing && live ? live.game : null
     const changed = next !== this.guest
     if (changed) {
