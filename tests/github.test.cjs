@@ -6,7 +6,7 @@ const { Readable } = require('node:stream')
 const { readFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { checkUpdate } = require('../src/updates/check.cjs')
-const { publicRepository, publicSnapshot, repositorySnapshot } = require('../src/updates/github.cjs')
+const { publicRepository, publicSnapshot, repositorySnapshot, shopSnapshot } = require('../src/updates/github.cjs')
 const { releaseInfo } = require('../src/updates/manifest.cjs')
 
 const tip = 'a'.repeat(40), published = 'b'.repeat(40), annotated = 'c'.repeat(40)
@@ -365,8 +365,8 @@ test('UPD-08 an accepted release stays bound to the old pin across a newer shop 
   }
 })
 
-function manifestReplies(data, sha = tip) {
-  const index = require('../src/checks/public-source.cjs').publicTree(new Map([['cartridge.xml', data]]))
+function manifestReplies(data, sha = tip, name = 'cartridge.xml') {
+  const index = require('../src/checks/public-source.cjs').publicTree(new Map([[name, data]]))
   return [json({ sha, tree: { sha: index.root } }),
     json({ sha: index.root, tree: index.entries(), truncated: false }), { value: data }]
 }
@@ -452,4 +452,81 @@ test('UPD-07 only an installed tag can be checked before reading release pages',
   await assert.rejects(checkUpdate(item, blocked.reader))
   assert.equal(blocked.requests.length, 2)
   assert.throws(() => fixture([], { ...item, approved: { ...approved, name: '../tag' } }))
+})
+
+const shopFile = 'TeleOS-Shop.xml'
+const currentShop = { source, owner: '51', repository: '21', branch: repository.default_branch,
+  commit: published, version: '1.3.0', policy: 'version' }
+const shopBranch = [json(repository), json(ref)]
+
+test('SHOP-04 public shop discovery uses its verified tree and exposes no package exports or rolling art', async () => {
+  const { xml } = require('./public-gallery.cjs')
+  const { seed } = require('../src/packages/gallery.cjs')
+  const data = xml()
+  const start = [...shopBranch, ...manifestReplies(data, tip, shopFile)]
+  const { send, requests } = transport([...start, ...shopBranch])
+  const reader = await shopSnapshot({ source }, null, send)
+  assert.equal(reader.revision.commit, tip)
+  assert.deepEqual(reader.discovered, { id: seed.id, policy: 'version' })
+  assert.equal(reader.tag, undefined)
+  assert.equal(reader.accepted, undefined)
+  await assert.rejects(reader.gameFile(shopFile))
+  await assert.rejects(reader.coverFile('art.png'))
+  assert.deepEqual(await reader.file(shopFile, 262144), data)
+  await reader.recheck()
+  assert.equal(requests.length, 7)
+  assert.ok(requests.every(q => q.hostname === 'api.github.com' && !q.headers.Authorization))
+  assert.throws(() => publicRepository({ source, kind: 'shop' }, null, send))
+  const changed = await shopSnapshot({ source }, null, transport([...start, json({ ...repository, id: 1 })]).send)
+  await assert.rejects(changed.recheck())
+})
+
+test('SHOP-04 the accepted shop tree can be rebuilt only after checking owner, branch and ancestry', async () => {
+  const options = { source, current: currentShop }
+  const data = require('./public-gallery.cjs').xml()
+  const { send, requests } = transport([...shopBranch, json(compare(tip, published)),
+    ...manifestReplies(data, published, shopFile), ...shopBranch])
+  const reader = await shopSnapshot(options, null, send)
+  assert.equal(reader.accepted.revision.commit, published)
+  assert.equal(reader.revision.commit, tip)
+  assert.deepEqual(await reader.accepted.file(shopFile, 262144), data)
+  assert.ok(requests[3].path.endsWith('/git/commits/' + published))
+  await reader.recheck()
+  for (const change of [{ branch: 'other' }, { source: source + 'x' }, { owner: '1' }, { repository: '22' },
+    { commit: 'HEAD' }, { policy: 'release' }, { tag: { name: '1.3', commit: published } }]) {
+    const attempt = transport(shopBranch)
+    await assert.rejects(shopSnapshot({ source, current: { ...currentShop, ...change } }, null, attempt.send))
+    assert.ok(attempt.requests.length <= 1)
+  }
+  const rewritten = [...shopBranch, json({ ...compare(tip, published), status: 'diverged' })]
+  await assert.rejects(shopSnapshot(options, null, transport(rewritten).send))
+  const stable = await shopSnapshot({ source, current: { ...currentShop, commit: tip } }, null,
+    transport([...shopBranch, ...shopBranch]).send)
+  await stable.recheck()
+})
+
+test('SHOP-04 a release shop selects and rechecks its stable tag and the previous approval', async () => {
+  const name = 'v1.3.0'
+  const data = Buffer.from(require('./public-gallery.cjs').xml().toString().replace(
+    '</version>', '</version><updatePolicy>release</updatePolicy>'))
+  const listing = json([{ tag_name: name, draft: false, prerelease: false, published_at: '2026-01-02T00:00:00Z' }])
+  const at = sha => json({ ref: 'refs/tags/' + name, object: { type: 'commit', sha } })
+  const stable = [listing, at(published), json(compare(tip, published))]
+  const start = [...shopBranch, ...manifestReplies(data, tip, shopFile), ...stable,
+    ...manifestReplies(data, published, shopFile)]
+  for (const changed of [false, true]) {
+    const end = changed ? [listing, at(tip)] : [...stable, ...shopBranch]
+    const reader = await shopSnapshot({ source }, null, transport([...start, ...end]).send)
+    assert.deepEqual(reader.tag, { name, commit: published })
+    assert.equal(reader.head.commit, tip)
+    assert.equal(reader.revision.commit, published)
+    assert.deepEqual(await reader.file(shopFile, 262144), data)
+    if (changed) await assert.rejects(reader.recheck())
+    else await reader.recheck()
+  }
+  const current = { ...currentShop, policy: 'release', tag: { name, commit: published } }
+  await assert.rejects(shopSnapshot({ source, current }, null, transport([...shopBranch, at(tip)]).send), /moved/)
+  const again = transport([...shopBranch, at(published), listing, json(compare(tip, published)), at(tip)])
+  const agreed = await shopSnapshot({ source, current }, null, again.send)
+  await assert.rejects(agreed.recheck(), /moved/)
 })

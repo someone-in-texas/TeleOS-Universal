@@ -1,7 +1,8 @@
 'use strict'
 const https = require('node:https')
 const { imagePath } = require('../packages/listing.cjs')
-const { githubSource } = require('../packages/identity.cjs')
+const { githubSource, updatePolicy } = require('../packages/identity.cjs')
+const { catalog } = require('../packages/catalog.cjs')
 const { manifestFor, releaseInfo, limitFor } = require('./manifest.cjs')
 const { validBranch, validCommit } = require('./history.cjs')
 const { identity, numericID } = require('./check.cjs')
@@ -119,13 +120,14 @@ function connection(source, cancellation, send, files = false) {
 // the selected tip and objects GitHub returns for published tags may be
 // compared or inspected. Local commit IDs cannot become request cursors.
 function publicRepository({ source, kind, approved }, cancellation, send = https.request) {
+  manifestFor(kind)
   const api = connection(source, cancellation, send)
   if (approved) verifiedTag(approved, approved.commit, approved.version)
   return releasesFor(api, source, kind, undefined, approved)
 }
 
 function releasesFor(api, source, kind, selected, receiptTag) {
-  const file = manifestFor(kind)
+  const file = kind === 'shop' ? 'TeleOS-Shop.xml' : manifestFor(kind)
   const { read } = api
   let started = !!selected
   const tags = new Set(), annotations = new Set(), commits = new Set()
@@ -263,18 +265,55 @@ async function repositorySnapshot({ source, kind, current }, cancellation, send 
   const commit = tag?.commit ?? head.commit
   if (previous) check(previous !== commit && await new Releases(api, api.signal).contains(commit, previous))
   if (!access || access.revision.commit !== commit) access = treeAccess(api, send, kind, head, commit, true)
-  return Object.freeze({ ...access, discovered, tag,
+  return reviewedSelection({ api, access, discovered, current, releases, tag, branch: current?.branch })
+}
+
+function reviewedSelection({ api, access, discovered, current, releases, tag, branch, accepted }) {
+  const { head } = access
+  const approved = current?.tag && { name: current.tag.name, commit: current.tag.commit }
+  return Object.freeze({ ...access, discovered, tag, accepted,
     async recheck() {
-      if (current?.tag) await releases.recheck(current.tag)
+      if (approved) await releases.recheck(approved)
       if (tag) {
         const latest = await releases.latest(head.commit)
         check(latest.name === tag.name && latest.commit === tag.commit)
       }
-      const fresh = await api.branch(current?.branch, head)
+      const fresh = await api.branch(branch, head)
       check(head.commit === fresh.commit)
       return access.revision
     }
   })
+}
+
+// Independent shops follow the public default branch. A new subscription
+// discovers the policy from its tip, then reads the release's own tree.
+// Reopening a subscription always starts from its saved policy and IDs.
+async function shopSnapshot({ source, current }, cancellation, send = https.request) {
+  if (current) {
+    identity(current)
+    check(current.source === source && updatePolicy(current.policy, current.version))
+    if (current.policy === 'release') verifiedTag(current.tag, current.commit, current.version)
+    else check(current.tag === undefined)
+  }
+  const api = connection(source, cancellation, send, true)
+  const head = await api.branch(undefined, current)
+  const releases = new Releases(releasesFor(api, source, 'shop', head, current?.tag), api.signal)
+  const read = commit => treeAccess(api, send, 'shop', head, commit, false)
+  let access, discovered
+  if (!current) {
+    access = read(head.commit)
+    const { policy, id } = catalog(await access.file('TeleOS-Shop.xml', 256 * 1024))
+    discovered = Object.freeze({ policy, id })
+  }
+  const published = (current ?? discovered).policy === 'release'
+  const tag = published ? await releases.latest(head.commit, current?.tag) : undefined
+  const commit = tag?.commit ?? head.commit
+  if (current) check(await new Releases(api, api.signal).contains(commit, current.commit))
+  if (access?.revision.commit !== commit) access = read(commit)
+  // Only a verified ancestor can supply a missing cache. A README-only
+  // advance cannot substitute new bytes for the approved catalog.
+  const accepted = current && (current.commit === commit ? access : read(current.commit))
+  return reviewedSelection({ api, access, discovered, current, releases, tag, accepted })
 }
 
 function treeAccess(api, send, kind, head, commit, exportable, allowArtwork = false) {
@@ -344,4 +383,4 @@ function treeAccess(api, send, kind, head, commit, exportable, allowArtwork = fa
   })
 }
 
-module.exports = { publicRepository, publicSnapshot, repositorySnapshot }
+module.exports = { publicRepository, publicSnapshot, repositorySnapshot, shopSnapshot }
