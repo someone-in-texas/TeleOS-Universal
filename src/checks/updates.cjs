@@ -38,6 +38,8 @@ async function verifyUpdates(desktop, { paint, changed, pointer }) {
 
   menu.shelf('sample.planets')
   await press('select')
+  assert.equal(menu.layer.key, 'gameAccess')
+  await press('click-' + menu.layer.offline)
   const live = desktop.live
   await press('home')
   assert.ok(menu.suspended)

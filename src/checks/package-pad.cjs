@@ -151,7 +151,8 @@ async function trustedUpdate(desktop, { changed, paint }) {
   const prompt = await open(false, true)
   await until(contents, function updateVisible() {
     return document.querySelector('#panelTitle')?.textContent === 'Update this game?' &&
-      document.querySelector('.byline')?.textContent.includes('v1.1 → v1.3')
+      document.querySelector('.byline')?.textContent.includes('v1.1 → v1.3') &&
+      document.body.textContent.includes('Asks for Internet access at launch')
   })
   await paint(contents, 'padUpdate')
   await confirm(prompt)

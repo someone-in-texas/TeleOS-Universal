@@ -640,6 +640,10 @@ async function verifyShutdown(desktop) {
   menu.shelf('sample.planets')
   assert.equal(menu.home.game.id, 'sample.planets')
   await send('select')
+  if (!desktop.library.channels.mark) {
+    assert.equal(menu.layer.key, 'gameAccess')
+    await send('click-' + menu.layer.offline)
+  }
   const { game } = desktop.live
   const trace = []
   game.contents.on('console-message', event => {

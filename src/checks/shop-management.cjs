@@ -28,7 +28,7 @@ function project(folder) {
   fs.writeFileSync(path.join(game, 'NOTICE'), 'Keep the credit line.')
   fs.writeFileSync(path.join(game, 'cartridge.xml'),
     '<cartridge schema="1" id="sample.planets"><title>Planet Chart</title>' +
-    '<developer>Lantern Press</developer><version>1</version><runtime type="web"/>' +
+    '<developer>Lantern Press</developer><version>1</version><runtime type="web" network="https"/>' +
     '<repository>https://github.com/example/planets</repository></cartridge>')
   fs.writeFileSync(path.join(game, 'index.html'),
     '<!doctype html><title>Chart</title><body><script>document.body.textContent=TeleOS.id</script>')
@@ -65,6 +65,7 @@ async function install(desktop, folder, paint) {
   assert.equal(menu.layer.key, 'listing')
   await press('click-reviewShop')
   assert.equal(menu.layer.key, 'shopReview')
+  assert.match(menu.view().panel.text, /ask for Internet access/)
   assert.ok(!JSON.stringify(menu.view()).includes(folder))
   await until(contents, function reviewCopy() {
     return document.querySelector('#panelTitle')?.textContent === 'Install Planet Chart?' &&
@@ -235,6 +236,8 @@ async function verifyManagement(desktop, paint) {
   desktop.library.refresh()
   menu.shelf('sample.planets')
   await press('select')
+  assert.equal(menu.layer.key, 'gameAccess')
+  await press('click-' + menu.layer.offline)
   assert.equal(menu.phase, 'playing')
   assert.equal(await read(desktop.live.game.contents, function independent() {
     return document.body.textContent

@@ -57,7 +57,8 @@ function transport(shop, changes = new Map()) {
     const xml = '<cartridge schema="1" id="' + game.id + '"><title>' + game.title + '</title>' +
       '<version>' + version + '</version>' + (update?.extra ?? '') +
       '<developer>Example</developer><description>Trace a path from the coast to the evening sun.</description>' +
-      '<runtime type="web"/><icon src="cover.png"/><developerLog src="notes.html"/><shopListing>' +
+      '<runtime type="web"' + (update?.https ? ' network="https"' : '') + '/>' +
+      '<icon src="cover.png"/><developerLog src="notes.html"/><shopListing>' +
       '<screenshot src="scene.png" caption="At the coast"/></shopListing></cartridge>'
     const mapping = '<controller schema="1" id="' + pad.id + '" name="' + pad.name + '" version="' + version + '" ' +
       'driver="gamecontroller" layout="standard"><match vendor="Trail Radio"/><axes rightY="-rightY"/></controller>'

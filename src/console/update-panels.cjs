@@ -1,4 +1,5 @@
 'use strict'
+const { validNetwork } = require('../packages/identity.cjs')
 
 function summary(menu, software) {
   const hint = menu.suspended ? 'You can check while your game is suspended.' :
@@ -68,14 +69,15 @@ function updatePanel(menu, layer, row) {
     status === 'Installed' ? item.commit ? 'Revision ' + item.commit.slice(0, 7) : '' : status)]
   if (pending) {
     if ((pending.policy ?? undefined) !== item.policy) text.push('The update changes the reminder policy.')
-    if (pending.network !== item.network) text.push('The update changes network access.')
+    if (pending.network !== item.network) text.push(pending.network === 'https' ?
+      'This version asks for Internet access at launch.' : 'This version plays offline.')
   }
   const rows = []
   if (pending) {
     const shop = item.pin && menu.shops.source(item.pin.shopKey)
     const card = shop?.items[item.id]
     const reason = requires ? 'Unavailable' : blocked ? 'Windowed desktop only' :
-      pending.network !== 'offline' ? 'Requires network access' :
+      !validNetwork(item.kind, pending.network) ? 'Unsupported network request' :
         item.direct || software.scan?.project(item) || software.scan?.owned(item) ? menu.repositories?.reason ?? 'Unavailable' :
           !card || card.commit !== pending.commit || !menu.packages ? 'Unavailable' : menu.packages.status(card, shop).reason
     rows.push(row('updInstall', requires ? 'Requires TeleOS ' + requires : 'Review & Install', reason, !!reason),

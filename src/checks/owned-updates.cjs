@@ -66,11 +66,14 @@ async function verifyOwnedUpdates(desktop, { paint, changed }) {
     await click(menu.layer.action)
     await changed(function pending() { return !software.busy })
     assert.equal(software.detail(menu.layer.item).pending?.version, info.version)
+    if (game) assert.match(menu.view().panel.text, /plays offline/)
     await click('updInstall')
     assert.deepEqual(requests, [])
     await accept()
     assert.equal(menu.layer.checked, false, menu.toast)
     assert.equal(menu.layer.focus, 'back')
+    if (game) assert.ok(menu.layer.model.fields.some(row => row.title === 'Access' &&
+      row.source === 'Asks at launch (HTTPS) → Offline'))
     assert.ok(!JSON.stringify(menu.view()).includes(folder))
     await until(contents, function retained() {
       return document.body.textContent.includes('keep the original folder for recovery') &&

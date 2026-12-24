@@ -9,7 +9,7 @@ const { until, read } = require('./renderer.cjs')
 
 const game = games[0]
 const changes = new Map([
-  [game.id, { version: '1.3', commit: '7'.repeat(40), extra: '<updatePolicy>version</updatePolicy>' }],
+  [game.id, { version: '1.3', https: true, commit: '7'.repeat(40), extra: '<updatePolicy>version</updatePolicy>' }],
   [pad.id, { version: '1.4', commit: '8'.repeat(40) }]
 ])
 
@@ -178,6 +178,7 @@ async function verifyUpdates(desktop, { changed, listing, choose, paint, virtual
   await choose()
   assert.equal(menu.layer.focus, 'back')
   assert.ok(!menu.layer.model.check && !desktop.capture.permitted())
+  assert.ok(menu.layer.model.fields.some(row => row.title === 'Access' && row.source === 'Offline → Asks at launch (HTTPS)'))
   await until(contents, function change() {
     return document.querySelector('#panelTitle')?.textContent === 'Update this game?' &&
       document.querySelector('.updateSources')?.textContent.includes('→ Newer versions')
@@ -190,6 +191,7 @@ async function verifyUpdates(desktop, { changed, listing, choose, paint, virtual
   } else await choose()
   const next = receipts(storage).get(game.id)
   assert.equal(next.version, '1.3')
+  assert.equal(next.network, 'https')
   assert.equal(next.policy, 'version')
   assert.ok(!menu.items.some(item => item.key === 'pkgUpdate'))
   await desktop.dispatch('back')
@@ -223,6 +225,9 @@ async function verifyUpdates(desktop, { changed, listing, choose, paint, virtual
   assert.equal(blocked.downloads.length, 0)
   assert.deepEqual(receipts(storage).get(game.id), next)
   await click('play')
+  assert.equal(menu.layer.key, 'gameAccess')
+  assert.ok(!desktop.live)
+  await click(menu.layer.offline)
   await until(desktop.live.game.contents, function stillPlayable() {
     return TeleOS.id === 'example.solar-sketch' && document.body.textContent.includes('Installation test 1.3')
   })

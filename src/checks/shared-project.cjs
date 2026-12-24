@@ -14,7 +14,7 @@ const revision = { source, owner: '812', repository: '756', branch: 'main', comm
 function manifest(version, address) {
   return Buffer.from('<cartridge schema="1" id="' + id + '"><title>River Trail</title><version>' + version +
     '</version><repository>' + address + '</repository><updatePolicy>version</updatePolicy>' +
-    '<runtime type="web"/></cartridge>')
+    '<runtime type="web" network="' + (version === '1.0' ? 'offline' : 'https') + '"/></cartridge>')
 }
 
 async function verifySharedProject(desktop, { paint, changed }) {
@@ -80,11 +80,13 @@ async function verifySharedProject(desktop, { paint, changed }) {
   await click(menu.layer.action)
   await changed(function pending() { return !software.busy })
   assert.equal(software.detail(menu.layer.item).pending?.version, '1.1')
+  assert.match(menu.view().panel.text, /asks for Internet access/)
   await click('updInstall')
   assert.equal(menu.layer.focus, 'back')
   assert.deepEqual(requests, [])
   await accept()
   assert.equal(menu.layer.checked, false)
+  assert.ok(menu.layer.model.fields.some(row => row.title === 'Access' && row.source === 'Offline → Asks at launch (HTTPS)'))
   assert.ok(!JSON.stringify(menu.view()).includes(folder))
   await until(contents, function personalCopy() {
     return document.body.textContent.includes('original folder stays in place') &&
@@ -109,6 +111,7 @@ async function verifySharedProject(desktop, { paint, changed }) {
   assert.equal(library.channels.read(target), 'repository')
   assert.equal(library.channels.read(folder), 'direct')
   assert.equal(receipts(storage).get(id).source, source)
+  assert.equal(receipts(storage).get(id).network, 'https')
   assert.deepEqual(fs.readFileSync(file), local)
   assert.equal(fs.readFileSync(path.join(folder, 'index.html'), 'utf8'), page)
   assert.equal(fs.readFileSync(path.join(folder, 'draft.notes'), 'utf8'), 'Leave here')
@@ -116,6 +119,9 @@ async function verifySharedProject(desktop, { paint, changed }) {
   await send('home')
   menu.shelf(id)
   await send('select')
+  assert.equal(menu.layer.key, 'gameAccess')
+  assert.ok(!desktop.live)
+  await click(menu.layer.offline)
   await until(desktop.live.game.contents, function updated() {
     return TeleOS.id === 'example.river' && localStorage.getItem('turn') === '12' &&
       document.body.textContent.includes('Second view')

@@ -6,6 +6,10 @@ const field = (title, source) => ({ title, source })
 const identity = value => 'Owner ID ' + value.owner + '  ·  Repository ID ' + value.repository
 const mappingName = profile => (profile.driver === 'hid' ? 'HID reports' : 'System gamepad') + '  ·  ' + profile.layout
 const change = (from, to) => from === to ? to : from + ' → ' + to
+const accessLabel = pkg => pkg.network === 'https' ? 'Asks at launch (HTTPS)' : 'Offline'
+const gameRisk = pkg => pkg.network === 'https' ?
+  'This game runs code and can change saves. It asks for Internet access at each launch.' :
+  'This offline game runs the author’s code and can change its saved data.'
 
 function versionChange(current, next) {
   const label = item => item.version ? 'v' + item.version : item.commit?.slice(0, 7) || 'Local copy'
@@ -62,7 +66,7 @@ function packageDetails(shop, plan, approving, trusted, installed, view) {
   const version = pkg.title + (pkg.version ? '  ·  v' + pkg.version : '')
   if (game && trusted && !installed) {
     return { title: 'Install this game?', detail: version,
-      text: 'Plays offline. This game runs code and can change its saved data.',
+      text: gameRisk(pkg),
       controls: shop.name + '  ·  Trusted for games\n' + files +
         (direct ? '\nUpdates follow the selected repository.' : ''), button: 'Install Game' }
   }
@@ -81,12 +85,12 @@ function packageDetails(shop, plan, approving, trusted, installed, view) {
   if (pkg.minimum) rows.push(field('Requires TeleOS', pkg.minimum))
   if (pkg.tag) rows.push(field('Published release', pkg.tag.name))
   if (!pkg.catalog) rows.push(field('Shop  ·  ' + shop.name, seed.source), field(identity(seed), seed.branch + '  ·  ' + seed.commit))
-  const risk = game ? 'This offline game runs the author’s code and can change its saved data. ' +
+  const risk = game ? gameRisk(pkg) + ' ' +
     'Universal copies it to MyCartridges.' : 'A bad mapping can interfere with input. Universal copies only ' +
     'Controller.xml into MyControllers. It grants no device permissions.'
   if (installed) {
     const before = policyLabel({ ...installed, policy: installed.policy ?? undefined })
-    const access = game ? 'Offline' : change(mappingName(view), mappingName(plan.mapping))
+    const access = game ? change(accessLabel(installed), accessLabel(pkg)) : change(mappingName(view), mappingName(plan.mapping))
     rows.splice(1, 0, field('Access', access), field('Package policy', change(before, policyLabel(pkg))),
       field(installed.version ? 'Installed v' + installed.version : 'Installed', installed.commit))
     if (installed.tag) rows.push(field('Installed release', installed.tag))
@@ -149,6 +153,7 @@ function repositoryDetails(plan, installed, view) {
     '  ·  ' + plan.size.toLocaleString('en-US') + ' bytes'
   const rows = [field('Source', pkg.source), field(identity(pkg), 'Branch  ·  ' + pkg.branch),
     field('Package ID', pkg.id), field('Revision', pkg.commit)]
+  if (game && current) rows.splice(1, 0, field('Access', change(accessLabel(current), accessLabel(pkg))))
   if (plan.mapping) rows.push(field('Mapping', view ? change(mappingName(view), mappingName(plan.mapping)) :
     mappingName(plan.mapping)))
   if (installed) rows.push(field('Installed revision', installed.commit))
@@ -158,7 +163,7 @@ function repositoryDetails(plan, installed, view) {
   if (pkg.upstream && pkg.upstream.toLowerCase() !== pkg.source.toLowerCase()) {
     rows.push(field('Different upstream in XML', pkg.upstream + '  ·  Updates stay with the selected repository.'))
   }
-  const risk = game ? 'This offline game runs the author’s code and can change its saved data.' :
+  const risk = game ? gameRisk(pkg) :
     'Only Controller.xml will be copied. A mapping can change your controls. Device access stays off.'
   const copy = plan.shared && !view ? ' Install a new copy in MyCartridges. Your progress stays with the game. ' +
     'The original folder stays in place.' : plan.shared ? ' Replace the copy in ' +

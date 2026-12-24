@@ -1,5 +1,6 @@
 'use strict'
 const { compatible } = require('../updates/check.cjs')
+const { validNetwork } = require('../packages/identity.cjs')
 const { version } = require('../../package.json')
 
 // A display summary may veto a changed offer. It can never approve one.
@@ -12,7 +13,7 @@ function summary(item, plan, card) {
     (card?.preview || card?.folder && card.details) && {
       title: card.label, version: card.details.version, digest: card.details.manifest,
       network: card.details.network, minimum: card.details.minimum }
-  if (!shown?.title || !shown.version || !shown.digest || shown.network !== 'offline' ||
+  if (!shown?.title || !shown.version || !shown.digest || !validNetwork(item.kind, shown.network) ||
       !compatible(version, shown.minimum) || item.access || !item.packageID) return
   return Object.freeze(shown)
 }
@@ -48,7 +49,8 @@ function controllerPanel(layer, row) {
   const title = busy ? 'Verifying and installing…' :
     previous ? 'Update this game?' : mapping ? 'Import this controller?' : 'Install this game?'
   const risk = mapping ? 'Only Controller.xml will be copied. It can change your controls.' :
-    'This offline game runs code and can change its saved data.'
+    shown.network === 'https' ? 'Runs code and can change saves. Asks for Internet access at launch.' :
+      'This offline game runs code and can change its saved data.'
   const scope = trusted ? 'Trusted for games' : 'Approved version'
   const hint = busy ? 'Back or Home cancels.' : !armed ? 'Release all controls.' :
     'Press Right, release, then confirm.' + (trusted ? '' : ' Press Details to review the source.')

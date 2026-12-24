@@ -133,7 +133,7 @@ test('game input passes through outside a host chord and repeated actions stay l
   assert.equal(prevented, 4)
 })
 
-test('SHOP-13 a pad summary needs the exact title, declaration and offline access', () => {
+test('SHOP-13 a pad summary needs the exact title, declaration and supported access', () => {
   const pad = require('../src/console/package-consent.cjs')
   const item = { packageID: 'example.test', repository: 'https://github.com/example/test',
     identity: { owner: '345', repository: '123' }, commit: '2'.repeat(40) }
@@ -144,6 +144,15 @@ test('SHOP-13 a pad summary needs the exact title, declaration and offline acces
   assert.deepEqual(summary, pad.summary(item, { release }))
   assert.equal(pad.summary(item, null, { ...card, preview: null }), undefined)
   assert.equal(pad.summary({ ...item, access: 'site' }, { release }), undefined)
+  const online = { ...release, network: 'https' }
+  for (const kind of ['controller', 'system']) {
+    assert.equal(pad.summary({ ...item, kind }, { release: online }), undefined)
+  }
+  const shown = pad.summary({ ...item, kind: 'game' }, { release: online })
+  assert.ok(pad.matches(shown, online) && !pad.matches(shown, release))
+  const review = pad.controllerPanel({ name: 'Example', shown, player: 1, page: null }, key => ({ key }))
+  assert.match(review.text, /Internet access at launch/)
+  assert.equal(review.rows[0].key, 'back')
   for (const change of [{ version: '' }, { network: 'https' }, { digest: null }, { minimum: '999.0' }]) {
     assert.equal(pad.summary(item, { release: { ...release, ...change } }), undefined)
   }

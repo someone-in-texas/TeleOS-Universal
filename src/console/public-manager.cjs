@@ -80,7 +80,7 @@ class PublicManager {
       item && menu.shops.offer(shop, item)
     const details = link ? card.details : offer || ((folder || card?.preview) && card.details)
     const limit = this.#limits.get(item) || (!compatible(version, details?.minimum ?? undefined) ?
-      'Requires TeleOS ' + details.minimum : details?.network === 'https' ? 'Requires network access' : '')
+      'Requires TeleOS ' + details.minimum : '')
     const reason = limit || (!folder && !library.channels?.mark ? 'Needs channel helper' :
       link && !card.preview ? 'Check preview first' :
       link && !menu.repositories?.reader ? 'Unavailable' :
@@ -276,7 +276,7 @@ class PublicManager {
     request.stop = new AbortController()
     const signal = AbortSignal.any([request.stop.signal, AbortSignal.timeout(120000)])
     const active = () => this.#live(request) && !signal.aborted
-    const options = { active, signal, reader }
+    const options = { active, signal, reader, reviewNetwork: true }
     const work = this.#run(request, options, checking).catch(error => {
       if (options.active() && error instanceof PackageRequirement) {
         this.#limits.set(item, error.hint)

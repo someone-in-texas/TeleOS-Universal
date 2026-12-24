@@ -1,5 +1,5 @@
 'use strict'
-const { githubSource } = require('../packages/identity.cjs')
+const { githubSource, validNetwork } = require('../packages/identity.cjs')
 const { seed } = require('../packages/gallery.cjs')
 const { inspectRepository, receiveRepository, PackageRequirement } = require('../updates/public-package.cjs')
 const { reviewRepository } = require('../updates/repository.cjs')
@@ -154,7 +154,7 @@ class RepositoryManager {
           menu.software.scan.owned(original) && library.channels?.adopt && library.channels?.undoAdoption)) return
     try {
       const { pending, requires } = menu.software.detail(original)
-      check(!requires && pending?.network === 'offline' && pending.commit !== original.commit)
+      check(!requires && validNetwork(original.kind, pending?.network) && pending.commit !== original.commit)
       const installed = receipts(storage).get(original.id)
       const shared = original.direct ? undefined : menu.software.shared(original)
       check(original.direct ? installed?.channel === 'repository' : shared && !installed)
@@ -190,7 +190,7 @@ class RepositoryManager {
     request.stop = new AbortController()
     const signal = AbortSignal.any([request.stop.signal, AbortSignal.timeout(120000)])
     const active = () => !signal.aborted && this.#live(request)
-    const work = this.#run(request, { reader: request.reader, signal, active }, checking).catch(error => {
+    const work = this.#run(request, { reader: request.reader, signal, active, reviewNetwork: true }, checking).catch(error => {
       if (!this.#live(request)) return this.#dismiss(request)
       this.#dismiss(request, error instanceof PackageRequirement ? error.hint :
         signal.aborted ? 'The check timed out. Try again later.' : shop ?
@@ -198,7 +198,7 @@ class RepositoryManager {
           request.shared ? 'Couldn’t update. Check for local edits, extra files or a change to the repository.' :
           request.installed ?
           'Couldn’t update. Check the version, installed files and recovery folder.' :
-          'Check the public URL, root declaration and library for an existing copy. Only offline packages are supported.')
+          'Check the public URL, root declaration and library for an existing copy.')
     }).finally(() => {
       this.#work.delete(work)
       if (!this.#closed) this.host.present()
