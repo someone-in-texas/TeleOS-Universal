@@ -57,9 +57,14 @@ function respond(method, name, bytes, range) {
     'Accept-Ranges': 'bytes',
     'Access-Control-Allow-Origin': '*',
     'X-Content-Type-Options': 'nosniff',
+    'X-DNS-Prefetch-Control': 'off',
     'Permissions-Policy': permissions
   }
-  if (type.startsWith('text/html')) headers['Content-Security-Policy'] = offlinePolicy
+  // Give worker scripts their own policy too. They have a separate
+  // execution context from the page that requested them.
+  if (type.startsWith('text/html') || type === 'text/javascript' || type === 'image/svg+xml') {
+    headers['Content-Security-Policy'] = offlinePolicy
+  }
   const size = bytes.length
   const selection = range === null ? [0, size] : byteRange(range, size)
   if (!selection) {

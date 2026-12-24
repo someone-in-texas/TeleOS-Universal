@@ -30,6 +30,14 @@ test('CART-02 validate cartridge label and manifest bounds before opening files'
     '<!DOCTYPE cartridge>' + text, text.padEnd(8 * 1024 ** 2 + 1)]) assert.throws(() => parse(input))
 })
 
+test('WEB-02 bound the UTF-8 input selectors passed to the preload', () => {
+  for (const key of ['controllerPanel', 'windowedOnly']) {
+    const selector = 'é'.repeat(512)
+    assert.doesNotThrow(() => parse(add('<input ' + key + '="' + selector + '"/>')))
+    assert.throws(() => parse(add('<input ' + key + '="' + selector + 'A"/>')), /selector/)
+  }
+})
+
 test('CART-03 preserve web defaults, exact declared data and the distinction between review and execution', () => {
   const game = parse(text)
   assert.equal(game.entry, 'index.html')

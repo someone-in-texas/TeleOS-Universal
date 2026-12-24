@@ -37,6 +37,7 @@ async function boundaries(contents) {
         denied('teleos://unrelated.test/index.html'), denied('https://network.invalid/check'),
         denied('teleos-lab://probe/index.html'), denied('./cartridge.xml'), denied('./missing')]),
       popup: window.open('./') === null,
+      offline: !window.RTCPeerConnection && !window.webkitRTCPeerConnection,
       location: locationPermission.state,
       headers: [head.headers.get('cache-control'), head.headers.get('x-content-type-options')],
       wasm: (await WebAssembly.compile(Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0))) instanceof WebAssembly.Module
@@ -47,7 +48,7 @@ async function boundaries(contents) {
   assert.deepEqual(result.partial, [206, 'bytes 0-3/' + result.size, '<!do'])
   assert.equal(result.range, 416)
   assert.ok(result.denied.every(Boolean))
-  assert.ok(result.popup && result.wasm)
+  assert.ok(result.popup && result.wasm && result.offline)
   assert.equal(result.location, 'denied')
   assert.deepEqual(result.headers, ['no-store', 'nosniff'])
 }

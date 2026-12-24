@@ -24,9 +24,10 @@ async function verifyReader(game, { log, openLog }) {
       localStorage.setItem('reader-check', 'reader')
       const denied = ['TeleOS', '__teleos', 'hostProbe', 'ipcRenderer', 'process', 'require', 'module', 'Buffer']
       document.querySelector('a[href]').click()
-      return [denied.every(key => !(key in window)), fromPrior, window.open('./') === null]
+      return [denied.every(key => !(key in window)), fromPrior, window.open('./') === null,
+        !window.RTCPeerConnection && !window.webkitRTCPeerConnection]
     })
-    assert.deepEqual(flags, [true, null, true])
+    assert.deepEqual(flags, [true, null, true, true])
     assert.ok(game.suspended)
     assert.equal(contents.getURL(), game.access.log)
     await reader.handle('right')

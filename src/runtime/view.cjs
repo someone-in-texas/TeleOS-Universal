@@ -16,6 +16,7 @@ function createView(cartridge, reader = false, storage) {
   if (active.has(partition)) throw new Error('Game already open')
   if (!restricted.has(partition)) {
     denyCapabilities(partition, profile)
+    partition.enableNetworkEmulation({ offline: true })
     restricted.add(partition)
   }
   active.add(partition)
@@ -45,7 +46,9 @@ function createView(cartridge, reader = false, storage) {
   contents.on('will-attach-webview', event => event.preventDefault())
   contents.on('destroyed', () => {
     partition.protocol.unhandle('teleos')
-    partition.webRequest.onBeforeRequest(null)
+    // A persistent partition can outlive its last view. Drop the capture
+    // and keep denying requests until a fresh snapshot replaces it.
+    partition.webRequest.onBeforeRequest((_details, done) => done({ cancel: true }))
     active.delete(partition)
   })
   return view

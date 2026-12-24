@@ -10,13 +10,14 @@ def compile_preload(project, name):
         raise ValueError("unknown preload")
     loader = project / f"src/runtime/{name}-preload.cjs"
     observer = project / "src/runtime/editing.js"
-    if any(f.resolve() != f or not f.is_file() or f.stat().st_nlink != 1 for f in (raw, loader, observer)):
+    offline = project / "src/runtime/offline.js"
+    if any(f.resolve() != f or not f.is_file() or f.stat().st_nlink != 1 for f in (raw, loader, observer, offline)):
         raise ValueError("expected direct host sources")
     template = loader.read_text(encoding="utf-8")
-    marker = "/* INSERT EDITING OBSERVER */"
-    if template.count(marker) != 1:
-        raise ValueError("invalid preload template")
-    template = template.replace(marker, observer.read_text(encoding="utf-8"))
+    for marker, file in (("/* INSERT EDITING OBSERVER */", observer), ("/* INSERT OFFLINE POLICY */", offline)):
+        if template.count(marker) != 1:
+            raise ValueError("invalid preload template")
+        template = template.replace(marker, file.read_text(encoding="utf-8"))
     if name == "reader":
         return template.encode("utf-8")
     data = raw.read_bytes()

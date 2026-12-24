@@ -87,6 +87,11 @@ function readGame(files, { shop = false } = {}) {
   if (input) structure(input, ['gamepads', 'controllerPanel', 'windowedOnly'])
   const { gamepads = 'standard', controllerPanel, windowedOnly } = input?.attrs || {}
   check(['standard', 'horipad-native'].includes(gamepads))
+  // These two values travel in the renderer's startup arguments. Bound
+  // the encoded size as well as the size of the XML they came from.
+  for (const selector of [controllerPanel, windowedOnly]) {
+    check(!selector || Buffer.byteLength(selector) <= 1024, 'Input selector is too long')
+  }
   const players = single(root, 'players')
   if (players) structure(players, ['min', 'max'])
   const minPlayers = decimal(players?.attrs.min ?? '1', 1, 4)

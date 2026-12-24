@@ -50,18 +50,21 @@ test('CART-05 MIME, cache, CSP and exact single-range semantics for GET and HEAD
   assert.equal(html.headers.get('content-type'), 'text/html; charset=utf-8')
   assert.equal(html.headers.get('cache-control'), 'no-store')
   assert.equal(html.headers.get('x-content-type-options'), 'nosniff')
+  assert.equal(html.headers.get('x-dns-prefetch-control'), 'off')
   assert.equal(html.headers.get('access-control-allow-origin'), '*')
   assert.match(html.headers.get('content-security-policy'), /frame-src 'none'/)
   assert.doesNotMatch(html.headers.get('content-security-policy'), /https:|wss:/)
   for (const [ext, mime] of Object.entries({
-    wasm: 'application/wasm', mjs: 'text/javascript', vtt: 'text/vtt', glb: 'model/gltf-binary',
+    wasm: 'application/wasm', mjs: 'text/javascript', js: 'text/javascript', svg: 'image/svg+xml',
+    vtt: 'text/vtt', glb: 'model/gltf-binary',
     gltf: 'model/gltf+json', m4a: 'audio/mp4', mp4: 'video/mp4', webm: 'video/webm'
   })) {
     const entry = 'sample.' + ext
     const demo = grant({ ...game, entry }, new Map([[entry, Buffer.from('x')]]))
     const value = demo.serve({ url: demo.entry, headers: new Headers(), method: 'GET' })
     assert.equal(value.headers.get('content-type'), mime)
-    assert.equal(value.headers.get('content-security-policy'), null)
+    const active = ['js', 'mjs', 'svg'].includes(ext)
+    assert.equal(value.headers.get('content-security-policy'), active ? html.headers.get('content-security-policy') : null)
   }
   const url = access.origin + 'movie.mp4'
   for (const [range, expected, text] of [
