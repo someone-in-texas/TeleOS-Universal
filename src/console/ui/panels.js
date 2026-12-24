@@ -52,6 +52,7 @@ function panelRows(panel) {
     fullAtLaunch: 'expand', reduced: 'motion', haptics: 'haptic', shops: 'store', updates: 'update',
     help: 'question', consoleLog: 'book', log: 'book', updCheck: 'update', updHelp: 'question',
     updDaily: 'calendar', updLogin: 'keys', updCopy: 'copy', updStop: 'stop', updInstall: 'update',
+    updPrevious: 'folder', updHide: 'visibility', updMute: 'bell',
     gameCalendar: 'calendar', refresh: 'cycle', catalogChecks: 'update', catalogDaily: 'calendar',
     catalogOnce: 'cycle', catalogPreview: 'cycle', catalogStop: 'stop', pkgUpdate: 'update', pkgInstall: 'plus'
   }))

@@ -85,7 +85,8 @@ class Desktop {
       this.library.channels = Object.freeze({ read: () => 'direct' })
     }
     this.updates = new UpdateManager(this, smoke ? null : publicRepository,
-      smoke ? null : url => require('electron').clipboard.writeText(url))
+      smoke ? null : url => require('electron').clipboard.writeText(url),
+      smoke ? null : folder => shell.showItemInFolder(folder))
     if (this.catalog) {
       this.menu.catalogChecks = new CatalogChecks(this, this.catalog, smoke ? null : publicSnapshot)
       this.menu.packages = new PublicManager(this, this.menu.catalogChecks)

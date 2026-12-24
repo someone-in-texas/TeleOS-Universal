@@ -138,8 +138,22 @@ async function verifyUpdates(desktop, { changed, listing, choose, paint, virtual
   await desktop.dispatch('back')
   assert.equal(menu.layer.key, 'updateItem')
   assert.equal(menu.layer.item.version, '1.4')
+  assert.equal(menu.layer.focus, 'back')
   assert.equal(menu.software.detail(menu.layer.item).pending, null)
   assert.ok(!menu.items.some(item => item.key === 'updInstall'))
+  const revealed = []
+  assert.ok(desktop.smoke && !desktop.updates.reveal)
+  desktop.updates.reveal = folder => revealed.push(folder)
+  await until(contents, function available() {
+    return document.querySelector('[data-id="updPrevious"]')?.textContent.includes('v1.2')
+  })
+  await paint(contents, 'previousCopy')
+  assert.ok(!JSON.stringify(menu.view()).includes(previous))
+  await desktop.dispatch('click-updPrevious', true)
+  assert.deepEqual(revealed, [])
+  await click('updPrevious')
+  assert.deepEqual(revealed, [previous])
+  desktop.updates.reveal = null
   const count = api.requests.length
   await desktop.dispatch('home')
   await desktop.dispatch('shop')

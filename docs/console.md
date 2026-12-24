@@ -75,7 +75,7 @@ In a window or full screen, release all controls. For an individual approval, pr
 
 After a [Gallery check](#gallery-checks), return to the original listing. **Review Update…** appears for an installed Gallery package with a different pin on the same source. Close any game first. Choose **Check Source** to verify the installed files and the new version. The review shows the versions, repository IDs, revisions, access, policy and file count. Scroll or use Page Up and Page Down. **Cancel** is selected first. A controller mapping or individually reviewed game always needs a fresh trust check on a windowed desktop. Only trusted games with a checked preview or review can offer **Update…** on a controller.
 
-The version must increase. A new minimum can block an update while **Play** still opens the installed version. An edit, missing receipt or changed source can also prevent an update. The [previous files and receipts](updates.md#replacing-an-export) stay in a hidden recovery folder. Preserve it if the update fails. Close and reopen the console to apply a changed mapping to the controller service.
+The version must increase. A new minimum can block an update while **Play** still opens the installed version. An edit, missing receipt or changed source can also prevent an update. The [previous files and receipts](updates.md#replacing-an-export) stay in a hidden recovery folder. In **Settings → Updates**, open the item and choose **Show Previous Copy** to select the most recent backup in your desktop file manager. This action only reveals the folder. Preserve the files and settings if an update fails. Close and reopen the console to apply a changed mapping to the controller service.
 
 ### Gallery checks
 

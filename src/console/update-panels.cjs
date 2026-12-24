@@ -64,7 +64,8 @@ function updatePanel(menu, layer, row) {
   const kind = item.kind === 'game' ? 'Game' : 'Controller'
   const version = item.version ? 'Installed ' + item.version : 'No version'
   const channel = !item.pin && item.policy ? 'Shared copy  ·  ' + policy : policy
-  const text = [issue || (requires ? 'Version ' + status + ' or later.' : status)]
+  const text = [issue || (requires ? 'Version ' + status + ' or later.' :
+    status === 'Installed' ? item.commit ? 'Revision ' + item.commit.slice(0, 7) : '' : status)]
   if (pending) {
     if ((pending.policy ?? undefined) !== item.policy) text.push('The update changes the reminder policy.')
     if (pending.network !== item.network) text.push('The update changes network access.')
@@ -80,6 +81,11 @@ function updatePanel(menu, layer, row) {
   }
   rows.push(row('updMute', muted ? 'Allow Update Reminders' : 'Mute All Updates for This Item', '', busy),
     check, row('updCopy', 'Copy Repository URL', '', blocked))
+  if (item.previous) {
+    const location = menu.mac ? ' in Finder' : menu.target.startsWith('windows-') ? ' in Explorer' : ''
+    rows.push(row('updPrevious', 'Show Previous Copy' + location, 'v' + item.previous, blocked || busy))
+  }
+  rows.push(row('back', 'Back'))
   const branch = item.branch || origin?.branch
   const mode = (branch ? 'Branch ' + branch + '  ·  ' : '') + (state.automatic ? 'Daily' : 'Manual')
   return { title: item.title, detail: [kind, version, channel].join('  ·  '),

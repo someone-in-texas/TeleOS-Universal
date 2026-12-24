@@ -1,14 +1,16 @@
 'use strict'
 const { SoftwareUpdates } = require('../updates/software.cjs')
 const { gallerySeed, galleryEntry } = require('../runtime/shops.cjs')
+const { previousCopy } = require('../runtime/recovery.cjs')
 const { version } = require('../../package.json')
 
 class UpdateManager {
   #serial = 0
 
-  constructor(host, repository, copy) {
+  constructor(host, repository, copy, reveal) {
     this.host = host
     this.copy = copy
+    this.reveal = reveal
     const { menu, library } = host
     this.games = menu.home.games
     this.profiles = menu.home.profiles
@@ -67,7 +69,10 @@ class UpdateManager {
     const layer = menu.layer
     if (layer?.key === 'updateItem' && !software.items.includes(layer.item)) {
       const replacement = software.items.find(item => item.key === layer.item.key)
-      if (replacement) layer.item = replacement
+      if (replacement) {
+        layer.item = replacement
+        layer.focus = 'back'
+      }
     }
     if (['updates', 'updateItem'].includes(layer?.key) && !menu.items.some(item => item.key === layer.focus)) {
       layer.focus = menu.items[0]?.key
@@ -112,6 +117,15 @@ class UpdateManager {
       return
     }
     if (menu.desktopBlocked) return
+    if (key === 'updPrevious' && !listing && item.previous) {
+      if (software.busy || !this.reveal || !software.scan.current(item)) return this.unavailable()
+      try {
+        this.reveal(previousCopy(this.host.library, item))
+      } catch {
+        this.host.toast('Couldn’t verify the previous copy. Check the recovery folder.')
+      }
+      return
+    }
     if (!listing && key === 'updInstall' && item.pin) {
       const shop = this.gallery, card = shop?.items[item.id]
       const { pending, requires } = software.detail(item)

@@ -125,6 +125,8 @@ When reviewing a changed pin, the [source checks](../src/updates/listing.cjs) re
 
 The [installed copy check](../src/runtime/verified-copy.cjs) requires the active library view, receipt, marker and complete unmodified export. Hidden files and local edits stop replacement. The [replacement](../src/runtime/replace-export.cjs) prepares a second marked folder under a unique `.teleos-recovery-…` directory, retains both versions’ receipts in `.receipts.json` and exchanges only after source and consent checks. It verifies both results before saving the new registration. A failed write triggers a reverse exchange if the original folders can still be identified. This operation never moves browser storage.
 
+Universal reads both original receipts and receipts with a recovery index. A successful replacement records the relative recovery folder name, prior version, both receipt digests and the metadata digest with the installation in one settings write. The [desktop reveal](../src/runtime/recovery.cjs) verifies the folder, metadata, channel marker and original manifest. It never opens a game, restores files or sends a path to Home. Only the most recent successful replacement is indexed. Older backups stay on disk.
+
 A process crash, hardware failure or concurrent edit can leave the folders and settings out of sync. Keep the entire recovery directory, the active package and a private copy of the settings. Compare the manifests and receipts before making any repair. Never discard a recovery copy just because the package appears on Home.
 
 ```sh
