@@ -43,6 +43,8 @@ The play smoke test sends generated reports through the host input service into 
 
 The [output encoder](../src/input/switch-output.cjs) builds fixed packets in memory for those same test endpoints. It permits four steady player masks, status and sleep requests. Pro also has two fixed calibration reads and a 100-level amplitude table for the low and high motor bands. HORIPAD has no motor channel. The [packet tests](../tests/switch-output.test.cjs) check both bands together, including all 10,000 pairs of advertised levels and the silent code.
 
+The [connection tests](../tests/switch-link.test.cjs) use a monotonic test clock. They check delayed calibration and player lights, Pro light readback for the current seat, sleep before pending light changes and a 25 ms motor refresh. A reply acknowledging sleep still requires device removal. Each endpoint has its own counter, preferences and deadlines. A late refresh after expiry sends silence.
+
 The desktop uses SDL for real Bluetooth controllers. These protocol checks do not access Bluetooth, request permissions, change pairing or operate a controller.
 
 ## Personal profiles
