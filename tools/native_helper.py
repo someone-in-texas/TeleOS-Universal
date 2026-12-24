@@ -25,17 +25,21 @@ def read(path, limit):
 
 
 def build(kind, target, work, out):
-    file = {"channel": "channels.c"}[kind]
+    file = {"channel": "channels.c", "power": "power.c"}[kind]
     exe = "teleos-" + kind + (".exe" if sys.platform == "win32" else "")
     source = read(ROOT / "native" / file, 65536)
     (work / file).write_bytes(source)
     if sys.platform == "win32":
         args = ["cl", "/nologo", "/std:c11", "/O2", "/W4", "/WX", "/MT", "/utf-8",
                 file, "/Fe:" + exe, "/link", "/Brepro"]
+        if kind == "power":
+            args.append("PowrProf.lib")
     else:
         args = ["cc", "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", file, "-o", exe]
         if sys.platform == "darwin":
             args.extend(["-arch", "x86_64" if target["arch"] == "x64" else "arm64"])
+            if kind == "power":
+                args.extend(["-framework", "IOKit", "-framework", "CoreFoundation"])
     env = dict(os.environ, TMPDIR=str(work), TEMP=str(work), TMP=str(work),
                CLANG_MODULE_CACHE_PATH=str(work / "modules"))
     subprocess.run(args, check=True, cwd=work, stdout=sys.stderr, timeout=120, env=env)
