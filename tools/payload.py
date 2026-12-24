@@ -46,7 +46,7 @@ APP_FILES = (
     "src/photos/format.cjs", "src/photos/png.cjs", "src/photos/pixels.cjs", "src/photos/filters.cjs",
     "src/photos/worker.cjs", "src/photos/store.cjs", "src/photos/capture.cjs", "src/photos/gallery.cjs",
     "src/console/history.cjs", "src/console/storage.cjs", "src/input/frames.cjs", "src/input/motor.cjs",
-    "src/runtime/log-overlay.cjs", "src/runtime/choosers.cjs",
+    "src/runtime/log-overlay.cjs", "src/runtime/choosers.cjs", "src/runtime/downloads.cjs",
     "src/runtime/view.cjs", "src/runtime/reader.cjs",
     "src/runtime/desktop.cjs", "src/runtime/session.cjs", "src/runtime/verify.cjs",
     "tools/targets.cjs", "src/runtime/assets.cjs", "src/runtime/cartridge.cjs",

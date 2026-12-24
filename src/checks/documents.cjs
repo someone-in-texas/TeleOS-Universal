@@ -109,8 +109,9 @@ async function documents({ window }) {
   await broken.close()
   await require('./source-log.cjs').sourceLog(window, open)
   await require('./files.cjs').fileInputs(window, open, fixture('example.files', '1'))
+  await require('./files.cjs').fileExports(window, open, fixture('example.downloads', '1'))
   return { syntheticPads: true, syntheticRumble: true, documentStart: true, cooperative: true, idIsolation: true,
-    closeOrder: true, editing: true, sourceLog: true, fileGuard: true, fileInputs: true }
+    closeOrder: true, editing: true, sourceLog: true, fileGuard: true, fileInputs: true, fileExports: true }
 }
 
 module.exports = { documents, fixture, open }

@@ -70,6 +70,12 @@ The console's Developer Log opens in a separate view. Home returns to the previo
 
 These controls use a separate [child view](https://www.electronjs.org/docs/latest/api/view#viewaddchildviewview-index). Game [pointer movement](https://www.electronjs.org/docs/latest/api/web-contents#event-before-mouse-event) can reveal the Home button. The host accepts actions only from its own toolbar document for the current view. Offscreen smoke checks set the expected toolbar viewport explicitly because the backing surface can span the parent window. Test the native title bar, pointer, focus and full-screen transitions on each real desktop.
 
+### Game file controls
+
+In a normal window, a game's own file input can request up to eight regular files totaling 8 MiB. Choose only files you intend to share with that game. It gets a snapshot with the selected name. A game can also offer a local asset or a file it generates, up to 8 MiB. Use a **new filename** outside the application's data folders. Cancel to keep the current state. The host never replaces an existing file, even if the system dialog offers to do so.
+
+The development host accepts common data, text and media extensions for exports. Other suggested names fall back to `Game export.bin`. Links, hidden names, directories, automatic downloads and transfers during suspension or full screen are unavailable. The destination filesystem must support hard links. The host does not open the saved file. Native dialogs and file portals still need interactive testing on each desktop.
+
 ### Keyboard & Mouse
 
 Open Settings → Keyboard & Mouse. Select any of the six actions and hold Ctrl (⌘ on Mac) with a letter, number, symbol or punctuation key. Escape cancels. Delete or Backspace clears. Left and right reach Clear and Reset. Up and down change rows. Restore All Defaults removes all overrides. Ctrl+Enter (⌘↩ on Mac) remains available for Home even after clearing its shortcut. Home also works from a game. Tab switches between cards and tools.

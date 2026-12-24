@@ -17,7 +17,7 @@ function fileDialogs(window, title, current) {
     try { return await show() } finally { busy.delete(window) }
   }
   return {
-    excluded, available,
+    excluded, available, scratch: app.getPath('temp'),
     async open(multiple) {
       const result = await sheet(() => dialog.showOpenDialog(window, {
         title: 'Choose files for ' + title, buttonLabel: 'Share with game',

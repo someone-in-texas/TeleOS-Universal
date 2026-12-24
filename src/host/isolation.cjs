@@ -5,6 +5,12 @@ const path = require('node:path')
 const scheme = 'teleos-lab'
 const origin = scheme + '://probe/'
 const entry = origin + 'index.html'
+const downloads = new WeakMap()
+
+function handleDownloads(contents, handler) {
+  downloads.set(contents, handler)
+  contents.once('destroyed', () => downloads.delete(contents))
+}
 const assets = new Map([
   [entry, ['index.html', 'text/html; charset=utf-8']],
   [origin + 'probe.css', ['probe.css', 'text/css']],
@@ -32,7 +38,14 @@ function denyCapabilities(session, profile) {
   session.setPermissionCheckHandler(() => false)
   session.setDevicePermissionHandler(() => false)
   session.setDisplayMediaRequestHandler((_request, respond) => respond(null))
-  session.on('will-download', event => event.preventDefault())
+  session.on('will-download', (event, item, contents, frame) => {
+    // A permitted transfer must already have a host-owned temporary
+    // destination. Never let Chromium choose a path or show a second dialog.
+    try {
+      if (downloads.get(contents)?.(item, frame) === true) return
+    } catch { /* deny */ }
+    event.preventDefault()
+  })
 }
 
 function limitNavigation(contents) {
@@ -72,5 +85,5 @@ function authorize(contents, event, args) {
   }
 }
 
-module.exports = { scheme, entry, preferences, denyCapabilities, limitNavigation,
+module.exports = { scheme, entry, preferences, denyCapabilities, limitNavigation, handleDownloads,
   allow, serve, installProtocol, authorize }

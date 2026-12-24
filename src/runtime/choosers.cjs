@@ -1,5 +1,7 @@
 'use strict'
 const { selection } = require('../host/transfers.cjs')
+const { handleDownloads } = require('../host/isolation.cjs')
+const { download } = require('./downloads.cjs')
 
 // Executed against the specific input in a clean, isolated world. The
 // only values supplied by the host are booleans and the selected snapshots.
@@ -33,6 +35,7 @@ class FileChoosers {
     this.dialogs = dialogs
     this.revision = 0
     const { contents } = guest
+    if (dialogs) handleDownloads(contents, (item, frame) => download(this, item, frame))
     contents.on('did-start-navigation', details => {
       if (details.isMainFrame) this.invalidate()
     })
