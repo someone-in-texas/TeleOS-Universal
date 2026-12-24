@@ -37,7 +37,7 @@ function parse(line, virtual, aliases) {
       if (values.length === 5) {
         const match = integer(values[4], 0, aliases.length)
         return { kind, token, key: integer(b, 0, 64), switchLayout: !!integer(c, 0, 1),
-          rumble: !!integer(d, 0, 1), ...(match ? { profile: aliases[match - 1] } : {}) }
+          rumble: !!integer(d, 0, 1), ...(match ? aliases[match - 1] : {}) }
       }
       break
     case 'state':
@@ -64,8 +64,11 @@ class Protocol {
     // An OS alias may supply a layout or input mapping, never a direct HID
     // identity, reader or any additional output capabilities.
     this.aliases = rules.map(({ index, value }) => {
-      const { driver, name, switchLayout, map } = entries[index]
-      return Object.freeze({ switchLayout, map, gamepadID: driver === 'gamecontroller' ? name : value })
+      const { id, driver, name, switchLayout, map } = entries[index]
+      const safe = value.length <= 160 && !/[/\\]/.test(value)
+      const gamepadID = driver === 'gamecontroller' || !safe ? name : value
+      const profile = Object.freeze({ switchLayout, map, gamepadID })
+      return Object.freeze(driver === 'gamecontroller' ? { profile } : { profile, fallback: id })
     })
     this.configuration = rules.map(({ kind, value }) => {
       const hex = Buffer.from(value, 'utf8').toString('hex')
