@@ -186,9 +186,14 @@ test('power is desktop-only and affects the console only with confirmation', () 
   menu.action('power', true)
   assert.equal(menu.layer, undefined)
   go(menu, 'power')
+  const stale = menu.layer.action
   menu.action('down', true)
   assert.equal(menu.layer.focus, 'back')
-  assert.equal(go(menu, 'down', 'select'), 'quit')
+  go(menu, 'select', 'power')
+  assert.equal(go(menu, 'click-' + stale), undefined)
+  assert.equal(menu.layer.focus, 'back')
+  assert.equal(go(menu, 'click-confirmQuit'), undefined)
+  assert.equal(go(menu, 'down', 'select'), 'powerOff')
 })
 
 test('PAD-09 order selects sparse sources, all destinations and cancels an interrupted move', () => {

@@ -55,7 +55,7 @@ class Power {
 
   update() {
     const { desktop, notice, host, warnings } = this
-    const active = desktop.active && !desktop.ending && !desktop.transitioning
+    const active = desktop.active && !desktop.ending && !desktop.transitioning && desktop.menu.phase !== 'shutdown'
     notice.belowHeader = desktop.menu.phase === 'home' && !desktop.menu.layer && !desktop.log
     notice.place()
     const now = performance.now()

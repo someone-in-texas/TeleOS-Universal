@@ -20,7 +20,9 @@ From a checkout with the [native dependencies](../README.md), run `npm run conso
 | Refresh All Games | Ctrl+R on Home |
 | Power menu | P on bare, windowed Home |
 
-On Mac use ⌘ in place of Ctrl for the ordinary shortcuts. Escape stays with the game. On Home, Add Game follows the last cover. Down enters the shortcuts. Down again reaches All Games. Power closes TeleOS alone.
+On Mac use ⌘ in place of Ctrl for the ordinary shortcuts. Escape stays with the game. On Home, Add Game follows the last cover. Down enters the shortcuts. Down again reaches All Games.
+
+**Power Off TeleOS** closes the console and leaves the computer on. From windowed Home, press P or click the power icon. Cancel has focus first. A controller cannot operate this confirmation. After confirmation TeleOS stops routing input, shows the shutdown status and closes a suspended game through its normal save handlers. Save your progress before quitting. The current [controller service](controllers.md) cannot power down hardware, so turn off connected controllers manually. Ordinary Quit skips the power screen.
 
 Move the mouse and rest it on a cover for 180 ms to focus it. Scroll either way along the Home shelf or through Gallery photos. In Discover, scroll vertically for shelves and horizontally for listings. Pixel scrolling uses the dominant axis and a 50-pixel threshold. When the renderer lacks gesture phases, a continuous burst in one direction advances once until a 150 ms pause. Physical trackpad inertia and discrete wheel behavior still need checking on each desktop.
 
@@ -155,5 +157,7 @@ The hidden console test checks the live renderer, Home frame boundary, keyboard 
 With `--orbit` the same test installs both examples in the disposable library, checks the independent files, cancels stale approvals, handles a folder conflict and backs out of a switch from Discover. It also rejects a changed game while the previous one stays suspended. It solves Orbit Relay in six turns using keyboard events, opens the other game's log and switches back to check storage isolation.
 
 Each console check also adds six disposable local projects with simulated dialog answers. It tests a change during review, a suspended update, the next fresh launch, removal, retained game storage and both ends of a scrolling shelf. A synthetic shop tests local registration, refresh, cancellation, edited package rejection and XML-only import. The test removes the shop, moves the source and plays the independent game copy. Real file-manager launches and picker dialogs still require separate desktop checks.
+
+The final check uses Power Off on the suspended synthetic game. It verifies cancellation, controller exclusion, a stale confirmation after a display change, the status interval, ordered close and page-hide events, and window teardown. With virtual controllers it checks a manual reminder for all five attached connections. It sends no device power commands.
 
 Inspect optional previews in a new ignored `.local/preview-*/` directory. Keep them private. The smoke checks never open an external link. They simulate background and display changes in a hidden window. Also verify visible window behavior, high DPI, audio, keyboard layouts, accessibility, sleep, display transitions and controller hardware before making a target claim. No native results transfer across targets.

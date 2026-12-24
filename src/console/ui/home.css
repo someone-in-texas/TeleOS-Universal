@@ -179,5 +179,16 @@ kbd { font: 750 1.8rem/1.1 system-ui; color: var(--night); background: #fffffff2
 #loading span { width: 6rem; height: 6rem; border-radius: 50%; border: .5rem solid #fff3; border-top-color: var(--ice); animation: progress 1s linear infinite }
 @keyframes progress { to { transform: rotate(360deg) } }
 #loading button { padding: 1rem 3rem; background: #fff2; border-radius: 1.5rem }
+#shutdown {
+  position: absolute; inset: 0; display: grid; place-content: center; justify-items: center;
+  gap: 2.3rem; text-shadow: 0 .15rem .8rem #000; background: #060a253d;
+}
+#shutdown svg { width: 6.5rem; height: 6.5rem; color: var(--ice); stroke-width: 1.5; filter: drop-shadow(0 0 .8rem #0009) }
+#shutdown h2 { font-size: 3.7rem; font-weight: 630 }
+#shutdown p { font-size: 2.2rem; color: var(--mist) }
+#shutdown span {
+  width: 2.5rem; height: 2.5rem; border-radius: 50%; border: .32rem solid #fff4;
+  border-top-color: white; animation: progress 1s linear infinite;
+}
 .reduced *, .reduced *::before, .reduced *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important } }

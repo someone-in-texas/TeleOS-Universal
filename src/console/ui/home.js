@@ -166,7 +166,10 @@ function render(view, cue) {
   document.body.classList.toggle('themed', view.theme)
   document.body.classList.toggle('reduced', view.settings.reduced)
   document.body.classList.toggle('paused', !view.foreground || !!view.panel || view.phase !== 'home')
-  home.hidden = false
+  const shutdown = view.phase === 'shutdown'
+  home.hidden = shutdown
+  $('#shutdown').hidden = !shutdown
+  if (shutdown && $('#shutdown p').textContent !== view.shutdown) $('#shutdown p').textContent = view.shutdown
   home.inert = !!view.panel || view.phase !== 'home'
   $('#loading').hidden = !busy
   $('#loading button').hidden = view.phase !== 'loading'

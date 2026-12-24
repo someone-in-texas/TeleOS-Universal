@@ -26,6 +26,8 @@ function preferences(data) {
 }
 
 class ConsoleMenu {
+  #power = 0
+
   constructor(home, storage, target) {
     this.home = home.shops ? home : { ...home, shops: [] }
     this.storage = storage
@@ -346,6 +348,7 @@ class ConsoleMenu {
       return
     }
     if (layer?.key === 'shopReview' && key === layer.review.key) return 'installShop'
+    if (layer?.key === 'power' && key === layer.action) return 'powerOff'
     if (layer?.key === 'trustReview' && key === layer.action) return 'confirmTrust'
     if (['localReview', 'forgetGame'].includes(layer?.key) && key === layer.action) return 'applyLocal'
     if (layer?.key === 'manual' && key.startsWith('missing-')) {
@@ -515,7 +518,9 @@ class ConsoleMenu {
     if (layer) return
     if (command === 'close' && this.suspended) return this.show('confirmClose')
     if (command === 'mute') return this.volume(this.settings.music ? 0 : this.settings.previousVolume)
-    if (command === 'power' && !pad && !this.full) return this.show('power')
+    if (command === 'power' && !pad && !this.full) {
+      return this.show('power', { action: 'confirmPower-' + (++this.#power) })
+    }
     if (/^gameDetails(?:-[1-9]\d{0,2})?$/.test(command)) {
       if (this.point(command.replace('gameDetails', 'game'))) return this.show('details')
       return

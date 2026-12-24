@@ -95,7 +95,7 @@ function describe(menu, layer) {
     case 'power':
       return { title: 'Power off TeleOS?', text: 'This closes the console. Your computer will stay on.' +
         (suspended ? ' Any unsaved game progress will be lost.' : ''),
-      rows: [cancel, row('confirmQuit', 'Power Off TeleOS')] }
+      rows: [cancel, row(layer.action, 'Power Off TeleOS', '', menu.full || menu.changing)] }
     case 'add':
       return { title: 'Add Game', rows: [row('shop', 'Discover'), row('manual', 'Add Manually', '', menu.desktopBlocked)] }
     case 'manual':

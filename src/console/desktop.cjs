@@ -1,6 +1,8 @@
 'use strict'
 const path = require('node:path')
 const { once } = require('node:events')
+const { setTimeout: wait } = require('node:timers/promises')
+const { completion } = require('../input/shutdown.cjs')
 const { app, BaseWindow, WebContentsView, session, shell, dialog, powerMonitor } = require('electron')
 const { preferences } = require('../host/isolation.cjs')
 const { fileDialogs } = require('../host/file-dialogs.cjs')
@@ -218,9 +220,10 @@ class Desktop {
     if (gallery && !this.gallery.active) this.gallery.open().catch(this.fail)
     if (!gallery && this.gallery.active) this.gallery.close()
     const playing = menu.phase === 'playing'
-    const foreground = active && !this.log && !this.sheetOpen && !this.transitioning
+    const foreground = active && !this.log && !this.sheetOpen && !this.transitioning && menu.phase !== 'shutdown'
     contents.setAudioMuted(!foreground || playing)
     const view = menu.view()
+    if (menu.phase === 'shutdown') view.shutdown = this.shutdownMessage
     view.power = this.power.update()
     if (gallery) Object.assign(view.panel, { gallery: this.gallery.view(), mac: menu.mac, pad: menu.pad })
     contents.send('console:view', { ...view, foreground, navigation: this.navigation }, cue)
@@ -257,7 +260,7 @@ class Desktop {
   }
 
   photoNotice(text, success, record) {
-    if (this.ending) return
+    if (this.ending || this.menu.phase === 'shutdown') return
     if (record) this.gallery.include(record)
     if (!this.active || this.sheetOpen) return
     const sound = !!record && this.menu.settings.chimes && this.menu.home.media.has('Audio/capture.m4a')
@@ -450,7 +453,7 @@ class Desktop {
   }
 
   async gameProblem(error) {
-    if (this.ending || this.menu.phase === 'stopping') return
+    if (this.ending || ['stopping', 'shutdown'].includes(this.menu.phase)) return
     if (this.smoke) return this.fail(error)
     await this.stop()
     this.menu.problem('Couldn’t open ' + this.menu.home.game.title,
@@ -526,7 +529,7 @@ class Desktop {
 
   async dispatch(key, pad = false, command = false) {
     const { menu } = this
-    if (!this.active || this.ending || this.transitioning || this.sheetOpen) return
+    if (!this.active || this.ending || this.transitioning || this.sheetOpen || menu.phase === 'shutdown') return
     if (command && !enabled(this, key)) return
     const hover = key.startsWith('hover-')
     const motion = key === 'motion' || hover
@@ -596,6 +599,7 @@ class Desktop {
       case 'cancel':
       case 'close': return this.stop()
       case 'quit': return this.quit()
+      case 'powerOff': return this.powerOff(previous)
       case 'full': return this.toggleFull()
       case 'log': return this.openLog()
       case 'chooseGame':
@@ -666,8 +670,32 @@ class Desktop {
     this.present(cue)
   }
 
+  async powerOff(layer) {
+    const { menu, controllers } = this
+    if (layer?.key !== 'power' || !layer.action || layer.focus !== layer.action || this.sheetOpen ||
+        !this.profiles.available(layer)) return
+    this.navigation++
+    this.held.clear()
+    this.notice.hide()
+    this.toast('')
+    menu.history.pause()
+    menu.shelf()
+    menu.phase = 'shutdown'
+    this.shutdownMessage = 'Checking controllers…'
+    const pending = controllers.hub.powerDown()
+    this.present()
+    const result = completion(await pending, !!this.live)
+    if (this.ending) return
+    this.shutdownMessage = result.message
+    this.present()
+    await wait(result.duration)
+    // Ordinary teardown delivers the game close and page-hide events
+    // while the session and its private save directory still exist.
+    return this.quit()
+  }
+
   async requestQuit() {
-    if (this.ending || this.sheetOpen) return
+    if (this.ending || this.sheetOpen || this.menu.phase === 'shutdown') return
     if (!this.live || this.live.game.closing || this.menu.phase === 'loading') return this.quit()
     if (!this.smoke) {
       if (this.window.isMinimized()) this.window.restore()
@@ -723,6 +751,7 @@ async function checkConsole(desktop, target) {
   if (result.orbit) Object.assign(result, await checks.verifyInstall(desktop))
   Object.assign(result, await checks.verifyLocalGames(desktop))
   Object.assign(result, await checks.verifyManagement(desktop))
+  Object.assign(result, await checks.verifyShutdown(desktop))
   console.log('TELEOS_CONSOLE ' + JSON.stringify({ ...result, target: target.id }))
 }
 

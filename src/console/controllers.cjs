@@ -64,7 +64,7 @@ class Controllers {
 
   changed(kind, index) {
     const { desktop, hub } = this
-    if (desktop.ending) return
+    if (desktop.ending || desktop.menu.phase === 'shutdown') return
     desktop.menu.controllersChanged(hub.describe(), this.mode, kind === 'drop' ? index : undefined)
     if (kind === 'add' || kind === 'drop') {
       if (index >= 0) {

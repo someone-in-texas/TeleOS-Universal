@@ -15,7 +15,8 @@ function controlsAvailable(host) {
 // Checked both when drawing a menu and when a command arrives. Editing
 // suppresses keyboard matching in routeKeys, not deliberate menu clicks.
 function enabled(host, key) {
-  if (!host.active || host.ending || host.transitioning || host.sheetOpen || host.menu.recording) return false
+  if (!host.active || host.ending || host.transitioning || host.sheetOpen ||
+      host.menu.recording || host.menu.phase === 'shutdown') return false
   if (key === 'quit' || key === 'closeWindow') return true
   if (key === 'home' && host.menu.phase === 'loading') return true
   if (!controlsAvailable(host)) return false

@@ -602,4 +602,92 @@ function verifyManagement(desktop) {
   return require('./shop-management.cjs').verifyManagement(desktop, paint)
 }
 
-module.exports = { verifyConsole, verifyInstall, verifyLocalGames, verifyManagement }
+// Last check. Confirm against the disposable game installed from the test
+// shop. Exercise real game close, renderer retirement and window teardown.
+async function verifyShutdown(desktop) {
+  const { menu, controllers, contents, window } = desktop
+  const send = key => desktop.dispatch(key)
+  assert.ok(desktop.smoke && !desktop.live && !menu.layer && !menu.full)
+  menu.shelf('sample.planets')
+  assert.equal(menu.home.game.id, 'sample.planets')
+  await send('select')
+  const { game } = desktop.live
+  const trace = []
+  game.contents.on('console-message', event => {
+    if (event.message === 'shutdown-close' || event.message === 'shutdown-hidden') trace.push(event.message)
+  })
+  await read(game.contents, function watchEnd() {
+    addEventListener('teleos:close', () => console.log('shutdown-close'), { once: true })
+    addEventListener('pagehide', () => console.log('shutdown-hidden'), { once: true })
+  })
+  await send('power')
+  assert.equal(menu.phase, 'playing')
+  await send('home')
+  await desktop.dispatch('power', true)
+  assert.ok(!menu.layer)
+  await send('settings')
+  await send('power')
+  assert.equal(menu.layer.key, 'settings')
+  await send('back')
+  await desktop.withSheet(async () => { await send('power') })
+  assert.ok(!menu.layer)
+  await pointer(contents, function powerButton() {
+    const box = document.querySelector('.power').getBoundingClientRect()
+    return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }
+  })
+  await changed(function powerConfirmation() { return menu.layer?.key === 'power' })
+  assert.equal(menu.layer.focus, 'back')
+  if (controllers.mode === 'virtual') {
+    // The seat check disconnected pad 3 to admit a waiting controller.
+    // Reattach it now so both seated and waiting inputs are represented.
+    assert.equal(controllers.hub.devices.size, 4)
+    controllers.service.simulate('attach', 3)
+    await changed(function waitingAgain() { return controllers.hub.seats.waiting.length === 1 })
+    assert.equal(controllers.hub.devices.size, 5)
+    desktop.toast('')
+  }
+  await desktop.dispatch('down', true)
+  assert.equal(menu.layer.focus, 'back')
+  await send('select')
+  assert.ok(!menu.layer && game.suspended)
+  keys(contents, 'P')
+  await changed(function keyboardPower() { return menu.layer?.key === 'power' })
+  await send('down')
+  const previous = menu.layer
+  await desktop.dispatch('select', true)
+  assert.equal(menu.layer, previous)
+  await desktop.display(false, true)
+  await desktop.display(false)
+  await desktop.powerOff(previous)
+  assert.ok(!menu.layer && !game.closing)
+  await send('power')
+  await paint(contents, 'power')
+  await send('down')
+  const count = controllers.hub.devices.size
+  const start = performance.now()
+  const quitting = send('select')
+  await until(contents, function poweringOff() {
+    return !document.querySelector('#shutdown').hidden && document.querySelector('#home').inert &&
+      document.querySelector('#shutdown p').textContent !== 'Checking controllers…'
+  })
+  const status = await read(contents, function shutdownMessage() {
+    return document.querySelector('#shutdown p').textContent
+  })
+  assert.equal(status, count ? count + ' controllers may need to be turned off manually.' : 'Closing the suspended game…')
+  assert.equal(controllers.hub.active, false)
+  assert.equal(desktop.captureTarget(), undefined)
+  assert.equal(desktop.menus.main.getMenuItemById('quit').enabled, false)
+  await desktop.requestQuit()
+  await send('back')
+  await send('home')
+  await paint(contents, 'shutdown')
+  assert.ok(!game.closing && game.suspended && !desktop.ending && !window.isDestroyed())
+  assert.deepEqual(trace, [])
+  await quitting
+  assert.ok(performance.now() - start >= (count ? 1900 : 1700))
+  assert.deepEqual(trace, ['shutdown-close', 'shutdown-hidden'])
+  assert.ok(game.contents.isDestroyed() && window.isDestroyed() && !desktop.live && !menu.history.playing)
+  return { shutdown: true, manualControllers: count }
+}
+
+module.exports = { verifyConsole, verifyInstall, verifyLocalGames, verifyManagement, verifyShutdown }

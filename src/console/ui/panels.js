@@ -59,6 +59,7 @@ function panelRows(panel) {
       choice.dataset.seat = row.seat
       choice.append(icon('pad'))
     } else if (row.cover) choice.append(picture(row.cover))
+    else if (row.key.startsWith('confirmPower-')) choice.append(icon('power'))
     else if (icons.has(row.key)) choice.append(icon(icons.get(row.key)))
     else choice.append(element('i', 'bullet'))
     if (row.key.startsWith('confirm') || row.key === 'removeLocalShop') choice.classList.add('danger')
