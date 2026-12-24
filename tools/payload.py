@@ -51,6 +51,7 @@ APP_FILES = (
     "src/updates/github.cjs", "src/updates/git-tree.cjs", "src/updates/inventory.cjs", "src/updates/software.cjs",
     "src/updates/preferences.cjs", "src/runtime/catalog-cache.cjs", "src/runtime/preview-store.cjs",
     "src/updates/approvals.cjs", "src/updates/public-package.cjs", "src/checks/public-source.cjs",
+    "src/runtime/shop-permissions.cjs",
     "src/packages/preview-log.cjs", "src/updates/preview.cjs", "src/console/preview-shelf.cjs", "src/checks/listing.cjs",
     "src/updates/check.cjs", "src/updates/history.cjs", "src/updates/releases.cjs", "src/updates/resolver.cjs",
     "src/console/desktop.cjs", "src/console/guide.cjs", "src/checks/console.cjs", "src/checks/controllers.cjs",

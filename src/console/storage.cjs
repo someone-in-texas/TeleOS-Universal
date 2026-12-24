@@ -1,7 +1,7 @@
 'use strict'
 const fs = require('node:fs')
 const path = require('node:path')
-const { randomUUID } = require('node:crypto')
+const { createHash, randomUUID } = require('node:crypto')
 const { readDirect, separateProject } = require('../packages/files.cjs')
 const { storeID } = require('../runtime/session.cjs')
 
@@ -123,6 +123,10 @@ function previewBase(appData, root) {
 
 function openStorage(base) {
   const root = claim(base, 'console-v1')
+  // A copy of these settings in another library cannot authorize a pad
+  // install. Keep paths and filesystem identifiers out of preferences.
+  const { dev, ino } = fs.lstatSync(root, { bigint: true })
+  const approvalScope = createHash('sha256').update(JSON.stringify([root, String(dev), String(ino)])).digest('hex')
   const lock = path.join(root, 'running')
   const ownership = process.pid + ' ' + randomUUID()
   const state = path.join(root, 'state.json')
@@ -144,6 +148,8 @@ function openStorage(base) {
   let closed = false
   function active() {
     direct(root)
+    const info = fs.lstatSync(root, { bigint: true })
+    requireSafe(info.dev === dev && info.ino === ino)
     requireSafe(!closed && read(lock) === ownership && read(path.join(root, 'owner')) === marker)
   }
   function close() {
@@ -209,7 +215,7 @@ function openStorage(base) {
     }
     function checkCurrent() { settings.current() }
     return Object.freeze({ values, write, checkCurrent, gameFolder, sessionRoot, photoFolder, controllerFolder, cartridgeFolder,
-      shops, galleryFolder, previewFolder, close })
+      shops, galleryFolder, previewFolder, approvalScope, close })
   } catch (error) {
     close()
     throw error

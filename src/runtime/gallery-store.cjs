@@ -4,6 +4,7 @@ const { createHash } = require('node:crypto')
 const { edition } = require('../packages/gallery.cjs')
 const { refreshGallery, encodeGallery, decodeGallery, maximum } = require('../updates/gallery.cjs')
 const { contentCache } = require('./catalog-cache.cjs')
+const { retireApprovals } = require('./shop-permissions.cjs')
 
 function check(ok) {
   if (!ok) throw new Error('Check the saved Game Gallery files and try again')
@@ -89,8 +90,10 @@ class GalleryStore {
       const checked = now()
       check(Number.isSafeInteger(checked) && checked >= 0 && active() && !signal.aborted)
       const record = { format: 1, revision: (next ?? this.#current).revision, checked, ...(cache && { cache }) }
+      const undo = next && retireApprovals(storage, this.#current.revision, next.revision)
       storage.values.galleryCatalog = record
       try { storage.write() } catch (error) {
+        undo?.()
         if (this.#saved === undefined) delete storage.values.galleryCatalog
         else storage.values.galleryCatalog = structuredClone(this.#saved)
         throw error

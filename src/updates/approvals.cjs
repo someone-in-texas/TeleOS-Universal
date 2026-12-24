@@ -18,6 +18,16 @@ function shopKey(revision) {
   return hash([source.toLowerCase(), owner, repository, branch].join('\n'))
 }
 
+function catalogKey(revision) {
+  check(digest(revision.manifest))
+  return hash(JSON.stringify([shopKey(revision), revision.commit, revision.manifest]))
+}
+
+function itemKey(listing, id) {
+  check(typeof listing === 'string' && listing && typeof id === 'string' && id)
+  return hash(JSON.stringify([listing, id]))
+}
+
 function tagFor(value, policy, version) {
   if (policy === 'release') {
     verifiedTag(value.tag, value.commit, version)
@@ -48,7 +58,7 @@ function reviewPin({ revision, bytes, listing, release, hostVersion }) {
     digest(payload) && compatible(hostVersion, minimum))
   packageVersion(version)
   const tag = tagFor(release, policy, version)
-  const key = hash(JSON.stringify([item.id, id]))
+  const key = itemKey(item.id, id)
   const xmlOnly = kind === 'controller'
   const pin = Object.freeze({ shopKey: source, commit, subdirectory })
   const fingerprint = hash(JSON.stringify([
@@ -56,7 +66,8 @@ function reviewPin({ revision, bytes, listing, release, hostVersion }) {
     release.source, owner, repository, branch, commit, subdirectory, tag,
     version, policy, minimum, network, manifest, payload, xmlOnly
   ]))
-  const review = Object.freeze({ source, key, fingerprint, pin, kind, id, version, network, xmlOnly })
+  const review = Object.freeze({ source, key, fingerprint, pin, kind, id, version, network, xmlOnly,
+    catalog: catalogKey(revision) })
   reviews.add(review)
   return review
 }
@@ -97,6 +108,14 @@ class IndividualApprovals {
   forget(revision) { this.#permissions.get(shopKey(revision))?.clear() }
   disable(revision) { this.#permissions.delete(shopKey(revision)) }
 
+  has(revision, listing, id) {
+    return this.#permissions.get(shopKey(revision))?.has(itemKey(listing, id)) === true
+  }
+
+  forgetItem(revision, listing, id) {
+    this.#permissions.get(shopKey(revision))?.delete(itemKey(listing, id))
+  }
+
   approve(review) {
     check(reviews.has(review))
     const grants = this.#permissions.get(review.source)
@@ -124,4 +143,4 @@ function canConfirm(approvals, original, fresh, installed) {
   } catch { return false }
 }
 
-module.exports = { reviewPin, IndividualApprovals, canConfirm }
+module.exports = { reviewPin, IndividualApprovals, canConfirm, shopKey, catalogKey }

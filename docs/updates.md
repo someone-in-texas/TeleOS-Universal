@@ -48,6 +48,8 @@ The [hidden desktop test](../src/checks/updates.cjs) checks two disposable insta
 
 The [offline policy](../src/updates/approvals.cjs) models a separate opt-in for one reviewed shop source. Its bounded preference rows contain only digests. Enabling starts empty. Forgetting clears approvals while retaining the opt-in. Removal clears both. A review resolves the listing from the accepted XML and binds the shop revision, catalog, package, exact repository identities, branch, subtree, version, policy, tag, network mode, manifest digest and staged payload digest. Controllers receive XML only.
 
+The [permission store](../src/runtime/shop-permissions.cjs) binds these decisions to the library folder and its filesystem identity. Moving or copying the settings requires fresh permission. A new accepted catalog clears old item approvals in the same settings write, even if an item is no longer available to inspect. A saved row supports offline revocation. Only a freshly verified package can match the full grant.
+
 The [tests](../tests/approvals.test.cjs) supply synthetic transport evidence. They simulate a fresh read and a final live controller check, including cancellation after approval is withdrawn. This path rejects updates, access gates and local projects. It is independent of trust for games. It is outside the shipped application until a verified transport, desktop review and activation procedure exist.
 
 ## Public shop snapshots

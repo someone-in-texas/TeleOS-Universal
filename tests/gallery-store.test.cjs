@@ -144,3 +144,27 @@ test('SHOP-12 source verification accepts unchanged content but cannot refresh o
   assert.deepEqual(h.storage.values, prior)
   assert.ok(!h.store.working)
 })
+
+test('SHOP-12 a new catalog retires individual approvals atomically while preserving the opt-in', async t => {
+  const { catalogKey, shopKey } = require('../src/updates/approvals.cjs')
+  const h = setup(t)
+  await h.run()
+  const { revision } = h.storage.values.galleryCatalog
+  const grants = { format: 1, scope: h.storage.approvalScope, catalog: catalogKey(revision),
+    access: { version: 1, entries: [[shopKey(revision), [['a'.repeat(64), 'b'.repeat(64)]]]] } }
+  h.storage.values.galleryPermissions = grants
+  h.storage.write()
+  await h.run(publicFiles({ commit: revised }))
+  assert.deepEqual(h.storage.values.galleryPermissions, grants)
+  const update = () => publicFiles({ commit: revised, xml: xml('1.4.0') })
+  h.reopen({ write() { throw new Error('Full volume') } })
+  await assert.rejects(h.run(update()))
+  assert.deepEqual(h.storage.values.galleryPermissions, grants)
+  h.reopen()
+  await h.run(update())
+  h.reopen()
+  assert.deepEqual(h.storage.values.galleryPermissions, {
+    ...grants, catalog: catalogKey(h.storage.values.galleryCatalog.revision),
+    access: { version: 1, entries: [[shopKey(revision), []]] }
+  })
+})
