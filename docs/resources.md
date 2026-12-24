@@ -124,7 +124,7 @@ With Orbit Arcade and the official selection already staged as described above, 
 
 ### Compare cartridge manifests
 
-With the same export, run `node tests/mac-cartridges.cjs`. The [comparison](../tests/mac-cartridges.cjs) reads temporary manifests, pages and logs. It checks defaults, paths, the entry digest, player limits, network declarations, selectors, scheduling and version requirements. On Apple Silicon the readers agreed on the fields of 76 accepted games and rejected the same 83 invalid packages. Universal still declined a 4,097-byte input selector accepted by Mac.
+With the same export, run `node tests/mac-cartridges.cjs`. The [comparison](../tests/mac-cartridges.cjs) reads temporary manifests, pages and logs. It checks defaults, paths, the entry digest, player limits, network declarations, selectors, scheduling and version requirements. On Apple Silicon the readers agreed on all 163 test cases. They returned matching fields for 79 games and rejected the same 84 invalid packages.
 
 The local reader checks installed games against their original manifest bytes. It trims attributes before resolving paths and comparing IDs. A game still reserves its ID during installation review when its manifest contains CDATA or a decorated label.
 
@@ -132,7 +132,7 @@ In titles, developer names, genres, descriptions and controls the reader takes t
 
 Only direct children of the cartridge root can declare behavior. Nested or attributed minimum versions invalidate the package, even inside an otherwise ignored extension. A minimum version, repository or update policy can include CDATA but must still consist entirely of valid text. A numeric update policy also requires a plain numeric game version. The reader never interprets markup in a title as a runtime or grants network access based on it.
 
-Use plain text and standard XML escapes for distribution. Shop and release declarations still require exact paths, known fields and plain text. They limit each input selector to 1,024 UTF-8 bytes. The installed reader accepts up to 4,096 bytes per selector. A declaration of HTTPS access always needs a separate player decision.
+Use plain text and standard XML escapes for distribution. Shop and release declarations still require exact paths, known fields and plain text. They limit each input selector to 1,024 UTF-8 bytes. In an installed game the selectors share the 8 MiB manifest budget. The Mac comparison includes a selector that fills the remaining space and another that exceeds it by one byte. The desktop test uses two 4,097-byte selectors to mount the controller action and disable a window-only button during full screen. A declaration of HTTPS access always needs a separate player decision.
 
 ### Compare play history and the library
 

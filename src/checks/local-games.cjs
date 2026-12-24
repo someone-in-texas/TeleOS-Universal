@@ -28,11 +28,13 @@ async function verifyPersonal(desktop, root, paint) {
   const { storage, menu, library, contents } = desktop
   const first = sample(storage.cartridgeFolder(), 7)
   const second = sample(storage.cartridgeFolder(), 8)
-  // Exercise the installed display grammar, unchanged through discovery,
-  // consent and launch. Use a selector at the UTF-8 byte limit.
+  // Use two selectors above 4 KiB and decorated text, unchanged through
+  // discovery, consent and launch. A nested runtime cannot grant access.
   const manifest = fs.readFileSync(second.manifest, 'utf8')
-    .replace(second.title, 'Sky <b>Survey</b> <![CDATA[8]]>')
-    .replace('</cartridge>', '<custom/><input controllerPanel="#' + 'x'.repeat(4095) + '"/></cartridge>')
+    .replace(second.title, '<runtime network="https"/>Sky <b lang="en">Survey</b> <![CDATA[8]]>')
+    .replace('<version>1.0</version>', '<version><![CDATA[1.0]]></version>')
+    .replace('</cartridge>', '<custom name="ignored"/><input controllerPanel="#' + 'x'.repeat(4096) +
+      '" windowedOnly="#' + 'é'.repeat(2048) + '"/></cartridge>')
   fs.writeFileSync(second.manifest, manifest)
   const dispatch = key => desktop.dispatch(key)
   const before = menu.games.length
@@ -56,18 +58,29 @@ async function verifyPersonal(desktop, root, paint) {
   await dispatch('click-' + menu.layer.action)
   assert.equal(menu.contextGame.id, second.id)
   assert.equal(menu.contextGame.title, second.title)
+  assert.equal(menu.contextGame.version, '1.0')
   assert.equal(menu.games.length, before + 1)
   await dispatch('select')
   assert.equal(await read(desktop.live.game.contents, function played() { return document.body.textContent }), second.id)
   await read(desktop.live.game.contents, function addPanel() {
     const panel = document.createElement('aside')
-    panel.id = 'x'.repeat(4095)
-    document.body.append(panel)
+    panel.id = 'x'.repeat(4096)
+    const picker = document.createElement('button')
+    picker.id = 'é'.repeat(2048)
+    document.body.append(panel, picker)
   })
   await until(desktop.live.game.contents, function controllerPanel() {
     return document.querySelectorAll('aside button').length === 1 &&
       document.querySelector('aside button').textContent === 'Manage controllers in TeleOS'
   })
+  await desktop.live.game.displayMode(true)
+  assert.equal(await read(desktop.live.game.contents, function restricted() {
+    return document.querySelector('body > button').disabled && !document.querySelector('aside button').disabled
+  }), true)
+  await desktop.live.game.displayMode(false)
+  assert.equal(await read(desktop.live.game.contents, function restored() {
+    return document.querySelector('body > button').disabled
+  }), false)
   await desktop.stop()
   await dispatch('details')
   await dispatch('click-forgetGame')

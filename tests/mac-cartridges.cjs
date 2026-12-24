@@ -15,9 +15,11 @@ const manifest = '<cartridge schema="1" id="example.flight"><title>Flight</title
 const field = text => manifest.replace('</cartridge>', text + '</cartridge>')
 const web = text => manifest.replace('type="web"', 'type="web" ' + text)
 const identify = text => manifest.replace('example.flight', text)
+const selectors = value => field('<input controllerPanel="#' + value + '" windowedOnly="#&#xe9;"/>')
+const limit = 'x'.repeat(8 * 1024 ** 2 - Buffer.byteLength(selectors('')))
 const checks = []
-function check(data, accepted, strict = false) {
-  checks.push({ bytes: Buffer.from(data), accepted, strict })
+function check(data, accepted) {
+  checks.push({ bytes: Buffer.from(data), accepted })
 }
 
 for (const value of [
@@ -55,6 +57,9 @@ for (const value of [
   field('<custom/>'), manifest.replace('Flight', '<![CDATA[Flight]]>'),
   manifest.replace('Flight', '<b>Flight</b>'), field('<input controllerPanel="' + 'a'.repeat(1025) + '"/>'),
   field('<input windowedOnly="' + 'é'.repeat(2048) + '"/>'),
+  field('<input controllerPanel="' + 'a'.repeat(4097) + '"/>'),
+  field('<input controllerPanel="#' + 'x'.repeat(4096) + '" windowedOnly="#' + 'é'.repeat(2048) + '"/>'),
+  selectors(limit),
   manifest.replace('Flight', '<![CDATA[A &amp; <B>]]>'),
   manifest.replace('Flight', '<![CDATA[A &]]> <b>B <em>C</em> D</b> E'),
   field('<developer>A <i>Studio</i></developer><genre>2<sup>D</sup></genre>'),
@@ -124,13 +129,9 @@ for (const value of [
   ...['root=".."', 'root="/site"', 'root="site//"', 'root="missing"', 'entry="gone.html"',
     'entry="index.js"', 'entry="site/../index.html"', 'entry=".Git/index.html"', 'entry="/index.html"',
     'entry="site\\index.html"', 'network="http"', 'suspension="manual"', 'viewportWidth="639"',
-    'viewportWidth="3841"', 'viewportWidth="1.5"'].map(web), manifest.padEnd(8 * 1024 ** 2 + 1)
+    'viewportWidth="3841"', 'viewportWidth="1.5"'].map(web), manifest.padEnd(8 * 1024 ** 2 + 1),
+  selectors(limit + 'x')
 ]) check(value, false)
-
-// Check a selector beyond the installed reader's separate IPC budget.
-for (const value of [
-  field('<input controllerPanel="' + 'a'.repeat(4097) + '"/>')
-]) check(value, false, true)
 
 const reference = readers(({ home, env, compile }) => {
   const exe = compile(`import Foundation
@@ -173,7 +174,8 @@ const reference = readers(({ home, env, compile }) => {
   for (const [i, item] of checks.entries()) {
     fs.writeFileSync(path.join(home, 'input-' + i), item.bytes, { flag: 'wx' })
   }
-  const result = spawnSync(exe, [String(checks.length)], { env, cwd: home, timeout: 30000,
+  // One accepted selector fills the entire remaining manifest budget.
+  const result = spawnSync(exe, [String(checks.length)], { env, cwd: home, timeout: 30000, maxBuffer: 9 * 1024 ** 2,
     killSignal: 'SIGKILL', encoding: 'utf8' })
   if (result.error) throw result.error
   assert.equal(result.status, 0, 'Mac cartridge checks did not finish')
@@ -191,13 +193,13 @@ function inspect(bytes) {
     repository, policy, entryHash: Buffer.from(entryHash, 'hex').toString('base64') }).filter(([, v]) => v != null))
 }
 
-const counts = { accepted: 0, rejected: 0, stricter: 0 }
+const counts = { accepted: 0, rejected: 0 }
 assert.equal(reference.length, checks.length)
 for (const [i, item] of checks.entries()) {
   const observed = inspect(item.bytes)
-  assert.equal(Boolean(reference[i]), item.accepted || item.strict, 'Mac case ' + (i + 1))
+  assert.equal(Boolean(reference[i]), item.accepted, 'Mac case ' + (i + 1))
   assert.equal(Boolean(observed), item.accepted, 'Universal case ' + (i + 1))
-  if (!item.strict) assert.deepEqual(observed, reference[i], 'Cartridge fields in case ' + (i + 1))
-  counts[item.strict ? 'stricter' : item.accepted ? 'accepted' : 'rejected']++
+  assert.deepEqual(observed, reference[i], 'Cartridge fields in case ' + (i + 1))
+  counts[item.accepted ? 'accepted' : 'rejected']++
 }
 console.log(JSON.stringify(counts))

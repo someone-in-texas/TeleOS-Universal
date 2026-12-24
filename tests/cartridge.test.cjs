@@ -177,18 +177,23 @@ test('CART-02 keep inline text out of policy, source, structure and asset declar
     .replace('Moon', '<![CDATA[Offline]]>'))), /separate review/)
 })
 
-test('WEB-02 bound the UTF-8 input selectors passed to the preload', () => {
+test('WEB-02 installed selectors share the 8 MiB manifest limit and remote offers stay bounded', () => {
   for (const key of ['controllerPanel', 'windowedOnly']) {
     const field = value => add('<input ' + key + '="' + value + '"/>')
-    const local = 'é'.repeat(2048)
+    const local = '#' + 'é'.repeat(2048)
     const remote = 'é'.repeat(512)
     assert.equal(parse(field(local)).metadata[key === 'controllerPanel' ? 'panel' : key], local)
-    assert.throws(() => parse(field(local + 'A')), /selector/)
     assert.doesNotThrow(() => declaration(data(field(remote))))
     assert.throws(() => declaration(data(field(remote + 'A'))), /selector/)
     assert.throws(() => readGame(packageFiles(field(remote + 'A')), { shop: true }), /selector/)
     assert.throws(() => gameListing(packageFiles(field(remote + 'A')), () => true), /selector/)
   }
+  const combined = value => add('<input controllerPanel="#' + value + '" windowedOnly="#&#xe9;"/>')
+  const value = 'x'.repeat(8 * 1024 ** 2 - Buffer.byteLength(combined('')))
+  const { metadata } = parse(combined(value))
+  assert.equal(metadata.panel, '#' + value)
+  assert.equal(metadata.windowedOnly, '#é')
+  assert.throws(() => parse(combined(value + 'x')), /manifest size/)
 })
 
 test('CART-03 preserve web defaults, exact declared data and the distinction between review and execution', () => {

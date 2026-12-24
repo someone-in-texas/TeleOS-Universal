@@ -137,10 +137,13 @@ function declaration(bytes, { installed = false } = {}) {
   if (input) structure(input, ['gamepads', 'controllerPanel', 'windowedOnly'])
   const { gamepads = 'standard', controllerPanel, windowedOnly } = input?.attrs || {}
   check(['standard', 'horipad-native'].includes(gamepads))
-  // Bound the UTF-8 selectors sent in the initial game IPC response.
-  // The narrower limit for shop listings and release offers still applies.
-  for (const selector of [controllerPanel, windowedOnly]) {
-    check(!selector || Buffer.byteLength(selector) <= (installed ? 4096 : 1024), 'Input selector is too long')
+  // For installed games both selectors share the Mac reader's manifest
+  // budget. Decoding predefined and numeric entities cannot expand it.
+  // The one-use startup reply sends these strings only to the game.
+  if (!installed) {
+    for (const selector of [controllerPanel, windowedOnly]) {
+      check(!selector || Buffer.byteLength(selector) <= 1024, 'Input selector is too long')
+    }
   }
   const players = single(root, 'players')
   if (players) structure(players, ['min', 'max'])
