@@ -9,6 +9,15 @@ const { sample, full, reply } = require('./switch.cjs')
 const { levels } = require('../input/switch-output.cjs')
 const neutralHat = 8 * 2 / 7 - 1
 
+// Only synthetic button and stick values cross into the report collector.
+// Order is first poll, live, buffered, current stick, second poll, expired,
+// then the count after shrinking and held, released-and-pressed after growing.
+const expectedPolls = Object.freeze([false, false, true, 0.65, false, false, 2, false, true])
+function verifiedPolls(trace) {
+  return Array.isArray(trace) && trace.length === expectedPolls.length &&
+    expectedPolls.every((value, i) => trace[i] === value)
+}
+
 function pad(id, flags = {}) {
   return { id, axes: [0, 0, 0, 0], buttons: Array(16).fill(0), ...flags }
 }
@@ -45,24 +54,27 @@ async function verifyPads({ game, contents }) {
   await input()
   one.buttons[0] = 0
   await input()
-  assert.equal(await read(contents, function first() { return TeleOS.pollGamepads()[0].buttons[0].pressed }), false)
+  const before = await read(contents, function first() { return TeleOS.pollGamepads()[0].buttons[0].pressed })
+  assert.equal(before, false)
   one.buttons[0] = 1
   await input()
   one.axes[0] = 0.65
   one.buttons[0] = 0
   await input()
-  assert.deepEqual(await read(contents, function buffered() {
+  const readings = await read(contents, function buffered() {
     const live = navigator.getGamepads()
     const latched = TeleOS.pollGamepads()
     return [live[0].buttons[0].pressed, latched[0].buttons[0].pressed, latched[0].axes[0],
       TeleOS.pollGamepads()[0].buttons[0].pressed, live[2] === lastSeat, live[2].timestamp === lastSeat.timestamp]
-  }), [false, true, 0.65, false, true, true])
+  })
+  assert.deepEqual(readings, [false, true, 0.65, false, true, true])
   one.buttons[0] = 1
   await input()
   one.buttons[0] = 0
   await input()
   await wait(100)
-  assert.equal(await read(contents, function expired() { return TeleOS.pollGamepads()[0].buttons[0].pressed }), false)
+  const after = await read(contents, function expired() { return TeleOS.pollGamepads()[0].buttons[0].pressed })
+  assert.equal(after, false)
   const hat = full([3482, 2048], [2048, 3482])
   hat[5] = 2
   wireless.input(hat)
@@ -83,19 +95,22 @@ async function verifyPads({ game, contents }) {
   assert.equal(await read(contents, function released() { return TeleOS.pollGamepads()[0].buttons[1].pressed }), false)
   three.buttons[1] = 1
   await input()
-  assert.deepEqual(await read(contents, function smaller() {
+  const counts = await read(contents, function smaller() {
     return [TeleOS.setPlayerCount(2), TeleOS.setPlayerCount(2), TeleOS.setPlayerCount(0),
       TeleOS.setPlayerCount(2.5), TeleOS.setPlayerCount('2'), TeleOS.setPlayerCount(5),
       TeleOS.playerCount, navigator.getGamepads().slice(2),
       TeleOS.setPlayerCount(4), navigator.getGamepads().slice(2)]
-  }), [true, true, false, false, false, false, 2, [null, null], true, [null, null]])
+  })
+  assert.deepEqual(counts, [true, true, false, false, false, false, 2, [null, null], true, [null, null]])
   await until(contents, function expanded() { return !!navigator.getGamepads()[2] })
-  assert.equal(await read(contents, function gated() { return navigator.getGamepads()[2].buttons[1].pressed }), false)
+  const held = await read(contents, function gated() { return navigator.getGamepads()[2].buttons[1].pressed })
+  assert.equal(held, false)
   three.buttons[1] = 0
   await input()
   three.buttons[1] = 1
   await input()
-  assert.equal(await read(contents, function enabled() { return navigator.getGamepads()[2].buttons[1].pressed }), true)
+  const pressed = await read(contents, function enabled() { return navigator.getGamepads()[2].buttons[1].pressed })
+  assert.equal(pressed, true)
   wireless.close()
   sources.close()
   hub.clear()
@@ -105,6 +120,7 @@ async function verifyPads({ game, contents }) {
       ['in', 2], ['in', 3], ['out', 0], ['out', 2], ['out', 3]]])
   await verifyRumble(game, contents)
   await verifyPro(game, contents)
+  return [before, ...readings.slice(0, 4), after, counts[6], held, pressed]
 }
 
 async function verifyRumble(game, contents) {
@@ -211,4 +227,4 @@ async function verifyPro(game, contents) {
   sources.close()
 }
 
-module.exports = { verifyPads, pad }
+module.exports = { verifyPads, pad, verifiedPolls, expectedPolls }

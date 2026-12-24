@@ -39,7 +39,9 @@ Run on Windows and Linux independently on a dual-boot laptop. Use a separate che
 
 After all steps succeed the command writes a fresh `.local/desktop-*/result.json`. It includes the exact revision, UTC date, numeric OS version (kernel version on Linux), CPU architecture, runtime versions and partial native, virtualized or emulated observations for the Platform inventory. It omits machine names, paths, raw logs, device strings and screenshots. Review it before sharing. A failed command or changed checkout produces no completed result. Keep failed checks in the record separately. A report can include blocked WebGL or video results.
 
-A starter report covers 52 requirements. The official selection adds two Comet Run observations and two Gallery checks for previews and music. Both reports cover the page API, storage, rendering, the Home shelf, eight library orders, synthetic display changes, Power, Play Stats, screenshots and local game removal.
+A starter report covers 64 requirements. The official selection adds two Comet Run observations and two Gallery checks for previews and music. Both reports cover the page API, storage, rendering, the Home shelf, eight library orders, synthetic display changes, Power, Play Stats, screenshots and local game removal.
+
+Both selections also test canceling a launch, losing focus before first play and resuming an old document with an unread update. The collector checks a sequence of synthetic controller polls, an inverted axis from an imported profile, menu actions, audio muting and an incompatible update from a simulated repository. A physical controller, audible cues and a live update still need separate checks.
 
 The Home checks exercise status and focus, app and system motion reduction, music controls, shortcut conflicts and reset, help and the console log. The test clicks the update badge and returns to the same row in Settings. Separately, the game reports whether a text field has focus. Test hardware shortcuts, assistive software, sound, display scaling and saved preferences across launches on the intended desktop.
 

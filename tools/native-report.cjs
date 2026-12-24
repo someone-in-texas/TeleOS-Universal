@@ -98,8 +98,11 @@ function consoleChecks(home, add, official) {
   const required = ['layout', 'navigation', 'longShelf', 'accessibilityTree', 'resume', 'reader', 'toolbar',
     'homeHeader', 'homeMotion', 'menuFocus', 'volumeControls', 'shortcutEditing', 'guide', 'updateReminders',
     'confirm', 'coverMenu', 'stats', 'rankedStats', 'photos', 'shutdown', 'tvScaling', 'syntheticPower',
-    'localReview', 'localSearch', 'personalGames', 'localResume', 'localRemoval']
+    'localReview', 'localSearch', 'personalGames', 'localResume', 'localRemoval', 'unreadOnResume',
+    'profiles', 'interruptedLaunch', 'audioFocus', 'desktopMenus', 'keyboardNavigation',
+    'updateCheck', 'updateStop', 'incompatibleUpdate']
   check(required.every(key => home[key] === true) && home.sortOrders === 8 && home.manualControllers === 0)
+  check(home.personalAxis === -0.75)
   check(['repositioned', 'compositor'].includes(home.displayRecovery))
   add('HOME-01', 'The test navigated Home and a long shelf, checked layout and resumed a game. Compare visible layout and artwork with the reference host.')
   add('HOME-02', 'The test reached Add Game at the end of a long shelf, moved down to Controllers and returned to the first cover. Check physical pad navigation separately.')
@@ -133,6 +136,16 @@ function consoleChecks(home, add, official) {
   add('PHOTO-02', 'An interrupted Home capture left the album empty. A saved image produced a bounded thumbnail and an accessible receipt that cleared on dismissal. File sheets and display transitions blocked capture. Check physical pointer input and audio separately.')
   add('PHOTO-04', 'Six images filled the grid. The viewer showed dimensions and hid controls. A saved copy created a second page. Test a larger library and sorting separately.')
   add('PHOTO-05', 'The gallery displayed eight filter previews. The test compared the original and saved a Twilight copy with its original ID. Compare colors with the reference host.')
+  add('MENU-03', 'The launcher offered Play and later Resume. Close Game became available for a suspended game. Refresh changed to Reload Developer Log. An open sheet disabled Home and Capture. Check visible native menus separately.')
+  add('MENU-04', 'Synthetic arrows reached the library. Escape returned to the shelf, I opened details and Space confirmed Close Game. Check the full shortcut set and layout on physical keyboards.')
+  add('MENU-08', 'Home audio muted on focus loss, returned on foreground Home and muted again during play. The suspended game was muted. Check cue timing, music fades and audible output separately.')
+  add('HOST-04', 'The console lost focus while loading. Returning to Home left the game suspended and unplayed until Resume. A separate quit confirmation started on Cancel. Real sleep and lock remain open.')
+  add('PAD-01', 'Hidden and nested controller folders stayed out of the list. One invalid profile produced a visible issue. A duplicate import failed and the selected profile installed only Controller.xml.')
+  add('PAD-03', 'A personal profile mapped a synthetic left X value from 0.75 to -0.75. The other three axes, Home and Capture stayed unchanged. Direct USB input remained off after a separate import.')
+  add('CART-07', 'A startup script error rejected the game load. Both Back and Home destroyed the loading view without recording a play. A separate background launch recorded its first play only on Resume.')
+  add('CART-08', 'After an entry edit and review, Resume used the old document and kept the unread update. Removing the reference kept the file. A fresh launch showed the edited text, restored score 19 and cleared the indicator.')
+  add('UPD-02', 'Daily checks started off. Stop canceled the first simulated check without recording a completion. With a suspended game a later check found two updates. Hiding one left a single Settings badge.')
+  add('UPD-09', 'The simulated game offer remained visible with a TeleOS 2.2 requirement and a disabled Install action. The installed version 1 resumed and the library still opened it.')
   shopChecks(home, add, official)
 }
 
@@ -150,6 +163,8 @@ function report({ target, revision, release, date, official, execution }, { prob
     game.syntheticPads === true && game.idIsolation === true && game.simulatedNetwork === true && game.offline === true)
   check(game.cooperative === true && game.mediaClock === true &&
     require('../src/checks/scheduling.cjs').verifiedSchedules(game.scheduling))
+  check(game.startupError === true && game.syntheticRumble === true &&
+    require('../src/checks/pads.cjs').verifiedPolls(game.polls))
   check(require('../src/checks/api.cjs').verifiedBridge(game.bridge) &&
     game.fileGuard === true && game.fileInputs === true && game.fileExports === true &&
     game.editing === true && game.sourceLog === true)
@@ -167,6 +182,8 @@ function report({ target, revision, release, date, official, execution }, { prob
   const add = (id, observed, state = status) => observations.push({ id, status: state, method, observed })
   consoleChecks(home, add, official)
   add('PAD-13', 'Synthetic sparse inputs, connection edges and frozen snapshots reached the game API. No physical device was used.')
+  add('PAD-15', 'Before the first poll a tap was ignored. A later synthetic tap reached one TeleOS poll with the live stick at 0.65. Navigator polling stayed instantaneous. A tap expired after a 100 ms wait.')
+  add('PAD-16', 'Two identical valid requests reduced the count to two. Four invalid requests failed. Expansion gated a held button until release. Exclusion stopped a simulated vibration. Reload restored the manifest count of four.')
   add('CART-06', 'The disposable probe denied popups and location requests and exposed no Node globals. The game used an isolated view and simulated network requests. No live endpoint was tested.')
   add('WEB-01', 'The first script observed the version 1 page API. Launch and reload saw the current display and gated seat state. Compare with the reference host.')
   add('WEB-02', 'A replaced controller panel still had one management button. It requested Controllers and left a calibration button intact. A malformed selector left the original controls alone. Check native input separately.')

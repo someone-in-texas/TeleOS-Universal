@@ -810,15 +810,22 @@ async function verifyConsole(desktop) {
   await until(contents, function returned() { return document.activeElement.dataset.id === 'game' })
 
   // No first play for an interrupted launch, even if loading completes.
-  const cancelled = desktop.dispatch('select')
-  assert.equal(menu.phase, 'loading')
-  await desktop.dispatch('back')
-  await cancelled
-  assert.equal(desktop.live, null)
-  assert.ok(menu.view().status.unplayed)
+  for (const command of ['back', 'home']) {
+    const cancelled = desktop.dispatch('select')
+    assert.equal(menu.phase, 'loading')
+    const interrupted = desktop.live.game
+    await desktop.dispatch(command)
+    await cancelled
+    assert.ok(interrupted.contents.isDestroyed())
+    assert.equal(desktop.live, null)
+    assert.equal(menu.phase, 'home')
+    assert.equal(menu.history.playing, null)
+    assert.ok(menu.view().status.unplayed)
+  }
   const loading = desktop.dispatch('select')
   await desktop.background()
   await loading
+  assert.equal(contents.isAudioMuted(), true)
   assert.ok(desktop.toolbar.contents.isAudioMuted())
   assert.equal(menu.phase, 'home')
   assert.equal(menu.suspended, true, 'Launch did not suspend on lost focus')
@@ -827,6 +834,9 @@ async function verifyConsole(desktop) {
   desktop.active = true
   desktop.present()
   const { game } = desktop.live
+  assert.equal(contents.isAudioMuted(), false)
+  assert.equal(game.contents.isAudioMuted(), true)
+  assert.equal(menu.history.playing, null)
   assert.ok(game.suspended && game.contents.session.isPersistent())
   assert.notEqual(game.contents.session, contents.session)
   await desktop.dispatch('power')
@@ -1037,12 +1047,13 @@ async function verifyConsole(desktop) {
   assert.ok(game.contents.isDestroyed())
   assert.equal(menu.phase, 'home')
   assert.equal(desktop.live, null)
-  await require('./profiles.cjs').verifyProfiles(desktop)
+  const personalAxis = await require('./profiles.cjs').verifyProfiles(desktop)
   const simulatedPairing = await require('./paired.cjs').verifyPaired(desktop, { paint, changed })
   return { temporaryRoot: true, simulatedPairing, isolated: true, home: true, layout: true, guide: true, navigation: true,
     accessibilityTree: true, simulatedContrast: true, coverMenu: true, homeMotion: true, homeHeader: true,
     menuFocus: true, volumeControls: true, shortcutEditing: true,
-    resume: true, profiles: true,
+    resume: true, profiles: true, personalAxis, interruptedLaunch: true, audioFocus: true,
+    desktopMenus: true, keyboardNavigation: true,
     confirm: true, reader: true, toolbar: true, stats: true, theme: themed, ...shops, edition: storage.values.edition || 'native',
     id: menu.home.game.id, images, music, liveFlight: comet, photos: true, syntheticPower: true, powerAPI,
     nativePower: desktop.power.nativeStatus, displayRecovery }

@@ -127,6 +127,8 @@ function accepted(line, phase) {
     (result.id !== 'teleos.comet-run' || (result.pilots?.slots === (phase === 'write' ? 5 : 6) &&
       (phase === 'write' || result.pilots.protectedSlots) && (phase !== 'reopen' || result.pilots.quotaWarning)))
   if (consoleMode) return result.temporaryRoot && result.isolated && result.home && result.navigation &&
+    result.interruptedLaunch && result.audioFocus && result.desktopMenus && result.keyboardNavigation &&
+    result.personalAxis === -0.75 && result.unreadOnResume && result.incompatibleUpdate &&
     result.homeHeader && result.homeMotion && result.menuFocus && result.volumeControls && result.shortcutEditing &&
     result.resume && result.confirm && result.reader && result.stats && result.theme === theme && result.layout && result.photos &&
     result.syntheticPower && result.toolbar && result.profiles && result.simulatedPairing &&
@@ -166,6 +168,7 @@ function accepted(line, phase) {
       !['pixels verified', 'unavailable'].includes(rendering.video?.mp4)) return false
   return result.version === 1 && result.isolated && result.lifecycle && result.log && result.mediaClock &&
     require('../src/checks/api.cjs').verifiedBridge(result.bridge) &&
+    require('../src/checks/pads.cjs').verifiedPolls(result.polls) && result.startupError &&
     require('../src/checks/scheduling.cjs').verifiedSchedules(result.scheduling) &&
     result.offline && result.mode && result.syntheticPads && result.syntheticRumble && result.documentStart && result.reload && result.editing &&
     result.cooperative && result.sourceLog && result.simulatedNetwork && result.fileGuard && result.fileInputs && result.fileExports &&

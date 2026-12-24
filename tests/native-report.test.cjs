@@ -18,6 +18,7 @@ function sample(target = 'linux-x64', official = false) {
     offscreen, video: { mp4: 'pixels verified', seeks: 3, resume: true } }
   const game = { target, id, offline: true, version: 1, frozen: true, isolated: true, reload: true, log: true,
     persistent: false, documentStart: true, lifecycle: true, syntheticPads: true, simulatedNetwork: true,
+    syntheticRumble: true, startupError: true, polls: [false, false, true, 0.65, false, false, 2, false, true],
     idIsolation: true, mode: true, closeOrder: true, closeFallback: { milliseconds: 1501, closeWrite: false },
     cooperative: true, mediaClock: true, fileGuard: true, fileInputs: true, fileExports: true,
     sourceLog: true, editing: true, bridge: [...require('../src/checks/api.cjs').expectedBridge],
@@ -25,7 +26,9 @@ function sample(target = 'linux-x64', official = false) {
     rendering, location: 'teleos://example.bench/private' }
   const home = { target, id, temporaryRoot: true, isolated: true, home: true, layout: true, navigation: true,
     homeHeader: true, homeMotion: true, menuFocus: true, volumeControls: true, shortcutEditing: true,
-    guide: true, updateReminders: true,
+    guide: true, updateReminders: true, updateCheck: true, updateStop: true, incompatibleUpdate: true,
+    profiles: true, personalAxis: -0.75, interruptedLaunch: true, audioFocus: true, desktopMenus: true,
+    keyboardNavigation: true, unreadOnResume: true,
     coverMenu: true, reader: true, toolbar: true, confirm: true, stats: true, photos: true, rankedStats: true, sortOrders: 8,
     shutdown: true, manualControllers: 0, displayRecovery: 'repositioned', tvScaling: true, syntheticPower: true,
     localReview: true, localResume: true, localSearch: true, localRemoval: true, personalGames: true,
@@ -59,7 +62,7 @@ test('native observation format covers all development targets and never creates
       assert.equal(data.os, { win32: 'Windows', darwin: 'macOS', linux: 'Linux' }[platform] + ' 6.12.9')
       assert.equal(data.date, '2026-12-01')
       assert.equal(data.execution, 'native')
-      assert.equal(data.observations.length, official ? 56 : 52)
+      assert.equal(data.observations.length, official ? 68 : 64)
       assert.equal(new Set(data.observations.map(item => item.id)).size, data.observations.length)
       assert.ok(data.observations.every(item => item.status === 'partial' && item.method.includes('--native ' + id)))
       assert.doesNotMatch(JSON.stringify(data), /private|teleos:\/\/|"device"|"location"/i)
@@ -76,7 +79,7 @@ for (const mode of ['virtualized', 'emulated']) {
         const request = plan(['--' + mode, id, ...(official ? ['--bundle', 'official'] : [])])
         const data = collect(request, step => inputs[step.key], () => host.revision, host.release)
         assert.equal(data.execution, mode)
-        assert.equal(data.observations.length, official ? 56 : 52)
+        assert.equal(data.observations.length, official ? 68 : 64)
         assert.ok(data.observations.every(item => item.status === mode &&
           item.method.includes('--' + mode + ' ' + id)))
         assert.doesNotMatch(JSON.stringify(data), /private|--native|partial|teleos:\/\//i)
@@ -97,7 +100,7 @@ test('keep each unavailable rendering check blocked in native and guest reports'
     if (missing === 'video') data.game.rendering.video = { mp4: 'unavailable' }
     const result = report({ ...host, execution }, data)
     for (const item of result.observations) assert.equal(item.status, item.id === 'WEB-09' ? 'blocked' : status)
-    assert.equal(summary(result), '52 observations (51 ' + status + ', 1 blocked)')
+    assert.equal(summary(result), '64 observations (63 ' + status + ', 1 blocked)')
   }
 })
 
@@ -161,6 +164,8 @@ test('a desktop report requires the console observations it describes', () => {
     'homeHeader', 'homeMotion', 'menuFocus', 'volumeControls', 'guide', 'shortcutEditing', 'updateReminders',
     'photos', 'rankedStats', 'sortOrders', 'shutdown', 'manualControllers', 'displayRecovery', 'tvScaling',
     'syntheticPower', 'localReview', 'localResume', 'localSearch', 'localRemoval', 'personalGames',
+    'profiles', 'personalAxis', 'interruptedLaunch', 'audioFocus', 'desktopMenus', 'keyboardNavigation',
+    'unreadOnResume', 'updateCheck', 'updateStop', 'incompatibleUpdate',
     'localShop', 'shopReopen', 'shopRemoval', 'independentCopy', 'localMapping']) {
     const [host, data] = sample()
     delete data.home[field]
@@ -170,6 +175,30 @@ test('a desktop report requires the console observations it describes', () => {
     const [host, data] = sample()
     Object.assign(data.home, fields)
     assert.throws(() => report(host, data), /Incomplete/)
+  }
+})
+
+test('desktop checks require the recorded polls, profile mapping and launch outcomes', () => {
+  for (const official of [false, true]) {
+    const [host, data] = sample('macos-arm64', official)
+    const results = new Map(report(host, data).observations.map(row => [row.id, row.observed]))
+    for (const [id, text] of [
+      ['MENU-03', 'Reload Developer Log'], ['MENU-04', 'Space'], ['MENU-08', 'muted'],
+      ['HOST-04', 'until Resume'], ['PAD-01', 'duplicate'], ['PAD-03', '-0.75'],
+      ['PAD-15', '0.65'], ['PAD-16', 'held button'], ['CART-07', 'Both Back and Home'],
+      ['CART-08', 'score 19'], ['UPD-02', 'Stop canceled'], ['UPD-09', 'TeleOS 2.2']
+    ]) assert.ok(results.get(id)?.includes(text), id)
+    const polls = data.game.polls
+    for (const change of [
+      { startupError: 'yes' }, { syntheticRumble: false }, { polls: undefined },
+      { polls: polls.slice(1) }, { polls: [...polls, true] },
+      ...polls.map((value, i) => ({ polls: polls.with(i, typeof value === 'boolean' ? !value : 0) }))
+    ]) {
+      assert.throws(() => report(host, { ...data, game: { ...data.game, ...change } }), /Incomplete/)
+    }
+    for (const change of [{ personalAxis: 0.75 }, { personalAxis: '-0.75' }, { interruptedLaunch: 'yes' }]) {
+      assert.throws(() => report(host, { ...data, home: { ...data.home, ...change } }), /Incomplete/)
+    }
   }
 })
 

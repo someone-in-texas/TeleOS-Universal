@@ -330,7 +330,7 @@ async function verifyLocalGames(desktop, { keys, paint }) {
   manager.choose = null
   manager.reveal = null
   return { localReview: true, localResume: true, localRemoval: true, localSearch: true, personalGames: true,
-    networkReview: true, longShelf: true, tvScaling: true }
+    networkReview: true, longShelf: true, tvScaling: true, unreadOnResume: true }
 }
 
 module.exports = { verifyLocalGames }

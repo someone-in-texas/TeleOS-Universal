@@ -94,7 +94,7 @@ async function exercise(window, open) {
       document.getElementById('picker').hidden, document.getElementById('keep').textContent]
   }), [1, false, 'Keep this binding'])
   assert.deepEqual(first.requests, [true, false])
-  await require('./pads.cjs').verifyPads(first)
+  const polls = await require('./pads.cjs').verifyPads(first)
   await game.displayMode(true)
   await require('./files.cjs').protectedFiles(contents)
   assert.equal(await read(contents, function disabled() { return document.getElementById('keep').disabled }), true)
@@ -138,7 +138,7 @@ async function exercise(window, open) {
   await require('./files.cjs').fileInputs(window, open, fixture('example.files', '1'))
   await require('./files.cjs').fileExports(window, open, fixture('example.downloads', '1'))
   return { rendering, bridge, scheduling, syntheticPads: true, syntheticRumble: true, documentStart: true, reload: true,
-    cooperative: true, idIsolation: true,
+    cooperative: true, idIsolation: true, startupError: true, polls,
     closeOrder: true, closeFallback, editing: true, sourceLog: true, simulatedNetwork: true,
     fileGuard: true, fileInputs: true, fileExports: true }
 }

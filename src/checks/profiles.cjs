@@ -18,8 +18,13 @@ async function verifyProfiles(desktop) {
     'driver="gamecontroller" layout="standard"><match vendor="Arcade Guest"/><axes leftX="-leftX"/></controller>'
   fs.writeFileSync(path.join(source, 'Controller.xml'), xml)
   fs.writeFileSync(path.join(source, 'companion.txt'), 'Not part of the profile')
+  // A valid mapping in a hidden folder or one level too deep must not
+  // claim the vendor before the player imports the selected file.
+  for (const ignored of [path.join(root, '.Hidden'), path.join(root, 'Broken', 'Nested')]) {
+    fs.mkdirSync(ignored, { recursive: true })
+    fs.writeFileSync(path.join(ignored, 'Controller.xml'), xml)
+  }
   const broken = path.join(root, 'Broken')
-  fs.mkdirSync(broken)
   fs.writeFileSync(path.join(broken, 'Controller.xml'), '<unknown/>')
   const choice = { filePaths: [path.join(source, 'Controller.xml')], canceled: false }
   profiles.choose = () => desktop.withSheet(async () => {
@@ -38,6 +43,8 @@ async function verifyProfiles(desktop) {
   await dispatch('click-types')
   await desktop.dispatch('refresh', false, true)
   assert.equal(menu.home.profileIssues.length, 1)
+  assert.equal(menu.home.profiles.length, count)
+  assert.equal(menu.home.inputProfiles.standard('Arcade Guest', ''), undefined)
   await dispatch('click-profileIssues')
   assert.equal(menu.layer.key, 'profileIssues')
   await dispatch('back')
@@ -63,7 +70,12 @@ async function verifyProfiles(desktop) {
   assert.equal(menu.layer.key, 'types')
   assert.equal(menu.layer.focus, 'profile-' + count)
   assert.equal(menu.home.profiles.length, count + 1)
-  assert.equal(menu.home.inputProfiles.standard('Arcade Guest', '').id, 'demo.arcade')
+  const profile = menu.home.inputProfiles.standard('Arcade Guest', '')
+  assert.equal(profile.id, 'demo.arcade')
+  assert.equal(profile.bundled, false)
+  const input = { axes: [0.75, -0.5, 0.25, 1], buttons: Array(16).fill(0), capture: true, home: true }
+  const mapped = profile.map(input)
+  assert.deepEqual(mapped, { ...input, axes: [-0.75, -0.5, 0.25, 1] })
   const dest = path.join(root, 'Arcade Pad')
   assert.deepEqual(fs.readdirSync(dest), ['Controller.xml'])
   assert.equal(fs.readFileSync(path.join(dest, 'Controller.xml'), 'utf8'), xml)
@@ -101,6 +113,7 @@ async function verifyProfiles(desktop) {
   profiles.choose = null
   await dispatch('home')
   await until(contents, function atHome() { return document.activeElement.dataset.id === 'game' })
+  return mapped.axes[0]
 }
 
 const usbXml = '<controller schema="1" id="demo.survey-pad" name="Survey Pad" version="1.0" driver="hid" layout="standard">' +
