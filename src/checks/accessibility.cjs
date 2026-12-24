@@ -199,4 +199,22 @@ async function homeReceipts(desktop) {
   })
 }
 
-module.exports = { accessibleHome, panelControls, quietHeader, contrast, homeReceipts }
+// Offscreen documents update activeElement but do not emit focusin.
+// Give just the disposable Home renderer desktop-style focus for this step.
+async function focusControl(contents, selector) {
+  await withClient(contents, async client => {
+    const focus = enabled => client.sendCommand('Emulation.setFocusEmulationEnabled', { enabled })
+    await focus(true)
+    try {
+      assert.equal(await read(contents, function move(selector) {
+        const target = document.querySelector(selector)
+        target.focus()
+        return document.hasFocus() && document.activeElement === target
+      }, selector), true)
+    } finally {
+      await focus(false)
+    }
+  })
+}
+
+module.exports = { accessibleHome, panelControls, quietHeader, contrast, homeReceipts, focusControl }

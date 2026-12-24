@@ -248,6 +248,27 @@ test('HOME-05 keyboard activation accepts one reply from the requested Home view
   assert.deepEqual(actions, [['click-back', 22], ['select', 23]])
 })
 
+test('HOME-05 focus changes can only name a row in the current Home frame', () => {
+  const frame = { url: entry }
+  const focused = []
+  const home = Object.assign(new EventEmitter(), {
+    mainFrame: frame, ipc: new EventEmitter(), getURL: () => entry, isDestroyed: () => false,
+    setWindowOpenHandler() {}, setWebRTCIPHandlingPolicy() {}
+  })
+  const event = { sender: home, senderFrame: frame }
+  listen(home, assert.fail, assert.fail, (...args) => focused.push(args))
+  const send = (...args) => home.ipc.emit('console:focus', event, ...args)
+  for (const args of [[3], [3, 'back', true], ['3', 'back'], [3, {}], [3, ''], [3, 'game/1'],
+    [3, 'x'.repeat(43)], [0, 'power'], [3.1, 'back']]) send(...args)
+  home.ipc.emit('console:focus', { ...event, senderFrame: { ...frame } }, 3, 'back')
+  frame.detached = true
+  send(3, 'play')
+  frame.detached = false
+  send(3, 'back')
+  send(14, 'game-3')
+  assert.deepEqual(focused, [[3, 'back'], [14, 'game-3']])
+})
+
 test('Home waits for only its own current paint and always removes pending receivers', async () => {
   const ipc = new EventEmitter()
   const requests = []

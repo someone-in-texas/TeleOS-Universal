@@ -214,6 +214,15 @@ class Desktop {
   async open() {
     const { contents, menu } = this
     this.resize()
+    const current = view => view === this.lastView && this.active && !this.log && !this.sheetOpen &&
+      !this.transitioning && !this.ending && menu.phase === 'home' && !menu.changing && !menu.recording &&
+      menu.layer?.key !== 'repository'
+    const focus = (view, id) => this.run(() => {
+      // This operation may move a highlight, never invoke a button. In
+      // particular, avoid the dialog commands that consume any input.
+      if (!current(view) || menu.layer?.key === 'gallery' || menu.layer?.key === 'packagePad') return
+      if (id !== (menu.layer?.focus ?? menu.focus) && menu.point(id)) this.present()
+    })
     const ready = new Promise(resolve => {
       this.activateHome = protocol.listen(contents, (key, view) => {
         if (key === 'ready') {
@@ -223,11 +232,10 @@ class Desktop {
         } else if (key.startsWith('padReady-')) {
           menu.packages?.presented(key.slice('padReady-'.length))
         } else if (menu.phase !== 'playing' && !this.log) this.run(() => {
-          if (view !== undefined && (view !== this.lastView || this.log || menu.phase !== 'home' ||
-              menu.changing || menu.recording || menu.layer?.key === 'repository')) return
+          if (view !== undefined && !current(view)) return
           return this.dispatch(key)
         })
-      }, (id, source) => this.run(() => menu.repositories.submit(id, source)))
+      }, (id, source) => this.run(() => menu.repositories.submit(id, source)), focus)
     })
     await deadline(Promise.all([contents.loadURL(protocol.entry), this.toolbar.open(), ready]), 15000, 'Home did not start')
     await Promise.all([this.controllers.open(), this.power.start()])

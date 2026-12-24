@@ -116,11 +116,18 @@ function painted(contents, view, timeout = 1500) {
   })
 }
 
-function listen(contents, callback, review) {
+function listen(contents, callback, review, focus) {
   limitNavigation(contents)
   contents.ipc.on('console:action', (event, ...args) => {
     const key = action(contents, event, args)
     if (key) callback(key)
+  })
+  if (focus) contents.ipc.on('console:focus', (event, ...args) => {
+    if (!fromHome(contents, event) || args.length !== 2) return
+    const [view, id] = args
+    if (Number.isSafeInteger(view) && view > 0 && typeof id === 'string' && /^[a-zA-Z][a-zA-Z0-9-]{0,41}$/.test(id)) {
+      focus(view, id)
+    }
   })
   let pending
   contents.ipc.on('console:activate', (event, ...args) => {

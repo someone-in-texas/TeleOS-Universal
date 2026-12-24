@@ -7,7 +7,20 @@ if (process.sandboxed && process.contextIsolated && process.isMainFrame && locat
     start(render, report) {
       if (started || typeof render !== 'function' || typeof report !== 'function') return
       started = true
-      let waiting, rendered, selected
+      let waiting, rendered, selected, pointing
+      // Readers can focus a row directly. Pointer presses already have
+      // their own click and dwell handling, including drag-away cancellation.
+      window.addEventListener('pointerdown', () => { pointing = true }, true)
+      for (const event of ['pointerup', 'pointercancel']) {
+        window.addEventListener(event, () => { pointing = false }, true)
+      }
+      window.addEventListener('blur', () => { pointing = false })
+      window.addEventListener('focusin', event => {
+        const node = event.target
+        if (!rendered || pointing || editor || node === selected || !event.isTrusted || !(node instanceof Element) ||
+            !node.matches('button[data-id]:enabled') || node.closest('[hidden], [inert]')) return
+        ipcRenderer.send('console:focus', rendered, node.dataset.id)
+      }, true)
       ipcRenderer.on('console:view', (_, state, cue, view) => {
         rendered = undefined
         editor = state.foreground && state.panel?.key === 'repository' && state.panel.editor

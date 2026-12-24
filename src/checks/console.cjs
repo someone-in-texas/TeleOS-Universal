@@ -7,7 +7,7 @@ const { setTimeout: wait } = require('node:timers/promises')
 const { app } = require('electron')
 const { read, until, wheel } = require('./renderer.cjs')
 const { snapshot } = require('./snapshot.cjs')
-const { accessibleHome, panelControls, quietHeader, contrast, homeReceipts } = require('./accessibility.cjs')
+const { accessibleHome, panelControls, quietHeader, contrast, homeReceipts, focusControl } = require('./accessibility.cjs')
 const { summary } = require('../console/history.cjs')
 const { artInfo } = require('../packages/art.cjs')
 
@@ -863,12 +863,11 @@ async function verifyConsole(desktop) {
   await until(contents, function closeSelected() {
     return document.activeElement.matches('#layer [data-id=confirmClose].current')
   })
-  assert.equal(await read(contents, function focusCancel() {
-    const cancel = document.querySelector('#layer .choice[data-id=back]')
-    cancel.focus()
-    return document.activeElement === cancel
-  }), true)
-  assert.equal(menu.layer.focus, 'confirmClose')
+  await focusControl(contents, '#layer .choice[data-id=back]')
+  await changed(function backHighlighted() { return menu.layer.focus === 'back' })
+  await until(contents, function backInSync() {
+    return document.activeElement.matches('.choice.current[data-id=back][aria-current=true]')
+  })
   keys(contents, 'Return')
   await changed(function dismissedClose() { return !menu.layer })
   assert.ok(game.suspended && !game.closing && desktop.live?.game === game)
@@ -877,12 +876,26 @@ async function verifyConsole(desktop) {
     return document.activeElement.matches('#layer .choice[data-id=back].current') &&
       !!document.querySelector('#layer [data-id=confirmClose]')
   })
-  assert.equal(await read(contents, function focusClose() {
-    const close = document.querySelector('#layer [data-id=confirmClose]')
-    close.focus()
-    return document.activeElement === close
+  await focusControl(contents, '#layer [data-id=confirmClose]')
+  await changed(function closeHighlighted() { return menu.layer.focus === 'confirmClose' })
+  await until(contents, function closeInSync() {
+    return document.activeElement.matches('.choice.current[data-id=confirmClose][aria-current=true]')
+  })
+  // The title bar's Close is a direct Cancel action outside the row list.
+  assert.equal(await read(contents, function titleClose() {
+    const dismiss = document.querySelector('#layer .dismiss')
+    dismiss.focus()
+    return document.activeElement === dismiss
   }), true)
-  assert.equal(menu.layer.focus, 'back')
+  assert.equal(menu.layer.focus, 'confirmClose')
+  keys(contents, 'Return')
+  await changed(function safeTitleClose() { return !menu.layer })
+  assert.ok(game.suspended && !game.closing && desktop.live?.game === game)
+  await desktop.dispatch('close')
+  await desktop.dispatch('down')
+  await until(contents, function finalClose() {
+    return document.activeElement.matches('#layer [data-id=confirmClose].current')
+  })
   keys(contents, 'Space')
   await changed(function userClosedGame() { return !desktop.live && menu.phase === 'home' })
   assert.ok(game.contents.isDestroyed())
