@@ -81,7 +81,11 @@ function permissions(menu) {
 
 function installs(menu, item) {
   if (!menu.packages) return []
-  const { trusted, enabled, saved, reason } = menu.packages.status(item)
+  const { trusted, enabled, saved, shown, reason } = menu.packages.status(item)
+  if (menu.pad) {
+    const hint = reason || (shown ? '' : trusted || saved ? 'Check preview first' : 'Needs desktop approval')
+    return [row('pkgInstall', 'Install…', hint || (trusted ? 'Trusted game' : 'Approved for pad'), !!hint)]
+  }
   const windowed = menu.desktopBlocked ? 'Windowed desktop only' : ''
   const hint = windowed || reason
   const rows = [row('pkgInstall', 'Review Installation…', hint || (trusted ? 'Trusted game' : ''), !!hint)]
@@ -148,7 +152,7 @@ function about(menu) {
     if (item.preview) {
       lines.push('Saved public preview. Check the package again before installing.')
       if (item.preview.log) lines.push('Developer Log', item.preview.log)
-    } else lines.push('Repository unchecked. Online installs and updates are unavailable.')
+    } else lines.push('Repository unchecked. Review the source before installing.')
   } else lines.push('Shop folder  ·  ' + item.folder, 'Installs an independent local copy.')
   if (local) lines.push(detail(['Installed', local.version, 'Managed separately']))
   const wrapped = []

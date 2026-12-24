@@ -60,6 +60,8 @@ The [tree reader](../src/updates/git-tree.cjs) checks the [commit](https://docs.
 
 A shop tree allows at most 4,096 entries and 64 MiB of regular files with a 16 MiB per-file ceiling. A listing lookup allows up to 30,000 tree entries. Read only declared files, up to 12 MiB per request. A single snapshot's overall budget is 48 requests, 48 MiB of responses and 90 seconds. Abort, quota, missing history, tree truncation, redirects or changed bytes invalidate the check. The tests use an injected transport and inert fixtures.
 
+The [controller prompt](../src/console/package-consent.cjs) can display a checked declaration from a preview or a review in this session. That summary can reject a changed version. The actual grant needs a fresh source check, a matching individual approval or current game trust, and the [original controller](controllers.md#shop-confirmation-checks) connected through activation. A message from the foreground Home frame starts the arming interval after rendering. Each prompt has its own number. No message from Home can confirm a controller installation.
+
 ## Game Gallery
 
 The [included catalog](../src/packages/gallery.cjs) has a reviewed origin, version, manifest and media set. Its host association comes from validated bytes in the official bundle. A new local shop cannot adopt it by copying a label, URL, XML or registration. The reader also recognizes two older exact seed records. A damaged registration or cache keeps the included catalog available and blocks refresh.

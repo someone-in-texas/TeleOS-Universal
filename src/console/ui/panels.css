@@ -75,6 +75,12 @@ h2 { flex: 1; font-size: 3.4rem; font-weight: 700; line-height: 1.16; letter-spa
   display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border: .2rem solid var(--mist);
   border-radius: .65rem; margin: 0 .3rem; font-size: 2rem; line-height: 1; flex: none;
 }
+[data-panel="packagePad"] .sheet { width: 77.5rem }
+[data-panel="packagePad"] .choices { display: flex; gap: 1.5rem }
+[data-panel="packagePad"] .description { max-height: 52vh }
+[data-panel="packagePad"] .choice { justify-content: center }
+[data-panel="packagePad"] .choice .name { margin: 0 }
+[data-panel="packagePad"] .choice :is(.bullet,.arrow) { display: none }
 [aria-checked="true"] .sourceCheck { color: #112142; border-color: var(--ice); background: var(--ice) }
 [data-id="consoleLog"] .name { flex: none }
 [data-id="consoleLog"] .value {

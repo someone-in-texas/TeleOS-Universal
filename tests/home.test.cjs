@@ -49,12 +49,12 @@ test('only the live main Home frame can issue pointer commands', () => {
   const contents = { isDestroyed: () => false, mainFrame: frame, getURL: () => entry }
   const event = { sender: contents, senderFrame: frame }
   for (const key of ['ready', 'hover-game', 'click-game', 'gameDetails-1', 'click-item-11', 'day-42', 'shelf-3', 'close',
-    'wheelNext', 'wheelPrevious', 'rank-0', 'rank-465', 'period-2']) {
+    'wheelNext', 'wheelPrevious', 'rank-0', 'rank-465', 'period-2', 'padReady-1', 'padReady-2999999999']) {
     assert.equal(action(contents, event, [key]), key)
   }
   for (const args of [[], ['ready', true], [''], ['quit'], ['click-'], ['getMac'], ['gameDetails-0'], ['gameDetails-1000'],
     ['hide'], ['click-' + 'a'.repeat(45)], ['day-222'], ['rank--1'], ['period-3'], ['rank-1123456'],
-    [{ key: 'ready' }], ['click-../']]) {
+    [{ key: 'ready' }], ['click-../'], ['padReady-0'], ['padReady-01'], ['padReady-1-2'], ['padReady-11111111111']]) {
     assert.equal(action(contents, event, args), null)
   }
   assert.equal(action(contents, { ...event, sender: {} }, ['ready']), null)
@@ -131,4 +131,30 @@ test('game input passes through outside a host chord and repeated actions stay l
   send('ArrowUp', 'keyDown', true)
   assert.deepEqual(actions, ['select', 'up'])
   assert.equal(prevented, 4)
+})
+
+test('SHOP-13 a pad summary needs the exact title, declaration and offline access', () => {
+  const pad = require('../src/console/package-consent.cjs')
+  const item = { packageID: 'example.test', repository: 'https://github.com/example/test',
+    identity: { owner: '345', repository: '123' }, commit: '2'.repeat(40) }
+  const release = { title: 'Star', version: '1.2', digest: 'a'.repeat(64), network: 'offline' }
+  const card = { label: release.title, preview: {}, details: { ...release, manifest: release.digest } }
+  const summary = pad.summary(item, null, card)
+  assert.ok(Object.isFrozen(summary) && pad.matches(summary, release))
+  assert.deepEqual(summary, pad.summary(item, { release }))
+  assert.equal(pad.summary(item, null, { ...card, preview: null }), undefined)
+  assert.equal(pad.summary({ ...item, access: 'site' }, { release }), undefined)
+  for (const change of [{ version: '' }, { network: 'https' }, { digest: null }, { minimum: '999.0' }]) {
+    assert.equal(pad.summary(item, { release: { ...release, ...change } }), undefined)
+  }
+  for (const key of [...Object.keys(release), 'minimum']) {
+    assert.equal(pad.matches(summary, { ...release, [key]: 'different' }), false)
+  }
+  const revision = { source: 'https://github.com/example/a-gallery', branch: 'main', commit: '3'.repeat(40) }
+  const pages = pad.pages(item, revision, { ...summary, title: '🟢'.repeat(52) })
+  assert.ok(pages.length > 1 && pages.every(lines => lines.length <= 7))
+  assert.ok(pages.flat().every(line => [...line].length <= 48 && !/\p{Cs}/u.test(line)))
+  for (const text of [item.commit, revision.commit, revision.source, item.repository, item.packageID]) {
+    assert.ok(pages.flat().join('').includes(text))
+  }
 })

@@ -6,6 +6,7 @@ const { inspectPackage, receivePackage } = require('../updates/public-package.cj
 const { reviewPin } = require('../updates/approvals.cjs')
 const { version } = require('../../package.json')
 const { sources, enable, packageDetails, working } = require('./package-panels.cjs')
+const pad = require('./package-consent.cjs')
 
 function check(ok) {
   if (!ok) throw new Error('Review the selected package again')
@@ -37,7 +38,9 @@ class PublicManager {
         busy || this.busy || menu.software.busy ? 'Check in progress' :
           menu.suspended ? 'Close the game first' : photos.writes?.size ? 'Saving photo' :
             !reader ? 'Unavailable' : ''
-    return { ...access, trusted, reason }
+    const shown = item && (trusted || access.saved) &&
+      pad.summary(item, this.#plans.get(item), menu.shops.display(this.shop, item))
+    return { ...access, trusted, reason, shown }
   }
 
   #desktop(layer) {
@@ -51,12 +54,20 @@ class PublicManager {
     const { shop, item, reader, layer, kind } = request
     if (this.shop !== shop || menu.shops.gallery !== shop || menu.layer !== layer ||
         menu.suspended || photos.writes?.size || this.checks.reader !== reader || this.checks.blocked ||
-        this.checks.busy || menu.software.busy || menu.home.localShops?.blocked || !this.#desktop(layer)) return false
+        this.checks.busy || menu.software.busy || menu.home.localShops?.blocked) return false
+    if (request.player) {
+      const { hub } = this.host.controllers
+      const { index, token } = request.player
+      if (!this.host.updates.allowed() || !menu.pad || !hub.usingPad || !hub.active ||
+          menu.full !== request.full || menu.changing || hub.players[index]?.token !== token ||
+          (request.prompt && hub.consent !== request.prompt && request.prompt.phase !== 'consumed')) return false
+    } else if (!this.#desktop(layer)) return false
     const state = this.status(item)
     if (kind === 'enable') return !state.blocked && !state.enabled
     if (!item || menu.shops.current !== shop || menu.shops.selected !== item ||
         menu.shops.detail !== request.listing || request.trusted !== state.trusted) return false
     if (kind === 'approve') return !state.trusted && state.enabled && !state.saved
+    if (request.player && !state.trusted && !state.saved) return false
     return kind === 'install'
   }
 
@@ -74,6 +85,7 @@ class PublicManager {
     if (!request || this.#request !== request) return
     const { menu } = this.host
     this.#request = null
+    request.prompt?.cancel()
     request.stop?.abort()
     if (request.layer === menu.layer) menu.back()
     else {
@@ -99,10 +111,58 @@ class PublicManager {
     await Promise.allSettled(this.#work)
   }
 
-  action(key) {
+  // Called synchronously from the hub's isolated confirm dispatch. A
+  // logical click or a keyboard event can never supply the connection.
+  #beginPlayer(player) {
+    const { menu, controllers: { hub }, storage } = this.host
+    const shop = this.shop, revision = gallerySeed(shop)
+    const item = menu.shops.selected
+    if (this.busy || this.#request || !menu.pad || menu.layer?.key !== 'listing' ||
+        menu.shops.current !== shop || !galleryEntry(shop, item)) return
+    const { trusted, shown, reason } = this.status(item)
+    if (reason || !shown || this.checks.store.working) return
+    const pages = trusted ? [] : pad.pages(item, revision, shown)
+    const request = this.#request = { shop, item, revision, kind: 'install', reader: this.checks.reader,
+      listing: menu.shops.detail, trusted, player, full: menu.full, shown }
+    try {
+      storage.checkCurrent()
+      menu.show('packagePad', { token: String(++this.#serial), shown, player: player.index + 1, name: shop.name,
+        mapping: item.kind === 'controller', trusted, pages, page: null, phase: 'waiting' })
+      request.layer = menu.layer
+      request.prompt = hub.beginConsent(player.index, player.token, () => this.#live(request), pages.length)
+    } catch {
+      this.#dismiss(request, 'Review this version in a window.')
+    }
+  }
+
+  presented(id) {
+    const request = this.#request
+    if (request?.prompt && request.layer.token === id && this.#live(request)) request.prompt.presented()
+  }
+
+  tick() {
+    const request = this.#request
+    if (!request?.prompt) return
+    const { layer, prompt, player } = request
+    if (!this.#live(request)) {
+      this.#dismiss(request)
+      return this.host.present('back')
+    }
+    const focus = prompt.install && prompt.phase === 'armed' ? 'padChoose' : 'back'
+    const moved = layer.focus !== focus && prompt.phase === 'armed'
+    if (!moved && layer.phase === prompt.phase && layer.page === prompt.detail) return
+    Object.assign(layer, { focus, phase: prompt.phase, page: prompt.detail })
+    if (prompt.phase === 'checking') this.#start(request, false)
+    if (moved) this.host.controllers.hub.pulse(player.index, player.token, 'tick')
+    this.host.present(moved ? 'move' : undefined)
+  }
+
+  action(key, player) {
     const { menu } = this.host
     const layer = menu.layer
-    if (!layer || key !== layer.focus || !menu.items.some(row => row.key === key) || !this.#desktop(layer)) return
+    if (!layer || key !== layer.focus || !menu.items.some(row => row.key === key)) return
+    if (player && key === 'pkgInstall') return this.#beginPlayer(player)
+    if (!this.#desktop(layer)) return
     if (layer.key === 'packageReview') return this.#choose(key)
     if (this.#request || this.busy) return
     const shop = this.shop, revision = gallerySeed(shop)
@@ -146,7 +206,9 @@ class PublicManager {
   #start(request, checking) {
     const { item, kind, reader } = request
     const installing = !checking && kind === 'install'
-    this.#show(request, working(installing ? 'Verifying and installing…' : 'Checking the source…', item), 'working')
+    if (!request.player) {
+      this.#show(request, working(installing ? 'Verifying and installing…' : 'Checking the source…', item), 'working')
+    }
     request.stop = new AbortController()
     const signal = AbortSignal.any([request.stop.signal, AbortSignal.timeout(120000)])
     const active = () => this.#live(request) && !signal.aborted
@@ -178,15 +240,19 @@ class PublicManager {
       return this.#dismiss(request, 'Choose a listing and approve a version first.')
     }
     const spec = galleryEntry(shop, item)
-    if (checking) {
+    if (checking || request.player) {
       const plan = await inspectPackage(spec, options)
       const event = { ...reviewedGallery(shop, item), release: plan.release, hostVersion: version }
       const review = reviewPin(event)
       destination(library, plan.release)
       check(options.active())
-      this.#plans.set(item, plan)
       Object.assign(request, { plan, event, review })
-      return this.#show(request, packageDetails(shop, plan, kind === 'approve', trusted), 'review')
+      if (request.player) {
+        check(pad.matches(request.shown, plan.release) && (trusted ||
+          permissions.allows(revision, review, event, false)))
+      }
+      this.#plans.set(item, plan)
+      if (checking) return this.#show(request, packageDetails(shop, plan, kind === 'approve', trusted), 'review')
     }
     const { plan, review, event } = request
     destination(library, plan.release)
@@ -199,8 +265,13 @@ class PublicManager {
       return this.#dismiss(request, 'Approved for a controller. Choose Install to add this version.')
     }
     const result = await receivePackage(spec, plan, options)
-    const receipt = await activateExport(result, event, { library, catalog: profiles.catalog, ...options,
-      verify, confirm: fresh => fresh.fingerprint === review.fingerprint && options.active() })
+    const confirm = fresh => {
+      if (fresh.fingerprint !== review.fingerprint || !options.active()) return false
+      if (!request.player) return true
+      if (!trusted && !permissions.allows(revision, review, event, false)) return false
+      return request.prompt.consume()
+    }
+    const receipt = await activateExport(result, event, { library, catalog: profiles.catalog, ...options, verify, confirm })
     if (receipt.xmlOnly) profiles.refresh()
     else {
       const keep = menu.home.game.id

@@ -66,6 +66,10 @@ A trusted game has a short confirmation with **Cancel** selected. For an individ
 
 **Manage Shops → Allow Pad Installs…** is separate from game trust. Check the shop, then review the risk. A fresh permission has zero approved packages. Choose **Approve for Pad…** on an untrusted game or controller listing to approve this exact version for a later installation. **Revoke Approval** and **Turn Off Pad Installs** work offline. A new catalog clears individual approvals.
 
+For [controller input](controllers.md#device-build-and-limits), launch the console with both `--channels CHANNEL_ID` and `--controllers DEVICE_ID`. Choose **Install…** on a trusted game or an individually approved version. A recent checked declaration is required. If the listing says **Check preview first**, use **Check Preview…** in a normal window and return to the listing. An approved package can still fail verification if its source or the library changed.
+
+In a window or full screen, release all controls. For an individual approval, press Details to read the source and press it again to return to Cancel. On the same controller press Right, release it and press A by itself. This contacts GitHub and installs only after verification. Back or Home on any controller cancels. Changing input mode or disconnecting the initiating controller cancels too. Updates always need a separate review.
+
 ### Gallery checks
 
 With the official bundle, choose **Discover → Manage Shops → Gallery Checks** in a normal window. Select **Check Now…** for one check or **Daily checks on Home** for recurring checks. Both begin with a list of public sources and **Cancel** selected. Scroll or use Page Up and Page Down to review the addresses. Only a keyboard or mouse can approve. **Check Included Files** stays offline.

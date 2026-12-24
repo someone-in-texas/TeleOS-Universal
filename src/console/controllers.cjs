@@ -66,6 +66,7 @@ class Controllers {
     this.repeat = setInterval(() => {
       this.sources?.tick()
       this.hub.tick()
+      desktop.menu.packages?.tick()
     }, 16)
   }
 
@@ -126,7 +127,10 @@ class Controllers {
     const panel = log ? 'reader' : menu.phase === 'home' ? menu.layer?.key || null : menu.phase
     this.hub.context({ active: active && !transitioning && !ending && !sheetOpen,
       playing: menu.phase === 'playing', count: live?.game.playerCount ?? 4,
-      panel, usingPad: menu.pad, haptics: menu.settings.haptics, lights: menu.settings.lights })
+      // The confirmation overlay retains the initiating listing and
+      // connection. All other panel transitions invalidate the prompt.
+      panel: panel === 'packagePad' ? 'listing' : panel, usingPad: menu.pad,
+      haptics: menu.settings.haptics, lights: menu.settings.lights })
     if (panel !== 'test' || !active || transitioning || sheetOpen) this.cancelHold()
   }
 
@@ -200,7 +204,7 @@ class Controllers {
       this.reorder(index, 0)
       desktop.present('select')
     } else {
-      await desktop.dispatch(padCommand(menu, key), true)
+      await desktop.dispatch(padCommand(menu, key), true, false, { index, token })
     }
 
     const cue = response?.()

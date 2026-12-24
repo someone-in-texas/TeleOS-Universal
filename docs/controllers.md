@@ -103,7 +103,13 @@ Run `node --test tests/manifest.test.cjs tests/xml.test.cjs tests/identity.test.
 
 The [input policy](../src/input/consent.cjs) binds a proposed decision to one live connection. It starts on Cancel. The issuing controller needs an isolated confirm press to begin, a visible prompt for at least 220 ms, neutral controls, Right, another release and a fresh isolated confirm. Start cannot confirm. Details restore Cancel. Back or Home cancels from either player. Disconnect, desktop takeover, a context change or lost authorization invalidates the decision, including during preparation. A final synchronous authorization check consumes the result once.
 
-Run `node --test tests/hub.test.cjs` for timing, ownership and revocation. The virtual SDL check also exercises a mapped confirm and a reconnect during preparation. These are simulated decisions. The console has no verified remote installation source yet. Its local sample installs still require desktop review in a normal window.
+Run `node --test tests/hub.test.cjs tests/home.test.cjs` for timing, ownership, display and revocation. With the official bundle and both local helper builds, run the combined offline check below. Use the virtual SDL build ID and the [channel helper ID](updates.md#shop-markers).
+
+```sh
+npm run console:smoke -- --bundle official --virtual-controllers VIRTUAL_ID --channels CHANNEL_ID TARGET
+```
+
+The [console check](../src/checks/package-pad.cjs) drives Home with simulated SDL controllers. It covers a held button, another player, source pages, combined inputs, disconnection after staging, a new connection, a profile import and a trusted game in the full-screen layout. A synthetic GitHub service supplies the catalog and packages. The check writes a real directory marker in a disposable library. Local sample installs still require desktop review in a normal window.
 
 ## Evidence
 

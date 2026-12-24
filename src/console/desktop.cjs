@@ -186,6 +186,8 @@ class Desktop {
           this.ready = true
           this.present()
           resolve()
+        } else if (key.startsWith('padReady-')) {
+          menu.packages?.presented(key.slice('padReady-'.length))
         } else if (menu.phase !== 'playing' && !this.log) this.run(() => this.dispatch(key))
       })
     })
@@ -558,7 +560,7 @@ class Desktop {
     } catch { failed() }
   }
 
-  async dispatch(key, pad = false, command = false) {
+  async dispatch(key, pad = false, command = false, player) {
     const { menu } = this
     if (!this.active || this.ending || this.transitioning || this.sheetOpen || menu.phase === 'shutdown') return
     if (command && !enabled(this, key)) return
@@ -623,7 +625,7 @@ class Desktop {
     if (effect?.type === 'reorder') this.controllers.reorder(effect.from, effect.to)
     if (effect?.type === 'update') this.updates.action(effect.key)
     if (effect?.type === 'catalog') menu.catalogChecks?.action(effect.key)
-    if (effect?.type === 'package') menu.packages?.action(effect.key)
+    if (effect?.type === 'package') menu.packages?.action(effect.key, pad && player)
     if (pad && key === 'down' && !previous) this.controllers.hub.release()
     if (pad && previous?.key === 'order' && menu.layer !== previous) this.controllers.hub.release()
     switch (effect) {

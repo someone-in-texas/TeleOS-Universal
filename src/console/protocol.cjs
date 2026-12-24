@@ -69,7 +69,7 @@ function action(contents, event, args) {
   const [key] = args
   if (typeof key !== 'string' || key.length > 48 || (!direct.has(key) &&
       !/^(?:(?:click|hover)-[a-zA-Z][a-zA-Z0-9-]*|shelf-[0-9]{1,3}|gameDetails-[1-9]\d{0,2})$/.test(key) &&
-      !/^(?:day-\d{1,2}|period-[012]|rank-\d{1,6})$/.test(key))) return null
+      !/^(?:day-\d{1,2}|period-[012]|rank-\d{1,6}|padReady-[1-9]\d{0,9})$/.test(key))) return null
   return key
 }
 

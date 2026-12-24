@@ -6,7 +6,7 @@ const { receipts } = require('../updates/receipts.cjs')
 const { transport, games, pad } = require('./listing.cjs')
 const { until } = require('./renderer.cjs')
 
-async function verifyExports(desktop, { paint, keys }) {
+async function verifyExports(desktop, { paint, keys, changed }) {
   const { menu, contents, storage, library } = desktop
   const { packages, catalogChecks: checks } = menu
   const shop = menu.shops.gallery
@@ -110,11 +110,15 @@ async function verifyExports(desktop, { paint, keys }) {
   checks.reader = api.reader
   await approve()
 
-  await click('pkgInstall')
-  await choose()
-  assert.equal(menu.layer.checked, false)
-  await click(menu.layer.toggle)
-  await choose()
+  const virtual = desktop.controllers.mode === 'virtual'
+  if (virtual) await require('./package-pad.cjs').controllerExport(desktop, { api, paint, changed })
+  else {
+    await click('pkgInstall')
+    await choose()
+    assert.equal(menu.layer.checked, false)
+    await click(menu.layer.toggle)
+    await choose()
+  }
   assert.equal(menu.layer.key, 'listing')
   assert.equal(api.downloads.length, 0)
   assert.ok(menu.home.profiles.some(p => p.id === pad.id))
@@ -147,8 +151,9 @@ async function verifyExports(desktop, { paint, keys }) {
   })
   await desktop.stop()
   await send('home')
+  if (virtual) await require('./package-pad.cjs').trustedExport(desktop, { changed, listing, paint })
   checks.reader = null
-  return { pinnedGame: true, pinnedController: true }
+  return { pinnedGame: true, pinnedController: true, padInstalls: virtual }
 }
 
 module.exports = { verifyExports }

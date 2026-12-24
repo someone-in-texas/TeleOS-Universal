@@ -458,6 +458,7 @@ class ConsoleMenu {
       return
     }
     this.pad = pad
+    if (this.layer?.key === 'packagePad') return this.back()
     if (pad && ['importReview', 'shopReview', 'trustReview', 'catalogReview', 'packageReview', 'updateReview',
       'localReview', 'forgetGame'].includes(this.layer?.key)) {
       return this.back()
