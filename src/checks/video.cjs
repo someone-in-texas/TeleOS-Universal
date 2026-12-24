@@ -120,12 +120,25 @@ async function seek(times) {
   const video = window.movie
   const channels = []
   for (const time of times) {
-    await new Promise((resolve, reject) => {
-      video.addEventListener('seeked', resolve, { once: true })
-      video.onerror = () => reject(Error('Cannot seek in the test video'))
-      video.currentTime = time
-    })
-    channels.push(window.sample())
+    // A paused seek can finish before Chromium presents the new frame.
+    // Subscribe before seeking so either order works. Sample once, after
+    // both events, under the existing renderer deadline.
+    let token, step
+    try {
+      await new Promise((resolve, reject) => {
+        let remaining = 2
+        step = () => { if (--remaining === 0) resolve() }
+        video.addEventListener('seeked', step, { once: true })
+        video.onerror = () => reject(Error('Cannot seek in the test video'))
+        token = video.requestVideoFrameCallback(step)
+        video.currentTime = time
+      })
+      channels.push(window.sample())
+    } finally {
+      video.cancelVideoFrameCallback(token)
+      video.removeEventListener('seeked', step)
+      video.onerror = null
+    }
   }
   video.loop = true
   await video.play()
@@ -165,4 +178,4 @@ async function video(window, open, bytes) {
   } finally { await close() }
 }
 
-module.exports = { record, video, seekPoints }
+module.exports = { record, video, seekPoints, seek }

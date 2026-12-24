@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { seekPoints } = require('../src/checks/video.cjs')
+const { seekPoints, seek } = require('../src/checks/video.cjs')
 
 const red = [253, 0, 1, 255]
 const green = [3, 252, 0, 255]
@@ -29,4 +29,56 @@ test('WEB-09 reject a non-monotonic or out of bounds presentation clock', () => 
     const frames = [frame(0, red), frame(time, green), frame(2, blue)]
     assert.throws(() => seekPoints({ frames, duration: 3 }), /timestamp/)
   }
+})
+
+test('WEB-09 sample the first presented frame after each paused seek, in either event order', async () => {
+  const frames = [red, green, blue]
+  const calls = []
+  let last = 2, token = 0, ready, present
+  const movie = {
+    addEventListener(event, callback) { assert.equal(event, 'seeked'); ready = callback },
+    removeEventListener(event, callback) {
+      assert.equal(event, 'seeked')
+      assert.equal(ready, callback)
+      ready = null
+    },
+    requestVideoFrameCallback(callback) { present = callback; return ++token },
+    cancelVideoFrameCallback(id) { assert.equal(id, token); present = null },
+    set currentTime(index) {
+      if (index === 2) present()
+      else ready()
+      setImmediate(() => {
+        last = index
+        if (index === 2) ready()
+        else present()
+      })
+    },
+    async play() { calls.push('play') }
+  }
+  const window = { movie, sample() { calls.push(last); return frames[last] } }
+  // Match the test harness, which sends the function source to the renderer.
+  const run = require('node:vm').runInNewContext('(' + seek.toString() + ')', { window })
+  const pixels = await run([0, 2, 1])
+  assert.deepEqual([...pixels], [red, blue, green])
+  assert.deepEqual(calls, [0, 2, 1, 'play'])
+  assert.equal(movie.loop, true)
+  assert.equal(ready, null)
+  assert.equal(present, null)
+  assert.equal(movie.onerror, null)
+})
+
+test('WEB-09 a decoder error cancels the frame request without reading a stale pixel', async () => {
+  let canceled, removed = false
+  const movie = {
+    addEventListener() {},
+    removeEventListener() { removed = true },
+    requestVideoFrameCallback() { return 12 },
+    cancelVideoFrameCallback(id) { canceled = id },
+    set currentTime(value) { this.onerror() }
+  }
+  const run = require('node:vm').runInNewContext('(' + seek.toString() + ')', { window: { movie } })
+  await assert.rejects(run([1]), /Cannot seek/)
+  assert.equal(canceled, 12)
+  assert.equal(removed, true)
+  assert.equal(movie.onerror, null)
 })
