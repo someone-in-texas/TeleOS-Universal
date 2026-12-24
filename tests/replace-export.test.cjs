@@ -24,6 +24,7 @@ if (flag !== undefined) {
   assert.equal(flag, '--channels')
   assert.match(build, /^[a-f0-9]{64}$/)
   assert.equal(extra, undefined)
+  require('./exchange-restart.cjs').verifyRestarts(build)
 }
 
 function backups(h) {

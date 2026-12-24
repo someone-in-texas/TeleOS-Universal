@@ -56,8 +56,9 @@ function testChannels() {
   return channels
 }
 
-async function exported(t, controller = false, config = {}) {
-  const base = fs.mkdtempSync(path.join(scratch().temp, 'received-'))
+async function exported(t, controller = false, config = {}, base = fs.mkdtempSync(path.join(scratch().temp, 'received-'))) {
+  if (path.dirname(base) !== scratch().temp || !/^received-[a-zA-Z0-9]{6}$/.test(path.basename(base)) ||
+      fs.realpathSync(base) !== base || fs.readdirSync(base).length) throw new Error('Expected an empty fixture')
   const channels = testChannels()
   const home = { game: { id: 'example.bench' }, profiles: [], media: new Map() }
   let storage, library, profiles
