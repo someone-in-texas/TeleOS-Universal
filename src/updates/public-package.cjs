@@ -7,7 +7,7 @@ const { declaration, readGame } = require('../packages/cartridge.cjs')
 const { personalProfile } = require('../input/manifest.cjs')
 const { compatible } = require('./check.cjs')
 const { manifestFor } = require('./manifest.cjs')
-const { pinnedListing } = require('./listing.cjs')
+const { pinnedListing, folderListing } = require('./listing.cjs')
 const { repositoryListing } = require('./repository.cjs')
 const { checkUpdateRoute } = require('./approvals.cjs')
 const { receiptKey } = require('./receipts.cjs')
@@ -15,6 +15,7 @@ const { version } = require('../../package.json')
 
 const plans = new WeakMap()
 const received = new WeakSet()
+const copies = new WeakMap()
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 const maximum = 48 * 1024 ** 2
 
@@ -62,7 +63,8 @@ async function inspect(item, options, listing) {
   allowed(options)
   const { reader, signal, previous, upgrade } = options
   const replacing = upgrade && receiptKey(upgrade.installed)
-  if (listing === repositoryListing) {
+  if (listing === folderListing) check(!upgrade && !previous)
+  else if (listing === repositoryListing) {
     check(previous === undefined && (!upgrade || (Object.keys(upgrade).length === 1 &&
       upgrade.installed.channel === 'repository')))
   } else if (upgrade) checkUpdateRoute(item, upgrade)
@@ -102,7 +104,7 @@ async function prepare(item, options, listing) {
   const { plan, pin } = await inspect(item, options, listing)
   await pin.snapshot.recheck()
   allowed(options)
-  plans.set(plan, listing)
+  plans.set(plan, listing === folderListing ? item : listing)
   return plan
 }
 
@@ -110,7 +112,7 @@ async function prepare(item, options, listing) {
 // review before any assets are read. Keep bytes in memory until the final
 // public source recheck. File publication belongs to the host.
 async function download(item, expected, options, listing) {
-  check(plans.get(expected) === listing)
+  check(plans.has(expected) && plans.get(expected) === (listing === folderListing ? item : listing))
   const { plan, pin, files, tree, manifest } = await inspect(item, options, listing)
   check(isDeepStrictEqual(plan, expected))
   const { snapshot, prefix, bytes } = pin
@@ -129,13 +131,14 @@ async function download(item, expected, options, listing) {
   await snapshot.recheck()
   allowed(options)
   const hashes = Object.freeze(Object.fromEntries(Array.from(data, ([name, bytes]) => [name, hash(bytes)])))
-  const recheck = listing === repositoryListing ? async () => {
+  const recheck = listing !== pinnedListing ? async () => {
     allowed(options)
     await snapshot.recheck()
     allowed(options)
   } : undefined
   const receipt = Object.freeze({ files: data, hashes, plan: expected, recheck })
-  received.add(receipt)
+  if (listing === folderListing) copies.set(receipt, item)
+  else received.add(receipt)
   return receipt
 }
 
@@ -146,12 +149,19 @@ function claimExport(result) {
   return result
 }
 
-// Keep the two review paths distinct even when they identify the same
-// commit. A shop plan cannot be consumed as direct approval or vice versa.
+function claimFolder(result, item) {
+  check(item && copies.get(result) === item && copies.delete(result))
+  return result
+}
+
+// A folder copy, pinned export and direct download each require their
+// own review, even when two plans identify the same commit.
 module.exports = {
   inspectPackage: (item, options) => prepare(item, options, pinnedListing),
   receivePackage: (item, plan, options) => download(item, plan, options, pinnedListing),
   inspectRepository: (item, options) => prepare(item, options, repositoryListing),
   receiveRepository: (item, plan, options) => download(item, plan, options, repositoryListing),
-  claimExport, PackageRequirement
+  inspectFolder: (item, options) => prepare(item, options, folderListing),
+  receiveFolder: (item, plan, options) => download(item, plan, options, folderListing),
+  claimFolder, claimExport, PackageRequirement
 }

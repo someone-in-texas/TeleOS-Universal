@@ -33,9 +33,17 @@ function galleryInstance(shop) { return verified.get(shop)?.instance }
 // Keep the exact package and presentation declarations in the host.
 // A projected card, screenshot address or clone cannot select a source.
 function recordShop(shop, revision, history, catalog, bytes, instance) {
-  const entries = new Map()
+  const entries = new Map(), folders = new Map()
   for (const entry of catalog.entries) {
     const { kind, expectedID, repository, commit, identity, subdirectory, cover, screenshots, previews } = entry
+    if (entry.folder && !entry.access && !repository) {
+      const item = shop.items[entry.packageID]
+      check(shop.channel === 'public' && item?.entryID === entry.id && item.folder === entry.folder &&
+        entry.package.manifest === item.details.manifest)
+      folders.set(item, Object.freeze({ revision, kind, folder: item.folder, expectedID: item.id,
+        listing: item.entryID, digest: item.details.manifest }))
+      continue
+    }
     if (entry.access || entry.folder || !expectedID || !commit || !identity || !repository) {
       check(shop.channel === 'public')
       continue
@@ -45,10 +53,11 @@ function recordShop(shop, revision, history, catalog, bytes, instance) {
     entries.set(item, freeze({ kind, expectedID, repository, commit, identity, subdirectory, cover, screenshots, previews }))
   }
   check(hash(bytes) === revision.manifest)
-  verified.set(freeze(shop), { revision, history, entries, bytes: Buffer.from(bytes), instance })
+  verified.set(freeze(shop), { revision, history, entries, folders, bytes: Buffer.from(bytes), instance })
 }
 
 function shopEntry(shop, item) { return verified.get(shop)?.entries.get(item) }
+function folderEntry(shop, item) { return verified.get(shop)?.folders.get(item) }
 function galleryEntry(shop, item) { if (gallerySeed(shop)) return shopEntry(shop, item) }
 
 function reviewedShop(shop, item) {
@@ -177,4 +186,5 @@ function projectShop(catalog, media, channel, previous) {
 }
 
 module.exports = { presentShop, orbitShop, orbitSource, orbitID, orbitRoot, localOffer, personalOffer,
-  gallerySeed, galleryInstance, galleryEntry, reviewedGallery, galleryStore, shopRevision, shopEntry, reviewedShop, publicView }
+  gallerySeed, galleryInstance, galleryEntry, reviewedGallery, galleryStore,
+  shopRevision, shopEntry, folderEntry, reviewedShop, publicView }

@@ -1,4 +1,5 @@
 'use strict'
+const { createHash } = require('node:crypto')
 const { packageVersion, compareVersions } = require('../packages/identity.cjs')
 const { mediaPath } = require('../packages/listing.cjs')
 const { manifestFor, limitFor, releaseInfo } = require('./manifest.cjs')
@@ -48,4 +49,31 @@ async function pinnedListing(item, { signal, previous, installed, reader = publi
   return { release, snapshot, bytes, prefix }
 }
 
-module.exports = { pinnedListing }
+// The package is inside the reviewed shop repository. The host verifies
+// the live catalog separately. Here even a README-only advance must still
+// supply the exact original subtree, not files from the newer branch tip.
+async function folderListing(item, { reader, signal, previous, installed }) {
+  check(!previous && !installed && !item.access && !item.repository)
+  const { revision, kind, folder, expectedID, digest, listing } = item
+  identity(revision)
+  const { source, owner, repository, branch, commit, manifest } = revision
+  const name = manifestFor(kind)
+  const prefix = mediaPath(folder) + '/'
+  signal.throwIfAborted()
+  const snapshot = await reader({ source, owner, repository, branch, kind, pin: commit }, signal)
+  identity(snapshot.revision)
+  check(['source', 'owner', 'repository', 'branch', 'commit'].every(key => snapshot.revision[key] === revision[key]))
+  const catalog = await snapshot.file('TeleOS-Shop.xml', 256 * 1024)
+  check(createHash('sha256').update(catalog).digest('hex') === manifest)
+  const tree = await snapshot.index()
+  tree.verify('TeleOS-Shop.xml', catalog)
+  const bytes = await snapshot.file(prefix + name, limitFor(kind))
+  const info = releaseInfo(kind, bytes)
+  check(info.id === expectedID && info.digest === digest)
+  const release = Object.freeze({ ...snapshot.revision, ...info, subdirectory: folder, catalog: manifest, listing })
+  packageInfo(release)
+  signal.throwIfAborted()
+  return { release, snapshot, bytes, prefix }
+}
+
+module.exports = { pinnedListing, folderListing }
