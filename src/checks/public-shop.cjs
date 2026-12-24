@@ -270,7 +270,9 @@ async function verifyPublicShop(desktop, { paint, keys, changed }) {
     menu.shelf()
   }
   await require('./gallery-membership.cjs').verifyMembership(desktop, { paint, keys, changed })
-  return { galleryMembership: true, publicShop: true, publicRemoval: true, freshTrust: true, publicRefresh: true, publicPreview: true,
+  const folderPad = await require('./folder-shop.cjs').verifyFolderShop(desktop, { paint, changed })
+  return { galleryMembership: true, publicShop: true, publicRemoval: true, freshTrust: true, publicRefresh: true,
+    publicPreview: true, folderGame: true, folderMapping: true, folderPad,
     publicInstall: installable, publicUpdate: installable }
 }
 

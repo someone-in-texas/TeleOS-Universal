@@ -9,7 +9,8 @@ function summary(item, plan, card) {
   const release = plan?.release
   const shown = release ? { title: release.title, version: release.version, digest: release.digest,
     network: release.network, minimum: release.minimum } :
-    card?.preview && { title: card.label, version: card.details.version, digest: card.details.manifest,
+    (card?.preview || card?.folder && card.details) && {
+      title: card.label, version: card.details.version, digest: card.details.manifest,
       network: card.details.network, minimum: card.details.minimum }
   if (!shown?.title || !shown.version || !shown.digest || shown.network !== 'offline' ||
       !compatible(version, shown.minimum) || item.access || !item.packageID) return

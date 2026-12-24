@@ -78,9 +78,15 @@ In a normal window, finish any game and go to **Discover → Manage Shops → Ad
 
 Review the publisher, source URL, numeric owner and repository IDs, branch, commit and policy. Names and shop IDs can repeat. **Add Shop** checks the selection again and saves the catalog for offline browsing. The shop starts with daily checks, game trust and pad installs off. Choose the public shop in **Manage Shops** to change each setting separately. **Trust for Games…** also covers future listings. **Turn Off Game Trust** works offline.
 
-You can browse shop folders and unpinned listings. Downloads and public previews currently require a free repository listing with a known package ID, numeric owner and repository, and a pinned commit. Browsing and adding a shop work without the channel helper. Use the [same package review](#installing-a-gallery-package) as for the Gallery to install an eligible listing.
+Browsing and adding a shop work without the channel helper. For listings that link to another repository, public previews and installs require a free, pinned version with a known package ID and numeric owner and repository IDs. Use the [same package review](#installing-a-gallery-package) as for the Gallery.
 
 If the saved catalog is missing but the listing history is intact, open **Shop Checks… → Restore Catalog…**. **Remove Shop…** works offline. It clears permissions and pauses updates from that shop. Bookmarks, installed games, mappings and saves stay in the library. Adding the same source again requires fresh permission. A listing in another shop cannot take over updates.
+
+### Installing a public shop folder
+
+A listing marked **Shop folder** contains its package in the shop repository. In a normal window, close any game, choose **Review Installation…** and review the source before **Check Source**. The file list comes from the original shop commit. A game’s declared upstream may appear separately. This step never contacts that upstream.
+
+Select **Install Game** or **Import Controller** after checking the package, folder and file count. Untrusted games and all mappings require the desktop checkbox. A trusted offline game with a version can also use the controller confirmation. The independent copy does not require the update helper. Only the mapping XML is installed for a controller. Removing the shop keeps the copy playable. A declared upstream may be checked separately under [Settings → Updates](#update-checks).
 
 ### Installing a Gallery package
 

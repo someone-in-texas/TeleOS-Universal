@@ -1,6 +1,6 @@
 'use strict'
 const { installed } = require('./discovery.cjs')
-const { localOffer, personalOffer, shopEntry } = require('../runtime/shops.cjs')
+const { localOffer, personalOffer, shopEntry, folderEntry } = require('../runtime/shops.cjs')
 const { developerSite } = require('./developer-site.cjs')
 
 const row = (key, label, value = '', disabled = false) => ({ key, label, value, disabled })
@@ -100,7 +100,8 @@ function installs(menu, item, local, status) {
     return [row('pkgUpdate', menu.pad ? 'Update…' : 'Review Update…', note, !!hint)]
   }
   if (menu.pad) {
-    const hint = limit ? 'Unavailable' : reason || (shown ? '' : trusted || saved ? 'Check preview first' : 'Needs desktop approval')
+    const hint = limit ? 'Unavailable' : reason || (shown ? '' : status.independent ? 'Windowed desktop only' :
+      trusted || saved ? 'Check preview first' : 'Needs desktop approval')
     return [row('pkgInstall', 'Install…', hint || (trusted ? 'Trusted game' : 'Approved for pad'), !!hint)]
   }
   const windowed = menu.desktopBlocked ? 'Windowed desktop only' : ''
@@ -124,7 +125,7 @@ function listing(menu, layer) {
   const online = shopEntry(current, selected) && checks
   const state = local ? 'In your library' : item.preview ? 'v' + item.details.version + '  ·  Saved preview'
     : item.repository ? 'Unchecked repository' : current.channel === 'public' ? 'Shop folder' : 'Local package'
-  const status = online && menu.packages?.status(selected)
+  const status = (online || folderEntry(current, selected)) && menu.packages?.status(selected)
   const limit = status?.limit && local ? 'The update ' + status.limit.replace(/^Requires /, 'requires ') +
     '. Version ' + local.version + ' is installed.' : status?.limit
   const site = !local && developerSite(item)

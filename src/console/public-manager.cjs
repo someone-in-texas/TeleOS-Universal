@@ -1,10 +1,11 @@
 'use strict'
-const { shopRevision, shopEntry, reviewedShop } = require('../runtime/shops.cjs')
+const { shopRevision, shopEntry, folderEntry, reviewedShop } = require('../runtime/shops.cjs')
 const { GalleryPermissions, publicSlots } = require('../runtime/shop-permissions.cjs')
-const { activateExport, destination } = require('../runtime/public-install.cjs')
+const { activateExport, activateFolder, destination, copyDestination } = require('../runtime/public-install.cjs')
 const { verifiedCopy } = require('../runtime/verified-copy.cjs')
 const { replaceExport } = require('../runtime/replace-export.cjs')
-const { inspectPackage, receivePackage, PackageRequirement } = require('../updates/public-package.cjs')
+const { inspectPackage, receivePackage, inspectFolder, receiveFolder,
+  PackageRequirement } = require('../updates/public-package.cjs')
 const { reviewPin, checkUpdateRoute } = require('../updates/approvals.cjs')
 const { receipts } = require('../updates/receipts.cjs')
 const { compatible } = require('../updates/check.cjs')
@@ -46,7 +47,7 @@ class PublicManager {
   // original host view, directory and contents to pass fresh checks.
   update(item, shop = this.shop) {
     const { storage, library } = this.host
-    if (!item || !library.channels?.exchange) return
+    if (!item || !shopEntry(shop, item) || !library.channels?.exchange) return
     try {
       const installed = receipts(storage).get(item.packageID)
       if (!installed || installed.commit === item.commit) return
@@ -61,22 +62,23 @@ class PublicManager {
     const { menu, library, photos } = this.host
     const { reader, busy } = this.checks
     const store = this.checks.forShop(shop)
-    if (!store || (item && !shopEntry(shop, item))) return { blocked: true, reason: 'Check the catalog' }
-    const access = this.#access(store).status(shopRevision(shop), item)
+    const folder = folderEntry(shop, item)
+    if (!store || (item && !folder && !shopEntry(shop, item))) return { blocked: true, reason: 'Check the catalog' }
+    const access = folder ? { enabled: false, saved: false } : this.#access(store).status(shopRevision(shop), item)
     const trusted = item?.kind === 'game' && menu.shops.trust.trusted(shop)
     const card = item && menu.shops.display(shop, item)
     const offer = item && menu.shops.offer(shop, item)
-    const details = offer || (card?.preview && card.details)
+    const details = offer || ((folder || card?.preview) && card.details)
     const limit = this.#limits.get(item) || (!compatible(version, details?.minimum ?? undefined) ?
       'Requires TeleOS ' + details.minimum : details?.network === 'https' ? 'Requires network access' : '')
-    const reason = limit || (!library.channels?.mark ? 'Needs channel helper' :
+    const reason = limit || (!folder && !library.channels?.mark ? 'Needs channel helper' :
       this.checks.unavailable(store) || menu.home.localShops?.blocked ? 'Check the catalog' :
         busy || this.busy || menu.software.busy ? 'Check in progress' :
           menu.suspended ? 'Close the game first' : photos.writes?.size ? 'Saving photo' :
             !reader || (store !== this.checks.included && !this.checks.subscriptions.reader) ? 'Unavailable' : '')
     const shown = item && (trusted || access.saved) &&
       pad.summary(item, this.#plans.get(item), card)
-    return { ...access, trusted, reason, limit, shown, offer }
+    return { ...access, trusted, reason, limit, shown, offer, independent: !!folder }
   }
 
   #desktop(layer) {
@@ -156,7 +158,7 @@ class PublicManager {
     const shop = this.shop, revision = shopRevision(shop)
     const item = menu.shops.selected
     if (this.busy || this.#request || !menu.pad || menu.layer?.key !== 'listing' ||
-        menu.shops.current !== shop || !shopEntry(shop, item)) return
+        menu.shops.current !== shop || !(shopEntry(shop, item) || folderEntry(shop, item))) return
     const { trusted, shown, reason } = this.status(item)
     if (reason || !shown || this.checks.store.working) return
     const installed = updating ? this.update(item) : undefined
@@ -210,7 +212,7 @@ class PublicManager {
     const item = layer.key === 'listing' && menu.shops.selected
     const managing = ['shops', 'publicShop'].includes(layer.key) && menu.shops.managed === shop
     const store = this.checks.forShop(shop)
-    if (!store || (!managing && (!item || !shopEntry(shop, item)))) return
+    if (!store || (!managing && (!item || !(shopEntry(shop, item) || folderEntry(shop, item))))) return
     const status = this.status(item)
     // Revoke from the accepted listing, even when a preview or the
     // network is unavailable. No other action can reuse these keys.
@@ -300,6 +302,8 @@ class PublicManager {
       permissions.enable(revision)
       return this.#dismiss(request, 'Choose a listing and approve a version first.')
     }
+    const folder = folderEntry(shop, item)
+    if (folder) return this.#folder(request, folder, options, checking, verify)
     const spec = shopEntry(shop, item)
     if (checking || request.player) {
       const plan = await inspectPackage(spec, options)
@@ -340,13 +344,39 @@ class PublicManager {
     const services = { library, catalog: profiles.catalog, ...options, verify, confirm }
     const receipt = installed ? await replaceExport(result, event, installed, request.target, services) :
       await activateExport(result, event, services)
+    this.#complete(request, receipt)
+  }
+
+  async #folder(request, spec, options, checking, verify) {
+    const { library, profiles } = this.host
+    const { shop, item, player, trusted, shown } = request
+    check(request.kind === 'install' && !request.installed && (!player || trusted))
+    if (checking || player) {
+      const plan = await inspectFolder(spec, options)
+      copyDestination(library, plan.release)
+      check(options.active())
+      request.plan = plan
+      if (checking) return this.#show(request, packageDetails(shop, plan, false, trusted), 'review')
+      check(pad.matches(shown, plan.release))
+    }
+    const { plan } = request
+    copyDestination(library, plan.release)
+    const data = await receiveFolder(spec, plan, options)
+    const confirm = fresh => fresh === plan && options.active() && (!player || request.prompt.consume())
+    const receipt = await activateFolder(data, shop, item, { library, catalog: profiles.catalog,
+      ...options, verify, confirm })
+    this.#complete(request, receipt)
+  }
+
+  #complete(request, receipt) {
+    const { menu, library, profiles } = this.host
     if (receipt.xmlOnly) profiles.refresh()
     else {
       const keep = menu.home.game.id
       library.refresh()
       menu.realign(keep)
     }
-    this.#dismiss(request, installed ? 'Updated. The previous copy is in recovery.' :
+    this.#dismiss(request, request.installed ? 'Updated. The previous copy is in recovery.' :
       receipt.xmlOnly ? 'Controller imported.' : 'Game installed.')
   }
 }

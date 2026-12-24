@@ -1,5 +1,5 @@
 'use strict'
-const { shopRevision, shopEntry } = require('../runtime/shops.cjs')
+const { shopRevision, shopEntry, folderEntry } = require('../runtime/shops.cjs')
 const { policyLabel } = require('../updates/manifest.cjs')
 
 const field = (title, source) => ({ title, source })
@@ -12,6 +12,13 @@ const change = (from, to) => from === to ? to : from + ' → ' + to
 function sources(shop, item, installed) {
   const seed = shopRevision(shop)
   const rows = [field(shop.name, seed.source), field(identity(seed), seed.branch + '  ·  ' + seed.commit)]
+  if (folderEntry(shop, item)) {
+    rows.push(field(item.id, item.folder))
+    return { title: 'Check this package?', detail: 'One shop folder',
+      text: 'GitHub receives the public shop name. Universal checks the original shop, package declaration ' +
+        'and file list. It will ask again before installing a personal copy.',
+      fields: rows, button: 'Check Source' }
+  }
   if (item) {
     const spec = shopEntry(shop, item)
     rows.push(field(spec.expectedID, spec.repository), field(identity(spec.identity), spec.commit))
@@ -42,7 +49,7 @@ function packageDetails(shop, plan, approving, trusted, installed, view) {
   const seed = shopRevision(shop)
   const files = plan.count.toLocaleString('en-US') + (plan.count === 1 ? ' file' : ' files') +
     '  ·  ' + plan.size.toLocaleString('en-US') + ' bytes'
-  const version = pkg.title + '  ·  v' + pkg.version
+  const version = pkg.title + (pkg.version ? '  ·  v' + pkg.version : '')
   if (game && trusted && !installed) {
     return { title: 'Install this game?', detail: version,
       text: 'Plays offline. This game runs code and can change its saved data.',
@@ -51,13 +58,14 @@ function packageDetails(shop, plan, approving, trusted, installed, view) {
   const rows = [
     field(pkg.source, identity(pkg)), field('Branch  ·  ' + pkg.branch, pkg.commit),
     field('Package ID', pkg.id), field('Package folder', pkg.subdirectory ?? 'Repository root'),
-    field('Download', files), field('Update source', 'Reviewed shop versions')
+    field('Download', files), field('Update source', pkg.catalog ? 'Independent copy' : 'Reviewed shop versions')
   ]
-  if (!installed) rows.push(field('Package policy', policyLabel(pkg)))
+  if (pkg.catalog && pkg.upstream) rows.push(field('Declared upstream for separate checks', pkg.upstream))
+  if (!installed && !pkg.catalog) rows.push(field('Package policy', policyLabel(pkg)))
   if (!installed && plan.mapping) rows.splice(3, 0, field('Mapping', mappingName(plan.mapping)))
   if (pkg.minimum) rows.push(field('Requires TeleOS', pkg.minimum))
   if (pkg.tag) rows.push(field('Published release', pkg.tag.name))
-  rows.push(field('Shop  ·  ' + shop.name, seed.source), field(identity(seed), seed.branch + '  ·  ' + seed.commit))
+  if (!pkg.catalog) rows.push(field('Shop  ·  ' + shop.name, seed.source), field(identity(seed), seed.branch + '  ·  ' + seed.commit))
   const risk = game ? 'This offline game runs the author’s code and can change its saved data. ' +
     'Universal copies it to MyCartridges.' : 'A bad mapping can interfere with input. Universal copies only ' +
     'Controller.xml into MyControllers. It grants no device permissions.'

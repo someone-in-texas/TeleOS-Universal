@@ -153,4 +153,13 @@ async function trustedUpdate(desktop, { changed, paint }) {
   await confirm(prompt)
 }
 
-module.exports = { controllerExport, trustedExport, trustedUpdate }
+async function trustedFolder(desktop, changed) {
+  const { open, confirm, cancel, tap } = player(desktop, changed)
+  const prompt = await open()
+  assert.ok(desktop.menu.layer.trusted && !desktop.menu.layer.pages.length)
+  tap(0)
+  await cancel(prompt)
+  await confirm(await open())
+}
+
+module.exports = { controllerExport, trustedExport, trustedUpdate, trustedFolder }

@@ -139,6 +139,16 @@ An exchange needs the same name in the personal library and its hidden recovery 
 
 The [exchange tests](../tests/replace-export.test.cjs) use synthetic game and controller sources and a temporary library. The explicit helper command exercises the actual filesystem. The ordinary test suite uses a substitute. Each test verifies reopening after success or failure. They inject a failed settings write, a late error after a successful swap, an unmarked copy and extra files. Do not use a personal installation for these checks.
 
+## Public shop folders
+
+A [folder listing](../src/updates/listing.cjs) resolves inside its shop at the accepted commit. The source review compares the live catalog and checks that the accepted revision is still on the selected public branch. The reader checks the shop XML and folder declaration against their accepted digests and prepares a file list. It never uses the package’s own upstream to select files. A game can request up to 256 visible files and 48 MiB within the approved folder. The per-file limit is 12 MiB. Hidden entries are omitted. A mapping gets only its validated XML.
+
+[Confirmation](../src/console/public-manager.cjs) requires a fresh tree and declaration. A trusted offline game can use the controller prompt. Folder packages do not qualify for individual pinned approvals. [Activation](../src/runtime/public-install.cjs) checks the live shop again after staging, reserves a game registration, then publishes the declaration. No pinned or direct repository receipt is created. A failed publication rolls back the reservation. A crash may still leave incomplete files for inspection.
+
+```sh
+node --test tests/folder-package.test.cjs tests/folder-install.test.cjs tests/personal-install.test.cjs
+```
+
 ## New shop exports
 
 The [package reader](../src/updates/public-package.cjs) first computes a plan from the public pin, XML, tag when required and complete file listing. The plan contains an ordered digest of names, Git object IDs, modes and sizes. A new export requires explicit confirmation, another matching source check, all file bytes and a final identity check. The controller path permits only a validated mapping in `Controller.xml`. It cannot fetch or run an installer. The game path accepts offline web games with supported portable resources and documentation. Hidden working files are excluded. Unsupported visible files stop the export.
