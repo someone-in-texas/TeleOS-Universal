@@ -5,7 +5,7 @@ const { githubSource } = require('../packages/identity.cjs')
 const { manifestFor, releaseInfo, limitFor } = require('./manifest.cjs')
 const { validBranch, validCommit } = require('./history.cjs')
 const { identity, numericID } = require('./check.cjs')
-const { Releases } = require('./releases.cjs')
+const { Releases, verifiedTag } = require('./releases.cjs')
 const { gitTree } = require('./git-tree.cjs')
 
 function check(ok) {
@@ -123,11 +123,14 @@ function publicRepository({ source, kind }, cancellation, send = https.request) 
   return releasesFor(api, source, kind)
 }
 
-function releasesFor(api, source, kind, selected) {
+function releasesFor(api, source, kind, selected, receiptTag) {
   const file = manifestFor(kind)
   const { read } = api
   let started = !!selected
   const tags = new Set(), annotations = new Set(), commits = new Set()
+  // Only an installed pin can supply a tag outside the current release
+  // pages. It is checked independently of the proposed version.
+  if (receiptTag) tags.add(receiptTag.name)
 
   function remember(object) {
     check(validCommit(object?.sha))
@@ -197,6 +200,13 @@ async function publicSnapshot(spec, cancellation, send = https.request) {
   check(branch === undefined || (bound && validBranch(branch)))
   check(previous === undefined || (bound && (branch || pin) && validCommit(previous)))
   check(pin === undefined || (!shop && validCommit(pin)))
+  let receiptTag
+  if (spec.approved !== undefined) {
+    check(branch && pin && previous && previous !== pin)
+    const { name, commit, version } = spec.approved
+    verifiedTag({ name, commit }, previous, version)
+    receiptTag = Object.freeze({ name, commit })
+  }
   const api = connection(source, cancellation, send, true)
   const expected = bound ? { owner, repository, branch } : undefined
   const head = await api.branch(undefined, expected)
@@ -204,6 +214,9 @@ async function publicSnapshot(spec, cancellation, send = https.request) {
   const commit = pin ?? head.commit
   check(await history.contains(head.commit, commit))
   if (previous) check(await history.contains(commit, previous))
+  const approved = receiptTag &&
+    new Releases(releasesFor(api, source, kind, head, receiptTag), api.signal)
+  if (approved) await approved.recheck(receiptTag)
   const revision = Object.freeze({ ...head, commit })
   const blobs = new Map()
   let loading, artwork, releases, tag
@@ -274,6 +287,7 @@ async function publicSnapshot(spec, cancellation, send = https.request) {
     },
 
     async recheck() {
+      if (approved) await approved.recheck(receiptTag)
       if (releases) await releases.recheck(tag)
       const fresh = await api.branch(undefined, head)
       check(head.commit === fresh.commit)

@@ -338,3 +338,29 @@ test('SHOP-12 verified export uses the immutable pin, literal tree path and only
   const controller = await publicSnapshot({ ...spec, kind: 'controller' }, undefined, transport(setup).send)
   await assert.rejects(controller.gameFile(name))
 })
+
+test('UPD-08 an accepted release stays bound to the old pin across a newer shop version', async () => {
+  const approved = { name: 'v1.2.0+one', version: '1.2+one', commit: published }
+  const spec = { ...shop, kind: 'game', pin: tip, previous: published, approved }
+  const beginning = [json(repository), json(ref), json(compare(tip, published))]
+  const reference = sha => json({ ref: 'refs/tags/' + approved.name, object: { type: 'commit', sha } })
+  const replies = [...beginning, reference(published)]
+  const ok = transport([...replies, reference(published), json(repository), json(ref)])
+  const reader = await publicSnapshot(spec, null, ok.send)
+  await reader.recheck()
+  const paths = ok.requests.map(row => row.path.split('/one/')[1])
+  assert.equal(paths[2], 'compare/' + tip + '...' + published + '?per_page=1')
+  assert.deepEqual(paths.slice(3, 5), Array(2).fill('git/ref/tags/v1.2.0%2Bone'))
+  const moved = transport([...beginning, reference(annotated)])
+  await assert.rejects(publicSnapshot(spec, null, moved.send), /tag moved/)
+  const late = transport([...replies, reference(tip)])
+  const snapshot = await publicSnapshot(spec, null, late.send)
+  await assert.rejects(snapshot.recheck(), /tag moved/)
+  for (const change of [{ branch: undefined }, { previous: undefined }, { previous: tip },
+    { approved: { ...approved, commit: tip } }, { approved: { ...approved, version: '1.2+two' } },
+    { approved: { ...approved, name: 'v1.2/../../bad' } }, { kind: 'shop', pin: undefined }]) {
+    const blocked = transport([])
+    await assert.rejects(publicSnapshot({ ...spec, ...change }, null, blocked.send))
+    assert.equal(blocked.requests.length, 0)
+  }
+})
