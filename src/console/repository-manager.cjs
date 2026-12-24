@@ -193,7 +193,9 @@ class RepositoryManager {
     const active = () => !signal.aborted && this.#live(request)
     const work = this.#run(request, { reader: request.reader, signal, active, reviewNetwork: true }, checking).catch(error => {
       if (!this.#live(request)) return this.#dismiss(request)
-      this.#dismiss(request, menu.storage.values.pendingExchange !== undefined ?
+      this.#dismiss(request, menu.storage.values.pendingExchange?.format === 2 ?
+        'Keep the installation files. Review the interrupted installation in Settings → Updates.' :
+        menu.storage.values.pendingExchange !== undefined ?
         'Keep both copies. Review the interrupted update in Settings → Updates.' :
         error instanceof PackageRequirement ? error.hint :
         signal.aborted ? 'The check timed out. Try again later.' : shop ?

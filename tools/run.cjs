@@ -215,6 +215,7 @@ function preview() {
     'updates.png', 'updateItem.png', 'updateReview.png', 'updateBadge.png', 'rankings.png', 'record.png',
     'catalogReview.png', 'catalogChecks.png', 'checkedListing.png', 'search.png', 'paired.png',
     'packageSource.png', 'padAccess.png', 'packageReview.png', 'packageChecked.png', 'trustedGame.png',
+    'finishMapping.png', 'finishGame.png',
     'padGame.png', 'padConfirm.png', 'padSource.png', 'padUpdate.png',
     'mappingUpdate.png', 'gameUpdate.png', 'shopOffer.png', 'updateShelf.png', 'previousCopy.png', 'requiredVersion.png',
     ...(channelBuild ? ['repositoryEntry.png', 'repositoryReview.png', 'repositoryUpdate.png'] : []),
@@ -228,6 +229,7 @@ function preview() {
     const source = path.join(profile, file)
     if (['race.png', 'selector.png', 'shopPreview.png', 'shopAbout.png', 'trust.png', 'wireless.png', 'player.png',
       'packageSource.png', 'padAccess.png', 'packageReview.png', 'packageChecked.png', 'trustedGame.png',
+      'finishMapping.png', 'finishGame.png',
       'padGame.png', 'padConfirm.png', 'padSource.png', 'padUpdate.png',
       'mappingUpdate.png', 'gameUpdate.png', 'shopOffer.png', 'updateShelf.png', 'previousCopy.png', 'requiredVersion.png',
       'catalogReview.png', 'catalogChecks.png', 'checkedListing.png'].includes(file) &&

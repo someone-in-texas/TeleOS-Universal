@@ -166,7 +166,9 @@ class PersonalInstall {
       if (this.current(request)) {
         if (checked) menu.back()
         this.cancel()
-        menu.problem('Check the local package', 'Check the source and your library for changes or conflicting IDs. ' +
+        if (menu.storage.values.pendingExchange?.format === 2) {
+          menu.problem('Installation paused', 'Keep the installation files. Review the interrupted installation in Settings → Updates.')
+        } else menu.problem('Check the local package', 'Check the source and your library for changes or conflicting IDs. ' +
           'Refresh the project in Manage Shops before trying again. Existing files will stay in place.')
       }
     } finally {

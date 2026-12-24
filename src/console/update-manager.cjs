@@ -3,6 +3,7 @@ const { SoftwareUpdates } = require('../updates/software.cjs')
 const { shopRevision, shopEntry } = require('../runtime/shops.cjs')
 const { previousCopy } = require('../runtime/recovery.cjs')
 const { reviewExchange, restoreExchange } = require('../runtime/restore-export.cjs')
+const { reviewPublication, finishPublication } = require('../runtime/resume-install.cjs')
 const { originalFolder } = require('../runtime/shared-project.cjs')
 const { version } = require('../../package.json')
 
@@ -59,7 +60,9 @@ class UpdateManager {
 
   #recoveryReason() {
     const { library, menu, live, capture, photos, gallery, profiles, gamesManager } = this.host
-    if (!library.channels?.exchange) return 'Needs channel helper'
+    const pending = menu.storage.values.pendingExchange
+    if (pending?.format === 2 ? pending.channel !== 'direct' && !library.channels?.read :
+      !library.channels?.exchange) return 'Needs channel helper'
     if (menu.desktopBlocked) return 'Windowed desktop only'
     if (live || menu.suspended) return 'Close the game first'
     if (capture.pending.size || photos.writes?.size || gallery.saving) return 'Saving photo'
@@ -72,20 +75,25 @@ class UpdateManager {
     const { menu, profiles, library } = this.host
     if (menu.storage.values.pendingExchange === undefined || this.#recoveryReason() ||
         !profiles.available(layer)) return
+    const installing = menu.storage.values.pendingExchange?.format === 2
     try {
       if (layer.key === 'updates') {
-        const recovery = reviewExchange(library, profiles.catalog)
+        const review = installing ? reviewPublication : reviewExchange
+        const recovery = review(library, profiles.catalog)
         menu.show('updateReview', { recovery, action: 'updRestore-' + ++this.#serial })
         return
       }
-      const restored = restoreExchange(layer.recovery, library, profiles.catalog, () =>
+      const complete = installing ? finishPublication : restoreExchange
+      const restored = complete(layer.recovery, library, profiles.catalog, () =>
         this.allowed() && !this.#recoveryReason() && profiles.available(layer) && layer.focus === layer.action)
       menu.back()
-      if (restored) this.host.toast('Previous version kept. Both folders are preserved.')
+      if (restored) this.host.toast(installing ? 'Installation finished.' :
+        'Previous version kept. Both folders are preserved.')
     } catch {
       if (menu.layer === layer && layer.key === 'updateReview') menu.back()
-      menu.problem('Recovery paused', 'Keep both folders and your settings. Check the original files, ' +
-        'update records and channel helper before trying again.')
+      menu.problem('Recovery paused', installing ?
+        'Keep the installation folder, hidden files and settings. Check the original files and receipts before trying again.' :
+        'Keep both folders and your settings. Check the original files, update records and channel helper before trying again.')
     }
   }
 

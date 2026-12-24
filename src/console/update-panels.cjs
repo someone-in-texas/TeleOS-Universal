@@ -18,9 +18,11 @@ function updatePanel(menu, layer, row) {
   const check = busy ? row('updStop', 'Stop Checking') :
     row('updCheck', 'Check Now', '', blocked || !software.canCheck(layer.item ? [layer.item] : items))
   if (layer.key === 'updates') {
+    const recovery = menu.storage.values.pendingExchange?.format === 2 ?
+      'Review Interrupted Installation' : 'Review Interrupted Update'
     const rows = [
       ...(menu.recoveryReason === undefined ? [] :
-        [row('updRecover', 'Review Interrupted Update', menu.recoveryReason, blocked || !!menu.recoveryReason)]),
+        [row('updRecover', recovery, menu.recoveryReason, blocked || !!menu.recoveryReason)]),
       check,
       row('updDaily', 'Automatic checks', automatic ? 'On' : 'Off',
         blocked || busy || (!automatic && !software.canCheck(items))),
@@ -42,6 +44,17 @@ function updatePanel(menu, layer, row) {
 
   if (layer.key === 'updateReview' && layer.recovery) {
     const { kind, title, source, moved, version, candidateVersion, revision, candidateRevision } = layer.recovery
+    if (layer.recovery.publication) {
+      const release = version ? '  ·  v' + version : revision ? '  ·  ' + revision : ''
+      const note = kind === 'controller' ? 'Restart Universal to reload controller mappings.' :
+        layer.recovery.network === 'https' ? 'Internet access still needs your permission at launch.' :
+          'Your saves stay where they are.'
+      return { title: 'Finish installing this copy?',
+        detail: (kind === 'game' ? 'Game' : 'Controller') + '  ·  ' + title + release,
+        text: 'TeleOS stopped before the installation finished. Use the files you already approved. ' + note,
+        sources: source ? [{ title: 'Installation source', source }] : [],
+        rows: [row('back', 'Cancel'), row(layer.action, 'Finish Installation', '', blocked || menu.recoveryReason !== '')] }
+    }
     const distinct = version && candidateVersion && version !== candidateVersion
     const previous = distinct ? 'v' + version : revision ? 'revision ' + revision : 'your local copy'
     const candidate = distinct ? 'v' + candidateVersion : 'revision ' + candidateRevision

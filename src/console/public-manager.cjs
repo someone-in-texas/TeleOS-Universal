@@ -284,6 +284,9 @@ class PublicManager {
         request.listing.previewMessage = ''
         return this.#dismiss(request)
       }
+      if (installing && this.host.storage.values.pendingExchange?.format === 2) {
+        return this.#dismiss(request, 'Keep the installation files. Review the interrupted installation in Settings → Updates.')
+      }
       if (kind === 'update' && !signal.aborted) {
         if (this.host.storage.values.pendingExchange !== undefined) {
           return this.#dismiss(request, 'Keep both copies. Review the interrupted update in Settings → Updates.')
