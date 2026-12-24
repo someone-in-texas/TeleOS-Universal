@@ -360,6 +360,9 @@ class ConsoleMenu {
     if (['search', 'refreshPairs', 'bluetooth'].includes(key) || key.startsWith('pair-')) {
       return { type: 'wireless', key }
     }
+    if (layer?.key === 'player' && (key.startsWith('light-') || key.startsWith('sleep-'))) {
+      return { type: 'control', index: layer.index, key }
+    }
     if (key.startsWith('seat-')) {
       const index = Number(key.slice(5))
       if (Number.isInteger(layer.source)) return { type: 'reorder', from: layer.source, to: index }

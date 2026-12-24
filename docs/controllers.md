@@ -15,7 +15,9 @@ The test binary uses SDL’s [virtual joystick driver](https://wiki.libsdl.org/S
 
 The console check imports an 11-byte HID mapping, starts the virtual USB reader and sends mixed-endian reports to the button tester and an unchanged game. It checks both calibrated triggers, the dead zone, the diagonal hat, reserved Home, a return to the same game and disconnection. Physical input stays disabled.
 
-With both reviewed Switch profiles in the bundle, this same check opens two simulated Bluetooth connections. It checks the one-bar warning and charging transition, then swaps players while a light readback is outstanding. Look for `"switchProfiles":true` in the console result. A fork without those profiles skips this part and reports false.
+With both reviewed Switch profiles in the bundle, this same check opens two simulated Bluetooth connections. It checks the one-bar warning and charging transition, then swaps players while a light readback is outstanding. From Player 2 it requests the current light pattern and puts that endpoint to sleep. A sleep reply keeps the player connected until actual removal. Look for `"switchProfiles":true` in the console result. A fork without those profiles skips this part and reports false.
+
+**Set Player Light** and **Disconnect Controller** require a verified output link. The current Switch links use simulated devices. Manual light requests work even if automatic restoration is off. A changed connection retires both controls. Personal mappings and ordinary SDL aliases do not gain Switch commands.
 
 It also verifies five SDL arrivals, a switch-layout player's promotion, the visible tester, canceled and completed hold gestures, a waiting replacement, a new fourth-seat connection, game launch, an excluded player's hint and Home transition, resume and motor revocation. The renderer reads output through the unchanged cartridge API. A controller's game effects stop on suspension, page change, exclusion, disconnection and closure.
 

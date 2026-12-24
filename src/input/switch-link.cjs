@@ -12,6 +12,7 @@ class SwitchLink {
   #write
   #now
   #player
+  #automatic
   #lost
   #status
   #started
@@ -32,17 +33,18 @@ class SwitchLink {
   #expires = Infinity
   #refresh = Infinity
 
-  constructor(input, write, { now = () => performance.now(), player, lost, status }) {
+  constructor(input, write, { now = () => performance.now(), player, automatic = () => true, lost, status }) {
     this.#packets = new SwitchPackets(input)
     if (typeof write !== 'function' || typeof player !== 'function') throw new TypeError('Invalid Switch output')
     this.#pro = switchProfile(input).driver === 'switch-pro'
     this.#write = write
     this.#now = now
     this.#player = player
+    this.#automatic = automatic
     this.#lost = lost
     this.#status = status
     this.#started = now()
-    this.#seat = player()
+    this.#seat = this.#autoPlayer()
     this.#restoreAt = this.#started + (this.#pro ? 2100 : 750)
     this.#nextBattery = this.#started + (this.#pro ? 10000 : 0)
     this.#calibration = this.#pro ? [[1750, 'factory'], [1900, 'user']] : []
@@ -52,12 +54,26 @@ class SwitchLink {
   get sleeping() { return this.#pending?.sleep || this.#queued?.sleep || false }
   get connected() { return !this.#closed }
 
+  #autoPlayer() { return this.#automatic() ? this.#player() : 0 }
+
+  identify(player) {
+    if (this.#closed || this.#retiring || !lightMask(player) || player !== this.#player()) return false
+    this.#start({ player, manual: true, verify: true })
+    return true
+  }
+
   #send(bytes) {
     if (this.#closed || !bytes) return false
     try { return this.#write(bytes) === true } catch { return false }
   }
 
   #finish(message) {
+    if (this.#pending?.sleep) {
+      // The device stayed connected. Allow a new explicit request.
+      this.#retiring = false
+      this.#seat = this.#autoPlayer()
+      this.#nextBattery = this.#now() + 10000
+    }
     this.#pending = undefined
     if (message) this.#readAt = Infinity
     this.#status?.(message)
@@ -67,7 +83,8 @@ class SwitchLink {
   }
 
   #start(action) {
-    if (this.#closed || (!action.sleep && this.#player() !== action.player)) return
+    const target = action.manual ? this.#player() : this.#autoPlayer()
+    if (this.#closed || (!action.sleep && (this.#retiring || target !== action.player))) return
     if (this.#pending || (!action.sleep && this.#pro && this.#now() - this.#started < 1600)) {
       if (!this.sleeping) this.#queued = this.#pending?.player === action.player && !action.sleep ? undefined : action
       return
@@ -91,7 +108,7 @@ class SwitchLink {
   }
 
   #restore() {
-    const player = this.#player()
+    const player = this.#autoPlayer()
     if (!lightMask(player) || this.sleeping) return
     this.#start({ player, verify: true })
   }
@@ -124,7 +141,7 @@ class SwitchLink {
     if (lights === undefined || !this.#readback) return
     const { player, until } = this.#readback
     this.#readback = undefined
-    if (this.#now() < until && player === this.#player() && lights !== lightMask(player)) {
+    if (this.#now() < until && player === this.#autoPlayer() && lights !== lightMask(player)) {
       this.#start({ player, verify: false })
     }
   }
@@ -174,7 +191,7 @@ class SwitchLink {
     if (this.#retiring) return
     if (now >= this.#expires) this.rumble(null)
     else if (now >= this.#refresh) this.#motors(now)
-    const player = this.#player()
+    const player = this.#autoPlayer()
     if (player !== this.#seat) {
       this.#seat = player
       this.#readback = this.#queued = undefined

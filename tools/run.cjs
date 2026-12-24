@@ -194,11 +194,11 @@ function preview() {
     'padGame.png', 'padConfirm.png', 'padSource.png', 'padUpdate.png',
     'mappingUpdate.png', 'gameUpdate.png', 'shopOffer.png', 'updateShelf.png', 'previousCopy.png', 'requiredVersion.png',
     ...(orbit ? ['orbit.png', 'install.png', 'shelf.png', 'library.png', 'switchGame.png', 'relay.png'] : []),
-    ...(controllerBuild ? ['controllers.png', 'order.png', 'tester.png', 'usb.png', 'wireless.png'] : [])]
+    ...(controllerBuild ? ['controllers.png', 'order.png', 'tester.png', 'usb.png', 'wireless.png', 'player.png'] : [])]
     : play ? ['game.png', 'log.png', 'race.png'] : ['probe.png']
   for (const file of files) {
     const source = path.join(profile, file)
-    if (['race.png', 'selector.png', 'shopPreview.png', 'shopAbout.png', 'trust.png', 'wireless.png',
+    if (['race.png', 'selector.png', 'shopPreview.png', 'shopAbout.png', 'trust.png', 'wireless.png', 'player.png',
       'packageSource.png', 'padAccess.png', 'packageReview.png', 'packageChecked.png', 'trustedGame.png',
       'padGame.png', 'padConfirm.png', 'padSource.png', 'padUpdate.png',
       'mappingUpdate.png', 'gameUpdate.png', 'shopOffer.png', 'updateShelf.png', 'previousCopy.png', 'requiredVersion.png',

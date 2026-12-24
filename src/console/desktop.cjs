@@ -658,6 +658,7 @@ class Desktop {
     if (menu.toast && previousToast !== menu.toast) this.toast(menu.toast)
     if (effect?.type === 'reorder') this.controllers.reorder(effect.from, effect.to)
     if (effect?.type === 'wireless') menu.wireless.action(effect.key)
+    if (effect?.type === 'control') this.controllers.hub.control(effect.index, effect.key)
     if (effect?.type === 'update') this.updates.action(effect.key)
     if (effect?.type === 'catalog') menu.catalogChecks?.action(effect.key)
     if (effect?.type === 'package') menu.packages?.action(effect.key, pad && player)

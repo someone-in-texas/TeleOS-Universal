@@ -73,6 +73,8 @@ function panelRows(panel) {
       choice.dataset.seat = row.seat
       choice.append(icon('pad'))
     } else if (row.key.startsWith('pair-')) choice.append(icon('pad'))
+    else if (row.key.startsWith('sleep-')) choice.append(icon('moon'))
+    else if (row.key.startsWith('light-')) choice.append(icon('light'))
     else if (row.cover) choice.append(picture(row.cover))
     else if (row.key.startsWith('confirmPower-')) choice.append(icon('power'))
     else if (icons.has(row.key)) choice.append(icon(icons.get(row.key)))

@@ -37,7 +37,7 @@ function controllerPanel(menu, layer, row) {
           ...search, ...paired,
           row('types', 'Controller Types', home.profiles.length + ' installed'),
           row('importProfile', 'Import Controller…', '', desktopBlocked),
-          row('lights', 'Restore lights on connect', settings.lights ? 'On' : 'Off'), ...bluetooth, done] }
+          row('lights', 'Restore lights on connect', settings.lights ? 'On' : 'Off'), ...bluetooth] }
     }
     case 'paired': {
       const prompt = desktopBlocked ? 'Use a mouse or keyboard in a window to manage connections.' :
@@ -53,7 +53,10 @@ function controllerPanel(menu, layer, row) {
       return { title, detail: wireless?.message || player.name,
         text: [powerLabel(player.power), player.rumble ? 'Dual rumble' : 'Input only',
           player.switchLayout ? 'A on the right' : 'A at the bottom'].filter(Boolean).join('  ·  '),
-        rows: [row('test', 'Test Buttons & Sticks'), ...paired, ...bluetooth, done] }
+        rows: [row('test', 'Test Buttons & Sticks'),
+          ...(player.light ? [row(player.light, 'Set Player ' + (layer.index + 1) + ' light', player.status, player.sleeping)] : []),
+          ...(player.sleep ? [row(player.sleep, 'Disconnect Controller', 'Sleep', player.sleeping)] : [...paired, ...bluetooth]),
+          done] }
     case 'test':
       return { title: 'Test Buttons & Sticks', detail: title, index: layer.index,
         tester: player ? { name: player.name, switchLayout: player.switchLayout } : null, rows: [done] }

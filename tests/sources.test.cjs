@@ -331,3 +331,71 @@ test('PAD-05 unsafe alias text cannot escape the public frame label constraints'
     assert.equal(hub.players[0].id, pad.name)
   }
 })
+
+test('PAD-10 player light and sleep use the live verified connection on its own player page', () => {
+  const { profile, descriptor, device } = sample(false)
+  const { hub, sources, next } = setup(profile)
+  const packets = []
+  const attach = () => {
+    const reader = sources.wireless(device, descriptor, 1, bytes => { packets.push(bytes); return true })
+    reader.input(full())
+    return reader
+  }
+  const context = { active: true, count: 4, panel: 'player', playing: false, lights: false }
+  hub.context(context)
+  const reader = attach()
+  next(900)
+  hub.tick()
+  const { light, sleep } = hub.describe()[0]
+  assert.match(light, /^light-[0-9a-f-]{36}$/)
+  assert.match(sleep, /^sleep-[0-9a-f-]{36}$/)
+  assert.equal(hub.frames()[0].light, undefined)
+  assert.equal(hub.frames()[0].sleep, undefined)
+  for (const fields of [{ active: false }, { playing: true }, { panel: 'controllers' }, { panel: 'test' }]) {
+    hub.context({ ...context, ...fields })
+    assert.equal(hub.control(0, light), false)
+    assert.equal(hub.control(0, sleep), false)
+  }
+  hub.context(context)
+  assert.equal(hub.control(1, sleep), false)
+  assert.equal(hub.control(0, 'sleep-' + light.slice(6)), false)
+  assert.deepEqual(packets, [])
+  assert.ok(hub.control(0, light))
+  assert.equal(hub.describe()[0].status, 'Setting player light…')
+  reader.input(reply(0x30))
+  assert.equal(hub.describe()[0].status, 'Bluetooth')
+  assert.deepEqual([...packets[0].subarray(10, 12)], [0x30, 1])
+  assert.ok(hub.control(0, sleep))
+  assert.ok(hub.describe()[0].sleeping)
+  assert.equal(hub.control(0, sleep), false)
+  assert.equal(hub.control(0, light), false)
+  reader.input(reply(0x06))
+  assert.equal(hub.devices.size, 1)
+  next(3000)
+  hub.tick()
+  assert.equal(hub.describe()[0].status, 'Still connected.')
+  assert.equal(hub.describe()[0].sleeping, false)
+  assert.ok(hub.control(0, sleep))
+  assert.deepEqual(packets.map(bytes => bytes[10]), [0x30, 6, 6])
+  reader.close()
+  attach()
+  assert.notEqual(hub.describe()[0].light, light)
+  assert.equal(hub.control(0, light), false)
+  assert.equal(hub.control(0, sleep), false)
+  assert.equal(packets.length, 3)
+  sources.close()
+})
+
+test('PAD-10 input-only endpoints never acquire player output actions', () => {
+  const { direct, hub, add } = setup()
+  const reader = direct(1)
+  reader.input(1, rest)
+  add(2, 0)
+  hub.context({ active: true, count: 4, panel: 'player', playing: false })
+  for (const index of [0, 1]) {
+    assert.ok(hub.describe()[index])
+    assert.equal(hub.describe()[index].light, undefined)
+    assert.equal(hub.describe()[index].sleep, undefined)
+    assert.equal(hub.control(index, undefined), false)
+  }
+})

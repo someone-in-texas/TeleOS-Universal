@@ -1,4 +1,5 @@
 'use strict'
+const { randomUUID } = require('node:crypto')
 const { InputGate, NavigationPriority, beganInput } = require('./gate.cjs')
 const { Motor, menuEffect } = require('./motor.cjs')
 const { Seats } = require('./seats.cjs')
@@ -31,7 +32,9 @@ class ControllerHub {
   describe() {
     return this.players.map(player => player && ({
       name: switchProfile(player.wireless)?.name || player.id,
-      switchLayout: player.switchLayout, rumble: !!player.motor, power: player.power
+      switchLayout: player.switchLayout, rumble: !!player.motor, power: player.power,
+      ...(player.link ? { light: player.light, sleep: player.sleep, status: player.status || 'Bluetooth',
+        sleeping: player.link.sleeping } : {})
     }))
   }
 
@@ -49,9 +52,18 @@ class ControllerHub {
       id: profile?.gamepadID ?? (switchLayout ? 'Switch Layout Controller' : 'Game Controller') }
     this.devices.set(token, player)
     if (source && typeof write === 'function') {
+      player.light = 'light-' + randomUUID()
+      player.sleep = 'sleep-' + randomUUID()
       const link = player.link = new SwitchLink(wireless, write, {
         now: this.now,
-        player: () => this.lights && !this.#shutdown ? this.seats.slots.indexOf(token) + 1 : 0,
+        player: () => this.active && !this.#shutdown ? this.seats.slots.indexOf(token) + 1 : 0,
+        automatic: () => this.lights,
+        status: text => {
+          if (this.devices.get(token) !== player || this.#shutdown) return
+          player.status = text
+          const seat = this.seats.slots.indexOf(token)
+          if (seat >= 0) this.callbacks.changed?.('status', seat)
+        },
         lost: () => {
           player.motor?.stop()
           player.motor = null
@@ -129,6 +141,20 @@ class ControllerHub {
 
   stop(first = 0) {
     for (const player of this.players.slice(first)) player?.motor?.stop()
+  }
+
+  // A controller action names one live connection in one current seat.
+  // An alias, a personal profile or the same seat after hotplug is insufficient.
+  control(index, key) {
+    if (this.#shutdown || this.consent || !this.active || this.playing || this.panel !== 'player' ||
+        !Number.isInteger(index) || index < 0 || index > 3) return false
+    const player = this.players[index]
+    if (!player?.link?.connected || player.link.sleeping) return false
+    if (key === player.light) return player.link.identify(index + 1)
+    if (key !== player.sleep) return false
+    player.motor?.stop()
+    player.link.sleep()
+    return true
   }
 
   powerDown() {
@@ -236,7 +262,7 @@ class ControllerHub {
   pulse(index, token, cue) {
     const player = this.players[index]
     const now = this.now()
-    if (!this.active || this.playing || !this.haptics || !player?.motor || player.token !== token ||
+    if (!this.active || this.playing || !this.haptics || !player?.motor || player.link?.sleeping || player.token !== token ||
       now - player.lastPulse < 75) return
     player.lastPulse = now
     player.motor.play(menuEffect(cue, player.proFeedback))
