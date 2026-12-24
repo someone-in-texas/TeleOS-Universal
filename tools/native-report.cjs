@@ -65,6 +65,40 @@ function race(game, phases) {
     w + ' x ' + h + ' image returned to 3840 x 2160 on pause. Physical display and controllers remain open.'
 }
 
+function consoleChecks(home, add) {
+  const required = ['layout', 'navigation', 'longShelf', 'accessibilityTree', 'resume', 'reader', 'toolbar',
+    'confirm', 'coverMenu', 'stats', 'rankedStats', 'photos', 'shutdown', 'tvScaling', 'syntheticPower',
+    'localReview', 'localSearch', 'personalGames', 'localResume', 'localRemoval',
+    'localShop', 'shopReopen', 'shopRemoval', 'independentCopy', 'localMapping']
+  check(required.every(key => home[key] === true) && home.sortOrders === 8 && home.manualControllers === 0)
+  check(['repositioned', 'compositor'].includes(home.displayRecovery))
+  add('HOME-01', 'The test navigated Home and a long shelf, checked layout and resumed a game. Compare visible layout and artwork with the reference host.')
+  add('HOME-02', 'The test reached Add Game at the end of a long shelf, moved down to Controllers and returned to the first cover. Check physical pad navigation separately.')
+  add('HOME-05', 'The Chromium accessibility tree identified new, suspended and updated games. Sampled panels kept a named focused action and excluded the shelf. Assistive software and the reference app were not used.')
+  add('HOME-06', 'Synthetic wheel input on two dominant axes moved focus between the last game and Add Game. Check dwell and momentum with real devices.')
+  add('HOME-09', 'The library visited all eight sort orders and retained Home order. The controls wrapped to Players and back. More locale and tie cases remain open.')
+  add('HOME-10', 'The library action sheet focused Play and showed the last play date and Go To hint. The log opened from the sheet. Check refresh with real folder changes separately.')
+  add('HOME-11', 'A long details page scrolled both ways. Removing an external reference preserved the file. Adding it back restored the test score with the updated content. File manager responses were simulated.')
+  add('HOME-12', 'Quit and Close Game focused Cancel first. Cancel kept the suspended session. Confirming close destroyed the renderer. Check replacement with a second game separately.')
+  add('HOME-13', 'Add Manually led to a simulated file choice and a separate folder selection. Review opened on Cancel and a changed project required another decision. Real desktop pickers remain open.')
+  add('HOST-01', 'The interactive view fixture reported 640 by 360 CSS pixels at 1.5x on its first script. TV scaling changed without replacing a game. Test physical displays and native frames separately.')
+  add('HOST-02', 'Simulated full-screen changes dismissed Power and prevented capture. The suspended game received the transition, full-screen and windowed states. Native window manager behavior remains open.')
+  add('HOST-03', 'A simulated display change interrupted a file choice. The same document and its viewport were checked. ' +
+    (home.displayRecovery === 'compositor' ? 'Placement stayed with the compositor.' : 'The hidden window moved into the simulated work area.') +
+    ' Physical hot unplug, sound routing and latency remain open.')
+  add('HOST-05', 'Power ignored an open panel and file sheet. A pointer opened the prompt with Cancel selected. A keyboard confirmation sent game close before pagehide. No system shutdown or hardware command ran.')
+  add('HOST-07', 'Simulated charge readings showed amber at 15 percent, a red warning at 14 and a reset on external power. The system battery reader was off.')
+  add('CART-01', 'Two personal projects were offered for review. A selection launched and its files remained after removal. A separate folder choice opened a list of candidates. Check source precedence and links separately.')
+  add('STAT-01', 'A launch that lost focus stayed unplayed. A sheet interrupted the foreground counter without adding time and the game later resumed. Check long sessions and sleep separately.')
+  add('STAT-02', 'The synthetic timeline split twenty minutes evenly across two local dates ending on leap day. Rankings retained a removed title. Time zone changes remain open.')
+  add('STAT-03', 'The calendar showed 42 dates. A game record opened on leap day. The test selected a removed title, changed periods, reached an empty month and returned to Today. Check more locales.')
+  add('PHOTO-01', 'Home, Play Stats, a game and the Developer Log produced distinct capture records. The suspended view belonged to TeleOS and the reader capture included the toolbar. Check desktop overlays separately.')
+  add('PHOTO-02', 'An interrupted Home capture left the album empty. A saved image produced a bounded thumbnail and an accessible receipt that cleared on dismissal. File sheets and display transitions blocked capture. Check physical pointer input and audio separately.')
+  add('PHOTO-04', 'Six images filled the grid. The viewer showed dimensions and hid controls. A saved copy created a second page. Test a larger library and sorting separately.')
+  add('PHOTO-05', 'The gallery displayed eight filter previews. The test compared the original and saved a Twilight copy with its original ID. Compare colors with the reference host.')
+  add('SHOP-15', 'A disposable local shop reopened and installed a controller with only its XML file. An installed game still ran after the shop was removed. Check interruption and stale approvals separately.')
+}
+
 // Never spread child records into the result. They can contain paths,
 // arbitrary text, device labels, URLs and renderer-provided values.
 function report({ target, revision, release, date, official, execution }, { probe, game, phases, home }) {
@@ -88,16 +122,13 @@ function report({ target, revision, release, date, official, execution }, { prob
     item.target === target && item.id === id && item.phase === ['write', 'read', 'reopen'][index] &&
     item.temporaryRoot === true && item.indexedDB === true && item.domStorage === true))
   check(home?.target === target && home.id === id && home.temporaryRoot === true && home.isolated === true &&
-    home.home === true && home.layout === true && home.navigation === true && home.resume === true &&
-    home.accessibilityTree === true &&
-    home.longShelf === true && home.virtualControllers === false && home.nativePower === 'off')
+    home.home === true && home.virtualControllers === false && home.nativePower === 'off')
   const status = execution === 'native' ? 'partial' : execution
   const method = 'node tools/native-check.cjs --' + execution + ' ' + target + (official ? ' --bundle official' : '') +
     '. Electron ' + electron + ', Chromium ' + probe.engine + ', hidden views and synthetic data.'
   const observations = []
   const add = (id, observed, state = status) => observations.push({ id, status: state, method, observed })
-  add('HOME-01', 'The test navigated Home and a long shelf, checked layout and resumed a game. Compare visible layout and artwork with the reference host.')
-  add('HOME-05', 'The Chromium accessibility tree identified new, suspended and updated games. Sampled panels kept a named focused action and excluded the shelf. Assistive software and the reference app were not used.')
+  consoleChecks(home, add)
   add('PAD-13', 'Synthetic sparse inputs, connection edges and frozen snapshots reached the game API. No physical device was used.')
   add('CART-06', 'The disposable probe denied popups and location requests and exposed no Node globals. The game used an isolated view and simulated network requests. No live endpoint was tested.')
   add('WEB-01', 'The first script observed the version 1 page API. Launch and reload saw the current display and gated seat state. Compare with the reference host.')

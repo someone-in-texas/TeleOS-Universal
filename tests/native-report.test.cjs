@@ -24,6 +24,10 @@ function sample(target = 'linux-x64', official = false) {
     scheduling: [...require('../src/checks/scheduling.cjs').expectedSchedules],
     rendering, location: 'teleos://example.bench/private' }
   const home = { target, id, temporaryRoot: true, isolated: true, home: true, layout: true, navigation: true,
+    coverMenu: true, reader: true, toolbar: true, confirm: true, stats: true, photos: true, rankedStats: true, sortOrders: 8,
+    shutdown: true, manualControllers: 0, displayRecovery: 'repositioned', tvScaling: true, syntheticPower: true,
+    localReview: true, localResume: true, localSearch: true, localRemoval: true, personalGames: true,
+    localShop: true, shopReopen: true, shopRemoval: true, independentCopy: true, localMapping: true,
     resume: true, accessibilityTree: true, longShelf: true, virtualControllers: false, nativePower: 'off', name: 'Private user' }
   const phases = ['write', 'read', 'reopen'].map(phase => ({
     target, id, phase, temporaryRoot: true, indexedDB: true, domStorage: true
@@ -50,7 +54,7 @@ test('native observation format covers all development targets and never creates
       assert.equal(data.os, { win32: 'Windows', darwin: 'macOS', linux: 'Linux' }[platform] + ' 6.12.9')
       assert.equal(data.date, '2026-12-01')
       assert.equal(data.execution, 'native')
-      assert.equal(data.observations.length, official ? 17 : 15)
+      assert.equal(data.observations.length, official ? 38 : 36)
       assert.equal(new Set(data.observations.map(item => item.id)).size, data.observations.length)
       assert.ok(data.observations.every(item => item.status === 'partial' && item.method.includes('--native ' + id)))
       assert.doesNotMatch(JSON.stringify(data), /private|teleos:\/\/|"device"|"location"/i)
@@ -67,7 +71,7 @@ for (const mode of ['virtualized', 'emulated']) {
         const request = plan(['--' + mode, id, ...(official ? ['--bundle', 'official'] : [])])
         const data = collect(request, step => inputs[step.key], () => host.revision, host.release)
         assert.equal(data.execution, mode)
-        assert.equal(data.observations.length, official ? 17 : 15)
+        assert.equal(data.observations.length, official ? 38 : 36)
         assert.ok(data.observations.every(item => item.status === mode &&
           item.method.includes('--' + mode + ' ' + id)))
         assert.doesNotMatch(JSON.stringify(data), /private|--native|partial|teleos:\/\//i)
@@ -88,7 +92,7 @@ test('keep each unavailable rendering check blocked in native and guest reports'
     if (missing === 'video') data.game.rendering.video = { mp4: 'unavailable' }
     const result = report({ ...host, execution }, data)
     for (const item of result.observations) assert.equal(item.status, item.id === 'WEB-09' ? 'blocked' : status)
-    assert.equal(summary(result), '15 observations (14 ' + status + ', 1 blocked)')
+    assert.equal(summary(result), '36 observations (35 ' + status + ', 1 blocked)')
   }
 })
 
@@ -145,4 +149,29 @@ test('refuse untrusted details, inconsistent targets, missing phases, timing and
     change(...args)
     assert.throws(() => report(...args))
   }
+})
+
+test('a desktop report requires the console observations it describes', () => {
+  for (const field of ['layout', 'navigation', 'longShelf', 'coverMenu', 'reader', 'toolbar', 'confirm', 'stats',
+    'photos', 'rankedStats', 'sortOrders', 'shutdown', 'manualControllers', 'displayRecovery', 'tvScaling',
+    'syntheticPower', 'localReview', 'localResume', 'localSearch', 'localRemoval', 'personalGames',
+    'localShop', 'shopReopen', 'shopRemoval', 'independentCopy', 'localMapping']) {
+    const [host, data] = sample()
+    delete data.home[field]
+    assert.throws(() => report(host, data), /Incomplete/, field)
+  }
+  for (const fields of [{ photos: 'yes' }, { sortOrders: 7 }, { manualControllers: 1 }, { displayRecovery: 'private' }]) {
+    const [host, data] = sample()
+    Object.assign(data.home, fields)
+    assert.throws(() => report(host, data), /Incomplete/)
+  }
+})
+
+test('desktop observations distinguish a simulated move from compositor placement', () => {
+  const [host, data] = sample('linux-arm64')
+  const selected = () => report(host, data).observations.find(item => item.id === 'HOST-03')
+  assert.match(selected().observed, /moved into the simulated work area/)
+  data.home.displayRecovery = 'compositor'
+  assert.match(selected().observed, /stayed with the compositor/)
+  assert.doesNotMatch(selected().observed, /moved into/)
 })
