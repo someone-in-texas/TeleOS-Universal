@@ -30,6 +30,14 @@ test('CART-02 validate cartridge label and manifest bounds before opening files'
     '<!DOCTYPE cartridge>' + text, text.padEnd(8 * 1024 ** 2 + 1)]) assert.throws(() => parse(input))
 })
 
+test('CART-03 only XML whitespace may surround a minimum version', () => {
+  const version = value => parse(add('<minimumTeleOSVersion>' + value + '</minimumTeleOSVersion>')).minimum
+  assert.equal(version('\t 1.2.3&#13;\n'), '1.2.3')
+  for (const text of ['&#xA0;1', '1&#xFEFF;', '1&#x2003;', '&#x85;1', '1\t.0', ' ']) {
+    assert.throws(() => version(text))
+  }
+})
+
 test('WEB-02 bound the UTF-8 input selectors passed to the preload', () => {
   for (const key of ['controllerPanel', 'windowedOnly']) {
     const selector = 'é'.repeat(512)

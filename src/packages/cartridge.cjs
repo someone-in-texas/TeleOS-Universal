@@ -1,6 +1,6 @@
 'use strict'
 const { createHash } = require('node:crypto')
-const { parse, check, single, structure, optional, plain } = require('./xml.cjs')
+const { parse, check, single, structure, optional, plain, minimumVersion } = require('./xml.cjs')
 const { packageVersion, githubSource, updatePolicy } = require('./identity.cjs')
 const { mediaPath, packageListing } = require('./listing.cjs')
 const { artInfo } = require('./art.cjs')
@@ -107,7 +107,7 @@ function declaration(bytes) {
       date.toISOString().slice(0, 10) === updated, 'Invalid update date')
   }
   const version = label(root, 'version', 32)
-  const minimum = optional(root, 'minimumTeleOSVersion', 32)
+  const minimum = minimumVersion(root)
   if (minimum) packageVersion(minimum)
   const repository = optional(root, 'repository', 240)
   const info = Object.freeze({

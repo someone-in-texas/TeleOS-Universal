@@ -1,6 +1,6 @@
 'use strict'
 const { createHash } = require('node:crypto')
-const { parse, check, structure, single, optional, plain } = require('../packages/xml.cjs')
+const { parse, check, structure, single, optional, plain, minimumVersion } = require('../packages/xml.cjs')
 const { packageVersion, updatePolicy, githubSource } = require('../packages/identity.cjs')
 const { packageListing } = require('../packages/listing.cjs')
 const { buttons, axes } = require('./reports.cjs')
@@ -51,7 +51,7 @@ function personalProfile(bytes) {
     ['schema', 'id', 'name', 'version', 'driver', 'layout', 'updatePolicy'],
     ['match', 'repository', 'minimumTeleOSVersion', 'shopListing', ...controls])
   check(schema === '1' && ['gamecontroller', 'hid'].includes(driver), 'Use a schema 1 personal input mapping')
-  const minimum = optional(root, 'minimumTeleOSVersion', 32)
+  const minimum = minimumVersion(root)
   if (minimum) packageVersion(minimum)
   const repository = optional(root, 'repository', 240)
   const profile = {

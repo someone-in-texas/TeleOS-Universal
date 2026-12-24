@@ -125,11 +125,26 @@ function plain(value, limit = 120) {
   return value
 }
 
-function optional(node, tag, limit, trim = true) {
+function leaf(node, tag) {
   const child = single(node, tag)
   if (!child) return
   check(!child.children.length && !child.comments && !Object.keys(child.attrs).length)
-  return plain(trim ? child.text.trim() : child.text, limit)
+  return child.text
 }
 
-module.exports = { parse, check, plain, single, structure, optional }
+function optional(node, tag, limit, trim = true) {
+  const text = leaf(node, tag)
+  if (text === undefined) return
+  return plain(trim ? text.trim() : text, limit)
+}
+
+// CartridgeKit trims only XML whitespace around the ASCII version.
+// JavaScript trim also strips NBSP and BOM, masking invalid requirements.
+function minimumVersion(node) {
+  const text = leaf(node, 'minimumTeleOSVersion')
+  if (text === undefined) return
+  check(!/[^\t\r\n\x20-\x7e]/.test(text), 'Invalid minimum TeleOS version')
+  return plain(text.trim(), 32)
+}
+
+module.exports = { parse, check, plain, single, structure, optional, minimumVersion }

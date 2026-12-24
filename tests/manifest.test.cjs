@@ -12,6 +12,14 @@ const pad = fixture('Pad')
 const parse = xml => personalProfile(Buffer.from(xml))
 const extended = fields => keys.replace('</controller>', fields + '</controller>')
 
+test('PAD-02 apply the same minimum version whitespace rules to controller packages', () => {
+  const version = value => parse(extended('<minimumTeleOSVersion>' + value + '</minimumTeleOSVersion>')).minimum
+  assert.equal(version(' \t2.1.0&#xA;'), '2.1.0')
+  for (const text of ['&#160;2', '2&#xFEFF;', '2.1&#x2003;', '2 .1.0', '']) {
+    assert.throws(() => version(text))
+  }
+})
+
 test('PAD-02 import the original profile bytes and expose only the declared input mapping', () => {
   const profiles = new Profiles()
   const os = profiles.addPersonal(parse(keys))

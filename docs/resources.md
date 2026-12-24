@@ -82,7 +82,7 @@ npm run cartridge:check -- vendor/contract/fixtures/Bench
 npm run cartridge:check -- vendor/contract/fixtures/Bench/cartridge.xml
 ```
 
-The [project reader](../src/packages/project.cjs) examines one selected project. It reports the schema, ID, players, version, declared network and timing modes, log, any minimum version, file count, bytes and a SHA-256 snapshot identity. A valid declaration can describe an online game or require a future host. This command grants no approval. It executes no project scripts, reads no existing library, follows no repository links and never changes the selected folder. Invalid input returns 64.
+The [project reader](../src/packages/project.cjs) examines one selected project. It reports the schema, ID, players, version, declared network and timing modes, log, any minimum version, file count, bytes and a SHA-256 snapshot identity. A valid declaration can describe an online game or require a future host. This command grants no approval. It executes no project scripts, reads no existing library, follows no repository links and never changes the selected folder. Invalid input returns 64. A game or controller can put spaces, line breaks and tabs around its numeric `minimumTeleOSVersion`. Other whitespace and byte order marks inside that field are rejected.
 
 Keep public runtime files together under the declared site root. A root of `.` includes visible web assets under the project itself. Keep private material out of both the site and any declared developer log mount. The reader includes recognized web code, data, fonts, media and shader files, plus the manifest, declared cover and an available log source. It skips hidden entries, dependency folders, reserved library names and some sensitive filenames. These exclusions cannot identify every private file.
 
@@ -120,7 +120,7 @@ node tests/mac-validation.cjs
 
 The [comparison](../tests/mac-validation.cjs) checks shop summaries, controller names, decoded buttons and axes, host buttons and exit codes. The [test compiler](../tests/mac-readers.cjs) verifies all 79 paths and digests before compiling CartridgeKit and the two offline methods from TeleOSApp in a private temporary directory. It never runs the app or a device diagnostic. No executable, source export or media is added to Universal's payload. The validators read local packages and treat remote sources as unchecked.
 
-With Orbit Arcade and the official selection already staged as described above, run `node tests/mac-validation.cjs --bundled` to compare the two Universal shortcuts as well. On Apple Silicon the expanded run agreed on 11 shop summaries, 11 controller samples and 28 invalid selections. The two additional [report parsing cases](controllers.md#input-report-checks) document a difference. Both readers accept a shop without collections and reject a named collection without members.
+With Orbit Arcade and the official selection already staged as described above, run `node tests/mac-validation.cjs --bundled` to compare the two Universal shortcuts as well. On Apple Silicon the expanded run agreed on 11 shop summaries, 12 controller samples and 30 invalid selections. The two additional [report parsing cases](controllers.md#input-report-checks) document a difference. Both readers accept a shop without collections and reject a named collection without members.
 
 ### Compare cartridge requests
 

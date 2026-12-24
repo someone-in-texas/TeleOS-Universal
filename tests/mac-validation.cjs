@@ -135,6 +135,14 @@ readers(({ home, env, compile }) => {
   const sample = path.join(folder, 'Pad')
   const keys = path.join(folder, 'Keys')
   compare(pad, [keys])
+  const profile = path.join(keys, 'Controller.xml')
+  const source = fs.readFileSync(profile, 'utf8')
+  for (const [minimum, code] of [[' \t2.1.0&#xA;', 0], ['&#xA0;2', 64], ['2&#xFEFF;', 64]]) {
+    fs.writeFileSync(profile, source.replace('</controller>',
+      '<minimumTeleOSVersion>' + minimum + '</minimumTeleOSVersion></controller>'))
+    compare(pad, [keys], code)
+  }
+  fs.writeFileSync(profile, source)
   compare(pad, [sample])
   compare(pad, [path.join(sample, 'Controller.xml')])
   for (const report of ['01 07 08 fF', '01\u008507\u00a008\r\nff', '01000000', '0107037F',
