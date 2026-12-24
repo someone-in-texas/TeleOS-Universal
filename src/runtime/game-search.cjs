@@ -64,10 +64,11 @@ function selectedFolder(root, library) {
 
 // A menu selection is only an invitation to inspect the project. Recheck
 // its origin and the displayed declaration before starting the full review.
-function locate(item) {
+function locate(item, reviewed) {
   const original = origins.get(item)
   check(original)
   const { root, identity, folder, source, digest } = original
+  check(reviewed === undefined || reviewed === digest)
   directory(root, identity)
   if (root !== folder) check(!info(path.join(root, manifest)))
   directory(folder, source)

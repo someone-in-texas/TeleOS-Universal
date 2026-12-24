@@ -172,3 +172,65 @@ test('CART-08 require an exact ID for a new review and preserve unread updates w
   assert.ok(menu.history.status(menu.contextGame).unread)
   assert.equal(library.open(id).metadata.version, '2.0')
 })
+
+test('CART-01 browse a collection on any desktop and authorize only the chosen game', async t => {
+  const { folderOptions } = require('../src/console/game-manager.cjs')
+  for (const platform of ['win32', 'darwin', 'linux']) {
+    const { properties } = folderOptions(platform)
+    assert.ok(properties.includes('openDirectory') && !properties.includes('openFile'))
+    assert.equal(properties.includes('noResolveAliases'), platform === 'darwin')
+    assert.equal(properties.includes('dontAddToRecent'), platform === 'win32')
+  }
+  const { send, menu, library, result, folder, xml, id, manager, host } = setup(t)
+  const set = path.join(path.dirname(folder), 'Set')
+  fs.mkdirSync(set)
+  result.filePaths = [set]
+  await send('click-chooseGames')
+  assert.equal(menu.layer.key, 'problem')
+  await send('back')
+  for (const name of ['C', 'B', 'A']) {
+    const child = path.join(set, name)
+    fs.cpSync(folder, child, { recursive: true })
+    if (name === 'B') fs.writeFileSync(path.join(child, 'cartridge.xml'), xml.replace(id, 'test.second'))
+  }
+  await send('click-chooseGames')
+  assert.equal(menu.layer.key, 'foundGames')
+  assert.match(menu.view().panel.text, /Skipped 1/)
+  assert.ok(!JSON.stringify(menu.view()).includes(set))
+  assert.ok(!controlsAvailable(host))
+  host.active = false
+  manager.sync()
+  assert.equal(menu.layer.key, 'manual')
+  host.active = true
+  await send('click-chooseGames', 'click-found-0', 'back', 'click-found-1')
+  assert.equal(menu.layer.key, 'localReview')
+  assert.equal(menu.layer.review.id, 'test.second')
+  assert.equal(menu.layer.focus, 'back')
+  assert.deepEqual(library.local.records(), [])
+  await send('click-' + menu.layer.action)
+  assert.deepEqual(library.local.records().map(r => r.folder), [path.join(set, 'B')])
+  assert.equal(menu.contextGame.id, 'test.second')
+  assert.throws(() => library.open(id))
+})
+
+test('HOME-13 require a fresh picker after replacing the collection or adding a higher priority manifest', async t => {
+  const { send, result, menu, folder, library, xml } = setup(t)
+  const set = path.join(path.dirname(folder), 'Set')
+  fs.mkdirSync(set)
+  fs.cpSync(folder, path.join(set, 'Copy'), { recursive: true })
+  result.filePaths = [set]
+  await send('click-chooseGames')
+  fs.renameSync(set, set + '-old')
+  fs.cpSync(set + '-old', set, { recursive: true })
+  await send('click-found-0')
+  assert.equal(menu.layer.key, 'problem')
+  await send('back', 'back', 'click-chooseGames', 'click-found-0')
+  assert.equal(menu.layer.key, 'localReview')
+  fs.writeFileSync(path.join(set, 'cartridge.xml'), xml)
+  await send('click-' + menu.layer.action)
+  assert.equal(menu.layer.key, 'problem')
+  assert.deepEqual(library.local.records(), [])
+  result.filePaths = [folder]
+  await send('back', 'back', 'click-chooseGames')
+  assert.equal(menu.layer.key, 'localReview')
+})

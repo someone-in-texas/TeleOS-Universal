@@ -66,7 +66,17 @@ async function verifyLocalGames(desktop, paint) {
   assert.equal(menu.layer.key, 'problem')
   assert.equal(menu.games.length, before)
   await dispatch('back')
-  await dispatch('click-chooseGame')
+  selection = root
+  await dispatch('click-chooseGames')
+  assert.equal(menu.layer.key, 'foundGames')
+  assert.ok(!desktop.captureTarget() && !JSON.stringify(menu.view()).includes(root))
+  await until(contents, function collection() {
+    return document.activeElement.dataset.id === 'found-0' && document.body.textContent.includes('Star Chart')
+  })
+  await dispatch('select')
+  assert.equal(menu.layer.key, 'localReview')
+  assert.equal(menu.layer.review.id, selected.id)
+  selection = selected.manifest
   await approve()
   assert.equal(menu.games.length, before + 1)
   assert.equal(menu.contextGame.id, selected.id)
@@ -151,7 +161,7 @@ async function verifyLocalGames(desktop, paint) {
   })
   manager.choose = null
   manager.reveal = null
-  return { localReview: true, localResume: true, localRemoval: true, longShelf: true, tvScaling: true }
+  return { localReview: true, localResume: true, localRemoval: true, localSearch: true, longShelf: true, tvScaling: true }
 }
 
 module.exports = { verifyLocalGames }

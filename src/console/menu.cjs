@@ -75,7 +75,8 @@ class ConsoleMenu {
       }
       return
     }
-    if (this.card !== 'add' && !['add', 'manual', 'repository', 'repositoryReview', 'missingGame', 'localReview', 'forgetGame'].includes(layer?.key)) {
+    if (this.card !== 'add' && !['add', 'manual', 'repository', 'repositoryReview', 'missingGame', 'foundGames',
+      'localReview', 'forgetGame'].includes(layer?.key)) {
       return this.home.game
     }
   }
@@ -391,6 +392,7 @@ class ConsoleMenu {
     if (layer?.key === 'power' && key === layer.action) return 'powerOff'
     if (layer?.key === 'trustReview' && key === layer.action) return 'confirmTrust'
     if (['localReview', 'forgetGame'].includes(layer?.key) && key === layer.action) return 'applyLocal'
+    if (layer?.key === 'foundGames' && key.startsWith('found-')) return 'selectFound'
     if (layer?.key === 'manual' && key.startsWith('missing-')) {
       const item = this.home.missingGames[Number(key.slice(8))]
       if (item) return this.show('missingGame', item)
@@ -423,6 +425,7 @@ class ConsoleMenu {
       case 'refresh': return 'refresh'
       case 'refreshTypes':
       case 'chooseGame':
+      case 'chooseGames':
       case 'revealGame':
       case 'reviewAgain':
       case 'forgetGame':
@@ -489,7 +492,7 @@ class ConsoleMenu {
     this.pad = pad
     if (this.layer?.key === 'packagePad') return this.back()
     if (pad && ['importReview', 'shopReview', 'trustReview', 'catalogReview', 'packageReview', 'updateReview',
-      'localReview', 'forgetGame', 'repository', 'repositoryReview', 'profileSource'].includes(this.layer?.key)) {
+      'foundGames', 'localReview', 'forgetGame', 'repository', 'repositoryReview', 'profileSource'].includes(this.layer?.key)) {
       return this.back()
     }
     if (this.phase !== 'home') {

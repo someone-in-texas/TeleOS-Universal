@@ -9,6 +9,7 @@ const { gameID } = require('../packages/cartridge.cjs')
 const { installed } = require('../packages/installed.cjs')
 const { reviewedGame } = require('./package.cjs')
 const { track } = require('./game-files.cjs')
+const { locate } = require('./game-search.cjs')
 
 // The same ID addresses the same save origin. A selected local copy
 // cannot impersonate a built-in game from another development profile.
@@ -96,13 +97,14 @@ class LocalGames {
 
   cancel() { this.#pending = undefined }
 
-  preview(value) {
+  preview(value, choice) {
     this.cancel()
     const folder = projectFolder(value)
     separateProject(folder, this.library)
     const identity = directory(folder)
     const snapshot = project(folder)
     const record = registration(snapshot)
+    if (choice) check(locate(choice, record.manifest) === folder)
     const records = this.records()
     const old = records.find(item => item.id === record.id)
     check(!old || old.folder === folder, 'Remove the other reference before changing folders')
@@ -112,7 +114,7 @@ class LocalGames {
     const review = Object.freeze({ id: info.id, title: info.title, version: info.version, developer: info.developer,
       fingerprint: record.fingerprint, files: snapshot.files.size, bytes: snapshot.total, minimum,
       replacing: !!old, played: Object.hasOwn(this.storage.values.records || {}, record.id) })
-    this.#pending = { record, review, identity, before: structuredClone(records) }
+    this.#pending = { record, review, identity, choice, before: structuredClone(records) }
     return review
   }
 
@@ -120,10 +122,11 @@ class LocalGames {
     const pending = this.#pending
     this.cancel()
     check(pending && pending.review === review && valid() === true, 'Review this game again')
-    const { record, before, identity } = pending
+    const { record, before, identity, choice } = pending
     directory(record.folder, identity)
     verified(record)
     directory(record.folder, identity)
+    if (choice) check(locate(choice, record.manifest) === record.folder)
     check(isDeepStrictEqual(before, this.records()) && valid() === true)
     this.store([...before.filter(item => item.id !== record.id), record])
   }

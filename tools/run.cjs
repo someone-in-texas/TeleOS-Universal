@@ -120,7 +120,8 @@ function accepted(line, phase) {
     ['repositioned', 'compositor'].includes(result.displayRecovery) && result.tvScaling &&
     result.usbReports === !!controllerBuild && typeof result.switchProfiles === 'boolean' &&
     (!result.switchProfiles || controllerBuild) &&
-    result.starterRounds === 3 && result.starterReconnect && result.localReview && result.localResume && result.localRemoval && result.longShelf && result.guide &&
+    result.starterRounds === 3 && result.starterReconnect && result.localReview && result.localResume && result.localRemoval &&
+    result.localSearch && result.longShelf && result.guide &&
     result.localShop && result.shopReopen && result.shopRemoval && result.independentCopy && result.localMapping &&
     result.developerLinks === 3 &&
     result.updateCheck && result.updateStop && result.updateReminders && result.channelMarkers === !!channelBuild &&

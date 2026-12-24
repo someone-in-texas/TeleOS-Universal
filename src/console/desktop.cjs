@@ -274,7 +274,7 @@ class Desktop {
     this.controllers.sync()
     menu.wireless?.syncDesktop()
     const protectedScreen = !!menu.browsing || ['updateReview', 'updateItem', 'importReview', 'localReview',
-      'forgetGame', 'paired', 'repository', 'repositoryReview'].includes(menu.layer?.key)
+      'foundGames', 'forgetGame', 'paired', 'repository', 'repositoryReview'].includes(menu.layer?.key)
     const leavingProtectedScreen = this.capture.blocked && !protectedScreen
     this.capture.protect(protectedScreen)
     if (leavingProtectedScreen) {
@@ -679,6 +679,8 @@ class Desktop {
       case 'full': return this.toggleFull()
       case 'log': return this.openLog()
       case 'chooseGame':
+      case 'chooseGames':
+      case 'selectFound':
       case 'revealGame':
       case 'reviewAgain':
       case 'forgetGame':

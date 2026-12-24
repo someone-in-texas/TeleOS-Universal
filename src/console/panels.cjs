@@ -138,8 +138,13 @@ function describe(menu, layer) {
       return { title: 'Add Game', rows: [row('shop', 'Discover'), row('manual', 'Add Manually', '', menu.desktopBlocked)] }
     case 'manual':
       return { title: 'Add Manually', text: 'Choose a trusted offline game. Keep personal files outside its game folder.',
-        rows: [choose, github('githubGame'),
+        rows: [choose, github('githubGame'), row('chooseGames', 'Find Games in a Folder…', '', menu.desktopBlocked),
           ...(home.missingGames || []).map((item, i) => row('missing-' + i, item.title, item.reason, menu.desktopBlocked)), done] }
+    case 'foundGames':
+      return { title: 'Games in This Folder',
+        text: 'Choose one game to review.' + (layer.skipped ? ' Skipped ' + layer.skipped +
+          ' with duplicate IDs or unsupported files.' : ''),
+        rows: [...layer.choices.map((item, i) => row('found-' + i, item.title, item.id, menu.desktopBlocked)), cancel] }
     case 'profileSource':
       return { title: 'Import Controller', text: 'Choose a trusted source. Only the mapping in Controller.xml is copied.',
         rows: [row('chooseProfile', 'Choose Local…', '', menu.desktopBlocked), github('githubProfile'), cancel] }
