@@ -2,7 +2,9 @@
 const path = require('node:path')
 const { directory, folders, info, readDirect, readLocked } = require('../packages/files.cjs')
 const { beginExport, fillExport, publish, discard } = require('../packages/install.cjs')
-const { claimExport } = require('../updates/public-package.cjs')
+const { claimExport, claimFolder } = require('../updates/public-package.cjs')
+const { folderEntry } = require('./shops.cjs')
+const { receipt: copyReceipt } = require('./game-copies.cjs')
 const { manifestFor } = require('../updates/manifest.cjs')
 const { channelOf, reviewExport, exportReceipt, reserveReceipt } = require('../updates/receipts.cjs')
 const { unused } = require('./library.cjs')
@@ -14,11 +16,11 @@ function check(ok) {
 
 // A package may not claim another item's save identity or a partially
 // populated folder. Even a different case spelling is a collision.
-function destination(library, release, staged) {
-  const { storage, home, channels } = library
+function copyDestination(library, release, staged) {
+  const { storage, home } = library
   const { id, kind } = release
   storage.checkCurrent()
-  check(channels?.mark && unused(storage, home, id))
+  check(unused(storage, home, id))
   const game = kind === 'game'
   const root = game ? storage.cartridgeFolder() : storage.controllerFolder()
   if (game) library.copies.available(id)
@@ -32,20 +34,52 @@ function destination(library, release, staged) {
   return { root, name }
 }
 
-// The caller owns focus, cancellation and live source verification.
-// Activation consumes exactly one reviewed download and one final consent.
-// There is no branch here for replacements or executable controller files.
-async function activateExport(download, event, { library, catalog, signal, active, verify, confirm }) {
-  const { files, hashes, plan, recheck } = claimExport(download)
+function destination(library, release, staged) {
+  check(library.channels?.mark)
+  return copyDestination(library, release, staged)
+}
+
+async function activateExport(download, event, services) {
+  const result = claimExport(download)
+  const { release } = result.plan
+  check(event.release === release)
+  const review = reviewExport(event)
+  return activate(result, services, review, channelOf(release), (content, runtime) => {
+    const receipt = exportReceipt(event, content)
+    const { library } = services
+    const copies = receipt.xmlOnly ? undefined : library.copies.withExport(receipt, runtime)
+    return { receipt, reserve: () => reserveReceipt(library.storage, receipt, copies) }
+  })
+}
+
+// A folder is a new personal copy, with no shop pin or direct repository
+// receipt. Only the host's original projection can claim its download.
+async function activateFolder(download, shop, item, services) {
+  const spec = folderEntry(shop, item)
+  const result = claimFolder(download, spec)
+  const { plan } = result
   const { release } = plan
-  const channel = channelOf(release)
+  check(release.kind === item.kind && release.id === item.id && release.digest === spec.digest &&
+    release.subdirectory === item.folder && release.catalog === shop.manifest && release.listing === item.entryID)
+  return activate(result, services, plan, undefined, (content, runtime) => {
+    const xmlOnly = item.kind === 'controller'
+    const game = !xmlOnly && copyReceipt(shop, item, content, runtime)
+    return { receipt: { id: item.id, xmlOnly }, reserve: () => game ? services.library.copies.reserve(game) : undefined }
+  })
+}
+
+// Every new copy requires the same checks on the source, live consent,
+// staged files and vacant destination. Replacement is a separate operation.
+async function activate(result, { library, catalog, signal, active, verify, confirm }, review, channel, prepare) {
+  const { files, hashes, plan, recheck } = result
+  const { release } = plan
   const { kind, id, digest } = release
   const manifest = manifestFor(kind)
   const mapping = kind === 'controller'
   const live = () => !signal.aborted && active() === true
-  check(live() && plan.replacing === undefined && event.release === release && hashes[manifest] === digest)
-  const review = reviewExport(event)
-  const { root, name } = destination(library, release)
+  check(live() && plan.replacing === undefined && hashes[manifest] === digest)
+  const location = channel ? destination : copyDestination
+  const { root, name } = location(library, release)
   const origin = directory(root)
   const channels = library.channels
   if (mapping) {
@@ -55,7 +89,7 @@ async function activateExport(download, event, { library, catalog, signal, activ
   check(live())
   let stage = beginExport(root, name, manifest, dir => {
     directory(root, origin)
-    channels.mark(dir, channel)
+    if (channel) channels.mark(dir, channel)
   })
   let publishing = false, undo
   try {
@@ -67,23 +101,24 @@ async function activateExport(download, event, { library, catalog, signal, activ
       content = result.digest
       runtime = result.runtime
     }
-    const receipt = exportReceipt(event, content)
     check(live() && await verify() === true && live())
-    if (channel === 'repository') await recheck()
+    if (channel !== 'pinned') await recheck()
     check(live())
+    const { receipt, reserve } = prepare(content, runtime)
     publishing = true
     const folder = publish(stage, () => {
-      check(live() && library.channels === channels && channels.read(stage.target) === channel)
+      check(live() && library.channels === channels)
+      if (channel) check(channels.read(stage.target) === channel)
+      else if (channels) check(channels.read(stage.target) === 'direct')
       directory(root, origin)
-      check(destination(library, release, stage.target).root === root)
+      check(location(library, release, stage.target).root === root)
       if (mapping) {
         const bytes = readDirect(stage.staged, 65536)
         const { profile, root: checked } = catalog.checkExport(bytes, stage.target)
         check(checked === root && profile.id === id && profile.name === name && profile.manifest === digest)
       }
-      const copies = mapping ? undefined : library.copies.withExport(receipt, runtime)
       check(live() && confirm(review) === true && live())
-      undo = reserveReceipt(library.storage, receipt, copies)
+      undo = reserve()
       return true
     })
     readLocked(folder, hashes)
@@ -94,4 +129,4 @@ async function activateExport(download, event, { library, catalog, signal, activ
   }
 }
 
-module.exports = { activateExport, destination }
+module.exports = { activateExport, activateFolder, destination, copyDestination }
