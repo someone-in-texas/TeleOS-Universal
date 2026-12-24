@@ -4,6 +4,7 @@ const { info, local, directory, folders, readDirect, portable, installManifest }
 const { personalProfile } = require('./manifest.cjs')
 const { installed } = require('../packages/installed.cjs')
 const { Profiles } = require('./profiles.cjs')
+const { pendingExchange, requireIdle } = require('../updates/exchange-journal.cjs')
 
 const filename = 'Controller.xml'
 const limit = 128
@@ -33,10 +34,15 @@ class ProfileCatalog {
     const inputProfiles = new Profiles(profiles)
     const profileIssues = []
     const root = this.#storage.controllerFolder()
+    const pending = pendingExchange(this.#storage)
     const names = folders(root, limit).filter(name => path.join(root, name) !== staged)
     let rules = inputProfiles.rules().length
     for (const name of names) {
       const folder = path.join(root, name)
+      if (pending?.kind === 'controller' && alias(name) === alias(pending.folder)) {
+        profileIssues.push('Check an interrupted controller update in Settings.')
+        continue
+      }
       try {
         directory(folder)
         const { profile } = selection(folder)
@@ -63,6 +69,7 @@ class ProfileCatalog {
   }
 
   #check(candidate, staged) {
+    requireIdle(this.#storage)
     const { root, names, rules, result } = this.#scan(staged)
     const { name } = candidate
     if (!portable(name)) throw new Error('Choose a portable profile name')

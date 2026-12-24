@@ -7,6 +7,7 @@ const { directory, readDirect, readLocked } = require('../packages/files.cjs')
 const { claimExport } = require('../updates/public-package.cjs')
 const { channelOf, reviewExport, exportReceipt, receiptKey, localKey, reserveReceipt } = require('../updates/receipts.cjs')
 const { manifestFor } = require('../updates/manifest.cjs')
+const { requireIdle, beginExchange, finishExchange } = require('../updates/exchange-journal.cjs')
 const { packageJob } = require('./shop-copy.cjs')
 const { claimTarget } = require('./verified-copy.cjs')
 
@@ -52,6 +53,7 @@ function restore(target, backup, next) {
 // activation. The previous folder is retained even on success.
 async function replaceExport(download, event, installed, target, services) {
   const { library, catalog, active, signal, verify, confirm } = services
+  requireIdle(library.storage)
   const { files, hashes, plan, recheck } = claimExport(download)
   const { release } = plan
   const channel = channelOf(release)
@@ -112,7 +114,10 @@ async function replaceExport(download, event, installed, target, services) {
     const saved = saveRecovery(recovery, installed, record, oldCopy, newCopies, local)
     target.current()
     check(live())
+    const pending = beginExchange(library.storage, target, record, saved, hidden, next)
     try {
+      target.current()
+      check(live())
       if (local) channels.adopt(folder, backup, stat, next)
       else channels.exchange(folder, backup, stat, next)
       directory(recovery, hidden)
@@ -122,9 +127,13 @@ async function replaceExport(download, event, installed, target, services) {
       readLocked(folder, hashes)
       if (mapping) profile(readDirect(path.join(folder, manifest), 65536))
       check(live())
-      reserveReceipt(library.storage, record, newCopies, installed, saved, local)
+      finishExchange(library.storage, pending,
+        () => reserveReceipt(library.storage, record, newCopies, installed, saved, local))
     } catch (error) {
-      try { restore(target, backup, next) } catch {
+      try {
+        restore(target, backup, next)
+        finishExchange(library.storage, pending)
+      } catch {
         throw new Error('Update interrupted. Preserve both folders and check the recovery copy.',
           { cause: error })
       }

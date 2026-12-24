@@ -9,6 +9,7 @@ const { reviewPin } = require('./approvals.cjs')
 const { reviewRepository, fromReceipt } = require('./repository.cjs')
 const { validCommit } = require('./history.cjs')
 const { offers } = require('./resolver.cjs')
+const { requireIdle } = require('./exchange-journal.cjs')
 
 const maximum = 256
 const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex')
@@ -183,6 +184,7 @@ function follows(previous, record) {
 // First installs reserve before linking. Replacements commit only after
 // verifying the exchanged directories. Both ledgers share one write.
 function reserveReceipt(storage, record, copies, previous, backup, local) {
+  requireIdle(storage)
   storage.checkCurrent()
   check(record.xmlOnly === (copies === undefined))
   const { book, recovery } = receiptBook(storage)

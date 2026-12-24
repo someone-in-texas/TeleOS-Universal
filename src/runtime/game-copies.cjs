@@ -9,6 +9,7 @@ const { project } = require('../packages/project.cjs')
 const { reviewedGame } = require('./package.cjs')
 const { registration } = require('./local-games.cjs')
 const { receiptKey } = require('../updates/receipts.cjs')
+const { pendingExchange, requireIdle } = require('../updates/exchange-journal.cjs')
 const { folderEntry } = require('./shops.cjs')
 
 const hash = data => createHash('sha256').update(data).digest('hex')
@@ -71,6 +72,7 @@ class GameCopies {
   }
 
   available(id) {
+    requireIdle(this.storage)
     check(gameID(id) && portable(id))
     this.storage.checkCurrent()
     const ledger = this.records()
@@ -132,6 +134,8 @@ class GameCopies {
   }
 
   verified(record) {
+    const pending = pendingExchange(this.storage)
+    check(pending?.kind !== 'game' || pending.id !== record.id)
     const snapshot = project(path.dirname(this.manifest(record)))
     // At launch, only this exact manifest and runtime subset enter the
     // renderer. The whole-tree digest belongs to the install review.

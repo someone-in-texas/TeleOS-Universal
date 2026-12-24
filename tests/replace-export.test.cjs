@@ -9,6 +9,7 @@ const { verifiedCopy } = require('../src/runtime/verified-copy.cjs')
 const { replaceExport } = require('../src/runtime/replace-export.cjs')
 const { previousCopy } = require('../src/runtime/recovery.cjs')
 const { receipts, receiptKey } = require('../src/updates/receipts.cjs')
+const { pendingExchange, requireIdle } = require('../src/updates/exchange-journal.cjs')
 const { reviewPin } = require('../src/updates/approvals.cjs')
 const { reviewRepository } = require('../src/updates/repository.cjs')
 const { repository } = require('./repository.cjs')
@@ -64,8 +65,60 @@ async function ready(t, controller) {
   return { h, installed, api, event, plan, download, target, original, apply, preserved }
 }
 
+async function interrupted(t, controller, moved = true) {
+  const fixture = await ready(t, controller)
+  const { h, installed, apply } = fixture
+  const { exchange, read } = h.channels
+  const before = structuredClone(h.storage.values)
+  let lost = false
+  h.channels.exchange = (...args) => {
+    if (lost) throw new Error('Rollback unavailable')
+    assert.ok(pendingExchange(h.storage))
+    if (moved) exchange(...args)
+    lost = true
+    throw new Error('Exchange response lost')
+  }
+  h.channels.read = folder => {
+    if (lost && !moved) throw new Error('Could not verify original')
+    return read(folder)
+  }
+  await assert.rejects(apply(), /Update interrupted/)
+  Object.assign(h.channels, { exchange, read })
+  h.reopen()
+  const pending = pendingExchange(h.storage)
+  assert.equal(pending.id, installed.id)
+  const backup = path.join(h.root, pending.name, installed.folder)
+  return { ...fixture, before, pending, backup }
+}
+
 for (const controller of [false, true]) {
   const kind = controller ? 'mapping' : 'game'
+  test('UPD-01 retain both copies and withhold an interrupted ' + kind + ' from the next launch', async t => {
+    for (const moved of [false, true]) {
+      const { h, pending, original, installed, before, backup } = await interrupted(t, controller, moved)
+      const { pendingExchange: note, ...rest } = h.storage.values
+      assert.deepEqual(rest, before)
+      assert.equal(JSON.stringify(note).includes(h.base), false)
+      assert.deepEqual(fs.readFileSync(moved ? path.join(backup, path.basename(h.file)) : h.file), original)
+      assert.deepEqual(receipts(h.storage).get(installed.id), installed)
+      assert.equal(h.channels.read(backup), 'pinned')
+      assert.equal(h.channels.read(h.target), 'pinned')
+      assert.throws(() => requireIdle(h.storage))
+      assert.throws(() => h.library.copies.available('example.unrelated'))
+      assert.ok(![...h.home.profiles, ...h.home.games].some(item => item.id === installed.id))
+      if (controller) assert.equal(h.home.profileIssues.length, 1)
+      else assert.throws(() => h.library.copies.open(installed.id))
+      assert.throws(() => pendingExchange({ ...h.storage, approvalScope: '1'.repeat(64) }))
+      for (const broken of [null, {}, { ...note, extra: true }, { ...note, name: '..' }, { ...note, checksum: '' }]) {
+        h.storage.values.pendingExchange = broken
+        assert.throws(() => pendingExchange(h.storage))
+        assert.throws(() => requireIdle(h.storage))
+      }
+      h.storage.values.pendingExchange = note
+      assert.deepEqual(pendingExchange(h.storage), pending)
+    }
+  })
+
   test('UPD-08 exchange the verified ' + kind + ' once and reopen with an intact independent backup', async t => {
     const { h, installed, api, event, apply, original, target } = await ready(t, controller)
     let sequence = 0
@@ -213,7 +266,7 @@ for (const controller of [false, true]) {
   })
 
   test('UPD-08 rollback on early, late, storage or post-check failure for the ' + kind, async t => {
-    for (const point of ['early', 'late', 'storage', 'post']) {
+    for (const point of ['journal', 'early', 'late', 'storage', 'post']) {
       const { h, apply, preserved } = await ready(t, controller)
       let calls = 0
       const exchange = h.channels.exchange
@@ -224,11 +277,15 @@ for (const controller of [false, true]) {
         if (calls === 1 && point === 'late') throw new Error('Lost response')
         if (calls === 1 && point === 'post') fs.writeFileSync(path.join(h.target, 'extra'), 'keep')
       }
-      if (point === 'storage') {
-        h.library.storage = { ...h.storage, write() { throw new Error('Could not save') } }
+      if (point === 'storage' || point === 'journal') {
+        let writes = 0
+        h.library.storage = { ...h.storage, write() {
+          if (++writes === (point === 'journal' ? 1 : 2)) throw new Error('Could not save')
+          h.storage.write()
+        } }
       }
       await assert.rejects(apply())
-      assert.equal(calls, point === 'early' ? 1 : 2, point)
+      assert.equal(calls, point === 'journal' ? 0 : point === 'early' ? 1 : 2, point)
       assert.equal(backups(h).length, 1)
       if (point === 'post') {
         const file = path.join(backups(h)[0], path.basename(h.target), 'extra')

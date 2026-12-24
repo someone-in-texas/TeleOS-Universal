@@ -8,6 +8,7 @@ const { receipt: copyReceipt } = require('./game-copies.cjs')
 const { manifestFor } = require('../updates/manifest.cjs')
 const { channelOf, reviewExport, exportReceipt, reserveReceipt } = require('../updates/receipts.cjs')
 const { unused } = require('./library.cjs')
+const { requireIdle } = require('../updates/exchange-journal.cjs')
 const { packageJob } = require('./shop-copy.cjs')
 const { projectCurrent, reserveProject } = require('./shared-project.cjs')
 
@@ -19,6 +20,7 @@ function check(ok) {
 // populated folder. Even a different case spelling is a collision.
 function copyDestination(library, release, staged, project) {
   const { storage, home } = library
+  requireIdle(storage)
   const { id, kind } = release
   storage.checkCurrent()
   if (project) projectCurrent(project, library, release)

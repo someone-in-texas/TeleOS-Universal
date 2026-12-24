@@ -118,7 +118,11 @@ function exerciseAdoption(build) {
           calls++
           if (failure === 'late') throw new Error('Exchange interrupted')
         }
-        if (failure === 'settings') library.storage = { ...storage, write() { throw new Error('Write refused') } }
+        let writes = 0
+        if (failure === 'settings') library.storage = { ...storage, write() {
+          if (++writes === 2) throw new Error('Write refused')
+          storage.write()
+        } }
         await assert.rejects(h.update({ confirm: () => failure !== 'cancel' }),
           failure === 'late' ? /Exchange interrupted/ : failure === 'settings' ? /Write refused/ : /./)
         assert.equal(calls, failure === 'cancel' ? 0 : 1)
