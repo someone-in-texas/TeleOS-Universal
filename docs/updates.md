@@ -12,7 +12,7 @@ node --test tests/gallery-revisions.test.cjs tests/gallery-refresh.test.cjs test
 
 The [reader](../src/updates/github.cjs) makes anonymous HTTPS GET requests to `api.github.com` for one reviewed public repository. It uses [REST API version 2026-03-10](https://docs.github.com/en/rest/about-the-rest-api/api-versions) to verify [repository details](https://docs.github.com/en/rest/repos/repos#get-a-repository), [references](https://docs.github.com/en/rest/git/refs#get-a-reference), [releases](https://docs.github.com/en/rest/releases/releases#list-releases), [annotated tags](https://docs.github.com/en/rest/git/tags#get-a-tag) and [ancestry](https://docs.github.com/en/rest/commits/commits#compare-two-commits). It reads the [raw manifest](https://docs.github.com/en/rest/repos/contents#get-repository-content) at the selected commit. A release link, redirect or different upstream in the XML cannot select another destination. The reader neither invokes Git nor accesses GitHub CLI credentials.
 
-The maximum per package is 48 requests, 45 seconds and 12 MiB. Each request allows 12 seconds, with 512 KiB for a JSON response, 8 MiB for a game declaration or 64 KiB for a profile. Large releases, rate limits, changed identities and timeouts can leave a check incomplete. This reader handles root declarations for public packages only. Console history and private channels still use offline examples. The Game Gallery uses the separate snapshot reader below.
+The maximum per package is 48 requests, 45 seconds and 12 MiB. Each request allows 12 seconds, with 512 KiB for a JSON response, 8 MiB for a game declaration or 64 KiB for a profile. Large releases, rate limits, changed identities and timeouts can leave a check incomplete. This reader handles root declarations for public packages only. Console history and private channels still use offline examples. Public shops use the separate snapshot reader below.
 
 ## Console reminders
 
@@ -52,7 +52,7 @@ The [offline policy](../src/updates/approvals.cjs) models a separate opt-in for 
 
 The [permission store](../src/runtime/shop-permissions.cjs) binds these decisions to the library folder and its filesystem identity. Moving or copying the settings requires fresh permission. A new accepted catalog clears old item approvals in the same settings write, even if an item is no longer available to inspect. A saved row supports offline revocation. Only a freshly verified package can match the full grant.
 
-The [tests](../tests/approvals.test.cjs) supply synthetic transport evidence. They simulate a fresh read and a final live controller check, including cancellation after approval is withdrawn. This path rejects updates, access gates and local projects. It is independent of trust for games. The [desktop review](../src/console/public-manager.cjs) uses the accepted Gallery and a fresh public source check. It rejects stale controls and cancels on a change of focus, input mode or listing. The [hidden check](../src/checks/public-install.cjs) uses synthetic packages and a disposable library with the selected native marker helper.
+The [tests](../tests/approvals.test.cjs) supply synthetic transport evidence. They simulate a fresh read and a final live controller check, including cancellation after approval is withdrawn. This path rejects updates, access gates and local projects. It is independent of trust for games. The [desktop review](../src/console/public-manager.cjs) uses the selected shop and a fresh public source check. It rejects stale controls and cancels on a change of focus, input mode or listing. The [hidden check](../src/checks/public-install.cjs) uses synthetic packages and a disposable library with the selected native marker helper.
 
 ## Public shop snapshots
 
@@ -64,11 +64,23 @@ A shop tree allows at most 4,096 entries and 64 MiB of regular files with a 16 M
 
 The [controller prompt](../src/console/package-consent.cjs) can display a checked declaration from a preview or a review in this session. That summary can reject a changed version. The actual grant needs a fresh source check, a matching individual approval or current game trust, and the [original controller](controllers.md#shop-confirmation-checks) connected through activation. A message from the foreground Home frame starts the arming interval after rendering. Each prompt has its own number. No message from Home can confirm a controller installation.
 
+## Public subscriptions
+
+[Add a shop](console.md#add-a-public-shop) with a public GitHub URL. The [reader](../src/updates/storefront.cjs) checks the default branch and catalog policy. A release requires a stable published tag. For an existing subscription the numeric owner and repository, branch, catalog ID and accepted history constrain later updates. A copied shop ID has no authority over another source. The official Gallery URL and repository number are reserved for the dedicated reader.
+
+The [media reader](../src/updates/shop-media.cjs) requests declared artwork, music and folder descriptions. The tree can establish that an entry page or log exists without downloading the page. No linked repository is fetched on add. [Listing history](../src/updates/shop-history.cjs) retains the previous pin across withdrawals. A change needs a reviewed source and verification before acceptance. Missing evidence keeps the prior catalog in place.
+
+[Subscriptions](../src/runtime/public-shops.cjs) keep separate digest-checked histories and catalog files in `MyShops/Cache/Repositories/`. An unreadable catalog can be checked again with an intact history. A missing history blocks repair. Removal withdraws game trust, pad permissions and the shop schedule in the settings write. It leaves cached files, personal receipts and installs alone. The original source can resume package checks after a new review. A new subscription has its own identifier for daily permission, even when it uses the same URL and revision.
+
+```sh
+node --test tests/storefront.test.cjs tests/public-shops.test.cjs tests/public-shop-manager.test.cjs tests/shop-inventory.test.cjs
+```
+
 ## Game Gallery
 
 The [included catalog](../src/packages/gallery.cjs) has a reviewed origin, version, manifest and media set. Its host association comes from validated bytes in the official bundle. A new local shop cannot adopt it by copying a label, URL, XML or registration. The reader also recognizes two older exact seed records. A damaged registration or cache keeps the included catalog available and blocks refresh.
 
-[Catalog checks](../src/console/catalog-checks.cjs) require a separate desktop decision. Only the Game Gallery can refresh over the network here. An attempt has a two-minute ceiling. The [daily schedule](../src/updates/catalog-schedule.cjs) waits for at least 1.5 seconds at Home. It records a timestamp and a digest of the reviewed source list including numeric identities, package IDs, kinds and subdirectories. A changed list pauses repeat checks. The public catalog can introduce entries but it cannot authorize contact with their repositories. The next scheduled pass can also check up to four listings on the first shelf.
+[Catalog checks](../src/console/catalog-checks.cjs) require a separate desktop decision. An attempt has a two-minute ceiling. The [daily schedule](../src/updates/catalog-schedule.cjs) waits for at least 1.5 seconds at Home. It records a timestamp and a digest of the reviewed source list including numeric identities, package IDs, kinds and subdirectories. A changed list pauses repeat checks. The public catalog can introduce entries but it cannot authorize contact with their repositories. A pass checks up to two eligible shops in order of oldest check, with up to four featured listings across those shops.
 
 The [refresh reader](../src/updates/gallery.cjs) checks the pinned branch, stable identities, forward history, a higher version, shop-owned media and each changed package pin. Equal versions cannot change the manifest or media. A newly listed pin needs a separate package check before use. The [cache](../src/runtime/gallery-store.cjs) publishes a complete snapshot to a fresh content-addressed file under `MyShops/Cache/Game Gallery/` before changing its reference in the settings. Reopening checks the whole digest and reconstructs the catalog and package history. A mismatch leaves unknown files alone. Keep this private library writable only by its owner. The cache assumes trusted host settings and offers no protection against another program that can rewrite them.
 

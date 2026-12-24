@@ -63,20 +63,30 @@ After [preparing the optional Orbit Arcade export](resources.md#optional-offline
 
 - Move left and right to choose a shop. Up moves through notification, reminder, music, Wishlist and management controls. Press Return to enter. Brackets or shoulder buttons always switch shops on the selector.
 - Move left and right through listings. Up, Down and the shoulder buttons change shelves. Each shelf remembers its own selection. The console adds relevant categories after the curated shelves. Only newly added sources count as arrivals.
-- **Updates** shows checked Gallery offers, including versions you hid or muted on Home. Opening the shelf uses saved results. After the last update, selection follows the game or controller to **Installed**. Saved previews can also supply the player counts and genres used in filters. Changing the order or a pin does not create one.
+- **Updates** shows checked offers from this shop, including versions you hid or muted on Home. Opening the shelf uses saved results. After the last update, selection follows the game or controller to **Installed**. Saved previews can also supply the player counts and genres used in filters. Changing the order or a pin does not create one.
 - Press I or X on the selector to open Wishlist, on a listing to toggle a bookmark and within Wishlist to remove one. Bookmarks remain locally available across catalog changes. Matching uses opaque keys and never authorizes installation. A saved item with missing or conflicting identity appears unavailable.
 - Open About to read listing details and package source. Use the arrows or brackets to page through long descriptions and cycle local Previews. Return closes the page. Escape returns to the previous selection.
 - Press M or use the speaker control to mute one catalog. Each remembers its choice. Wishlist and Manage Shops are quiet. Home volume applies to all music. Sound effects have their own switch. Automatic alerts and manual unread reminders are independent.
 
 The verified included Gallery has game trust on by default. In **Manage Shops** you can turn that preference off while offline. Restoring trust needs a separate desktop confirmation in a normal window. This applies only to games and never approves drivers or system actions. Orbit Arcade always requires a local desktop review.
 
+### Add a public shop
+
+In a normal window, finish any game and go to **Discover → Manage Shops → Add Shop from GitHub…**. Enter a public `https://github.com/OWNER/REPOSITORY` URL. Review the address before **Check Source**. GitHub receives the repository name. Universal checks the catalog and declared media without an account. Linked package repositories stay offline during this step. A private repository, a renamed project or an anonymous rate limit can prevent a check.
+
+Review the publisher, source URL, numeric owner and repository IDs, branch, commit and policy. Names and shop IDs can repeat. **Add Shop** checks the selection again and saves the catalog for offline browsing. The shop starts with daily checks, game trust and pad installs off. Choose the public shop in **Manage Shops** to change each setting separately. **Trust for Games…** also covers future listings. **Turn Off Game Trust** works offline.
+
+You can browse shop folders and unpinned listings. Downloads and public previews currently require a free repository listing with a known package ID, numeric owner and repository, and a pinned commit. Browsing and adding a shop work without the channel helper. Use the [same package review](#installing-a-gallery-package) as for the Gallery to install an eligible listing.
+
+If the saved catalog is missing but the listing history is intact, open **Shop Checks… → Restore Catalog…**. **Remove Shop…** works offline. It clears permissions and pauses updates from that shop. Bookmarks, installed games, mappings and saves stay in the library. Adding the same source again requires fresh permission. A listing in another shop cannot take over updates.
+
 ### Installing a Gallery package
 
-Build and test the [channel helper](updates.md#shop-markers) on this machine, then run `npm run console -- --bundle official --theme --channels BUILD_ID` with the digest it printed. Select a free listing in Discover and choose **Review Installation…** in a normal window with no suspended game. Review the public sources before choosing **Check Source**. This shares the repository names with GitHub and checks the listing, declaration and file list. No account is used.
+Build and test the [channel helper](updates.md#shop-markers) on this machine, then run `npm run console -- --bundle official --theme --channels BUILD_ID` with the digest it printed. For the sample build, omit `--bundle official --theme` and [add a public shop](#add-a-public-shop). Select a free listing in Discover and choose **Review Installation…** in a normal window with no suspended game. Review the public sources before choosing **Check Source**. This shares the repository names with GitHub and checks the listing, declaration and file list. No account is used.
 
 A trusted game has a short confirmation with **Cancel** selected. For an individually reviewed package, read the URL, owner and repository IDs, branch, commit, file count, access and policy. Scroll or use Page Up and Page Down for all fields. Check the trust box yourself to enable installation. Switching to controller input, losing focus or leaving the review cancels it. Only offline game exports and personal mapping XML are supported. Files go into this Universal library. The host checks the accepted catalog and package again before [activation](updates.md#new-shop-exports).
 
-**Manage Shops → Allow Pad Installs…** is separate from game trust. Check the shop, then review the risk. A fresh permission has zero approved packages. Choose **Approve for Pad…** on an untrusted game or controller listing to approve this exact version for a later installation. **Revoke Approval** and **Turn Off Pad Installs** work offline. A new catalog clears individual approvals.
+**Allow Pad Installs…** in Manage Shops is separate from game trust. Check the shop, then review the risk. A fresh permission has zero approved packages. Choose **Approve for Pad…** on an untrusted game or controller listing to approve this exact version for a later installation. **Revoke Approval** and **Turn Off Pad Installs** work offline. A new catalog clears individual approvals.
 
 For [controller input](controllers.md#device-build-and-limits), launch the console with both `--channels CHANNEL_ID` and `--controllers DEVICE_ID`. Choose **Install…** on a trusted game or an individually approved version. A recent checked declaration is required. If the listing says **Check preview first**, use **Check Preview…** in a normal window and return to the listing. An approved package can still fail verification if its source or the library changed.
 
@@ -84,23 +94,23 @@ In a window or full screen, release all controls. For an individual approval, pr
 
 ### Updating a Gallery package
 
-After a [Gallery check](#gallery-checks), return to the original listing. **Review Update…** appears for an installed Gallery package with a different pin on the same source. Close any game first. Choose **Check Source** to verify the installed files and the new version. The review shows the versions, repository IDs, revisions, access, policy and file count. Scroll or use Page Up and Page Down. **Cancel** is selected first. A controller mapping or individually reviewed game always needs a fresh trust check on a windowed desktop. Only trusted games with a checked preview or review can offer **Update…** on a controller.
+After a [shop check](#gallery-checks), return to the original listing. **Review Update…** appears for an installed package with a different pin on the same source. Close any game first. Choose **Check Source** to verify the installed files and the new version. The review shows the versions, repository IDs, revisions, access, policy and file count. Scroll or use Page Up and Page Down. **Cancel** is selected first. A controller mapping or individually reviewed game always needs a fresh trust check on a windowed desktop. Only trusted games with a checked preview or review can offer **Update…** on a controller.
 
 The version must increase. A new minimum can block an update while **Play** still opens the installed version. An edit, missing receipt or changed source can also prevent an update. The [previous files and receipts](updates.md#replacing-an-export) stay in a hidden recovery folder. In **Settings → Updates**, open the item and choose **Show Previous Copy** to select the most recent backup in your desktop file manager. This action only reveals the folder. Preserve the files and settings if an update fails. Close and reopen the console to apply a changed mapping to the controller service.
 
 ### Gallery checks
 
-With the official bundle, choose **Discover → Manage Shops → Gallery Checks** in a normal window. Select **Check Now…** for one check or **Daily checks on Home** for recurring checks. Both begin with a list of public sources and **Cancel** selected. Scroll or use Page Up and Page Down to review the addresses. Only a keyboard or mouse can approve. **Check Included Files** stays offline.
+With the official bundle, choose **Discover → Manage Shops → Gallery Checks** in a normal window. For another public shop, open its entry in Manage Shops and choose **Shop Checks…**. Select **Check Now…** for one check or **Daily checks on Home** for recurring checks. Both begin with a list of public sources and **Cancel** selected. Scroll or use Page Up and Page Down to review the addresses. Only a keyboard or mouse can approve. **Check Included Files** stays offline.
 
 GitHub receives the public repository names and revision requests. Universal uses anonymous requests to check the catalog, shop media and changed pins. A verified newer catalog becomes the offline copy. **Stop Checking**, leaving the panel or losing focus cancels an unfinished manual check. The last accepted catalog remains available if the next check fails.
 
-Daily checks start off. Enabling them starts a check now. A subsequent attempt waits at least 24 hours and runs only on Home, after a short delay. Turn them off here even when offline. Changed source lists pause the schedule until you turn it off and approve the new list. [The schedule](updates.md#game-gallery) is independent of game trust and Settings → Updates.
+Daily checks start off for each shop. Enabling them starts a check now. A subsequent attempt waits at least 24 hours and runs only on Home, after a short delay. Turn them off here even when offline. Changed source lists pause the schedule until you turn it off and approve the new list. [The schedule](updates.md#game-gallery) is independent of game trust and Settings → Updates.
 
 ### Public previews
 
-On a Game Gallery listing, use **Check Preview…** to review one public repository in a normal window. **About** shows the version and any available developer excerpt. Open **Previews** for stills. **Refresh Preview…** repeats the check. Failing to fetch a new preview leaves any previous one available. The game never starts during a preview.
+On an eligible public listing, use **Check Preview…** to review one public repository in a normal window. **About** shows the version and any available developer excerpt. Open **Previews** for stills. **Refresh Preview…** repeats the check. Failing to fetch a new preview leaves any previous one available. The game never starts during a preview.
 
-An approved daily Gallery check can refresh the covers and descriptions of up to four featured listings after checking the catalog. Screenshots and log excerpts wait for an explicit check on the listing. Only the cover may use a more recent revision than the listed game. See [preview storage and verification](updates.md#listing-previews).
+One daily pass can check up to two shops, oldest first, and refresh covers and descriptions for up to four featured listings in total. Screenshots and log excerpts wait for an explicit check on the listing. Only the cover may use a more recent revision than the listed game. See [preview storage and verification](updates.md#listing-previews).
 
 ### Developer sites
 
@@ -112,7 +122,7 @@ Opening a site may share browser cookies with that site. TeleOS takes no payment
 
 Open **Discover → Manage Shops → Add Local Shop…** with a keyboard or mouse in a normal window. Select `TeleOS-Shop.xml` or, on Mac, the project folder. For an example, use `vendor/contract/fixtures/TeleOS-Shop.xml`. Check the source, publisher, ID, version and listing count in the desktop dialog. Cancel has focus first. Switching windows, changing display mode or navigating away during review cancels the pending change.
 
-The console remembers the folder in `.local/console-v1/MyShops/Subscriptions/` and reads it again on launch. The included Gallery uses one of the 24 slots. The Orbit sample is separate. Names and IDs can repeat across projects. Check the **Local project** label. Local projects have no automatic install permission.
+The console remembers the folder in `.local/console-v1/MyShops/Subscriptions/` and reads it again on launch. Local projects and public shops share a limit of 24 subscriptions, including the Gallery. The Orbit sample is separate. Names and IDs can repeat across projects. Check the **Local project** label. Local projects have no automatic install permission.
 
 On a local catalog, Refresh checks for changes. Choose that project in **Manage Shops** and use **Review Local Files…** to accept an eligible update. The [registration](resources.md#local-shop-records) keeps the last approved XML if the file is being edited. If required media or packages are missing, repair the files and review again. **Remove Shop…** forgets this subscription, including its notification history. It preserves bookmarks, project files, installed packages and saves.
 
@@ -136,16 +146,16 @@ The calendar splits sessions at local midnight. Recorded days stay fixed through
 
 ### Update checks
 
-To check package sources from a checkout, first [build and verify the update channel helper](updates.md#shop-markers). Run `npm run console -- --channels BUILD_ID` with that exact local build. Without it, including in a portable preview, Universal cannot distinguish a direct source from a moved shop export and skips these checks. Gallery refresh and previews are separate.
+To check package sources from a checkout, first [build and verify the update channel helper](updates.md#shop-markers). Run `npm run console -- --channels BUILD_ID` with that exact local build. Without it, including in a portable preview, Universal cannot distinguish a direct source from a moved shop export and skips these checks. Shop refresh and previews are separate.
 
-Choose **Settings → Updates** in a normal window. This list includes direct imports, shared copies with a declared public GitHub repository and Gallery packages with a matching receipt, channel marker and accepted listing. Local Git checkouts remain under **Managed Locally**. Bundled packages update with the host. The console itself has no online update service.
+Choose **Settings → Updates** in a normal window. This list includes direct imports, shared copies with a declared public GitHub repository and public shop packages with a matching receipt, channel marker and accepted listing. Local Git checkouts remain under **Managed Locally**. Bundled packages update with the host. The console itself has no online update service.
 
 - Choose **Check Now** for all eligible items or open an item and check just that one. Review the repository names with a mouse or keyboard. GitHub receives those names. Cancel has focus first. **Stop Checking** retains your previous reminders.
 - **Automatic checks** starts off. Turning it on requires a separate review and starts a check. The same approved packages can be checked again after 24 hours while you are on Home. Changed installations and new sources need another review. Turn the setting off and on to revise the list.
-- A Gallery check here verifies the accepted catalog and reads the selected version’s declaration. It cannot adopt new catalog versions. Use **Discover → Manage Shops → Gallery Checks** to refresh the catalog separately. A changed catalog needs a fresh review for daily checks.
+- A shop package check here verifies the accepted catalog and reads the selected version’s declaration. It cannot adopt new catalog versions. Use [Manage Shops](#gallery-checks) to refresh the catalog separately. A changed catalog needs a fresh review for daily checks.
 - Open an item to see its installed version, reminder policy, last verified branch and any required host upgrade. **Copy Repository URL** uses the desktop clipboard. Hide a single update or mute future alerts for that item. You can always return here to see the status. The dot on Settings indicates visible reminders.
 
-For an eligible Gallery offer, **Review & Install** opens the [source and package review](#updating-a-gallery-package). Shared copies remain under your control. Close any game and let photo saves finish before installing.
+For an eligible shop offer, **Review & Install** opens the [source and package review](#updating-a-gallery-package). Shared copies remain under your control. Close any game and let photo saves finish before installing.
 
 You can check with a game suspended. Playing or leaving the window cancels a pending check. This development build has no GitHub login or automatic activation. An alert leaves the current game playable. The [metadata reader and policies](updates.md) preserve the reviewed source separately from installation permission. The smoke test uses simulated responses and a substitute clipboard. Without `--channels` the disposable test also uses a stand-in reader that cannot mark a folder.
 
