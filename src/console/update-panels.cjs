@@ -16,17 +16,20 @@ function updatePanel(menu, layer, row) {
   const { items, issues, busy, automatic } = software
   const blocked = menu.desktopBlocked
   const check = busy ? row('updStop', 'Stop Checking') :
-    row('updCheck', 'Check Now', '', blocked || !software.canCheck(layer.item ? [layer.item] : items))
+    row('updCheck', 'Check Now', '', blocked || !!menu.checkingLogin || !software.canCheck(layer.item ? [layer.item] : items))
   if (layer.key === 'updates') {
     const recovery = menu.storage.values.pendingExchange?.format === 2 ?
       'Review Interrupted Installation' : 'Review Interrupted Update'
+    const login = software.loginEnabled
     const rows = [
       ...(menu.recoveryReason === undefined ? [] :
         [row('updRecover', recovery, menu.recoveryReason, blocked || !!menu.recoveryReason)]),
       check,
       row('updDaily', 'Automatic checks', automatic ? 'On' : 'Off',
-        blocked || busy || (!automatic && !software.canCheck(items))),
-      row('updLogin', 'GitHub CLI access', 'Unavailable', true)
+        blocked || busy || !!menu.checkingLogin || (!automatic && !software.canCheck(items))),
+      row('updLogin', menu.checkingLogin ? 'Cancel login check' : 'GitHub CLI access',
+        login === undefined ? 'Unavailable' : menu.checkingLogin ? 'Checking…' : login ? 'On' : 'Off',
+        blocked || login === undefined || (busy && !login))
     ]
     items.forEach((item, index) => {
       const state = software.detail(item)
@@ -83,7 +86,9 @@ function updatePanel(menu, layer, row) {
     const title = request.automatic ? 'Check daily on Home?' : 'Check GitHub now?'
     const timing = request.automatic ? 'Now and daily on Home' : 'One check only'
     return { title, detail: timing + '  ·  ' + count + (count === 1 ? ' public source' : ' public sources'),
-      text: 'GitHub will receive the repository names. Universal reads version details without signing in or installing software.',
+      text: request.authenticated ?
+        'GitHub receives repository names. Direct checks use your GitHub CLI login. Shop checks stay anonymous. Nothing is installed.' :
+        'GitHub will receive the repository names. Universal reads version details without signing in or installing software.',
       sources,
       rows: [row('back', 'Cancel'), row(layer.action, request.automatic ? 'Enable Daily Checks' : 'Check Now', '',
         busy || blocked)] }

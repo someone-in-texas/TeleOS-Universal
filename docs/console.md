@@ -189,6 +189,8 @@ Choose **Settings → Updates** in a normal window. This list includes direct im
 - A shop package check here verifies the accepted catalog and reads the selected version’s declaration. It cannot adopt new catalog versions. Use [Manage Shops](#gallery-checks) to refresh the catalog separately. A changed catalog needs a fresh review for daily checks.
 - Open an item to see its installed version, reminder policy, last verified branch and any required host upgrade. Review any change to Internet access before approving the update. **Copy Repository URL** uses the desktop clipboard. Hide a single update or mute future alerts for that item. You can always return here to see the status. The dot on Settings indicates visible reminders.
 
+To use your current GitHub CLI login for direct public update checks, see [optional account access](updates.md#optional-account-access). This setting starts off each session. The review identifies signed checks. Shop and package downloads stay anonymous.
+
 For an eligible shop offer, **Review & Install** opens the [source and package review](#updating-a-gallery-package). Close any game and let photo saves finish before installing.
 
 If a new copy stopped installing, keep the folder, hidden files and settings together. In a window, close the game and choose **Settings → Updates → Review Interrupted Installation**. For a managed copy use the same channel helper. Check the title, version and source when shown. Cancel leaves the copy inactive. **Finish Installation** checks the original files offline. A controller change takes effect after restart. Missing or changed files can prevent recovery. Back up the folder and settings before investigating.
@@ -199,7 +201,7 @@ If you opened an external game by its local manifest, an eligible update can ins
 
 A game copied from a local shop or a controller mapping in MyControllers can also declare a public update source. The first update replaces the installed copy after a separate review. The game must still match its original registration. A controller folder must contain only `Controller.xml`. The original moves into recovery. Use **Show Previous Copy** to find it. Future checks follow the approved repository even if the new version lists a different address.
 
-You can check with a game suspended. Playing or leaving the window cancels a pending check. This development build has no GitHub login or automatic activation. An alert leaves the current game playable. The [metadata reader and policies](updates.md) preserve the reviewed source separately from installation permission. The smoke test uses simulated responses and a substitute clipboard. Without `--channels` the disposable test also uses a stand-in reader that cannot mark a folder.
+You can check with a game suspended. Playing or leaving the window cancels a pending check. Activation always needs a separate decision. An alert leaves the current game playable. The [metadata reader and policies](updates.md) preserve the reviewed source separately from installation permission. The smoke test uses simulated responses and a substitute clipboard. Without `--channels` the disposable test also uses a stand-in reader that cannot mark a folder.
 
 ### Desktop menus
 

@@ -18,7 +18,7 @@ APP_FILES = (
     "src/main.cjs", "src/preload.cjs", "src/host/isolation.cjs", "src/host/services.cjs",
     "src/host/transfers.cjs", "src/host/file-dialogs.cjs", "src/host/portable.cjs", "src/host/channels.cjs",
     "src/host/native-helper.cjs", "src/host/native-power.cjs", "src/host/bluetooth.cjs", "src/input/paired.cjs",
-    "src/host/linux-desktop.cjs",
+    "src/host/linux-desktop.cjs", "src/host/github-cli.cjs",
     "src/host/smoke.cjs", "src/probe/index.html", "src/probe/probe.css", "src/probe/probe.js",
     "src/checks/storage.cjs", "src/checks/comet.cjs", "src/checks/comet-tour.cjs", "src/checks/comet-files.cjs",
     "src/checks/starter.cjs", "src/checks/api.cjs", "src/checks/scheduling.cjs",

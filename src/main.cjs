@@ -32,6 +32,8 @@ if (!home || fs.realpathSync(home) !== home || !/^universal-[a-zA-Z0-9]{6}$/.tes
 }
 app.setPath('temp', home)
 assert.equal(app.getPath('temp'), home)
+const login = require('./host/github-cli.cjs').developerLogin(process.env,
+  consoleMode && !smoke && !preview && process.argv.some(arg => arg.startsWith('--channels=')), home)
 const folder = fs.mkdtempSync(path.join(home, 'profile-'))
 const appData = preview && !smoke ? app.getPath('appData') : null
 function scratch(label) {
@@ -108,7 +110,7 @@ app.whenReady().then(async () => {
   if (smoke && app.runningUnderARM64Translation) throw new Error('Translated binary, native test unavailable')
   if (smoke && process.platform === 'darwin') app.dock.hide()
   Menu.setApplicationMenu(null)
-  if (consoleMode) return require('./console/desktop.cjs').runConsole(target, store, smoke, fail)
+  if (consoleMode) return require('./console/desktop.cjs').runConsole(target, store, smoke, fail, login)
   if (storage) {
     const phase = process.argv.includes('--reopen') ? 'reopen' : process.argv.includes('--read') ? 'read' : 'write'
     return require('./checks/storage.cjs').checkStorage(target, store, phase)

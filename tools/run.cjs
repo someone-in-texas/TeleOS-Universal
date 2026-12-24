@@ -7,6 +7,7 @@ const { verifyDependencies, host, select } = require('./targets.cjs')
 
 const root = path.resolve(__dirname, '..')
 const args = process.argv.slice(2)
+const github = require('../src/host/github-cli.cjs').cliOptions(args)
 const smoke = args.includes('--smoke')
 const snapshot = args.includes('--snapshot')
 const play = args.includes('--play')
@@ -15,6 +16,7 @@ const consoleMode = args.includes('--console')
 const theme = args.includes('--theme')
 const orbit = args.includes('--orbit')
 const padFlag = smoke ? '--virtual-controllers' : '--controllers'
+if (github && !args.includes('--channels')) throw new Error('GitHub CLI update checks require --channels BUILD_ID')
 let powerBuild
 if (consoleMode && args.includes('--power')) {
   const index = args.indexOf('--power')
@@ -64,7 +66,8 @@ if (targets.length > 1 || new Set(args).size !== args.length ||
     args.some(a => a !== requested && !['--smoke', '--snapshot', '--built', '--play', '--storage', '--console', '--theme', '--orbit'].includes(a)) ||
     (snapshot && !smoke) || ((theme || orbit) && !consoleMode) || (storage && (!smoke || snapshot)) ||
     [storage, play, consoleMode].filter(Boolean).length > 1) {
-  throw new Error('Usage: node tools/run.cjs [--smoke] [--snapshot] [--built] [--play | --storage | --console [--theme] [--orbit] [--channels BUILD_ID] [--power BUILD_ID] [' +
+  throw new Error('Usage: node tools/run.cjs [--smoke] [--snapshot] [--built] [--play | --storage | --console [--theme] [--orbit] [--channels BUILD_ID' +
+    (smoke ? '' : ' [--github-cli EXECUTABLE CONFIG_DIRECTORY]') + '] [--power BUILD_ID] [' +
     padFlag + ' BUILD_ID' + (smoke ? '' : ' [--bluetooth BUILD_ID] [--usb-profile SHA256]') + ']] [--bundle label] [target]')
 }
 verifyDependencies()
@@ -87,6 +90,7 @@ const appFolder = built ? require('./build.cjs').build(target, bundle, theme, or
 const electron = require('electron')
 const profile = fs.mkdtempSync(path.join(temp, 'universal-'))
 const env = { TELEOS_PROBE_HOME: profile }
+if (github) env.TELEOS_GITHUB_CLI = github
 for (const key of ['PATH', 'SystemRoot', 'WINDIR', 'COMSPEC', 'LANG', 'LC_ALL', 'DISPLAY', 'WAYLAND_DISPLAY',
   'XDG_RUNTIME_DIR', 'XAUTHORITY', 'DBUS_SESSION_BUS_ADDRESS', 'XDG_SESSION_TYPE', 'XDG_CURRENT_DESKTOP']) {
   if (process.env[key]) env[key] = process.env[key]

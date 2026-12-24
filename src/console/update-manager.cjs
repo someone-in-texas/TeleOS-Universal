@@ -9,9 +9,12 @@ const { version } = require('../../package.json')
 
 class UpdateManager {
   #serial = 0
+  #github
+  #loginJob
 
-  constructor(host, repository, copy, reveal) {
+  constructor(host, repository, copy, reveal, github) {
     this.host = host
+    this.#github = github
     this.copy = copy
     this.reveal = reveal
     const { menu, library } = host
@@ -38,7 +41,7 @@ class UpdateManager {
       }
     }
     this.software = menu.software = new SoftwareUpdates(library, {
-      version, repository, catalog, allowed: () => this.allowed(), changed: () => host.present()
+      version, repository, catalog, login: github?.access, allowed: () => this.allowed(), changed: () => host.present()
     })
   }
 
@@ -56,6 +59,65 @@ class UpdateManager {
     const { menu, active, ready, ending, log, sheetOpen, transitioning, window } = this.host
     return ready && active && !ending && !log && !sheetOpen && !transitioning && menu.phase === 'home' &&
       !window.isDestroyed() && !window.isMinimized()
+  }
+
+  #reviewingLogin(layer) {
+    const { menu, sheetOpen, window } = this.host
+    return menu.layer === layer && layer.focus === 'updLogin' && !menu.desktopBlocked && !this.software.busy &&
+      !window.isDestroyed() && !window.isFullScreen() &&
+      (sheetOpen ? !menu.checkingLogin : this.allowed() && window.isFocused())
+  }
+
+  #cancelLogin() {
+    const job = this.#loginJob
+    if (!job) return
+    this.#loginJob = undefined
+    this.host.menu.checkingLogin = false
+    job.controller.abort()
+    this.#github.access.disable()
+  }
+
+  async #configureLogin(layer) {
+    const { menu } = this.host
+    if (!this.#github || menu.desktopBlocked) return
+    if (this.#loginJob) return this.#cancelLogin()
+    const { access, confirm } = this.#github
+    if (access.approval) {
+      this.software.stop()
+      access.disable()
+      return
+    }
+    if (!this.#reviewingLogin(layer)) return
+    const job = this.#loginJob = { layer, controller: new AbortController() }
+    const current = () => job === this.#loginJob && !this.host.sheetOpen && this.#reviewingLogin(layer)
+    try {
+      const answer = await confirm({
+        type: 'question', message: 'Use your GitHub CLI login?',
+        detail: 'Use the active github.com account for direct public update checks, including automatic checks if enabled. ' +
+          'Universal asks gh for a token when needed and never saves it. Shops and downloads stay anonymous. ' +
+          'Access ends when you turn it off or quit.',
+        buttons: ['Cancel', 'Enable Access'], defaultId: 0, cancelId: 0, noLink: true
+      })
+      if (answer?.response !== 1 || !current()) return
+      menu.checkingLogin = true
+      this.host.present()
+      await access.enable(job.controller.signal)
+      if (job === this.#loginJob && !current()) access.disable()
+    } catch {
+      if (current()) menu.problem('GitHub CLI', 'Check the selected GitHub CLI and your github.com login. Access is off.')
+    } finally {
+      if (job === this.#loginJob) {
+        this.#loginJob = undefined
+        menu.checkingLogin = false
+        this.host.present()
+      }
+    }
+  }
+
+  close() {
+    this.software.stop()
+    this.#cancelLogin()
+    this.#github?.access.disable()
   }
 
   #recoveryReason() {
@@ -113,6 +175,7 @@ class UpdateManager {
     const changed = this.games !== games || this.profiles !== profiles || this.catalogs.length !== catalogs.length ||
       catalogs.some((shop, index) => this.catalogs[index] !== shop)
     const software = this.software
+    if (this.#loginJob && (changed || !this.#reviewingLogin(this.#loginJob.layer))) this.#cancelLogin()
     if (changed) {
       this.games = games
       this.profiles = profiles
@@ -165,6 +228,7 @@ class UpdateManager {
     if (!listing && layer.key !== 'updateItem') return
     if (listing && key === 'updRecover') return this.#recover(layer)
     if (key === 'updStop') return software.stop()
+    if (listing && key === 'updLogin') return this.#configureLogin(layer)
     if (listing && key.startsWith('updItem-')) {
       const item = software.items[Number(key.slice(8))]
       if (item) menu.show('updateItem', { item })
@@ -220,7 +284,7 @@ class UpdateManager {
       } catch { this.host.toast('Couldn’t copy the URL') }
       return
     }
-    if (key !== 'updCheck' && !(key === 'updDaily' && listing)) return
+    if (this.#loginJob || (key !== 'updCheck' && !(key === 'updDaily' && listing))) return
     if (key === 'updDaily' && software.automatic) {
       if (!software.disable()) this.unavailable()
       return

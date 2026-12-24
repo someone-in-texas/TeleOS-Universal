@@ -14,9 +14,27 @@ Stage the [Mac validation sources](resources.md#compare-the-mac-validators) and 
 
 The first comparison exposed a difference at the edges of pasted addresses. Both readers accept Next Line and zero-width space as surrounding whitespace. A byte-order mark at the end is invalid. Internal whitespace, extra path components and credentials are still refused. An SSH address is only eligible when inspecting an existing clone.
 
+## Optional account access
+
+From a trusted developer checkout with a checked [channel helper](#shop-markers), supply the absolute paths of an independently installed GitHub CLI executable and its existing configuration directory. Use paths you control and trust. Never supply a program or configuration from a game, shop or downloaded project.
+
+```sh
+npm run console -- --channels BUILD_ID --github-cli "ABSOLUTE_GH_PROGRAM" "ABSOLUTE_GH_CONFIG_DIRECTORY"
+```
+
+Replace the two placeholders with local paths. The program must be named `gh` or `gh.exe` on Windows. The second argument is the directory normally selected by [GH_CONFIG_DIR](https://cli.github.com/manual/gh_help_environment). Do not supply a token. Sign in separately with [GitHub CLI](https://cli.github.com/manual/gh_auth_login) if necessary.
+
+- In a normal window, choose **Settings → Updates → GitHub CLI access**. Cancel has focus first. **Enable Access** checks the active github.com login. Access lasts until you turn it off or quit. Selecting the setting again during a lookup cancels it.
+- Access covers direct update checks for public games and controllers. It also covers their daily checks if separately enabled. Switching accounts in GitHub CLI changes which account the next lookup uses. Turn access off before switching. Review every source and use only an account you trust for these requests.
+- A failed lookup stops that signed read. Turn access off to check anonymously again. Catalogs, pinned shop checks, new imports, previews, artwork and downloads always use anonymous requests. Private repositories, remembered approval across launches and account selection inside Universal remain open.
+
+The [host adapter](../src/host/github-cli.cjs) checks the selected program and directory identities before running the fixed [GitHub CLI token lookup](https://cli.github.com/manual/gh_auth_token) with a 20-second timeout and 4 KiB output limit. The CLI runs directly with a temporary home, prompts and update notices disabled, and no inherited token variables. The login can carry permissions beyond those Universal uses. The main process handles the reply for one check, clears its output buffer and never writes the reply to settings or sends it to a renderer. It permits the authorization header only on the reviewed repository’s HTTPS GET requests to `api.github.com`. Ordinary JavaScript strings and HTTP internals cannot guarantee memory erasure. Use an account with minimal access.
+
+The [adapter tests](../tests/github-cli.test.cjs) simulate the CLI and transport. Smoke and standalone builds have no login provider. Check real credential store behavior on each desktop with a dedicated test account before relying on it.
+
 ## Public metadata
 
-The [reader](../src/updates/github.cjs) makes anonymous HTTPS GET requests to `api.github.com` for one reviewed public repository. It uses [REST API version 2026-03-10](https://docs.github.com/en/rest/about-the-rest-api/api-versions) to verify [repository details](https://docs.github.com/en/rest/repos/repos#get-a-repository), [references](https://docs.github.com/en/rest/git/refs#get-a-reference), [releases](https://docs.github.com/en/rest/releases/releases#list-releases), [annotated tags](https://docs.github.com/en/rest/git/tags#get-a-tag) and [ancestry](https://docs.github.com/en/rest/commits/commits#compare-two-commits). It reads the [raw manifest](https://docs.github.com/en/rest/repos/contents#get-repository-content) at the selected commit. A release link, redirect or different upstream in the XML cannot select another destination. The reader neither invokes Git nor accesses GitHub CLI credentials.
+The [reader](../src/updates/github.cjs) defaults to anonymous HTTPS GET requests to `api.github.com` for one reviewed public repository. It uses [REST API version 2026-03-10](https://docs.github.com/en/rest/about-the-rest-api/api-versions) to verify [repository details](https://docs.github.com/en/rest/repos/repos#get-a-repository), [references](https://docs.github.com/en/rest/git/refs#get-a-reference), [releases](https://docs.github.com/en/rest/releases/releases#list-releases), [annotated tags](https://docs.github.com/en/rest/git/tags#get-a-tag) and [ancestry](https://docs.github.com/en/rest/commits/commits#compare-two-commits). It reads the [raw manifest](https://docs.github.com/en/rest/repos/contents#get-repository-content) at the selected commit. A release link, redirect or different upstream in the XML cannot select another destination. The reader runs no Git commands. Optional account access is limited to direct update checks.
 
 The maximum per package is 48 requests, 45 seconds and 12 MiB. Each request allows 12 seconds, with 512 KiB for a JSON response, 8 MiB for a game declaration or 64 KiB for a profile. Large releases, rate limits, changed identities and timeouts can leave a check incomplete. This reader handles root declarations for public packages only. Console history and private channels still use offline examples. Public shops use the separate snapshot reader below.
 

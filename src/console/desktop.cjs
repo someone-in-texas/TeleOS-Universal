@@ -58,7 +58,7 @@ function homeView(home, smoke, previews) {
 }
 
 class Desktop {
-  constructor(target, storage, smoke, fail, home, subscriptions) {
+  constructor(target, storage, smoke, fail, home, subscriptions, login) {
     this.storage = storage
     this.smoke = smoke
     this.fail = fail
@@ -94,9 +94,10 @@ class Desktop {
       // Only disposable fixtures, with the network reader disabled.
       this.library.channels = Object.freeze({ read: () => 'direct' })
     }
+    const confirm = smoke ? null : options => this.withSheet(() => dialog.showMessageBox(this.window, options))
     this.updates = new UpdateManager(this, smoke ? null : publicRepository,
       smoke ? null : url => require('electron').clipboard.writeText(url),
-      smoke ? null : folder => shell.showItemInFolder(folder))
+      smoke ? null : folder => shell.showItemInFolder(folder), login && { access: login, confirm })
     home.game = this.menu.games[0]
     this.gamesManager = new GameManager(this, choose, smoke ? null : file => shell.showItemInFolder(file))
     this.gameAccess = new GameAccess(this)
@@ -106,8 +107,7 @@ class Desktop {
     this.menu.packages = new PublicManager(this, this.menu.catalogChecks)
     this.menu.repositories = new RepositoryManager(this, smoke ? null : repositorySnapshot, subscriptions.public)
     this.shopManager = new ShopManager(this)
-    this.management = new ShopManagement(this, subscriptions, choose,
-      smoke ? null : options => this.withSheet(() => dialog.showMessageBox(this.window, options)),
+    this.management = new ShopManagement(this, subscriptions, choose, confirm,
       smoke ? null : { open: url => shell.openExternal(url), copy: url => require('electron').clipboard.writeText(url) })
     this.controllers = new Controllers(this)
     const power = process.argv.find(value => value.startsWith('--power='))
@@ -849,7 +849,7 @@ class Desktop {
     this.menus.closeCover()
     this.displays?.save()
     this.displays?.close()
-    this.updates.software.stop()
+    this.updates.close()
     this.menu.catalogChecks?.close()
     const packages = this.menu.packages?.close()
     const imports = this.menu.repositories.close()
@@ -869,11 +869,11 @@ class Desktop {
   }
 }
 
-async function runConsole(target, storage, smoke, fail) {
+async function runConsole(target, storage, smoke, fail, login) {
   const home = openHome(app.getAppPath(), target.id)
   const subscriptions = new LocalShops(home, storage)
   await subscriptions.open()
-  const desktop = new Desktop(target, storage, smoke, fail, home, subscriptions)
+  const desktop = new Desktop(target, storage, smoke, fail, home, subscriptions, login)
   await desktop.open()
   if (!smoke) return
   try {
