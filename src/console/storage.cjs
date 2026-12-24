@@ -211,6 +211,10 @@ function openStorage(base) {
       active()
       return claim(claim(claim(root, 'MyShops'), 'Cache'), 'Previews')
     }
+    function publicShopFolder() {
+      active()
+      return claim(claim(claim(root, 'MyShops'), 'Cache'), 'Repositories')
+    }
     function shops() {
       active()
       const parent = claim(root, 'MyShops')
@@ -226,7 +230,7 @@ function openStorage(base) {
     }
     function checkCurrent() { settings.current() }
     return Object.freeze({ values, write, checkCurrent, gameFolder, sessionRoot, photoFolder, controllerFolder, cartridgeFolder,
-      shops, galleryFolder, previewFolder, approvalScope, close })
+      shops, galleryFolder, previewFolder, publicShopFolder, approvalScope, close })
   } catch (error) {
     close()
     throw error

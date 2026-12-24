@@ -7,6 +7,7 @@ const { identity } = require('../packages/tree.cjs')
 const { limit, registrations, serialize } = require('../packages/subscription.cjs')
 const { loadProject } = require('./shop-project.cjs')
 const { personalOffer } = require('./shops.cjs')
+const { PublicShops } = require('./public-shops.cjs')
 const fold = name => name.normalize().toLowerCase()
 
 // This object belongs to the host. The renderer receives only the public
@@ -45,6 +46,8 @@ class LocalShops {
       this.#entries.clear()
       this.#book = null
     }
+    this.public = new PublicShops(this.storage, () => this.#publish(), () =>
+      !this.#closed && !this.#pending && this.home.localShops.canAdd)
     this.#publish()
   }
 
@@ -57,7 +60,7 @@ class LocalShops {
   }
 
   #publish() {
-    const stores = [], descriptors = [], owned = new Set()
+    const stores = [], descriptors = [], remote = [], owned = new Set()
     const { home } = this
     const retain = media => {
       for (const [key, bytes] of media) {
@@ -76,10 +79,18 @@ class LocalShops {
       stores.push(data.shop)
       retain(data.media)
     }
+    for (const { descriptor, view } of this.public.displays()) {
+      remote.push(descriptor)
+      if (!view) continue
+      stores.push(view.shop)
+      retain(view.media)
+    }
     for (const key of this.#owned) if (!owned.has(key)) home.media.delete(key)
     this.#owned = owned
-    const count = this.included.length + this.#entries.size
-    home.localShops = { descriptors, blocked: !this.#book, count, limit, canAdd: !!this.#book && count < limit }
+    const count = this.included.length + this.#entries.size + this.public.size
+    const canAdd = !!this.#book && !this.public.blocked && count < limit
+    home.localShops = { descriptors, blocked: !this.#book, count, limit, canAdd }
+    home.publicShops = { descriptors: remote, blocked: this.public.blocked, canAdd }
     home.shops = [...this.included, ...stores, ...this.examples]
   }
 
@@ -90,6 +101,7 @@ class LocalShops {
 
   close() {
     this.cancel()
+    this.public?.close()
     this.#closed = true
   }
 
@@ -176,6 +188,7 @@ class LocalShops {
         next.set(fresh.record.key, { record: fresh.record, data: fresh })
       }
       check(this.#pending === request && valid())
+      if (kind === 'add') check(this.home.localShops.canAdd)
       this.#book.write(serialize([...next.values()].map(row => row.record)))
       this.#entries = next
       this.#publish()

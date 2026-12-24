@@ -1,0 +1,242 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const { scratch } = require('../tools/scratch.cjs')
+const { openStorage } = require('../src/console/storage.cjs')
+const { LocalShops } = require('../src/runtime/local-shops.cjs')
+const { shopRevision } = require('../src/runtime/shops.cjs')
+const { ShopTrust } = require('../src/console/shop-trust.cjs')
+const { GalleryPermissions, publicSlots } = require('../src/runtime/shop-permissions.cjs')
+const { address, remote, market } = require('./storefront.cjs')
+const { revised } = require('./public-gallery.cjs')
+
+const options = { active: () => true, signal: new AbortController().signal, now: () => 100 }
+const changed = { commit: revised, xml: market({ version: '2' }) }
+function fixture(t) {
+  const base = fs.mkdtempSync(path.join(scratch().temp, 'public-shops-'))
+  let storage, subscriptions
+  const close = () => {
+    subscriptions?.close()
+    storage?.close()
+    subscriptions = storage = undefined
+  }
+  t.after(() => { close(); fs.rmSync(base, { recursive: true, force: true }) })
+  return async (count = 1) => {
+    close()
+    storage = openStorage(base)
+    const shops = Array.from({ length: count }, (_, i) => ({ channel: 'included', id: 'sample.shop' + i }))
+    const home = { shops: [...shops, { channel: 'example' }], media: new Map() }
+    subscriptions = new LocalShops(home, storage)
+    await subscriptions.open()
+    const library = subscriptions.public
+    const add = async (source = address, api = remote()) => {
+      library.reader = api.reader
+      const review = await library.prepare(source, options)
+      return library.approve(review, options)
+    }
+    const file = digest => path.join(storage.publicShopFolder(), digest + '.json')
+    const files = () => fs.readdirSync(storage.publicShopFolder()).sort()
+    return { base, home, storage, library, add, file, files, subscriptions }
+  }
+}
+
+test('SHOP-10 reopening restores only reviewed public shops and keeps the sample outside the limit', async t => {
+  const open = fixture(t)
+  const { library, add, home, storage } = await open()
+  const api = remote()
+  await assert.rejects(library.prepare(address, options))
+  library.reader = api.reader
+  const review = await library.prepare(address, options)
+  assert.equal(review.listings, 1)
+  assert.equal(library.size, 0)
+  assert.equal(storage.values.publicShops, undefined)
+  await assert.rejects(library.approve({ ...review }, options))
+  assert.equal(home.shops.length, 2)
+  const store = await library.approve(review, options)
+  assert.equal(store.shop, home.shops[1])
+  assert.deepEqual(api.reads, ['TeleOS-Shop.xml', 'art.png', 'shot.png'])
+  assert.equal(api.checked.length, 2)
+  assert.equal(store.checked, 100)
+  assert.equal(home.localShops.count, 2)
+  assert.equal(home.publicShops.descriptors[0].source, address)
+  assert.equal(home.media.size, 2)
+  assert.equal(store.shop.key, store.key)
+  assert.equal(store.shop.channel, 'public')
+  assert.ok(Object.isFrozen(store.shop.items))
+  assert.deepEqual(shopRevision(store.shop), store.revision)
+  await assert.rejects(library.approve(review, options))
+  await assert.rejects(library.prepare(address.toUpperCase().replace('HTTPS://GITHUB.COM', 'https://github.com'), options))
+  await assert.rejects(add(address + '-alias'))
+  const another = await add(address + '-other', remote({ origin: { repository: '999' } }))
+  assert.equal(another.shop.id, store.shop.id)
+  assert.notEqual(another.key, store.key)
+  assert.equal(home.media.size, 2)
+  const saved = store.shop
+  const restored = await open(22)
+  assert.equal(restored.home.localShops.count, 24)
+  assert.equal(restored.home.publicShops.canAdd, false)
+  assert.equal(restored.home.localShops.canAdd, false)
+  assert.equal(restored.library.size, 2)
+  assert.equal(restored.library.reader, null)
+  assert.equal(store.shop, undefined)
+  assert.deepEqual(restored.library.store(store.key).shop, saved)
+  await assert.rejects(restored.add(address + '-third', remote({ origin: { repository: '998' } })))
+  restored.library.remove(restored.library.store(another.key))
+  assert.equal(restored.home.media.size, 2)
+  assert.equal(restored.home.localShops.canAdd, true)
+  restored.library.remove(restored.library.store(store.key))
+  assert.equal(restored.home.media.size, 0)
+  assert.deepEqual(restored.files(), ['owner'])
+})
+
+test('SHOP-10 revalidate the exact source on approval and abandon stale navigation or failed writes', async t => {
+  const { library, files, storage, home } = await fixture(t)()
+  let service = remote()
+  library.reader = (...args) => service.reader(...args)
+  const review = await library.prepare(address, options)
+  service = remote(changed)
+  await assert.rejects(library.approve(review, options))
+  assert.equal(library.size, 0)
+  service = remote()
+  const stale = await library.prepare(address, options)
+  const controller = new AbortController()
+  const pending = library.approve(stale, { ...options, signal: controller.signal })
+  controller.abort()
+  await assert.rejects(pending)
+  const cancelled = await library.prepare(address, options)
+  library.cancel()
+  await assert.rejects(library.approve(cancelled, options))
+  const ready = await library.prepare(address, options)
+  await assert.rejects(library.approve(ready, { ...options, active: () => false }))
+  await assert.rejects(library.approve(ready, options))
+  const final = await library.prepare(address, options)
+  const previous = { ...storage.values }
+  storage.values.unrelated = 'a'.repeat(4 * 1024 * 1024)
+  await assert.rejects(library.approve(final, options))
+  delete storage.values.unrelated
+  assert.deepEqual(storage.values, previous)
+  assert.equal(library.size, 0)
+  assert.equal(home.media.size, 0)
+  assert.deepEqual(files(), ['owner'])
+})
+
+test('SHOP-04 verify against the live subscription, retire old media and reject silent replacement', async t => {
+  const { storage, library, add, files, file } = await fixture(t)()
+  const store = await add()
+  const old = store.shop
+  const gallery = storage.values.publicShops
+  assert.equal(files().length, 3)
+  await store.verify(old, options)
+  assert.equal(storage.values.publicShops, gallery)
+  library.reader = remote(changed).reader
+  await assert.rejects(store.verify(old, options))
+  const promise = store.refresh({ ...options, now: () => 200 })
+  assert.throws(() => library.remove(store))
+  await assert.rejects(store.refresh(options))
+  assert.ok(await promise)
+  assert.notEqual(store.shop, old)
+  assert.equal(store.shop.version, '2')
+  assert.equal(store.checked, 200)
+  assert.throws(() => store.check(old))
+  await assert.rejects(store.verify(old, options))
+  await assert.rejects(store.verify(undefined, options))
+  store.check(store.shop)
+  assert.equal(files().length, 3)
+  assert.equal(fs.existsSync(file(gallery.entries[0].revision.contents)), false)
+  const current = store.shop
+  assert.equal(await store.refresh({ ...options, now: () => 300 }), false)
+  assert.equal(store.shop, current)
+  assert.equal(store.checked, 300)
+  storage.values.publicShops.checksum = '0'.repeat(64)
+  await assert.rejects(store.refresh(options))
+  assert.throws(() => store.check(current))
+  assert.throws(() => library.remove(store))
+})
+
+test('SHOP-10 missing public media recovers at the same revision, missing history pauses refresh', async t => {
+  const open = fixture(t)
+  const first = await open()
+  const store = await first.add()
+  const { revision, history } = first.storage.values.publicShops.entries[0]
+  fs.unlinkSync(first.file(revision.contents))
+  assert.throws(() => store.check(store.shop))
+  const second = await open()
+  const active = second.library.store(store.key)
+  assert.equal(active.shop, undefined)
+  assert.equal(second.home.publicShops.descriptors[0].repairable, true)
+  second.library.reader = remote().reader
+  assert.ok(await active.refresh(options))
+  assert.equal(active.shop.version, '1.0')
+  assert.deepEqual(active.revision, revision)
+  fs.unlinkSync(second.file(history))
+  const third = await open()
+  const broken = third.library.store(store.key)
+  assert.equal(third.home.publicShops.descriptors[0].repairable, false)
+  const api = remote(changed)
+  third.library.reader = api.reader
+  await assert.rejects(broken.refresh(options))
+  assert.deepEqual(api.requests, [])
+  third.library.remove(broken)
+  assert.equal(third.library.size, 0)
+})
+
+test('SHOP-10 corrupted public records do not replace unrelated data or authorize new shops', async t => {
+  const open = fixture(t)
+  const first = await open()
+  const store = await first.add()
+  const source = first.file(store.revision.contents)
+  fs.writeFileSync(source, 'unexpected')
+  const second = await open()
+  const broken = second.library.store(store.key)
+  assert.equal(broken.shop, undefined)
+  second.library.reader = remote().reader
+  await assert.rejects(broken.refresh(options))
+  second.library.remove(broken)
+  assert.equal(fs.readFileSync(source, 'utf8'), 'unexpected')
+  second.storage.values.publicShops.checksum = '1'.repeat(64)
+  second.storage.write()
+  const third = await open()
+  assert.equal(third.library.blocked, true)
+  assert.equal(third.home.localShops.canAdd, false)
+  assert.equal(third.home.localShops.blocked, false)
+  await assert.rejects(third.add())
+  assert.equal(third.storage.values.publicShops.checksum, '1'.repeat(64))
+})
+
+test('SHOP-10 remove offline and clear only the chosen shop’s permissions in the registration write', async t => {
+  const { home, library, storage, add } = await fixture(t)()
+  const one = await add()
+  const two = await add(address + '-other', remote({ origin: { repository: '999' } }))
+  const trust = new ShopTrust(storage)
+  trust.save(one.shop, true)
+  trust.save(two.shop, true)
+  const slots = publicSlots(one.revision)
+  const permissions = new GalleryPermissions(storage, () => shopRevision(one.shop), slots.access)
+  permissions.enable(shopRevision(one.shop))
+  storage.values[slots.checks] = { optedIn: true }
+  storage.values.gameRecords = { keep: true }
+  storage.write()
+  const old = one.shop
+  const state = structuredClone(storage.values)
+  library.reader = null
+  storage.values.unrelated = 'b'.repeat(4 * 1024 * 1024)
+  assert.throws(() => library.remove(one))
+  delete storage.values.unrelated
+  assert.deepEqual(storage.values, state)
+  assert.equal(one.shop, old)
+  library.remove(one)
+  assert.equal(one.shop, undefined)
+  assert.equal(trust.trusted(old), false)
+  assert.equal(trust.trusted(two.shop), true)
+  assert.deepEqual(storage.values.gameRecords, { keep: true })
+  assert.equal(home.shops.length, 3)
+  for (const name of Object.values(slots)) assert.equal(storage.values[name], undefined)
+  const fresh = await add()
+  assert.equal(fresh.key, one.key)
+  assert.equal(trust.trusted(fresh.shop), false)
+  assert.throws(() => library.remove(one))
+  await assert.rejects(one.verify(old, options))
+  assert.throws(() => permissions.enable(shopRevision(old)))
+})
