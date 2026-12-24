@@ -5,7 +5,7 @@ if(NOT MODE STREQUAL "virtual" AND NOT MODE STREQUAL "devices")
   message(FATAL_ERROR "Choose virtual or devices")
 endif()
 
-# This helper owns no windows, audio, sensors or raw device protocol.
+# No windows, audio, sensors or automatic HID gamepad drivers.
 foreach(subsystem SHARED TEST_LIBRARY TESTS EXAMPLES INSTALL UNINSTALL VIDEO AUDIO GPU
     RENDER CAMERA DIALOG TRAY HAPTIC POWER SENSOR HIDAPI_LIBUSB HIDAPI_JOYSTICK)
   set(SDL_${subsystem} OFF CACHE BOOL "" FORCE)
@@ -14,7 +14,7 @@ foreach(subsystem STATIC JOYSTICK HIDAPI VIRTUAL_JOYSTICK UNIX_CONSOLE_BUILD)
   set(SDL_${subsystem} ON CACHE BOOL "" FORCE)
 endforeach()
 add_subdirectory(sdl EXCLUDE_FROM_ALL)
-add_executable(teleos-pad main.c)
+add_executable(teleos-pad main.c reports.c report_filter.c)
 target_compile_features(teleos-pad PRIVATE c_std_11)
 target_link_libraries(teleos-pad PRIVATE SDL3::SDL3-static)
 if(MODE STREQUAL "virtual")

@@ -8,7 +8,8 @@ const { host } = require('./targets.cjs')
 
 const digest = data => createHash('sha256').update(data).digest('hex')
 const sources = ['reference/sdl.json', 'tools/pads.py', 'tools/archives.py',
-  'native/pads/CMakeLists.txt', 'native/pads/main.c']
+  'native/pads/CMakeLists.txt', 'native/pads/main.c', 'native/pads/reports.c',
+  'native/pads/report_filter.c', 'native/pads/report_filter.h']
 
 function direct(file, max) {
   const stat = fs.lstatSync(file)

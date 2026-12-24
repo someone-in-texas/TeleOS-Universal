@@ -14,6 +14,7 @@ const { host } = require('./targets.cjs')
 async function check(profile, id) {
   const config = prepare('virtual', id, profile)
   assert.throws(() => verify('devices', id))
+  require('./check-reports.cjs').checkReports(config, profile)
   // Only a virtual binary reaches these malformed input checks.
   const invalid = ['attach 1 2\n', 'set -1\n', 'x\n', 'detach 2147483648\n',
     'rumble 1 1 1 0 0\n', 'rumble 1 1 1 1 5001\n', 'attach 2 0\0\n', '0'.repeat(512),
@@ -123,7 +124,7 @@ async function check(profile, id) {
   } finally {
     assert.equal(await mapped.close(), true)
   }
-  console.log(host().id, 'SDL', config.version, 'virtual gamepads, profiles, consent, rumble and reconnect passed')
+  console.log(host().id, 'SDL', config.version, 'virtual gamepads, USB fixtures, profiles, consent, rumble and reconnect passed')
 }
 
 const profile = fs.mkdtempSync(path.join(scratch().temp, 'virtual-'))

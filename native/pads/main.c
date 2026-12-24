@@ -1,6 +1,7 @@
-/* Optional controller service. Only the host speaks this protocol.
- * Never return device names, paths, addresses, GUIDs or raw reports. */
+/* Optional SDL gamepad service. Only the host speaks this protocol.
+ * The separate USB input service has its own entry point and protocol. */
 #define SDL_MAIN_HANDLED
+#include "report_filter.h"
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include <limits.h>
@@ -344,13 +345,16 @@ static int pump(void)
 
 int main(int argc, char **argv)
 {
-    if (argc != 2 || strcmp(argv[1], "--" MODE) != 0) return 2;
+    if (argc != 2) return 2;
+    const bool reports = !strcmp(argv[1], "--" MODE "-reports");
+    if (!reports && strcmp(argv[1], "--" MODE) != 0) return 2;
 #ifdef _WIN32
     if (_setmode(0, _O_BINARY) == -1 || _setmode(1, _O_BINARY) == -1) return 1;
 #else
     signal(SIGPIPE, SIG_IGN);
 #endif
     SDL_SetMainReady();
+    if (reports) return run_reports(input);
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
     if (!SDL_Init(SDL_INIT_GAMEPAD)) return 1;
     int result = pump();
