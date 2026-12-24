@@ -42,6 +42,17 @@ test('PAD-12 restrict subcommands to a verified connection, legal seats and two 
   }
 })
 
+test('PAD-17 match the advertised Mac steps and both sides of Pro rounding decisions', () => {
+  assert.equal(levels[5], 0.01988737822087165)
+  assert.equal(levels[24], 0.1663780661615406)
+  assert.equal(levels[56], 0.3866190414959607)
+  // At these two boundaries the pinned Swift encoder picks the lower
+  // step for the low band (4) and the higher step for the high band (57).
+  const commands = new SwitchPackets(sample().input)
+  const bytes = commands.rumble(effect(0.018305301637798706, 0.3908519688080353))
+  assert.deepEqual([...bytes.subarray(2, 10)], [0, 115, 64, 66, 0, 115, 64, 66])
+})
+
 test('PAD-17 encode all 100 by 100 Pro band combinations and wrap each connection counter', () => {
   const commands = new SwitchPackets(sample().input)
   assert.equal(levels.length, 100)

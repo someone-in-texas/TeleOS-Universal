@@ -72,6 +72,8 @@ The play smoke test sends generated reports through the host input service into 
 
 The [output encoder](../src/input/switch-output.cjs) builds fixed packets in memory for those same test endpoints. It permits four steady player masks, status and sleep requests. Pro also has two fixed calibration reads and a 100-level amplitude table for the low and high motor bands. HORIPAD has no motor channel. The [packet tests](../tests/switch-output.test.cjs) check both bands together, including all 10,000 pairs of advertised levels and the silent code.
 
+The Pro table uses fixed fractional powers of two. In a comparison with the pinned Mac reader on Apple Silicon, direct exponentiation in Node 22.12.0 changed the last bit of 21 levels. At 15 of the 98 boundaries between adjacent nonzero levels, it chose a different motor code. Scaling 32 fixed values by whole powers of two preserves the same 100 advertised levels on Node 22.12.0 and 24.24.0. This comparison uses packet bytes only.
+
 The [connection tests](../tests/switch-link.test.cjs) use a monotonic test clock. They check delayed calibration and player lights, Pro light readback for the current seat, sleep before pending light changes and a 25 ms motor refresh. A reply acknowledging sleep still requires device removal. Each endpoint has its own counter, preferences and deadlines. A late refresh after expiry sends silence.
 
 The play check gives a simulated Pro its own connection-bound actuator. Through the page API it checks the 160 Hz and 320 Hz bands, plays one pair of levels, then declines an effect while it is active. The game loses the actuator and its stale handle cannot drive a replacement controller. An OS alias keeps the system capabilities.
