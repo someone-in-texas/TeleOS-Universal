@@ -94,6 +94,8 @@ for (const key of ['PATH', 'SystemRoot', 'WINDIR', 'COMSPEC', 'LANG', 'LC_ALL', 
 for (const key of ['HOME', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'TMPDIR', 'TEMP', 'TMP',
   'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_DATA_HOME']) env[key] = profile
 const options = ['--user-data-dir=' + path.join(profile, 'chromium'), appFolder]
+// Never restore an earlier window into a disposable macOS check.
+if (smoke && process.platform === 'darwin') options.push('-ApplePersistenceEnabled', 'NO')
 if (smoke) options.push('--smoke')
 if (play) options.push('--play')
 if (consoleMode) options.push('--console')
@@ -111,7 +113,9 @@ function accepted(line, phase) {
   let result
   try { result = JSON.parse(line.slice(tag.length)) } catch { return false }
   if (result?.target !== target.id) return false
-  if (storage) return result.phase === phase && result.temporaryRoot && result.indexedDB && result.domStorage
+  if (storage) return result.phase === phase && result.temporaryRoot && result.indexedDB && result.domStorage &&
+    (result.id !== 'teleos.comet-run' || (result.pilots?.slots === (phase === 'write' ? 5 : 6) &&
+      (phase === 'write' || result.pilots.protectedSlots) && (phase !== 'reopen' || result.pilots.quotaWarning)))
   if (consoleMode) return result.temporaryRoot && result.isolated && result.home && result.navigation &&
     result.resume && result.confirm && result.reader && result.stats && result.theme === theme && result.layout && result.photos &&
     result.syntheticPower && result.toolbar && result.profiles && result.simulatedPairing &&
@@ -236,7 +240,7 @@ async function run() {
       require('./create.cjs').create('game', game)
       env.TELEOS_STARTER_CHECK = require('../src/packages/project.cjs').project(game).fingerprint
     }
-    for (const phase of storage ? ['write', 'read'] : [null]) {
+    for (const phase of storage ? ['write', 'read', 'reopen'] : [null]) {
       if (!await launch(phase)) {
         process.exitCode = 1
         return

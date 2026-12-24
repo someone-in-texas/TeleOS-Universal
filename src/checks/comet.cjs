@@ -129,4 +129,4 @@ async function verifyComet(game, { window, view, appDir, target }) {
     courses: scores.length, stars: 42, upgrades: 12, ghosts: scores.length, resourcesIntact: true }
 }
 
-module.exports = { verifyComet, startFlight }
+module.exports = { verifyComet, startFlight, campaign }

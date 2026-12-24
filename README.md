@@ -85,4 +85,4 @@ Use **⌘L** on Mac or **Ctrl+L** on Windows and Linux to open the developer log
 
 ### Check saves across restarts
 
-Run `npm run storage:smoke` or `npm run storage:smoke -- --bundle official`. The command starts two native processes in sequence with a fresh test store. The first writes a synthetic IndexedDB record and a local storage value at close. The next validates the records and a fresh game document. The launcher removes only its temporary test directory after both processes exit.
+Run `npm run storage:smoke` or `npm run storage:smoke -- --bundle official`. Three native processes share one temporary test store. They check a local storage value written at close and an IndexedDB record updated on the second launch. The official run also checks [six Comet Run files](docs/targets.md), including a failed save at the browser storage limit. The launcher removes its test directory after the last process exits.

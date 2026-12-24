@@ -110,7 +110,7 @@ app.whenReady().then(async () => {
   Menu.setApplicationMenu(null)
   if (consoleMode) return require('./console/desktop.cjs').runConsole(target, store, smoke, fail)
   if (storage) {
-    const phase = process.argv.includes('--read') ? 'read' : 'write'
+    const phase = process.argv.includes('--reopen') ? 'reopen' : process.argv.includes('--read') ? 'read' : 'write'
     return require('./checks/storage.cjs').checkStorage(target, store, phase)
   }
   if (play) return require('./runtime/desktop.cjs').play(target, smoke, fail)
