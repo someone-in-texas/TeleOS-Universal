@@ -197,6 +197,8 @@ You can check with a game suspended. Playing or leaving the window cancels a pen
 
 ### Desktop menus
 
+Right-click a game cover on Home for its [context menu](https://www.electronjs.org/docs/latest/api/menu#menupopupoptions). Open **Game Details**, read the **Developer Log** when available, or choose **Mark as Unread** to restore the blue dot. The suspended game also offers **Close Game…** with Cancel selected first. Other covers leave that game alone. A menu expires when you leave the shelf or the game changes.
+
 Use the [application menu](https://www.electronjs.org/docs/latest/api/menu#menusetapplicationmenumenu) on Mac or the console window menu on Windows and Linux. Game offers Home, Controllers, Discover, screenshots, Gallery, the current log, stats and close. Refresh checks the library or offline catalog, reindexes Gallery or reloads the log, depending on the current screen. About and Add Game are windowed desktop actions.
 
 On Mac the [Dock menu](https://www.electronjs.org/docs/latest/api/dock#docksetmenumenu) offers Home, Resume when suspended, and up to six games in recent play order. The Launch menu provides those choices on Windows and Linux. Only library games appear. Native editing roles stay separate from the console's shortcut dispatcher. Installed menu behavior, focus recovery and OS shortcuts still need manual native checks. Hidden tests construct the menus and exercise callbacks without setting a desktop or Dock menu.

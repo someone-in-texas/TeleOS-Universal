@@ -51,6 +51,30 @@ function recent(menu) {
   return menu.history.ordered(games, orders.indexOf('Last played')).slice(0, 6)
 }
 
+// Resolve a shelf slot only against the current library. A menu item
+// must still belong to this game, position and desktop interaction.
+function coverCommands(host, slot) {
+  const { menu, navigation, live } = host
+  const index = menu.cards.indexOf(slot)
+  const game = menu.games[index]
+  if (!game) return
+  const { unread } = menu.history.status(game)
+  const suspended = menu.suspendedID
+  const current = () => controlsAvailable(host) && host.active && !host.log && !menu.layer && !menu.pad &&
+    !menu.changing && menu.phase === 'home' && host.navigation === navigation && host.live === live &&
+    menu.games[index] === game && menu.suspendedID === suspended && menu.history.status(game).unread === unread
+  if (!current()) return
+  const items = [
+    { id: 'details', label: 'Game Details', enabled: true },
+    { id: 'log', label: 'Developer Log', enabled: !!game.hasLog }
+  ]
+  if (!unread) items.push({ id: 'mark', label: 'Mark as Unread', enabled: true })
+  if (game.id === suspended && live?.revision.id === suspended && enabled(host, 'close')) {
+    items.push({ id: 'close', label: 'Close Game…', enabled: true })
+  }
+  return { items, game, current }
+}
+
 function templates(host) {
   const { menu } = host
   const command = menu.mac ? '⌘' : 'Ctrl+'
@@ -92,4 +116,4 @@ function templates(host) {
   return { main, launch }
 }
 
-module.exports = { templates, controlsAvailable, enabled, recent, refreshLabel }
+module.exports = { templates, controlsAvailable, enabled, recent, refreshLabel, coverCommands }

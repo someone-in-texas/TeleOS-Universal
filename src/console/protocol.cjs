@@ -13,7 +13,7 @@ const sources = ['index.html', 'home.css', 'panels.css', 'home.js', 'panels.js',
   'notice.html', 'notice.css', 'notice.js', 'controllers.css', 'controllers.js', 'contrast.css', 'toolbar.html', 'toolbar.css']
 const direct = new Set(['ready', 'left', 'right', 'up', 'down', 'back', 'previous', 'next', 'select',
   'wheelNext', 'wheelPrevious',
-  'gameDetails', 'details', 'controllers', 'mute', 'power', 'close', 'sortBack', 'hideControls', 'refresh', 'motion'])
+  'gameMenu', 'details', 'controllers', 'mute', 'power', 'close', 'sortBack', 'hideControls', 'refresh', 'motion'])
 const policy = [
   "default-src 'none'", "script-src 'self'", "style-src 'self'", "img-src 'self'", "media-src 'self'",
   "connect-src 'none'", "object-src 'none'", "frame-src 'none'", "worker-src 'none'",
@@ -73,7 +73,7 @@ function action(contents, event, args) {
   if (!fromHome(contents, event) || args.length !== 1) return null
   const [key] = args
   if (typeof key !== 'string' || key.length > 48 || (!direct.has(key) &&
-      !/^(?:(?:click|hover)-[a-zA-Z][a-zA-Z0-9-]*|shelf-[0-9]{1,3}|gameDetails-[1-9]\d{0,2})$/.test(key) &&
+      !/^(?:(?:click|hover)-[a-zA-Z][a-zA-Z0-9-]*|shelf-[0-9]{1,3}|gameMenu-[1-9]\d{0,2})$/.test(key) &&
       !/^(?:day-\d{1,2}|period-[012]|rank-\d{1,6}|padReady-[1-9]\d{0,9})$/.test(key))) return null
   return key
 }

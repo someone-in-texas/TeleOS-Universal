@@ -2,7 +2,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { ConsoleMenu } = require('../src/console/menu.cjs')
-const { templates, controlsAvailable, enabled, recent, refreshLabel } = require('../src/console/commands.cjs')
+const { templates, controlsAvailable, enabled, recent, refreshLabel, coverCommands } = require('../src/console/commands.cjs')
 
 function fixture(target = 'linux-arm64') {
   const game = { id: 'example.sky', title: 'Night & Day', hasLog: true }
@@ -11,6 +11,53 @@ function fixture(target = 'linux-arm64') {
   return { ready: true, active: true, menu, capture: { permitted: () => true } }
 }
 const byID = (host, key) => templates(host).main.flatMap(item => item.submenu).find(item => item.id === key)
+
+test('HOME-05 shelf menu resolves the clicked game and rechecks selection, unread state and available log', () => {
+  const host = fixture()
+  const { menu } = host
+  const game = menu.home.game
+  const other = { id: 'example.cloud', title: 'Cloud', hasLog: false }
+  menu.home.games = [game, other]
+  for (const slot of ['game-0', 'game-2', 'add', 'gallery', 'game-01']) assert.equal(coverCommands(host, slot), undefined)
+  const menuItems = slot => coverCommands(host, slot).items.map(item => [item.id, item.enabled])
+  assert.deepEqual(menuItems('game-1'), [['details', true], ['log', false], ['mark', true]])
+  const request = coverCommands(host, 'game-1')
+  assert.equal(request.game, other)
+  assert.equal(menu.home.game, game)
+  menu.history.markUnread(other)
+  assert.equal(request.current(), false)
+  assert.deepEqual(menuItems('game-1'), [['details', true], ['log', false]])
+  menu.suspended = true
+  host.live = { revision: game, game: { closing: false } }
+  assert.deepEqual(menuItems('game'), [['details', true], ['log', true], ['mark', true], ['close', true]])
+  const active = coverCommands(host, 'game')
+  menu.home.games.reverse()
+  assert.equal(active.current(), false)
+  assert.ok(!menuItems('game').some(([key]) => key === 'close'))
+  host.live.game.closing = true
+  assert.ok(!menuItems('game-1').some(([key]) => key === 'close'))
+})
+
+test('HOME-08 cover popup needs a current desktop shelf and expires on another command', () => {
+  const host = fixture()
+  host.navigation = 0
+  const request = coverCommands(host, 'game')
+  assert.ok(request.current())
+  for (const patch of [{ active: false }, { ending: true }, { sheetOpen: true }, { log: {} }, { transitioning: true }]) {
+    assert.equal(coverCommands({ ...host, ...patch }, 'game'), undefined)
+  }
+  const { menu } = host
+  menu.pad = true
+  assert.equal(coverCommands(host, 'game'), undefined)
+  menu.pad = false
+  menu.show('settings')
+  assert.equal(coverCommands(host, 'game'), undefined)
+  menu.back()
+  host.navigation++
+  assert.equal(request.current(), false)
+  menu.phase = 'playing'
+  assert.equal(coverCommands(host, 'game'), undefined)
+})
 
 test('MENU-03 main menus, editing roles, launch location and current shortcut hints on all hosts', () => {
   for (const target of ['windows-x64', 'linux-arm64', 'macos-x64']) {

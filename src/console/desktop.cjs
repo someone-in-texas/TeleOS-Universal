@@ -626,6 +626,13 @@ class Desktop {
       }
     }
     if (key === 'quit') return this.requestQuit()
+    if (key.startsWith('gameMenu')) {
+      if (!pad && !command) {
+        this.present()
+        this.menus.openCover(key.replace('gameMenu', 'game'))
+      }
+      return
+    }
     if (key === 'capture') return this.capture.take()
     if (['hide', 'minimize'].includes(key) && !pad && !this.smoke) {
       if (key === 'hide' && menu.mac) return app.hide()
@@ -804,6 +811,7 @@ class Desktop {
   async quit() {
     if (this.ending) return
     this.ending = true
+    this.menus.closeCover()
     this.displays?.save()
     this.displays?.close()
     this.updates.software.stop()

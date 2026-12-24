@@ -63,6 +63,55 @@ async function paint(contents, name, bounds) {
   }
 }
 
+async function coverMenu({ menus, contents }, index = 0) {
+  const point = await read(contents, async function coverPoint(index) {
+    const start = performance.now()
+    do {
+      await new Promise(requestAnimationFrame)
+      const card = document.querySelectorAll('.game')[index]
+      if (!card || document.getElementById('home').inert) continue
+      const { left, top, width, height } = card.getBoundingClientRect()
+      const x = Math.round(left + width / 2), y = Math.round(top + height / 2)
+      if (document.elementFromPoint(x, y)?.closest('.game') === card) return { x, y }
+    } while (performance.now() - start < 4000)
+  }, index)
+  assert.ok(point, 'Expected the cover to receive a right click')
+  for (const type of ['mouseDown', 'mouseUp']) contents.sendInputEvent({ ...point, type, button: 'right', clickCount: 1 })
+  await changed(function contextMenu() { return !!menus.context })
+  return menus.context.popup
+}
+
+async function verifyCoverMenu(desktop) {
+  const { menu, menus, contents } = desktop
+  const popup = await coverMenu(desktop)
+  assert.deepEqual(popup.items.map(item => item.id), ['details', 'log', 'mark'])
+  await desktop.dispatch('right')
+  assert.equal(menus.context, null)
+  popup.getMenuItemById('mark').click()
+  await desktop.dispatch('left')
+  assert.equal(menu.view().status.unread, false)
+  const mark = (await coverMenu(desktop)).getMenuItemById('mark')
+  mark.click()
+  mark.click()
+  await until(contents, function marked() { return !document.querySelector('.unread').hidden })
+  const marked = await coverMenu(desktop)
+  assert.equal(marked.items.some(item => item.id === 'mark'), false)
+  marked.getMenuItemById('details').click()
+  await changed(function details() { return menu.layer?.key === 'details' })
+  await desktop.dispatch('back')
+  const log = (await coverMenu(desktop)).getMenuItemById('log')
+  assert.ok(log.enabled)
+  log.click()
+  await changed(function logOpened() {
+    const reader = desktop.log?.reader
+    return reader && reader.contents.getURL() === reader.access.log && !reader.contents.isLoading()
+  })
+  await desktop.dispatch('home')
+  await changed(function logClosed() { return !desktop.log })
+  desktop.toast('')
+  desktop.present()
+}
+
 async function verifyPower({ contents, power }) {
   const host = percent => power.receive({ kind: 'battery', percent })
   const ac = charging => power.receive({ kind: 'external', percent: 13, charging })
@@ -427,6 +476,7 @@ async function verifyConsole(desktop) {
   await quietHeader(desktop)
   await contrast(contents, 'Home')
   await homeLegends(desktop)
+  await verifyCoverMenu(desktop)
   await verifyPower(desktop)
   const powerAPI = await read(contents, function powerSupport() {
     return typeof navigator.getBattery === 'function'
@@ -653,6 +703,12 @@ async function verifyConsole(desktop) {
   assert.equal(menu.layer.focus, 'back')
   await desktop.dispatch('select')
   assert.equal(game.closing, false)
+  const close = (await coverMenu(desktop)).getMenuItemById('close')
+  assert.ok(close.enabled)
+  close.click()
+  await changed(function cancelFirst() { return menu.layer?.key === 'confirmClose' && menu.layer.focus === 'back' })
+  await desktop.dispatch('select')
+  assert.ok(game.suspended && !game.closing)
   await desktop.dispatch('close')
   assert.equal(menu.layer.key, 'confirmClose')
   assert.equal(menu.layer.focus, 'back')
@@ -664,14 +720,14 @@ async function verifyConsole(desktop) {
   await require('./profiles.cjs').verifyProfiles(desktop)
   const simulatedPairing = await require('./paired.cjs').verifyPaired(desktop, { paint, changed })
   return { temporaryRoot: true, simulatedPairing, isolated: true, home: true, layout: true, guide: true, navigation: true,
-    accessibilityTree: true, simulatedContrast: true,
+    accessibilityTree: true, simulatedContrast: true, coverMenu: true,
     resume: true, profiles: true,
     confirm: true, reader: true, toolbar: true, stats: true, theme: themed, ...shops, edition: storage.values.edition || 'native',
     id: menu.home.game.id, images, music, liveFlight: comet, photos: true, syntheticPower: true, powerAPI,
     nativePower: desktop.power.nativeStatus, displayRecovery }
 }
 function verifyInstall(desktop) {
-  return require('./install.cjs').verifyInstall(desktop, { keys, paint, changed })
+  return require('./install.cjs').verifyInstall(desktop, { keys, paint, changed, coverMenu })
 }
 
 async function verifyLocalGames(desktop) {

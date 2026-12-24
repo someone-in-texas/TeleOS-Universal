@@ -128,9 +128,10 @@ async function verifyInstall(desktop, helpers) {
       document.querySelector('.game.new img').naturalWidth > 0 && document.querySelectorAll('.game').length === 2
   })
   await paint(contents, 'shelf')
-  await read(contents, function contextMenu() {
-    document.querySelector('[data-id="game-1"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }))
-  })
+  await send('left')
+  const second = await helpers.coverMenu(desktop, 1)
+  assert.equal(second.getMenuItemById('log').enabled, !!first.hasLog)
+  second.getMenuItemById('details').click()
   await changed(function details() { return menu.layer?.key === 'details' })
   assert.equal(menu.view().panel.title, first.title)
   await send('back')

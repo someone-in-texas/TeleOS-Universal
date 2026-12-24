@@ -223,7 +223,7 @@ document.addEventListener('click', event => {
 document.addEventListener('contextmenu', event => {
   event.preventDefault()
   const target = event.target.closest('.game')
-  if (target && !home.inert) press(target.dataset.id.replace('game', 'gameDetails'))
+  if (target && !home.inert) press(target.dataset.id.replace('game', 'gameMenu'))
 })
 
 document.fonts.ready.then(() => window.consoleMenu.start(render, padReport))

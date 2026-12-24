@@ -48,11 +48,12 @@ test('only the live main Home frame can issue pointer commands', () => {
   const frame = { url: entry }
   const contents = { isDestroyed: () => false, mainFrame: frame, getURL: () => entry }
   const event = { sender: contents, senderFrame: frame }
-  for (const key of ['ready', 'hover-game', 'click-game', 'gameDetails-1', 'click-item-11', 'day-42', 'shelf-3', 'close',
+  for (const key of ['ready', 'hover-game', 'click-game', 'gameMenu', 'gameMenu-1', 'click-item-11', 'day-42', 'shelf-3', 'close',
     'wheelNext', 'wheelPrevious', 'rank-0', 'rank-465', 'period-2', 'padReady-1', 'padReady-2999999999']) {
     assert.equal(action(contents, event, [key]), key)
   }
-  for (const args of [[], ['ready', true], [''], ['quit'], ['click-'], ['getMac'], ['gameDetails-0'], ['gameDetails-1000'],
+  for (const args of [[], ['ready', true], [''], ['quit'], ['click-'], ['getMac'], ['gameMenu-0'], ['gameMenu-1000'],
+    ['gameDetails'], ['gameDetails-1'], ['gameMenu-mark'],
     ['hide'], ['click-' + 'a'.repeat(45)], ['day-222'], ['rank--1'], ['period-3'], ['rank-1123456'],
     [{ key: 'ready' }], ['click-../'], ['padReady-0'], ['padReady-01'], ['padReady-1-2'], ['padReady-11111111111']]) {
     assert.equal(action(contents, event, args), null)

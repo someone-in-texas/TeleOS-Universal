@@ -1,6 +1,6 @@
 'use strict'
 const { app, Menu } = require('electron')
-const { templates, controlsAvailable, enabled, recent } = require('./commands.cjs')
+const { templates, controlsAvailable, enabled, recent, coverCommands } = require('./commands.cjs')
 
 class Menus {
   constructor(desktop) {
@@ -9,6 +9,7 @@ class Menus {
 
   sync() {
     const { menu, smoke, window, ending } = this.host
+    if (this.context && !this.context.request.current()) this.closeCover()
     if (ending) return
     const spec = templates(this.host)
     const signature = JSON.stringify(spec)
@@ -26,6 +27,48 @@ class Menus {
       Menu.setApplicationMenu(this.main)
       app.dock.setMenu(this.launcher)
     } else window.setMenu(this.main)
+  }
+
+  closeCover() {
+    const current = this.context
+    this.context = null
+    if (current?.open && !this.host.window.isDestroyed()) current.popup.closePopup(this.host.window)
+  }
+
+  openCover(slot) {
+    const host = this.host
+    this.closeCover()
+    const request = coverCommands(host, slot)
+    if (!request) return
+    const context = { request, open: false }
+    const choose = item => {
+      if (context !== this.context || !item.enabled) return
+      this.context = null
+      host.run(() => {
+        if (!request.current()) return
+        if (item.id === 'mark') {
+          host.menu.history.markUnread(request.game)
+          host.toast('Marked as unread')
+          return host.present()
+        }
+        if (item.id === 'close') {
+          if (enabled(host, 'close')) return host.dispatch('close')
+          return
+        }
+        if (item.id === 'details') return host.dispatch(slot.replace('game', 'gameDetails'))
+        if (item.id === 'log' && request.game.hasLog && host.menu.point(slot)) return host.dispatch('log')
+      })
+    }
+    const popup = Menu.buildFromTemplate(request.items.map(item => ({ ...item, click: () => choose(item) })))
+    context.popup = popup
+    this.context = context
+    if (host.smoke) return
+    context.open = true
+    popup.popup({ window: host.window, callback: () => {
+      context.open = false
+      // The platform can report close before the selected item's action.
+      setImmediate(() => { if (this.context === context) this.context = null })
+    } })
   }
 
   async perform(key) {
