@@ -5,6 +5,39 @@
 .players b.connected { background: var(--player); box-shadow: 0 0 .9rem var(--player) }
 .choice[data-seat] svg { color: var(--player) }
 .choice[data-seat]:disabled svg { color: var(--mist) }
+:is([data-panel="controllers"], [data-panel="paired"], [data-panel="order"],
+    [data-panel="player"], [data-panel="types"]) .choices { grid-template-columns: minmax(0, 1fr) }
+.choice.twoLines { min-height: 7.2rem }
+[data-panel="controllers"] .choice.twoLines { min-height: 5.3rem }
+.padHeader, .padTitle, .padDetail, .chargeBadge, .rumbleTag { display: flex; align-items: center; gap: 1.4rem }
+.padLabel { display: grid; gap: .3rem; min-width: 0; margin-right: auto; grid-template-columns: minmax(0, 1fr) }
+.padHeader > svg { color: var(--player); width: 4.6rem; height: 4rem }
+.padHeader strong {
+  font-size: 1.95rem; overflow-wrap: anywhere; overflow: hidden; display: -webkit-box;
+  -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
+.padDetail { color: var(--mist); font-size: 1.7rem; font-weight: 510; gap: 1.2rem }
+.padDetail > :first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; unicode-bidi: isolate }
+.choice .padTitle .name { margin: 0; unicode-bidi: isolate }
+.padLabel .seatLamps { flex: none; margin: 0; gap: .4rem }
+.padLabel .seatLamps i { width: 1rem; height: .6rem; border-radius: .4rem }
+.choice .padLabel + .value { max-width: 35%; text-align: right }
+.rumbleTag, .chargeBadge { font-size: 1.6rem; font-weight: 580; gap: .55rem; flex: none }
+.rumbleTag { font-size: 1.5rem; color: var(--ice) }
+.chargeBadge { font-variant-numeric: tabular-nums; color: var(--mist) }
+.chargeBadge.critical { color: #ffb36b }
+.chargeBadge.charging { color: #8cf4ce }
+.padDetail .rumbleTag svg, .chargeBadge svg { width: 1.85rem; height: 1.8rem; color: inherit }
+.chargeMeter {
+  display: flex; gap: .13rem; position: relative; padding: .17rem; width: 2.55rem; height: 1.35rem;
+  margin-right: .32rem; border-radius: .39rem; border: .16rem solid currentColor;
+}
+.chargeMeter::after {
+  content: ""; position: absolute; right: -.49rem; top: 25%; height: 50%; width: .22rem;
+  border-radius: .16rem; background: currentColor;
+}
+.chargeMeter i { flex: 1; border-radius: .09rem }
+.chargeMeter .on { background: currentColor }
 .padLab { width: 86rem; padding-inline: 4rem; gap: 2rem }
 .shoulders, .padBody, .testFooter { display: flex; align-items: center; justify-content: space-between }
 .shoulders { margin-top: 1rem; padding-inline: 2rem }

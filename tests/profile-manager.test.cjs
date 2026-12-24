@@ -44,6 +44,10 @@ test('PAD-02 show the USB launch choice only on the corresponding unchanged prof
   await manager.action('installProfile')
   menu.action('select')
   const profile = menu.home.profiles[0]
+  assert.equal(menu.view().panel.text, [
+    'Standard layout', 'Example Test Pad  ·  USB  ·  F00D:1234',
+    'Read-only HID  ·  Report 1  ·  4 bytes', 'Capture button mapped'
+  ].join('\n'))
   assert.match(menu.view().panel.controls, /USB input is off/)
   menu.usbProfile = { id: profile.id, digest: profile.manifest }
   assert.match(menu.view().panel.controls, /Selected for USB/)

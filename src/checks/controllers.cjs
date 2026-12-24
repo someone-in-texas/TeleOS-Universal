@@ -41,6 +41,9 @@ async function verifyUSB(desktop) {
   await send('click-types')
   await send('click-profile-' + index)
   assert.equal(menu.view().panel.controls, 'Virtual USB test selected.')
+  assert.ok(menu.view().panel.text.includes('F00D:0007'))
+  assert.ok(menu.view().panel.text.includes('Report 7  ·  11 bytes'))
+  assert.ok(menu.view().panel.text.includes('Capture button mapped'))
   await send('back')
   await send('back')
   await send('click-player-0')
@@ -109,14 +112,18 @@ async function verifyWireless(desktop) {
   assert.equal(desktop.power.warnings.current.index, 1)
   await desktop.dispatch('controllers')
   await until(contents, function controllerLabels() {
-    return document.querySelector('[data-id="player-0"]')?.textContent.includes('Nintendo Switch Pro Controller') &&
-      document.querySelector('[data-id="player-1"]')?.textContent.includes('1 of 4 bars')
+    const first = document.querySelector('[data-id="player-0"]')
+    const second = document.querySelector('[data-id="player-1"]')
+    return first?.textContent.includes('Nintendo Switch Pro Controller') &&
+      first.querySelector('.rumbleTag')?.getAttribute('aria-label') === 'Supports vibration' &&
+      second?.querySelector('.chargeBadge.critical')?.textContent === '1 of 4 bars · Critical' &&
+      second.querySelectorAll('.seatLamps .on').length === 2 && !second.querySelector('.rumbleTag')
   })
   assert.equal(menu.players[0].rumble, true)
   assert.equal(menu.players[1].rumble, false)
   second.connection.input(reply(0x31, 0xb0, 0x30))
   await until(contents, function charging() {
-    return document.querySelector('[data-id="player-1"]')?.textContent.includes('Charging')
+    return document.querySelector('[data-id="player-1"] .chargeBadge.charging')?.textContent.includes('Charging')
   })
   assert.equal(desktop.power.warnings.current, null)
   await wait(140)
@@ -142,7 +149,8 @@ async function verifyWireless(desktop) {
   await desktop.dispatch('back')
   await desktop.dispatch('click-player-1')
   await until(contents, function proActions() {
-    return document.querySelector('[data-id^="light-"]')?.textContent.includes('Set Player 2 light') &&
+    return document.querySelector('.padHeader[data-seat="1"]')?.textContent.includes('Switch layout') &&
+      document.querySelector('[data-id^="light-"]')?.textContent.includes('Set Player 2 light') &&
       document.querySelector('[data-id^="sleep-"]')?.textContent.includes('Disconnect Controller')
   })
   await wait(120)

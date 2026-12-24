@@ -225,7 +225,9 @@ function describe(menu, layer) {
           'Add a mapping from a local Controller.xml file.'
       return { title: 'Controller Types', detail, rows: [
         ...(issues.length ? [row('profileIssues', 'Review Skipped Profiles', String(issues.length))] : []),
-        ...profiles.map((p, i) => row('profile-' + i, p.name, (p.bundled ? 'Built in' : 'Personal') + '  ·  v' + p.version)),
+        ...profiles.map((p, i) => ({ ...row('profile-' + i, p.name, p.bundled ? 'Built in' : 'Personal'),
+          detail: (p.report ? (p.device?.transport || '') + ' HID' :
+            p.driver === 'gamecontroller' ? 'OS mapping' : 'Bluetooth') + '  ·  v' + p.version })),
         row('importProfile', 'Import Controller…', '', disabled),
         row('refreshTypes', 'Refresh Controller Types'), row('openProfiles', 'Open MyControllers', '', disabled), done] }
     }
@@ -242,10 +244,19 @@ function describe(menu, layer) {
     }
     case 'profile': {
       const profile = profiles[layer.index]
+      const { device, report } = profile
+      const hex = value => value.toString(16).toUpperCase().padStart(4, '0')
+      const fields = [profile.layout === 'switch' ? 'Switch layout' : 'Standard layout']
+      if (device) fields.push(device.product + '  ·  ' + device.transport + '  ·  ' +
+        hex(device.vendorID) + ':' + hex(device.productID))
+      if (report) {
+        fields.push('Read-only HID  ·  Report ' + report.id + '  ·  ' + report.bytes + ' bytes',
+          report.fields?.some(field => field.kind === 'button' && field.name === 'capture') ?
+            'Capture button mapped' : 'No capture button mapped')
+      } else fields.push(profile.driver === 'gamecontroller' ? 'Uses the system gamepad mapping.' :
+        'Built-in profile. Direct Switch output is available only in simulation.')
       return { title: profile.name, detail: profile.id + '  ·  v' + profile.version,
-        text: [profile.layout === 'switch' ? 'Switch layout' : 'Standard layout', profile.device?.transport,
-          profile.report ? profile.report.bytes + '-byte input report' :
-            profile.driver === 'gamecontroller' ? 'OS mapping' : 'Built-in profile'].filter(Boolean).join('  ·  '),
+        text: fields.join('\n'),
         controls: inputStatus(menu, profile),
         rows: [done] }
     }

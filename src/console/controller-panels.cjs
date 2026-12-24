@@ -1,4 +1,5 @@
 'use strict'
+const { lowPad } = require('../host/power.cjs')
 
 function powerLabel(power) {
   if (power?.status === 2) return 'Wired'
@@ -9,8 +10,19 @@ function powerLabel(power) {
   return level
 }
 
-function playerRow(key, index, label, value, disabled = false) {
-  return { key: key + '-' + index, seat: index, label: 'Player ' + (index + 1) + label, value, disabled }
+function battery(power) {
+  const label = powerLabel(power)
+  if (!label || label === 'Wired') return
+  const percent = Number.isInteger(power.percent) && power.percent >= 0 && power.percent <= 100
+  const fill = power.status === 4 ? 4 : Number.isInteger(power.bars) ? power.bars :
+    percent ? Math.floor((power.percent + 12) / 25) : null
+  const critical = lowPad(power)
+  return { label: critical ? label + ' · Critical' : label, fill, critical, charging: power.status === 3 }
+}
+
+function playerRow(key, index, pad, value, disabled = false) {
+  return { key: key + '-' + index, seat: index, label: 'Player ' + (index + 1), value, disabled,
+    ...(pad ? { detail: pad.name, rumble: pad.rumble, battery: battery(pad.power), lights: true } : {}) }
 }
 
 function controllerPanel(menu, layer, row) {
@@ -28,12 +40,13 @@ function controllerPanel(menu, layer, row) {
         controllerMode === 'devices' ? 'Wake a paired controller or connect one by USB.' :
           'Controller input is off. Use the optional SDL helper to connect a gamepad.'
       const join = controllerMode && !desktopBlocked && wireless?.searchable && !wireless.busy
-      const rows = players.map((p, i) => playerRow('player', i, p ? '  ·  ' + p.name : '',
-        p ? powerLabel(p.power) || 'Connected' : join ? 'Join' : controllerMode ? 'Wake to join' : 'Open', !p && !join))
+      const rows = players.map((p, i) => playerRow('player', i, p,
+        p ? p.status || (p.power?.status === 2 ? 'Wired' : 'Connected') :
+          join ? 'Join' : controllerMode ? 'Wake to join' : 'Open', !p && !join))
       const search = wireless?.searchable ? [row('search', wireless.scanning ? 'Stop searching' : 'Find Controllers',
         '', desktopBlocked || !controllerMode || wireless.busy && !wireless.scanning)] : []
-      return { title: 'Controllers', detail: wireless?.message || detail, controls: 'Player lights require a supported driver.',
-        rows: [row('order', 'Change Order', count + ' of 4', !count), ...rows,
+      return { title: 'Controllers', detail: wireless?.message || detail,
+        rows: [row('order', 'Change Order', count + ' of 4', !controllerMode && !count), ...rows,
           ...search, ...paired,
           row('types', 'Controller Types', home.profiles.length + ' installed'),
           row('importProfile', 'Import Controller…', '', desktopBlocked),
@@ -50,12 +63,13 @@ function controllerPanel(menu, layer, row) {
     }
     case 'player':
       if (!player) return { title, detail: 'Disconnected', rows: [row('back', 'Back to Controllers')] }
-      return { title, detail: wireless?.message || player.name,
-        text: [powerLabel(player.power), player.rumble ? 'Dual rumble' : 'Input only',
-          player.switchLayout ? 'A on the right' : 'A at the bottom'].filter(Boolean).join('  ·  '),
+      return { title, detail: wireless?.message, player: {
+        seat: layer.index, name: player.name, rumble: player.rumble, battery: battery(player.power),
+        layout: player.switchLayout ? 'Switch layout  ·  A on the right' : 'Standard layout  ·  A at the bottom' },
         rows: [row('test', 'Test Buttons & Sticks'),
           ...(player.light ? [row(player.light, 'Set Player ' + (layer.index + 1) + ' light', player.status, player.sleeping)] : []),
-          ...(player.sleep ? [row(player.sleep, 'Disconnect Controller', 'Sleep', player.sleeping)] : [...paired, ...bluetooth]),
+          ...(player.sleep ? [{ ...row(player.sleep, 'Disconnect Controller', '', player.sleeping),
+            detail: 'Put the controller to sleep. Press a button to wake it.' }] : [...paired, ...bluetooth]),
           done] }
     case 'test':
       return { title: 'Test Buttons & Sticks', detail: title, index: layer.index,
@@ -65,7 +79,7 @@ function controllerPanel(menu, layer, row) {
       const rows = players.flatMap((p, i) => {
         if (!moving && !p) return []
         const verb = !moving ? 'Move' : layer.source === i ? 'Keep' : p ? 'Swap' : 'Move here'
-        return [playerRow('seat', i, '  ·  ' + (p?.name || 'Open seat'), verb)]
+        return [playerRow('seat', i, p, verb)]
       })
       return { title: 'Change Order',
         detail: moving ? 'Choose a seat for Player ' + (layer.source + 1) :
@@ -76,4 +90,4 @@ function controllerPanel(menu, layer, row) {
   }
 }
 
-module.exports = { controllerPanel, powerLabel }
+module.exports = { controllerPanel, powerLabel, battery }

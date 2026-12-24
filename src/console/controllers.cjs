@@ -97,6 +97,7 @@ class Controllers {
     const { desktop } = this
     if (desktop.ending) return
     clearInterval(this.repeat)
+    desktop.menu.wireless?.sync()
     this.mode = null
     desktop.menu.usbProfile = null
     this.hub.clear()

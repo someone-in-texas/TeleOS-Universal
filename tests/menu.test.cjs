@@ -203,7 +203,7 @@ test('PAD-09 order selects sparse sources, all destinations and cancels an inter
   go(menu, 'controllers')
   assert.equal(menu.layer.focus, 'types')
   menu.controllersChanged([one, null, null, four], 'virtual')
-  assert.equal(menu.view().panel.rows[4].value, '74% · Charging')
+  assert.equal(menu.view().panel.rows[4].battery.label, '74% · Charging')
   go(menu, 'click-order')
   assert.deepEqual(menu.items.map(item => item.key), ['seat-0', 'seat-3', 'back'])
   go(menu, 'down', 'select')
@@ -223,7 +223,10 @@ test('PAD-09 order selects sparse sources, all destinations and cancels an inter
   assert.equal(menu.view().panel.detail, 'Disconnected')
   go(menu, 'select')
   assert.equal(menu.layer.key, 'controllers')
-  assert.equal(menu.layer.focus, 'types')
+  assert.equal(menu.layer.focus, 'order')
+  go(menu, 'select')
+  assert.match(menu.view().panel.detail, /wake a paired controller/)
+  assert.equal(menu.layer.focus, 'back')
 })
 
 test('MENU-01 volume, restore and toggles respect defaults, bounds and persistence', () => {
@@ -340,4 +343,26 @@ test('SHOP-05 repeated listings, local wishes, empty states and no unbundled lau
   go(next, 'shop')
   assert.equal(next.layer.focus, 'back')
   assert.equal(next.action('details'), undefined)
+})
+
+test('HOST-08 preserve four charge bands, separate critical and charging status and round the battery glyph', () => {
+  const { battery } = require('../src/console/controller-panels.cjs')
+  assert.equal(battery({ status: 2, percent: 50 }), undefined)
+  assert.equal(battery({ status: 1, percent: -1 }), undefined)
+  assert.deepEqual(battery({ status: 3, percent: -1 }),
+    { fill: null, critical: false, charging: true, label: 'Charging' })
+  for (let percent = 0; percent <= 100; percent++) {
+    const result = battery({ status: 1, percent })
+    assert.equal(result.fill, Math.round(percent / 25))
+    assert.equal(result.critical, percent <= 10)
+    assert.equal(result.label, percent + '%' + (percent <= 10 ? ' · Critical' : ''))
+  }
+  for (let bars = 0; bars <= 4; bars++) {
+    for (const status of [1, 3]) {
+      const result = battery({ status, bars })
+      assert.equal(result.fill, bars)
+      assert.equal(result.charging, status === 3)
+      assert.equal(result.critical, status === 1 && bars <= 1)
+    }
+  }
 })

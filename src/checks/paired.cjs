@@ -99,8 +99,16 @@ async function verifyPaired(desktop, { paint, changed }) {
     assert.deepEqual(wireless.rows(), [])
     await send('click-' + old)
     assert.equal(changes, 2)
+    devices[0].name = 'Gamepad with a very long name '.repeat(5)
     await send('click-refreshPairs')
     await changed(function populated() { return !wireless.busy && wireless.rows().length === 2 })
+    await until(contents, function longName() {
+      const row = document.querySelector('[data-id^="pair-"]')
+      const name = row?.querySelector('.name')
+      const action = row?.querySelector('.value')
+      return name?.textContent.includes('very long') && name.scrollWidth > name.clientWidth &&
+        row.scrollWidth <= row.clientWidth && action.scrollWidth <= action.clientWidth
+    })
     await desktop.withSheet(async () => {
       assert.deepEqual(wireless.rows(), [])
       await send('click-bluetooth')

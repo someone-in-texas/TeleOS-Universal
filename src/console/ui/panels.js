@@ -53,7 +53,8 @@ function panelRows(panel) {
     help: 'question', consoleLog: 'book', log: 'book', updCheck: 'update', updHelp: 'question',
     updDaily: 'calendar', updLogin: 'keys', updCopy: 'copy', updStop: 'stop', updInstall: 'update',
     updPrevious: 'folder', updHide: 'visibility', updMute: 'bell',
-    paired: 'pad', bluetooth: 'gear', search: 'pad', refreshPairs: 'cycle',
+    paired: 'pair', bluetooth: 'bluetooth', search: 'antenna', refreshPairs: 'cycle', order: 'swap',
+    refreshTypes: 'cycle', openProfiles: 'folder', importProfile: 'update', lights: 'light',
     gameCalendar: 'calendar', refresh: 'cycle', catalogChecks: 'update', catalogDaily: 'calendar',
     catalogOnce: 'cycle', catalogPreview: 'cycle', catalogStop: 'stop', pkgUpdate: 'update', pkgInstall: 'plus'
   }))
@@ -72,7 +73,7 @@ function panelRows(panel) {
     } else if (Number.isInteger(row.seat)) {
       choice.dataset.seat = row.seat
       choice.append(icon('pad'))
-    } else if (row.key.startsWith('pair-')) choice.append(icon('pad'))
+    } else if (row.key.startsWith('pair-') || row.key.startsWith('profile-')) choice.append(icon('pad'))
     else if (row.key.startsWith('sleep-')) choice.append(icon('moon'))
     else if (row.key.startsWith('light-')) choice.append(icon('light'))
     else if (row.cover) choice.append(picture(row.cover))
@@ -80,7 +81,10 @@ function panelRows(panel) {
     else if (icons.has(row.key)) choice.append(icon(icons.get(row.key)))
     else choice.append(element('i', 'bullet'))
     if (row.key.startsWith('confirm') || row.key === 'removeLocalShop') choice.classList.add('danger')
-    choice.append(element('span', 'name', row.label))
+    if (row.detail || (row.key.startsWith('pair-') && Number.isInteger(row.seat))) {
+      choice.classList.toggle('twoLines', !!row.detail)
+      choice.append(padTitle(row))
+    } else choice.append(element('span', 'name', row.label))
     if (row.value) {
       const value = element('span', 'value', row.key === 'consoleLog' ? row.value.replace('  ·  ', '\n') : row.value)
       if (row.value === 'On' || row.value === 'Off') {
@@ -202,6 +206,7 @@ function basicPanel(panel) {
   const bar = titleBar(panel.title)
   if (panel.order) bar.querySelector('.dismiss').before(orderControl(panel.order))
   view.append(bar)
+  if (panel.player) view.append(playerHeader(panel.player))
   if (panel.detail || panel.text || panel.controls || panel.cover) {
     const head = element('div', 'description')
     if (panel.cover) head.append(picture(panel.cover))

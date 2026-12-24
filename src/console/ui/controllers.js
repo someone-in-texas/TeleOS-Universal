@@ -10,6 +10,64 @@ function indicators(players) {
   $('.players').setAttribute('aria-label', 'Controllers. ' + summary)
 }
 
+function playerLights(index) {
+  const lamps = element('span', 'seatLamps')
+  lamps.setAttribute('role', 'img')
+  lamps.setAttribute('aria-label', index === 0 ? 'One player light' : (index + 1) + ' player lights')
+  for (let i = 0; i < 4; i++) lamps.append(element('i', i <= index ? 'on' : ''))
+  return lamps
+}
+
+function chargeBadge(battery) {
+  const badge = element('span', 'chargeBadge')
+  badge.classList.toggle('charging', battery.charging)
+  badge.classList.toggle('critical', battery.critical)
+  badge.setAttribute('role', 'img')
+  badge.setAttribute('aria-label', 'Battery ' + battery.label)
+  if (battery.fill === null) badge.append(icon('bolt'))
+  else {
+    const body = element('span', 'chargeMeter')
+    for (let i = 0; i < 4; i++) body.append(element('i', i < battery.fill ? 'on' : ''))
+    badge.append(body)
+  }
+  badge.append(document.createTextNode(battery.label))
+  return badge
+}
+
+function playerDetail(text, rumble) {
+  const detail = element('span', 'padDetail')
+  detail.append(element('span', '', text))
+  if (rumble) {
+    const tag = element('span', 'rumbleTag', 'Rumble')
+    tag.prepend(icon('haptic'))
+    tag.setAttribute('role', 'img')
+    tag.setAttribute('aria-label', 'Supports vibration')
+    detail.append(tag)
+  }
+  return detail
+}
+
+function padTitle(row) {
+  const label = element('span', 'padLabel')
+  const title = element('span', 'padTitle')
+  title.append(element('span', 'name', row.label))
+  if (row.lights || row.key.startsWith('pair-')) title.append(playerLights(row.seat))
+  if (row.battery) title.append(chargeBadge(row.battery))
+  label.append(title)
+  if (row.detail) label.append(playerDetail(row.detail, row.rumble))
+  return label
+}
+
+function playerHeader(player) {
+  const header = element('div', 'padHeader')
+  header.dataset.seat = player.seat
+  const info = element('div', 'padLabel')
+  info.append(element('strong', '', player.name), playerDetail(player.layout, player.rumble))
+  header.append(icon('pad'), info)
+  if (player.battery) header.append(chargeBadge(player.battery))
+  return header
+}
+
 function testerPanel(panel) {
   const { name, switchLayout } = panel.tester
   const page = element('div', 'sheet padLab')
@@ -46,9 +104,7 @@ function testerPanel(panel) {
   const area = element('div', 'padBody')
   const info = element('div', 'padIdentity')
   info.append(icon('pad'), element('strong', '', panel.detail), element('p', '', name))
-  const lamps = element('div', 'seatLamps')
-  for (let i = 0; i < 4; i++) lamps.append(element('i', i <= panel.index ? 'on' : ''))
-  info.append(lamps)
+  info.append(playerLights(panel.index))
   const left = element('div', 'grip')
   left.append(stick(true), diamond(['↓', '→', '←', '↑'], [13, 15, 14, 12]))
   const right = element('div', 'grip')
