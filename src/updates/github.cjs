@@ -118,10 +118,14 @@ function connection(source, cancellation, send, files = false) {
 // the selected tip and objects GitHub returns for published tags may be
 // compared or inspected. Local commit IDs cannot become request cursors.
 function publicRepository({ source, kind }, cancellation, send = https.request) {
-  const file = manifestFor(kind)
   const api = connection(source, cancellation, send)
+  return releasesFor(api, source, kind)
+}
+
+function releasesFor(api, source, kind, selected) {
+  const file = manifestFor(kind)
   const { read } = api
-  let selected, started = false
+  let started = !!selected
   const tags = new Set(), annotations = new Set(), commits = new Set()
 
   function remember(object) {
@@ -190,7 +194,7 @@ async function publicSnapshot(spec, cancellation, send = https.request) {
   const bound = owner !== undefined || repository !== undefined
   check(!bound || (numericID(owner) && numericID(repository)))
   check(branch === undefined || (bound && validBranch(branch)))
-  check(previous === undefined || (bound && branch && validCommit(previous)))
+  check(previous === undefined || (bound && (branch || pin) && validCommit(previous)))
   check(pin === undefined || (!shop && validCommit(pin)))
   const api = connection(source, cancellation, send, true)
   const expected = bound ? { owner, repository, branch } : undefined
@@ -201,7 +205,7 @@ async function publicSnapshot(spec, cancellation, send = https.request) {
   if (previous) check(await history.contains(commit, previous))
   const revision = Object.freeze({ ...head, commit })
   const blobs = new Map()
-  let loading
+  let loading, releases, tag
 
   async function load() {
     const detail = await api.read('/git/commits/' + commit)
@@ -229,7 +233,15 @@ async function publicSnapshot(spec, cancellation, send = https.request) {
       return Buffer.from(tree.verify(name, data, maximum))
     },
 
+    async published(version) {
+      check(!shop && !releases && pin === commit)
+      releases = new Releases(releasesFor(api, source, kind, head), api.signal)
+      tag = await releases.pinned(commit, version)
+      return tag
+    },
+
     async recheck() {
+      if (releases) await releases.recheck(tag)
       const fresh = await api.branch(undefined, head)
       check(head.commit === fresh.commit)
       return revision

@@ -262,3 +262,19 @@ test('SHOP-04 no source changes, redirects, truncated trees, blob substitutions 
   const reader = await publicSnapshot(shop, undefined, fake.send)
   await assert.rejects(reader.recheck())
 })
+
+test('UPD-07 a pinned listing verifies a published tag, then rejects movement before committing a catalog', async () => {
+  const tag_name = 'v2.1.0+7'
+  const listed = { tag_name, draft: false, prerelease: false, published_at: '2026-03-05T00:00:00Z' }
+  const tag = sha => json({ ref: 'refs/tags/' + tag_name, object: { type: 'commit', sha } })
+  for (const moved of [false, true]) {
+    const fake = transport([json(repository), json(ref), json([listed]), tag(tip), tag(moved ? published : tip),
+      json(repository), json(ref)])
+    const reader = await publicSnapshot({ ...shop, kind: 'game', pin: tip }, null, fake.send)
+    assert.deepEqual(await reader.published('2.1.0+7'), { name: tag_name, commit: tip })
+    if (moved) await assert.rejects(reader.recheck())
+    else assert.equal((await reader.recheck()).commit, tip)
+    assert.equal(fake.requests[3].path, '/repos/example/one/git/ref/tags/v2.1.0%2B7')
+    assert.equal(fake.requests[3].path, fake.requests[4].path)
+  }
+})
