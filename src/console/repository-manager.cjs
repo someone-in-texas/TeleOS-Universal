@@ -5,7 +5,7 @@ const { inspectRepository, receiveRepository, PackageRequirement } = require('..
 const { reviewRepository } = require('../updates/repository.cjs')
 const { receipts, receiptKey } = require('../updates/receipts.cjs')
 const { activateExport, destination } = require('../runtime/public-install.cjs')
-const { verifiedCopy } = require('../runtime/verified-copy.cjs')
+const { verifiedCopy, ownedCopy } = require('../runtime/verified-copy.cjs')
 const { externalProject } = require('../runtime/shared-project.cjs')
 const { replaceExport } = require('../runtime/replace-export.cjs')
 const { repositorySource, repositoryDetails, shopSource, shopDetails, working } = require('./package-panels.cjs')
@@ -141,7 +141,7 @@ class RepositoryManager {
     if (!original) return
     check(software.detail(original)?.pending === pending && software.scan.current(original))
     if (shared) {
-      check(software.scan.project(original) && original.binding === shared.binding &&
+      check((software.scan.project(original) || software.scan.owned(original)) && original.binding === shared.binding &&
         !receipts(this.host.storage).has(original.id))
     } else check(receiptKey(installed) === original.direct)
   }
@@ -150,7 +150,8 @@ class RepositoryManager {
     const { menu, library, storage } = this.host
     if (this.busy || this.#request || !this.#allowed(menu.layer) || menu.layer?.key !== 'updateItem' ||
         !original || menu.layer.item !== original || original.pin ||
-        !(original.direct ? library.channels?.exchange : menu.software.scan.project(original))) return
+        !(original.direct ? library.channels?.exchange : menu.software.scan.project(original) ||
+          menu.software.scan.owned(original) && library.channels?.adopt && library.channels?.undoAdoption)) return
     try {
       const { pending, requires } = menu.software.detail(original)
       check(!requires && pending?.network === 'offline' && pending.commit !== original.commit)
@@ -194,7 +195,7 @@ class RepositoryManager {
       this.#dismiss(request, error instanceof PackageRequirement ? error.hint :
         signal.aborted ? 'The check timed out. Try again later.' : shop ?
           'Check the public shop URL, TeleOS-Shop.xml and saved subscriptions. Each repository can be added only once.' :
-          request.shared ? 'Couldn’t install the update. Check the original project, reviewed source and library.' :
+          request.shared ? 'Couldn’t update. Check for local edits, extra files or a change to the repository.' :
           request.installed ?
           'Couldn’t update. Check the version, installed files and recovery folder.' :
           'Check the public URL, root declaration and library for an existing copy. Only offline packages are supported.')
@@ -224,8 +225,12 @@ class RepositoryManager {
     }
     this.#registered(request)
     if (shared) {
-      if (checking) request.project = await externalProject(library, menu.software.scan, request.original, shared, options.signal)
-      else request.project.current()
+      if (checking) {
+        const { scan } = menu.software
+        if (scan.owned(request.original)) {
+          request.target = await ownedCopy(library, scan, request.original, shared, options.signal)
+        } else request.project = await externalProject(library, scan, request.original, shared, options.signal)
+      } else (request.target ?? request.project).current()
       options.shared = shared
     } else if (installed) {
       if (checking) request.target = await verifiedCopy(library, installed, options.signal)
@@ -235,7 +240,7 @@ class RepositoryManager {
     if (checking) {
       const plan = await inspectRepository(item, options)
       const { release } = plan
-      if (installed) {
+      if (request.target) {
         request.target.current()
         check(pending.commit === release.commit && pending.version === (release.version ?? null) &&
           pending.policy === (release.policy ?? null) && pending.minimum === (release.minimum ?? null) &&
@@ -248,18 +253,18 @@ class RepositoryManager {
       return this.#model(request, repositoryDetails(plan, installed, request.target?.view), 'review')
     }
     const { plan, event, review, target } = request
-    if (!installed) destination(library, plan.release, undefined, request.project)
+    if (!target) destination(library, plan.release, undefined, request.project)
     const result = await receiveRepository(item, plan, options)
     const services = { ...options, library, catalog: profiles.catalog, project: request.project,
       verify: () => { this.#registered(request); return options.active() },
       confirm: fresh => fresh.fingerprint === review.fingerprint && options.active() }
-    const saved = installed ? await replaceExport(result, event, installed, target, services) :
+    const saved = target ? await replaceExport(result, event, installed, target, services) :
       await activateExport(result, event, services)
     this.#dismiss(request)
     if (shared && menu.layer?.key === 'updateItem') menu.layer.replacement = receiptKey(saved)
     if (saved.xmlOnly) {
       profiles.refresh()
-      if (!installed) {
+      if (!target) {
         if (menu.layer?.key === 'profileSource') menu.back()
         menu.show('types')
         menu.point('profile-' + menu.home.profiles.findIndex(p => p.id === saved.id))
@@ -270,8 +275,8 @@ class RepositoryManager {
       if (installed || shared) menu.realign(keep)
       else menu.shelf(saved.id)
     }
-    this.host.toast(shared ? 'Updated in MyCartridges. Your original project is unchanged.' :
-      installed ? 'Updated. The previous copy is in recovery.' :
+    this.host.toast(request.project ? 'Updated in MyCartridges. Your original project is unchanged.' :
+      target ? 'Updated. The previous copy is in recovery.' :
       saved.xmlOnly ? 'Controller imported.' : 'Game installed.')
   }
 }

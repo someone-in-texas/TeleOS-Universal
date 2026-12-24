@@ -76,7 +76,7 @@ function updatePanel(menu, layer, row) {
     const card = shop?.items[item.id]
     const reason = requires ? 'Unavailable' : blocked ? 'Windowed desktop only' :
       pending.network !== 'offline' ? 'Requires network access' :
-        item.direct || software.scan?.project(item) ? menu.repositories?.reason ?? 'Unavailable' :
+        item.direct || software.scan?.project(item) || software.scan?.owned(item) ? menu.repositories?.reason ?? 'Unavailable' :
           !card || card.commit !== pending.commit || !menu.packages ? 'Unavailable' : menu.packages.status(card, shop).reason
     rows.push(row('updInstall', requires ? 'Requires TeleOS ' + requires : 'Review & Install', reason, !!reason),
       row('updHide', hidden ? 'Show This Version on Home' : 'Hide This Version on Home', '', busy))

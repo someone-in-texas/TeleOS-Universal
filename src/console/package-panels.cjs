@@ -160,8 +160,10 @@ function repositoryDetails(plan, installed, view) {
   }
   const risk = game ? 'This offline game runs the author’s code and can change its saved data.' :
     'Only Controller.xml will be copied. A mapping can change your controls. Device access stays off.'
-  const copy = plan.shared ? ' Install a new copy in MyCartridges. Your progress stays with the game. ' +
-    'The original folder stays in place.' : installed ? ' The previous files stay in a recovery folder.' : ''
+  const copy = plan.shared && !view ? ' Install a new copy in MyCartridges. Your progress stays with the game. ' +
+    'The original folder stays in place.' : plan.shared ? ' Replace the copy in ' +
+    (game ? 'MyCartridges' : 'MyControllers') + ' and keep the original folder for recovery.' :
+    installed ? ' The previous files stay in a recovery folder.' : ''
   return { title: current ? game ? 'Update this game?' : 'Update this mapping?' :
     game ? 'Add this game?' : 'Import this controller?', detail,
     text: risk + copy, fields: rows,

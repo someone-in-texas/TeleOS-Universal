@@ -144,7 +144,7 @@ class UpdateManager {
       }
       return
     }
-    if (!listing && key === 'updInstall' && (item.direct || software.scan.project(item))) {
+    if (!listing && key === 'updInstall' && (item.direct || software.scan.project(item) || software.scan.owned(item))) {
       return menu.repositories?.update(item)
     }
     if (!listing && key === 'updInstall' && item.pin) {
