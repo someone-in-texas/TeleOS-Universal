@@ -6,7 +6,7 @@ const { targets } = require('../../targets.json')
 const { info, readDirect, separateProject } = require('../packages/files.cjs')
 const { reviewRelease, requireUpgrade } = require('./system-release.cjs')
 const { verifyDownload, verifyImage } = require('./system-image.cjs')
-const { inspectDestination, selections, reserve } = require('./system-store.cjs')
+const { inspectDestination, selections, reserve, interrupted, keepSelection } = require('./system-store.cjs')
 const { waitForStart, inspectStart } = require('./system-start.cjs')
 
 const policies = { win32: 'authenticode', darwin: 'developer-id-notarized', linux: 'signed-linux-package' }
@@ -35,6 +35,7 @@ function systemInstaller({ key, source, target, signer, host, clock }) {
   const policy = Object.freeze({ target, kind: policies[process.platform], signer })
   const reviews = new WeakMap()
   const waiting = new WeakMap()
+  const recoveries = new WeakMap()
 
   function available() {
     check(host.available(policy) === true)
@@ -59,6 +60,37 @@ function systemInstaller({ key, source, target, signer, host, clock }) {
     const selected = head.current && verify(head.current)
     check(same(head, selections(where, trust)))
     return Object.freeze({ selected, previous: head.previous, pending: head.pending })
+  }
+
+  function recoveryState({ root, library }) {
+    available()
+    const where = inspectDestination(root, library, false)
+    idle(root, library)
+    const saved = interrupted(where, trust)
+    const candidate = verify(saved.candidate)
+    const previous = saved.previous && verify(saved.previous)
+    const selected = saved.committed ? candidate : previous
+    const other = saved.committed ? previous : candidate
+    const plan = Object.freeze({ action: 'keep', root, library, policy, selected, other, committed: saved.committed })
+    check(same(saved, interrupted(where, trust)))
+    idle(root, library)
+    return { where, saved, plan }
+  }
+
+  function reviewRecovery(request) {
+    const state = recoveryState(request)
+    recoveries.set(state.plan, state)
+    return state.plan
+  }
+
+  async function keepCurrent(plan, confirm) {
+    const state = recoveries.get(plan)
+    check(recoveries.delete(plan))
+    check(same(recoveryState(plan), state))
+    if (await confirm(plan) !== 'KEEP CURRENT') return Object.freeze({ status: 'canceled' })
+    check(same(recoveryState(plan), state))
+    keepSelection(state.where, trust, state.saved)
+    return Object.freeze({ status: 'kept', image: plan.selected })
   }
 
   function inspect(input) {
@@ -181,7 +213,7 @@ function systemInstaller({ key, source, target, signer, host, clock }) {
     return settle({ ...context, handle, pid })
   }
 
-  return Object.freeze({ review, current, install, resume })
+  return Object.freeze({ review, current, install, resume, reviewRecovery, keepCurrent })
 }
 
 module.exports = { systemInstaller }

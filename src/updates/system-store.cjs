@@ -2,6 +2,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { createHash, randomUUID } = require('node:crypto')
+const { isDeepStrictEqual: same } = require('node:util')
 const { directory, info, portable, readDirect, separateProject } = require('../packages/files.cjs')
 const { libraryID } = require('../console/storage.cjs')
 const { reviewRelease, requireUpgrade } = require('./system-release.cjs')
@@ -115,6 +116,11 @@ function selections(binding, trust) {
   return Object.freeze({ count: names.length, current, previous, pending: !!info(path.join(root, 'pending')) })
 }
 
+function reservation(where, id, installer, release, count, previous) {
+  return text({ format: 1, id, installer, location: where.installation, library: where.scope,
+    release: release.identity, count, previous: previous?.release.identity ?? null })
+}
+
 function reserve(binding, trust, signed, last) {
   const releaseRecord = reviewRelease(signed.bytes, signed.signature, { ...trust, url: signed.url })
   if (last?.current) requireUpgrade(last.current.release, releaseRecord)
@@ -131,7 +137,7 @@ function reserve(binding, trust, signed, last) {
   const where = inspectDestination(root, library, false)
   const pending = path.join(root, 'pending')
   const id = randomUUID()
-  const bytes = text(id)
+  const bytes = reservation(where, id, process.pid, releaseRecord, last?.count ?? 0, last?.current)
   fresh(pending, bytes)
   const pendingID = info(pending)
   const folder = folderFor(root, id)
@@ -140,7 +146,7 @@ function reserve(binding, trust, signed, last) {
     check(location(root) === where.installation)
     const stat = info(pending)
     check(stat?.dev === pendingID.dev && stat?.ino === pendingID.ino &&
-      readDirect(pending, 128).equals(bytes))
+      readDirect(pending, 1024).equals(bytes))
   }
   function release() {
     owned()
@@ -182,4 +188,51 @@ function reserve(binding, trust, signed, last) {
   }
 }
 
-module.exports = { inspectDestination, selections, reserve }
+function pendingRecord(root) {
+  const file = path.join(root, 'pending')
+  let stamp
+  const bytes = readDirect(file, 1024, false, (_, { dev, ino, ctimeNs, mtimeNs }) => {
+    stamp = digest(text([dev, ino, ctimeNs, mtimeNs].map(String)))
+  })
+  return { stamp, bytes }
+}
+
+// Only an interrupted installation with an intact selection can be
+// unlocked. A slow process, a reused PID and an uncertain answer all
+// block recovery. Signal zero checks existence without sending a signal.
+function interrupted(where, trust) {
+  const { root } = where
+  const head = selections(where, trust)
+  check(head.pending && head.current)
+  const { stamp, bytes } = pendingRecord(root)
+  const { id, installer } = JSON.parse(bytes)
+  check(typeof id === 'string' && token.test(id) && Number.isSafeInteger(installer) &&
+    installer > 0 && installer <= 0x7fffffff && installer !== process.pid)
+  const committed = head.current.id === id
+  const previous = committed ? head.previous : head.current
+  const candidate = committed ? head.current : readCopy(root, id, trust, previous)
+  const count = head.count - Number(committed)
+  check(bytes.equals(reservation(where, id, installer, candidate.release, count, previous)))
+  let gone = false
+  try { process.kill(installer, 0) } catch (error) { gone = error.code === 'ESRCH' }
+  check(gone)
+  return Object.freeze({ stamp, installer, committed, candidate, previous, count })
+}
+
+// No activation, rollback or directory replacement during recovery.
+// Record the decision once alongside the candidate before removing only
+// this reservation. Competing reviews cannot clear a later reservation.
+function keepSelection(where, trust, expected) {
+  const review = interrupted(where, trust)
+  check(same(review, expected))
+  const { installer, candidate, previous, count, committed } = review
+  const folder = folderFor(where.root, candidate.id)
+  const file = path.join(folder, 'kept.json')
+  const current = committed ? candidate : previous
+  fresh(file, text({ format: 1, installer, selected: current.release.identity,
+    candidate: candidate.release.identity, count: count + Number(committed) }))
+  check(same(interrupted(where, trust), review))
+  fs.unlinkSync(path.join(where.root, 'pending'))
+}
+
+module.exports = { inspectDestination, selections, reserve, interrupted, keepSelection }
