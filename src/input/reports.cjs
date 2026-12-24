@@ -23,9 +23,13 @@ function shape(field, allowed) {
     Object.keys(field).every(key => allowed.includes(key)))
 }
 
+// Compare thresholds at the precision used by the Mac's PadState. Keep
+// the adapter's original values in the game-facing frame.
+const down = value => Math.fround(value) > .5
+
 function stick(value) {
   valid(Number.isFinite(value))
-  return Math.abs(value) < .11 ? 0 : Math.max(-1, Math.min(1, value))
+  return Math.abs(Math.fround(value)) < Math.fround(.11) ? 0 : Math.max(-1, Math.min(1, value))
 }
 
 function hat(target, value) {
@@ -152,9 +156,9 @@ function mapping(buttonMap = {}, axisMap = {}) {
     const inputs = [...state.buttons, Number(state.capture)]
     valid(inputs.every(n => Number.isFinite(n) && n >= 0 && n <= 1))
     const values = digital.map(source => source === null ? 0 : inputs[source])
-    return { home: state.home, capture: values[16] > .5, buttons: values.slice(0, 16),
+    return { home: state.home, capture: down(values[16]), buttons: values.slice(0, 16),
       axes: sticks.map(({ index, sign }) => stick(sign * state.axes[index])) }
   }
 }
 
-module.exports = { buttons, axes, stick, hat, compileReport, mapping }
+module.exports = { buttons, axes, down, stick, hat, compileReport, mapping }

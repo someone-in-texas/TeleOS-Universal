@@ -1,6 +1,7 @@
 'use strict'
 const { handle, ownsProMotor } = require('./motor.cjs')
 const { switchProfile } = require('./switch.cjs')
+const { stick } = require('./reports.cjs')
 
 const quiet = Object.freeze({ buttons: Object.freeze(Array(16).fill(0)), axes: Object.freeze([0, 0, 0, 0]) })
 
@@ -10,8 +11,7 @@ function vector(values, length, low) {
   if (!Array.isArray(values) || values.length !== length) throw new RangeError('Invalid control count')
   const numbers = Array.from(values, value => {
     if (!Number.isFinite(value)) throw new TypeError('Non-finite controller value')
-    if (low < 0 && Math.abs(value) < 0.11) return 0
-    return Math.min(1, Math.max(low, value))
+    return low < 0 ? stick(value) : Math.min(1, Math.max(0, value))
   })
   return Object.freeze(numbers)
 }
@@ -35,8 +35,8 @@ function frame(index, device) {
 }
 
 function centered(value) {
-  return !value.home && !value.capture && value.buttons.every(n => n <= 0.3) &&
-    value.axes.every(n => Math.abs(n) <= 0.35)
+  return !value.home && !value.capture && value.buttons.every(n => Math.fround(n) <= Math.fround(.3)) &&
+    value.axes.every(n => Math.abs(Math.fround(n)) <= Math.fround(.35))
 }
 
 function equal(left, right) {

@@ -1,13 +1,15 @@
 'use strict'
 const { centered } = require('./frames.cjs')
+const { down: pressed } = require('./reports.cjs')
+const f32 = Math.fround
 
 const neutral = Object.freeze({ home: false, capture: false, buttons: Object.freeze(Array(16).fill(0)),
   axes: Object.freeze([0, 0, 0, 0]) })
 
 function beganInput(state, last) {
-  if (state.home || (state.buttons[8] > .5 && state.buttons[9] > .5)) return false
-  if (state.buttons.some((n, i) => n > .5 && last.buttons[i] <= .5)) return true
-  const pushed = (axes, i) => Math.hypot(axes[i], axes[i + 1]) >= .55
+  if (state.home || (pressed(state.buttons[8]) && pressed(state.buttons[9]))) return false
+  if (state.buttons.some((n, i) => pressed(n) && !pressed(last.buttons[i]))) return true
+  const pushed = (axes, i) => f32(Math.hypot(f32(axes[i]), f32(axes[i + 1]))) >= f32(.55)
   return [0, 2].some(i => pushed(state.axes, i) && !pushed(last.axes, i))
 }
 
@@ -37,23 +39,23 @@ class InputGate {
     }
     const last = this.state
     this.state = state
-    const down = i => state.buttons[i] > .5
-    const press = i => down(i) && last.buttons[i] <= .5
+    const down = i => pressed(state.buttons[i])
+    const press = i => down(i) && !pressed(last.buttons[i])
     if ((state.home && !last.home) || (down(8) && down(9) && (press(8) || press(9)))) {
       this.direction = undefined
       return 'home'
     }
     if (state.home) return
 
-    const x = down(14) ? -1 : down(15) ? 1 : state.axes[0]
-    const y = down(12) ? -1 : down(13) ? 1 : state.axes[1]
+    const x = down(14) ? -1 : down(15) ? 1 : f32(state.axes[0])
+    const y = down(12) ? -1 : down(13) ? 1 : f32(state.axes[1])
     const horizontal = this.direction === 'left' || this.direction === 'right'
     const vertical = this.direction === 'up' || this.direction === 'down'
-    const bias = horizontal ? .08 : vertical ? -.08 : 0
+    const bias = horizontal ? f32(.08) : vertical ? f32(-.08) : 0
     let move
-    if (Math.abs(x) > (horizontal ? .31 : .46) && Math.abs(x) + bias >= Math.abs(y)) {
+    if (Math.abs(x) > f32(horizontal ? .31 : .46) && f32(Math.abs(x) + bias) >= Math.abs(y)) {
       move = x < 0 ? 'left' : 'right'
-    } else if (Math.abs(y) > (vertical ? .31 : .46)) move = y < 0 ? 'up' : 'down'
+    } else if (Math.abs(y) > f32(vertical ? .31 : .46)) move = y < 0 ? 'up' : 'down'
     const changed = move !== this.direction
     this.direction = move
     if (changed) this.repeatAt = now + 340

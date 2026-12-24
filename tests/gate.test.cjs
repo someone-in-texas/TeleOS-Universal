@@ -110,3 +110,18 @@ test('PAD-08 remembered seat, vacancy queue and sparse swaps never compact survi
   assert.equal(seats.add(10, 4), 2)
   for (const pair of [[1, 1], [0, 1], [-1, 1], [1, 4], [1, '3']]) assert.equal(seats.move(...pair), false)
 })
+
+test('PAD-07 compare active and release thresholds as single precision samples', () => {
+  const { frame, centered } = require('../src/input/frames.cjs')
+  const gate = new InputGate()
+  const point = x => axes(Math.fround(x))
+  assert.equal(gate.accept(neutral, false, 0), undefined)
+  assert.equal(gate.accept(point(.46), false, 10), undefined)
+  assert.equal(gate.accept(point(.4601), false, 20), 'right')
+  assert.equal(gate.accept(point(.31), false, 30), undefined)
+  assert.equal(gate.repeating, false)
+  const trigger = { ...neutral, buttons: neutral.buttons.map((_, i) => i === 6 ? Math.fround(.3) : 0) }
+  assert.equal(centered(trigger), true)
+  assert.equal(frame(0, { id: 'Pad', ...point(.11) }).axes[0], Math.fround(.11))
+  assert.equal(frame(0, { id: 'Pad', ...point(.109) }).axes[0], 0)
+})

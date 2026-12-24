@@ -140,6 +140,12 @@ npm run console:smoke -- --bundle official --virtual-controllers VIRTUAL_ID --ch
 
 The [console check](../src/checks/package-pad.cjs) drives Home with simulated SDL controllers. It covers a held button, another player, source pages, combined inputs, disconnection after staging, a new connection, a profile import and a trusted game in the full-screen layout. A synthetic GitHub service supplies the catalog and packages. The check writes a real directory marker in a disposable library. Local sample installs still require desktop review in a normal window.
 
+## Compare controller behavior with Mac
+
+On a Mac, use the committed [validation sources](resources.md#compare-the-mac-validators) and run `node tests/mac-input.cjs`. The [comparison](../tests/mac-input.cjs) compiles a [Swift harness](../tests/InputCheck.swift) and feeds the same synthetic positions to the two implementations. It never opens a device.
+
+The first run found an extra movement at the 0.46 stick threshold. The nearest single-precision input represents a slightly larger number in JavaScript. Universal now compares stick, trigger and button thresholds at the precision of the Mac controller state. The samples in game frames keep their original precision. The comparison checks 3,010 reports across both layouts, including simultaneous buttons, repeat timing and cancellation. It also covers 300 seat operations and all 64 combinations of four connected positions and four player counts.
+
 ## Evidence
 
 Native macOS Apple Silicon development, CMake 4.5.1 and SDL 3.4.22 produced both helper modes. Only the virtual binary was run. Its linked driver table was checked separately. Repeat on all [native targets](targets.md) and report the OS, CPU, controller, transport and driver for hardware checks. No real controller, input latency, battery, Bluetooth, sleep, rumble motor, Windows, Linux or Intel Mac result is implied.

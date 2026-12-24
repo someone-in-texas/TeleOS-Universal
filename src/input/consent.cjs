@@ -1,11 +1,12 @@
 'use strict'
 const { centered } = require('./frames.cjs')
+const { down } = require('./reports.cjs')
 
 function isolatedConfirm(player) {
   if (!player || player.gate.waiting) return false
   const { state } = player.gate
   const button = player.switchLayout ? 1 : 0
-  if (!(state.buttons[button] > .5)) return false
+  if (!down(state.buttons[button])) return false
   const buttons = [...state.buttons]
   buttons[button] = 0
   return centered({ ...state, buttons })

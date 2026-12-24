@@ -1,4 +1,5 @@
 'use strict'
+const { stick } = require('./reports.cjs')
 
 // Protocol 2 uses the first sixteen SDL 3 gamepad buttons, then the
 // two analog triggers. Only button positions cross the host boundary.
@@ -16,7 +17,7 @@ function rawFrame(mask, axes) {
   for (let i = 0; i < 2; i++) buttons[6 + i] = integer(axes[4 + i], 0, 32767) / 32767
   const sticks = axes.slice(0, 4).map(n => {
     const value = integer(n, -32768, 32767) / (n < 0 ? 32768 : 32767)
-    return Math.abs(value) < .11 ? 0 : value
+    return stick(value)
   })
   return { axes: sticks, buttons, home: !!(mask & 32), capture: !!(mask & 32768) }
 }
