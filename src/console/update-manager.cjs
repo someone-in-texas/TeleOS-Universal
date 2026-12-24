@@ -117,7 +117,7 @@ class UpdateManager {
       return
     }
     if (menu.desktopBlocked) return
-    if (key === 'updPrevious' && !listing && item.previous) {
+    if (key === 'updPrevious' && !listing && item.previous !== undefined) {
       if (software.busy || !this.reveal || !software.scan.current(item)) return this.unavailable()
       try {
         this.reveal(previousCopy(this.host.library, item))
@@ -126,6 +126,7 @@ class UpdateManager {
       }
       return
     }
+    if (!listing && key === 'updInstall' && item.direct) return menu.repositories?.update(item)
     if (!listing && key === 'updInstall' && item.pin) {
       const shop = this.gallery, card = shop?.items[item.id]
       const { pending, requires } = software.detail(item)

@@ -52,13 +52,15 @@ test('HOME-13 desktop review has no path, defaults to Cancel and binds only the 
     assert.equal(filters[0].name, 'cartridge.xml')
   }
   const { menu, send, host, library, folder, id, result } = setup(t)
-  await send('click-githubGame', 'click-chooseGame')
+  await send('click-githubGame')
+  assert.equal(menu.layer.key, 'manual') // no helper in the local-only fixture
+  await send('click-chooseGame')
   assert.equal(menu.layer.key, 'localReview')
   assert.equal(menu.layer.focus, 'back')
   const old = menu.layer.action
   assert.ok(!controlsAvailable(host))
   assert.ok(!JSON.stringify(menu.view()).includes(folder))
-  await send('select', 'back')
+  await send('select')
   assert.equal(menu.layer.key, 'manual')
   result.filePaths = [folder]
   await send('click-chooseGame', 'click-' + old)

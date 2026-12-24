@@ -96,7 +96,7 @@ class GameManager {
     if (this.busy || !layer || !this.available(layer)) return
     this.busy = true
     try {
-      if (effect === 'chooseGame' && ['manual', 'githubGame'].includes(layer.key) && this.choose) {
+      if (effect === 'chooseGame' && layer.key === 'manual' && this.choose) {
         const result = await this.choose(pickerOptions(process.platform, true))
         if (!this.available(layer) || !result || result.canceled || result.filePaths.length !== 1) return
         this.review(result.filePaths[0])

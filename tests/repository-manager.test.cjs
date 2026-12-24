@@ -1,0 +1,208 @@
+'use strict'
+const assert = require('node:assert/strict')
+const test = require('node:test')
+const fs = require('node:fs')
+const { repository, source, next } = require('./repository.cjs')
+const { exported } = require('./activate.cjs')
+const { receipts } = require('../src/updates/receipts.cjs')
+const { releaseInfo } = require('../src/updates/manifest.cjs')
+const { ConsoleMenu } = require('../src/console/menu.cjs')
+const { enabled } = require('../src/console/commands.cjs')
+const { RepositoryManager } = require('../src/console/repository-manager.cjs')
+const { UpdateManager } = require('../src/console/update-manager.cjs')
+const { ProfileManager } = require('../src/console/profile-manager.cjs')
+
+async function fixture(t, controller = false, options = {}) {
+  const h = await exported(t, controller)
+  const { home, library, storage } = h
+  home.shops = []
+  const menu = new ConsoleMenu(home, storage, 'linux-arm64')
+  const host = { menu, storage, library, active: true, ready: true, photos: { writes: new Set() },
+    capture: { pending: new Set() }, gallery: {}, gamesManager: {},
+    window: { isDestroyed: () => false, isFullScreen: () => false, isMinimized: () => false },
+    present() {
+      host.updates.sync()
+      menu.repositories.sync()
+    },
+    toast(message) { menu.toast = message }
+  }
+  host.profiles = new ProfileManager(host)
+  host.updates = new UpdateManager(host)
+  const api = repository({ controller, ...options })
+  const manager = menu.repositories = new RepositoryManager(host, api.settings.reader)
+  t.after(() => manager.close())
+  function send(key, pad = false) {
+    const action = menu.action(key, pad)
+    if (action?.type === 'repository') manager.action(action.key)
+    if (action?.type === 'update') host.updates.action(action.key)
+    host.present()
+  }
+  function open() {
+    if (controller) {
+      send('controllers')
+      send('click-importProfile')
+      send('click-githubProfile')
+    } else {
+      send('add')
+      send('click-manual')
+      send('click-githubGame')
+    }
+  }
+  const submit = () => manager.submit(menu.layer.editor, source)
+  const accept = async () => {
+    send('click-' + menu.layer.action)
+    await manager.finished
+  }
+  const trust = () => send('click-' + menu.layer.toggle)
+  open()
+  return { h, host, menu, api, manager, send, submit, accept, trust, open }
+}
+
+for (const controller of [false, true]) {
+  const kind = controller ? 'controller' : 'game'
+  test('UPD-04 review a new ' + kind + ' address offline, bind the selection and require fresh consent', async t => {
+    const { h, menu, host, api, manager, send, submit, accept, trust } = await fixture(t, controller)
+    assert.equal(menu.layer.key, 'repository')
+    assert.ok(enabled(host, 'edit') && !enabled(host, 'capture') && !enabled(host, 'add'))
+    const id = menu.layer.editor
+    manager.submit(id, 'invalid')
+    assert.ok(menu.layer.invalid)
+    assert.notEqual(menu.layer.editor, id)
+    manager.submit(id, source)
+    assert.equal(menu.layer.key, 'repository')
+    submit()
+    const key = menu.layer.action
+    assert.equal(menu.layer.key, 'repositoryReview')
+    assert.equal(menu.layer.focus, 'back')
+    assert.ok(!enabled(host, 'edit'))
+    manager.submit(id, source + 'x')
+    assert.equal(api.requests.length, 0)
+    await accept()
+    assert.equal(api.requests.length, 1)
+    assert.equal(api.transfers.length, 0)
+    assert.equal(menu.layer.focus, 'back')
+    assert.ok(menu.layer.model.fields.some(row => row.source === source))
+    assert.ok(menu.layer.model.fields.some(row => row.source === api.revision.commit))
+    assert.ok(!JSON.stringify(menu.view()).includes(h.base))
+    const stale = menu.layer.action
+    send('click-' + key)
+    send('click-' + stale)
+    assert.ok(!manager.busy)
+    trust()
+    assert.ok(menu.layer.checked)
+    send('click-' + stale)
+    assert.equal(api.requests.length, 1)
+    const action = menu.layer.action
+    send('click-' + action)
+    send('click-' + action)
+    await manager.finished
+    assert.equal(api.requests.length, 2)
+    assert.equal(receipts(h.storage).size, 1)
+    assert.equal(h.channels.read(h.target), 'repository')
+    if (controller) {
+      assert.equal(menu.layer.key, 'types')
+      assert.equal(menu.home.profiles[0].name, 'Field Pad')
+      assert.deepEqual(fs.readdirSync(h.target), ['Controller.xml'])
+    } else {
+      assert.equal(menu.layer, undefined)
+      assert.equal(menu.home.game.id, 'example.one')
+      assert.equal(h.library.open('example.one').metadata.id, 'example.one')
+    }
+  })
+
+  test('UPD-03 open the checked ' + kind + ' update from Settings and reveal its previous copy', async t => {
+    const { h, menu, manager, host, api, send, submit, accept, trust } = await fixture(t, controller)
+    submit()
+    await accept()
+    trust()
+    await accept()
+    send('home')
+    const [item] = menu.software.items
+    const installed = receipts(h.storage).get(item.id)
+    const manifest = Buffer.from(api.bytes.toString().replace(controller ? '1.2' : '1.0', '2.0'))
+    const update = repository({ installed, manifest })
+    manager.reader = update.settings.reader
+    menu.software.repository = () => ({
+      select: () => update.revision,
+      inspect: () => ({ ...update.revision, ...releaseInfo(kind, manifest) })
+    })
+    await menu.software.approve(menu.software.review())
+    assert.equal(menu.software.detail(item).pending.commit, next)
+    send('settings')
+    send('click-updates')
+    send('click-updItem-0')
+    assert.ok(menu.items.some(row => row.key === 'updInstall'))
+    send('click-updInstall')
+    assert.equal(menu.layer.key, 'repositoryReview')
+    assert.equal(menu.layer.focus, 'back')
+    await accept()
+    assert.equal(menu.layer.checked, false)
+    trust()
+    await accept()
+    assert.equal(menu.layer.key, 'updateItem')
+    assert.equal(menu.layer.item.version, '2.0')
+    assert.equal(menu.layer.item.previous, installed.version)
+    let shown
+    host.updates.reveal = path => { shown = path }
+    send('click-updPrevious')
+    assert.match(shown, /[.]teleos-recovery-/)
+    assert.equal(menu.software.count, 0)
+  })
+}
+
+test('UPD-04 discard the address, confirmation and selection on an interruption', async t => {
+  for (const interrupt of [
+    h => { h.menu.pad = true }, h => { h.active = false }, h => { h.menu.full = true },
+    h => { h.sheetOpen = true }, h => { h.window.isFullScreen = () => true }, h => { h.transitioning = true },
+    h => { h.live = {} }, h => { h.photos.writes.add(1) }, h => { h.capture.pending.add(1) },
+    h => { h.menu.repositories.reader = () => {} }, h => { h.library.channels = {} }
+  ]) {
+    const { host, menu, api, submit, accept, trust, send, manager } = await fixture(t)
+    submit()
+    await accept()
+    trust()
+    const action = menu.layer.action
+    interrupt(host)
+    manager.sync()
+    assert.equal(menu.layer.key, 'manual')
+    send('click-' + action)
+    assert.equal(api.requests.length, 1)
+    assert.deepEqual(api.transfers, [])
+  }
+})
+
+test('UPD-04 cancel pending metadata on controller takeover and discard the late reply', async t => {
+  const { menu, h, api, manager, send, submit, open } = await fixture(t)
+  send('home')
+  let finish, signal
+  manager.reader = async (spec, stop) => {
+    signal = stop
+    const result = await api.settings.reader(spec, stop)
+    return new Promise(resolve => { finish = () => resolve(result) })
+  }
+  open()
+  submit()
+  send('click-' + menu.layer.action)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.ok(manager.busy)
+  send('select', true)
+  assert.equal(menu.layer.key, 'manual')
+  assert.ok(signal.aborted)
+  finish()
+  await manager.finished
+  assert.ok(!manager.busy)
+  assert.equal(receipts(h.storage).size, 0)
+  assert.equal(menu.layer.key, 'manual')
+})
+
+test('UPD-04 a displaced editor never resurfaces and accepts no subsequent submission', async t => {
+  const { menu, manager, api, send } = await fixture(t)
+  const id = menu.layer.editor
+  menu.problem('Interrupted', 'Try again.')
+  manager.sync()
+  send('back')
+  assert.equal(menu.layer.key, 'manual')
+  manager.submit(id, source)
+  assert.equal(menu.layer.key, 'manual')
+  assert.deepEqual(api.requests, [])
+})

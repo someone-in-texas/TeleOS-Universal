@@ -346,7 +346,7 @@ async function verifyConsole(desktop) {
     return [globals.every(key => !(key in window)), Object.keys(consoleMenu).sort().join(' '),
       window.open('about:blank') === null, document.querySelectorAll('.tools button').length,
       document.body.classList.contains('themed')]
-  }), [true, 'press start', true, 6, themed])
+  }), [true, 'press reviewAddress start', true, 6, themed])
   if (mac) {
     await until(contents, function welcome() {
       return document.querySelector('#home').inert && document.activeElement.dataset.id === 'continue'

@@ -32,7 +32,8 @@ const { ShopManagement } = require('./shop-management.cjs')
 const { UpdateManager } = require('./update-manager.cjs')
 const { CatalogChecks } = require('./catalog-checks.cjs')
 const { PublicManager } = require('./public-manager.cjs')
-const { publicRepository, publicSnapshot } = require('../updates/github.cjs')
+const { RepositoryManager } = require('./repository-manager.cjs')
+const { publicRepository, publicSnapshot, repositorySnapshot } = require('../updates/github.cjs')
 const { Power } = require('./power.cjs')
 const { initialSize, layout, DisplayRequests } = require('./window.cjs')
 const { watchDisplays } = require('./displays.cjs')
@@ -97,6 +98,7 @@ class Desktop {
     }
     home.game = this.menu.games[0]
     this.gamesManager = new GameManager(this, choose, smoke ? null : file => shell.showItemInFolder(file))
+    this.menu.repositories = new RepositoryManager(this, smoke ? null : repositorySnapshot)
     this.shopManager = new ShopManager(this)
     this.management = new ShopManagement(this, subscriptions, choose,
       smoke ? null : options => this.withSheet(() => dialog.showMessageBox(this.window, options)),
@@ -205,7 +207,7 @@ class Desktop {
         } else if (key.startsWith('padReady-')) {
           menu.packages?.presented(key.slice('padReady-'.length))
         } else if (menu.phase !== 'playing' && !this.log) this.run(() => this.dispatch(key))
-      })
+      }, (id, source) => this.run(() => menu.repositories.submit(id, source)))
     })
     await deadline(Promise.all([contents.loadURL(protocol.entry), this.toolbar.open(), ready]), 15000, 'Home did not start')
     await Promise.all([this.controllers.open(), this.power.start()])
@@ -267,11 +269,12 @@ class Desktop {
     this.updates.sync()
     menu.catalogChecks?.sync()
     menu.packages?.sync()
+    menu.repositories.sync()
     menu.shops.sync()
     this.controllers.sync()
     menu.wireless?.syncDesktop()
     const protectedScreen = !!menu.browsing || ['updateReview', 'updateItem', 'importReview', 'localReview',
-      'forgetGame', 'paired'].includes(menu.layer?.key)
+      'forgetGame', 'paired', 'repository', 'repositoryReview'].includes(menu.layer?.key)
     const leavingProtectedScreen = this.capture.blocked && !protectedScreen
     this.capture.protect(protectedScreen)
     if (leavingProtectedScreen) {
@@ -661,6 +664,7 @@ class Desktop {
     if (effect?.type === 'control') this.controllers.hub.control(effect.index, effect.key)
     if (effect?.type === 'update') this.updates.action(effect.key)
     if (effect?.type === 'catalog') menu.catalogChecks?.action(effect.key)
+    if (effect?.type === 'repository') menu.repositories.action(effect.key)
     if (effect?.type === 'package') menu.packages?.action(effect.key, pad && player)
     if (pad && key === 'down' && !previous) this.controllers.hub.release()
     if (pad && previous?.key === 'order' && menu.layer !== previous) this.controllers.hub.release()
@@ -793,13 +797,14 @@ class Desktop {
     this.updates.software.stop()
     this.menu.catalogChecks?.close()
     const packages = this.menu.packages?.close()
+    const imports = this.menu.repositories.close()
     this.management.close()
     const copy = this.shopManager.close()
     this.toolbar.close()
     this.menu.wireless?.close()
     this.power.close()
     await this.controllers.close()
-    await Promise.all([copy, packages])
+    await Promise.all([copy, packages, imports])
     this.notice.close()
     this.gallery.close()
     await this.capture.drain()

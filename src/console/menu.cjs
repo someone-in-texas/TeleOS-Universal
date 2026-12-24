@@ -75,7 +75,7 @@ class ConsoleMenu {
       }
       return
     }
-    if (this.card !== 'add' && !['add', 'manual', 'githubGame', 'missingGame', 'localReview', 'forgetGame'].includes(layer?.key)) {
+    if (this.card !== 'add' && !['add', 'manual', 'repository', 'repositoryReview', 'missingGame', 'localReview', 'forgetGame'].includes(layer?.key)) {
       return this.home.game
     }
   }
@@ -320,6 +320,9 @@ class ConsoleMenu {
   activate(key) {
     const layer = this.layer
     if (layer && !this.items.some(item => item.key === key)) return
+    if ((layer?.key === 'manual' && key === 'githubGame') ||
+        (layer?.key === 'profileSource' && key === 'githubProfile') ||
+        (layer?.key === 'repositoryReview' && key.startsWith('repo'))) return { type: 'repository', key }
     if (['shops', 'packageReview', 'listing'].includes(layer?.key) && key.startsWith('pkg')) {
       return { type: 'package', key }
     }
@@ -423,9 +426,13 @@ class ConsoleMenu {
       case 'refreshLocalShop':
       case 'removeLocalShop':
       case 'gameTrust':
-      case 'importProfile':
       case 'installProfile':
       case 'openProfiles': return key
+      case 'importProfile': return this.show('profileSource')
+      case 'chooseProfile':
+        if (layer?.key !== 'profileSource') return
+        this.back()
+        return 'importProfile'
       case 'profileIssues': return this.show('profileIssues')
       case 'full': return this.pad ? undefined : 'full'
       case 'mark':
@@ -474,7 +481,7 @@ class ConsoleMenu {
     this.pad = pad
     if (this.layer?.key === 'packagePad') return this.back()
     if (pad && ['importReview', 'shopReview', 'trustReview', 'catalogReview', 'packageReview', 'updateReview',
-      'localReview', 'forgetGame'].includes(this.layer?.key)) {
+      'localReview', 'forgetGame', 'repository', 'repositoryReview', 'profileSource'].includes(this.layer?.key)) {
       return this.back()
     }
     if (this.phase !== 'home') {

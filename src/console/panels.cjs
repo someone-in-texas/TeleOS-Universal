@@ -93,6 +93,10 @@ function describe(menu, layer) {
   const cancel = row('back', 'Cancel')
   const done = row('back', 'Done')
   const choose = row('chooseGame', 'Choose Local…', '', menu.desktopBlocked)
+  const github = key => {
+    const reason = menu.repositories?.reason ?? 'Needs channel helper'
+    return row(key, 'From GitHub…', reason, !!reason || menu.desktopBlocked)
+  }
   const forget = row('forgetGame', 'Remove from Library…', '', menu.desktopBlocked)
   const confirm = paused ? [row('close', 'Close Game…')] : []
   const info = [game.developer, game.genre, game.version && 'v' + game.version].filter(Boolean).join('  ·  ')
@@ -134,12 +138,17 @@ function describe(menu, layer) {
       return { title: 'Add Game', rows: [row('shop', 'Discover'), row('manual', 'Add Manually', '', menu.desktopBlocked)] }
     case 'manual':
       return { title: 'Add Manually', text: 'Choose a trusted offline game. Keep personal files outside its game folder.',
-        rows: [choose, row('githubGame', 'GitHub…', 'Local checkout', menu.desktopBlocked),
+        rows: [choose, github('githubGame'),
           ...(home.missingGames || []).map((item, i) => row('missing-' + i, item.title, item.reason, menu.desktopBlocked)), done] }
-    case 'githubGame':
-      return { title: 'Add from GitHub', detail: 'Local checkout',
-        text: 'Open a reviewed copy of the project on this computer and choose cartridge.xml. ' +
-          'This build does not download repositories or follow updates.', rows: [choose, done] }
+    case 'profileSource':
+      return { title: 'Import Controller', text: 'Choose a trusted source. Only the mapping in Controller.xml is copied.',
+        rows: [row('chooseProfile', 'Choose Local…', '', menu.desktopBlocked), github('githubProfile'), cancel] }
+    case 'repository':
+      return { title: layer.kind === 'game' ? 'Add Game from GitHub' : 'Import Controller from GitHub',
+        editor: layer.editor, invalid: !!layer.invalid,
+        text: layer.invalid ? 'Enter the public repository URL without a branch, token, query or fragment.' :
+          'Use the project URL without a branch or file path. You can review the address before contacting GitHub.',
+        rows: [cancel] }
     case 'missingGame':
       return { title: layer.title, detail: layer.id,
         text: 'This game changed, moved or has an ID conflict. Review the folder again or remove the reference.',
@@ -197,6 +206,7 @@ function describe(menu, layer) {
     case 'updates':
     case 'updateItem':
     case 'updateReview': return updatePanel(menu, layer, row)
+    case 'repositoryReview':
     case 'packageReview': return require('./package-panels.cjs').packagePanel(menu, layer, row)
     case 'packagePad': return require('./package-consent.cjs').controllerPanel(layer, row)
     case 'shops':
@@ -222,7 +232,7 @@ function describe(menu, layer) {
       const issues = home.profileIssues || []
       const detail = menu.controllerMode && menu.profilesChanged ? 'Restart to use the new mappings.' :
         disabled ? 'Import with a keyboard or mouse in a normal window.' :
-          'Add a mapping from a local Controller.xml file.'
+          'Add a mapping from a local file or public GitHub repository.'
       return { title: 'Controller Types', detail, rows: [
         ...(issues.length ? [row('profileIssues', 'Review Skipped Profiles', String(issues.length))] : []),
         ...profiles.map((p, i) => ({ ...row('profile-' + i, p.name, p.bundled ? 'Built in' : 'Personal'),

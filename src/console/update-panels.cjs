@@ -63,7 +63,7 @@ function updatePanel(menu, layer, row) {
   const { pending, hidden, muted, origin, requires, policy, status, issue } = state
   const kind = item.kind === 'game' ? 'Game' : 'Controller'
   const version = item.version ? 'Installed ' + item.version : 'No version'
-  const channel = !item.pin && item.policy ? 'Shared copy  ·  ' + policy : policy
+  const channel = item.direct ? 'GitHub  ·  ' + policy : !item.pin && item.policy ? 'Shared copy  ·  ' + policy : policy
   const text = [issue || (requires ? 'Version ' + status + ' or later.' :
     status === 'Installed' ? item.commit ? 'Revision ' + item.commit.slice(0, 7) : '' : status)]
   if (pending) {
@@ -73,17 +73,18 @@ function updatePanel(menu, layer, row) {
   const rows = []
   if (pending) {
     const card = item.pin && menu.shops.gallery?.items[item.id]
-    const reason = !card || card.commit !== pending.commit || !menu.packages || requires ? 'Unavailable' :
-      blocked ? 'Windowed desktop only' : pending.network !== 'offline' ? 'Requires network access' :
-        menu.packages.status(card).reason
+    const reason = requires ? 'Unavailable' : blocked ? 'Windowed desktop only' :
+      pending.network !== 'offline' ? 'Requires network access' :
+        item.direct ? menu.repositories?.reason ?? 'Unavailable' :
+          !card || card.commit !== pending.commit || !menu.packages ? 'Unavailable' : menu.packages.status(card).reason
     rows.push(row('updInstall', requires ? 'Requires TeleOS ' + requires : 'Review & Install', reason, !!reason),
       row('updHide', hidden ? 'Show This Version on Home' : 'Hide This Version on Home', '', busy))
   }
   rows.push(row('updMute', muted ? 'Allow Update Reminders' : 'Mute All Updates for This Item', '', busy),
     check, row('updCopy', 'Copy Repository URL', '', blocked))
-  if (item.previous) {
+  if (item.previous !== undefined) {
     const location = menu.mac ? ' in Finder' : menu.target.startsWith('windows-') ? ' in Explorer' : ''
-    rows.push(row('updPrevious', 'Show Previous Copy' + location, 'v' + item.previous, blocked || busy))
+    rows.push(row('updPrevious', 'Show Previous Copy' + location, item.previous ? 'v' + item.previous : 'Unversioned', blocked || busy))
   }
   rows.push(row('back', 'Back'))
   const branch = item.branch || origin?.branch

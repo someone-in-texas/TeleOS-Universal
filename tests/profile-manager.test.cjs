@@ -112,7 +112,9 @@ test('PAD-02 catch intervening navigation and reject concurrent pickers, stale e
   await manager.action('openProfiles')
   assert.equal(revealed, root)
   manager.choose = async () => result
-  await manager.action(menu.action('click-importProfile'))
+  menu.action('click-importProfile')
+  assert.equal(menu.layer.key, 'profileSource')
+  await manager.action(menu.action('click-chooseProfile'))
   assert.equal(menu.layer.key, 'importReview')
   menu.action('back')
   manager.sync()

@@ -79,6 +79,47 @@ function packageDetails(shop, plan, approving, trusted, installed, view) {
     button: approving ? 'Approve for Controller' : game ? 'Install Game' : 'Import Controller' }
 }
 
+function repositorySource(item, installed) {
+  const name = item.kind === 'game' ? 'cartridge.xml' : 'Controller.xml'
+  const fields = [field('Public GitHub repository', item.source)]
+  if (installed) {
+    fields.push(field(identity(installed), installed.branch + '  ·  ' + installed.commit))
+  }
+  return { title: 'Check this repository?', detail: installed ? 'Update  ·  ' + installed.id : 'One source check',
+    text: 'GitHub receives this repository name. Universal checks the file list and reads ' + name +
+      ' at the root without signing in or installing anything.', fields, button: 'Check Source' }
+}
+
+function repositoryDetails(plan, installed, view) {
+  const pkg = plan.release
+  const game = pkg.kind === 'game'
+  const label = item => item.version ? 'v' + item.version : item.commit.slice(0, 7)
+  const version = installed && installed.version === pkg.version ? pkg.commit.slice(0, 7) : label(pkg)
+  const detail = pkg.title + '  ·  ' + (installed ? label(installed) + ' → ' : '') + version
+  const before = installed && policyLabel({ ...installed, policy: installed.policy ?? undefined })
+  const policy = policyLabel(pkg)
+  const files = plan.count.toLocaleString('en-US') + (plan.count === 1 ? ' file' : ' files') +
+    '  ·  ' + plan.size.toLocaleString('en-US') + ' bytes'
+  const rows = [field('Source', pkg.source), field(identity(pkg), 'Branch  ·  ' + pkg.branch),
+    field('Package ID', pkg.id), field('Revision', pkg.commit)]
+  if (plan.mapping) rows.push(field('Mapping', view ? change(mappingName(view), mappingName(plan.mapping)) :
+    mappingName(plan.mapping)))
+  if (installed) rows.push(field('Installed revision', installed.commit))
+  rows.push(field('Update policy', installed ? change(before, policy) : policy), field('Download', files))
+  if (pkg.tag) rows.push(field('Published release', pkg.tag.name))
+  if (pkg.minimum) rows.push(field('Requires TeleOS', pkg.minimum))
+  if (pkg.upstream && pkg.upstream.toLowerCase() !== pkg.source.toLowerCase()) {
+    rows.push(field('Different upstream in XML', pkg.upstream + '  ·  Updates stay with the selected repository.'))
+  }
+  const risk = game ? 'This offline game runs the author’s code and can change its saved data.' :
+    'Only Controller.xml will be copied. A mapping can change your controls. Device access stays off.'
+  return { title: installed ? game ? 'Update this game?' : 'Update this mapping?' :
+    game ? 'Add this game?' : 'Import this controller?', detail,
+    text: risk + (installed ? ' The previous files stay in a recovery folder.' : ''), fields: rows,
+    check: 'I reviewed and trust this GitHub repository URL',
+    button: installed ? game ? 'Update Game' : 'Update Controller' : game ? 'Install Game' : 'Import Controller' }
+}
+
 function working(title, item) {
   return { title, detail: item?.label ?? 'Game Gallery', text: 'You can cancel before activation.' }
 }
@@ -92,4 +133,4 @@ function packagePanel(menu, layer, row) {
   return { title, detail, text, controls, fields, rows }
 }
 
-module.exports = { sources, enable, packageDetails, working, packagePanel }
+module.exports = { sources, enable, packageDetails, working, packagePanel, repositorySource, repositoryDetails }
