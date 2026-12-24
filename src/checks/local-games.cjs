@@ -305,7 +305,13 @@ async function verifyLocalGames(desktop, { keys, paint }) {
   await until(contents, function lastCard() {
     const node = document.querySelector('.add.current')
     if (!node || !node.classList.contains('visible') || node.getAnimations().length) return false
-    return node.getBoundingClientRect().right <= innerWidth && document.querySelector('.game').getBoundingClientRect().right < 0
+    const add = node.getBoundingClientRect()
+    const previous = node.previousElementSibling.getBoundingClientRect()
+    const scale = Math.min(innerWidth / 1440, innerHeight / 810)
+    const step = (add.left + add.right - previous.left - previous.right) / 2
+    return add.right <= innerWidth && document.querySelector('.game').getBoundingClientRect().right < 0 &&
+      Math.round(add.width / scale) === 275 && Math.round(previous.width / scale) === 264 &&
+      Math.round(step / scale) === 301
   })
   await paint(contents, 'longShelf')
   await dispatch('down')

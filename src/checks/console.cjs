@@ -268,25 +268,28 @@ async function homeAtSizes(desktop) {
     const layout = await read(contents, function layout() {
       const bounds = selector => document.querySelector(selector).getBoundingClientRect()
       const card = bounds('.game')
+      const next = bounds('.cover.add')
       const tools = bounds('.tools')
       const title = bounds('.heading')
       const footer = bounds('footer')
       const buttons = Array.from(document.querySelectorAll('main button:enabled')).map(node => node.getBoundingClientRect())
       const scale = Math.min(innerWidth / 1440, innerHeight / 810)
       const ring = getComputedStyle(document.querySelector('.game.current'), '::before')
-      const outset = -parseFloat(ring.left) * 1.04
+      const outset = -parseFloat(ring.left)
+      const step = (next.left + next.right - card.left - card.right) / 2
       return [innerWidth, innerHeight, Math.round(card.width / scale), card.top > title.bottom,
         card.bottom < tools.top, tools.bottom < footer.top, footer.bottom < innerHeight,
         outset > 9 * scale && parseFloat(ring.paddingLeft) > 4 * scale && card.left > outset &&
           card.top - outset > title.bottom && card.bottom + outset < tools.top,
-        buttons.every(rect => rect.left >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight)]
+        buttons.every(rect => rect.left >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight),
+        Math.round(next.width / scale), Math.round(step / scale), Math.abs(card.width - card.height) < 1]
     })
     assert.deepEqual(window.getSize(), window.getContentSize(), 'Native frame included in offscreen view')
     const size = window.getContentSize()
     assert.ok(layout.slice(0, 2).every((n, i) => Math.abs(n - size[i]) <= 1),
       'Home viewport ' + layout.slice(0, 2) + ' differs from window contents ' + size)
     assert.ok(layout[0] >= 800 && layout[1] >= 440, JSON.stringify(layout))
-    assert.deepEqual(layout.slice(2), [275, true, true, true, true, true, true], JSON.stringify(layout))
+    assert.deepEqual(layout.slice(2), [275, true, true, true, true, true, true, 264, 301, true], JSON.stringify(layout))
     const heading = await read(contents, function titleWidths() {
       const label = document.getElementById('title')
       const genre = document.getElementById('genre')

@@ -79,13 +79,13 @@ function positionShelf() {
   if (!state || !shelfRow.clientWidth) return
   const style = getComputedStyle(shelfRow)
   const gap = parseFloat(style.columnGap)
-  const step = parseFloat(getComputedStyle(shelfRow.firstElementChild).width) + gap
+  const step = parseFloat(style.gridAutoColumns) + gap
   const width = shelfRow.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
   const visible = Math.max(1, Math.floor((width + gap) / step))
   const { card, cards } = state
   const index = card === 'add' ? cards.length : cards.findIndex(item => item.key === card)
   const start = Math.max(0, Math.min(index - Math.floor((visible - 1) / 2), cards.length + 1 - visible))
-  shelfRow.style.setProperty('--start', String(start))
+  shelfRow.style.setProperty('--shift', start ? -step * start + 'px 0' : 'none')
   Array.from(shelfRow.children).forEach((node, i) => node.classList.toggle('visible', i >= start && i < start + visible))
 }
 new ResizeObserver(positionShelf).observe(shelfRow)
