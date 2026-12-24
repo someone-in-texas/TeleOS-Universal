@@ -66,7 +66,7 @@ Use the [authoring guide](docs/authoring.md) to work on one personal game, mappi
 
 Run `npm run cartridge:check -- vendor/contract/fixtures/Bench` or supply a folder or its `cartridge.xml`. The [local checker](docs/resources.md#local-cartridge-validation) reads the declaration and its resources without executing a game, installing software or starting Electron.
 
-To play your own trusted offline project, run `npm run console` and [add a local game](docs/console.md#add-a-local-game) in a normal window. This keeps a reference to the reviewed folder. Give each independent game a unique ID to keep saves separate.
+To play your own trusted project, run `npm run console` and [add a local game](docs/console.md#add-a-local-game) in a normal window. This keeps a reference to the reviewed folder. [Internet access](docs/console.md#game-internet-access) requires a separate decision each launch. Give each independent game a unique ID to keep saves separate.
 
 In Discover, [add a local shop](docs/console.md#add-a-local-shop) to browse a reviewed project, preview local media and keep a wishlist. The included Signal Shop fixture works without a network connection.
 

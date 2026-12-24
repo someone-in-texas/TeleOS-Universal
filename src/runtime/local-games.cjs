@@ -23,7 +23,6 @@ const fold = value => value.normalize().toLowerCase()
 function registration(snapshot) {
   const { game, folder, fingerprint } = snapshot
   const { id, info: { title } } = game
-  check(game.network === 'offline', 'Only offline games can run here')
   if (reserved.has(id) || id.startsWith('teleos.')) {
     check(reserved.get(id) === fingerprint, 'This game ID belongs to a different reviewed package')
   }
@@ -87,9 +86,9 @@ class LocalGames {
     check(!old || old.folder === folder, 'Remove the other reference before changing folders')
     check(old || records.length < grants.maximum)
     check(!records.some(item => item.id !== record.id && fold(item.folder) === fold(folder)))
-    const { info, minimum } = snapshot.game
+    const { info, minimum, network } = snapshot.game
     const review = Object.freeze({ id: info.id, title: info.title, version: info.version, developer: info.developer,
-      fingerprint: record.fingerprint, files: snapshot.files.size, bytes: snapshot.total, minimum,
+      fingerprint: record.fingerprint, files: snapshot.files.size, bytes: snapshot.total, minimum, network,
       personal, replacing: !!old, played: Object.hasOwn(this.storage.values.records || {}, record.id) })
     this.#pending = { record, review, identity, choice, before: structuredClone(records) }
     return review
@@ -156,7 +155,7 @@ class LocalGames {
   open(id) {
     const record = this.records().find(item => item.id === id)
     check(record)
-    return reviewedGame(verified(record, this.storage.cartridgeFolder()).files)
+    return reviewedGame(verified(record, this.storage.cartridgeFolder()).files, { reviewNetwork: true })
   }
 }
 

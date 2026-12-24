@@ -121,7 +121,7 @@ function accepted(line, phase) {
     result.usbReports === !!controllerBuild && typeof result.switchProfiles === 'boolean' &&
     (!result.switchProfiles || controllerBuild) &&
     result.starterRounds === 3 && result.starterReconnect && result.localReview && result.localResume && result.localRemoval &&
-    result.localSearch && result.personalGames && result.longShelf && result.guide &&
+    result.localSearch && result.personalGames && result.networkReview && result.longShelf && result.guide &&
     result.localShop && result.shopReopen && result.shopRemoval && result.independentCopy && result.localMapping &&
     result.developerLinks === 3 &&
     result.updateCheck && result.updateStop && result.updateReminders && result.channelMarkers === !!channelBuild &&
@@ -150,7 +150,7 @@ function accepted(line, phase) {
       !['pixels verified', 'unavailable'].includes(rendering.video?.mp4)) return false
   return result.version === 1 && result.isolated && result.lifecycle && result.log && result.mediaClock &&
     result.offline && result.mode && result.syntheticPads && result.syntheticRumble && result.documentStart && result.editing &&
-    result.cooperative && result.sourceLog && result.fileGuard && result.fileInputs && result.fileExports &&
+    result.cooperative && result.sourceLog && result.simulatedNetwork && result.fileGuard && result.fileInputs && result.fileExports &&
     result.idIsolation && result.closeOrder && (result.id === 'example.bench' ||
     (result.id === 'teleos.comet-run' && result.comet?.campaign && result.comet.replay &&
       result.comet.players === 4 && result.comet.canvas && result.comet.resize &&
@@ -194,7 +194,8 @@ function preview() {
   const dest = fs.mkdtempSync(path.join(local, 'preview-'))
   const files = consoleMode ? ['home.png', 'details.png', 'stats.png', 'shop.png', 'paused.png', 'settings.png',
     'album.png', 'filter.png', 'battery.png', 'keys.png', 'edge.png', 'reader.png', 'types.png', 'import.png',
-    'selector.png', 'shopPreview.png', 'shopAbout.png', 'trust.png', 'localReview.png', 'longShelf.png', 'starter.png', 'beacon.png',
+    'selector.png', 'shopPreview.png', 'shopAbout.png', 'trust.png', 'localReview.png', 'gameAccess.png',
+    'longShelf.png', 'starter.png', 'beacon.png',
     'consoleLog.png', 'help.png', 'localShop.png', 'manageShop.png', 'copy.png', 'developer.png', 'power.png', 'shutdown.png',
     'updates.png', 'updateItem.png', 'updateReview.png', 'updateBadge.png', 'rankings.png', 'record.png',
     'catalogReview.png', 'catalogChecks.png', 'checkedListing.png', 'search.png', 'paired.png',

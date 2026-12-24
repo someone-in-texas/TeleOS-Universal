@@ -34,11 +34,17 @@ In a normal window, use a keyboard or mouse to open **Add Game → Add Manually 
 
 Use **Find Games in a Folder…** to choose a directory on any desktop. A direct `cartridge.xml` takes priority, even if it needs repair. Otherwise Universal looks one level inside for up to 128 visible folders, skipping links, hidden names and `MyShops`. The list keeps the first usable declaration for each ID in folder name order. Select one title to review its files. Only that game's location can be remembered. Selecting a directory does not subscribe you to future additions.
 
-The [local checker](resources.md#local-cartridge-validation) can inspect a project first. Only use offline projects you trust and keep private data out of the game tree. Review the title, ID, declared minimum version and size before you choose **Add to Library**. A game can change saves for its ID. Use a unique ID for independent projects. Cancel has focus first. Losing focus or switching to a controller or full screen ends review.
+The [local checker](resources.md#local-cartridge-validation) can inspect a project first. Only use projects you trust and keep private data out of the game tree. Review the title, ID, declared minimum version and size before you choose **Add to Library**. A game can change saves for its ID. Use a unique ID for independent projects. Cancel has focus first. Losing focus or switching to a controller or full screen ends review.
 
 The reference stays in this checkout's private console state. The game stays in its original folder. Returning to Home or reactivating the window on the shelf checks known manifests and entry pages. Modified times trigger a rescan. Identical bytes alone produce no update badge. Use Refresh All Games to check other assets and find restored folders. Choose the affected title under Add Manually to review new files or remove a missing reference. An approved update takes effect on the next fresh launch. Resume keeps the previous document.
 
 From Game Details in a normal window, reveal the selected manifest in your file manager. **Remove from Library…** is available for an external game once you close it. The original folder, saves and history remain intact. To move a project, remove its reference and choose the new file.
+
+### Game Internet access
+
+Most games run offline. A game that declares `network="https"` asks for a decision each time you start it. Review the ID and title. **Cancel** leaves your current game alone. **Play Offline** keeps Internet requests blocked. Online features may be unavailable. Choose **Allow Once & Play** with a keyboard or mouse in a normal window only if you trust the developer and the servers the game may use.
+
+Online games can load new scripts and send anything the game can read, including saved progress and files you give it. Access continues when you return Home and resume the same game. Close the game to end access. Its developer log opens in a separate offline reader. The [current restrictions](architecture.md) include public hostnames on port 443, local navigation, no redirects and offline workers. These are development safeguards. Tests use simulated hosts. Live multiplayer, proxy and platform behavior need independent verification.
 
 ### Add from GitHub
 
@@ -59,7 +65,7 @@ Select a title for Play, Go To, its developer log or its own play history. Go To
 
 ### New games in MyCartridges
 
-After the console creates its library, you can put an offline project in its own visible folder under `.local/console-v1/MyCartridges/`. Keep checkouts and source projects elsewhere. Leave the library's `owner` file and any installed games in place. Use **All Games → Refresh Library → Review New Games…** or find the review list under **Add Manually**. Review one game at a time in a normal window. A new title can only run after approval. Removing it from Home leaves the files available for review.
+After the console creates its library, you can put a project in its own visible folder under `.local/console-v1/MyCartridges/`. Keep checkouts and source projects elsewhere. Leave the library's `owner` file and any installed games in place. Use **All Games → Refresh Library → Review New Games…** or find the review list under **Add Manually**. Review one game at a time in a normal window. A new title can only run after approval. Removing it from Home leaves the files available for review.
 
 Personal copies come first in folder order, then the included game and remembered external projects. Recent play also affects Home order. A direct `MyCartridges/cartridge.xml` takes priority over the children and blocks new package installs. Keep this layout for a single standalone game only. The host refuses to use that directory as one game if another package is alongside it. Resolve duplicate IDs before approving a new game. A missing or damaged installation record can block approval. Keep a private backup of your settings and files.
 

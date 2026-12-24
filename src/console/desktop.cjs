@@ -27,6 +27,7 @@ const { waiting, Wireless } = require('./wireless.cjs')
 const { bluetoothSettings, nativeBluetooth } = require('../host/bluetooth.cjs')
 const { ProfileManager } = require('./profile-manager.cjs')
 const { GameManager } = require('./game-manager.cjs')
+const { GameAccess } = require('./game-access.cjs')
 const { ShopManager } = require('./shop-manager.cjs')
 const { ShopManagement } = require('./shop-management.cjs')
 const { UpdateManager } = require('./update-manager.cjs')
@@ -94,6 +95,7 @@ class Desktop {
       smoke ? null : folder => shell.showItemInFolder(folder))
     home.game = this.menu.games[0]
     this.gamesManager = new GameManager(this, choose, smoke ? null : file => shell.showItemInFolder(file))
+    this.gameAccess = new GameAccess(this)
     subscriptions.public.reader = smoke ? null : shopSnapshot
     this.menu.catalogChecks = new CatalogChecks(this, this.catalog, smoke ? null : publicSnapshot,
       Date.now, subscriptions.public)
@@ -264,6 +266,7 @@ class Desktop {
     this.serial++
     this.profiles.sync()
     this.gamesManager.sync()
+    this.gameAccess.sync()
     this.shopManager.sync()
     this.management.sync()
     this.updates.sync()
@@ -274,7 +277,7 @@ class Desktop {
     this.controllers.sync()
     menu.wireless?.syncDesktop()
     const protectedScreen = !!menu.browsing || ['updateReview', 'updateItem', 'importReview', 'localReview',
-      'foundGames', 'forgetGame', 'paired', 'repository', 'repositoryReview'].includes(menu.layer?.key)
+      'foundGames', 'forgetGame', 'gameAccess', 'paired', 'repository', 'repositoryReview'].includes(menu.layer?.key)
     const leavingProtectedScreen = this.capture.blocked && !protectedScreen
     this.capture.protect(protectedScreen)
     if (leavingProtectedScreen) {
@@ -417,11 +420,12 @@ class Desktop {
       menu.problem('Game unavailable', 'Check the game files and refresh All Games. Your current game is still suspended.')
       return this.present('back')
     }
+    if (cartridge.network === 'https') return this.gameAccess.ask(cartridge, request.fragment)
     await this.stop()
     if (!this.live && !menu.layer) return this.play(request.fragment, request.gameID, cartridge)
   }
 
-  async play(fragment, id = this.menu.contextGame?.id, prepared) {
+  async play(fragment, id = this.menu.contextGame?.id, prepared, decision) {
     const { menu } = this
     if (!this.active || this.ending || this.transitioning || menu.phase !== 'home' || this.log ||
         !menu.games.some(game => game.id === id)) return
@@ -433,13 +437,16 @@ class Desktop {
     menu.shelf(id)
     this.toast('')
     if (this.live) return this.begin(this.live)
-    menu.phase = 'loading'
-    this.present('launch')
     let live
     try {
       const cartridge = prepared || this.library.open(id)
       if (cartridge.metadata.id !== id) throw new Error('Game changed during launch')
-      const view = createView(cartridge, { storage: this.storage,
+      if (cartridge.network === 'https' && decision?.cartridge !== cartridge) {
+        return this.gameAccess.ask(cartridge, fragment)
+      }
+      menu.phase = 'loading'
+      this.present('launch')
+      const view = createView(cartridge, { storage: this.storage, permission: decision?.permission,
         zoomFactor: this.bounds(cartridge.metadata.viewportWidth).zoom })
       const game = new GameSession(view.webContents, cartridge, {
         files: this.smoke ? null : fileDialogs(this.window, cartridge.metadata.title, () =>
@@ -666,6 +673,7 @@ class Desktop {
     if (effect?.type === 'catalog') menu.catalogChecks?.action(effect.key)
     if (effect?.type === 'repository') menu.repositories.action(effect.key)
     if (effect?.type === 'package') menu.packages?.action(effect.key, pad && player)
+    if (effect?.type === 'gameAccess') return this.gameAccess.choose(effect.key)
     if (pad && key === 'down' && !previous) this.controllers.hub.release()
     if (pad && previous?.key === 'order' && menu.layer !== previous) this.controllers.hub.release()
     switch (effect) {

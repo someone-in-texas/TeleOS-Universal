@@ -366,3 +366,37 @@ test('HOST-08 preserve four charge bands, separate critical and charging status 
     }
   }
 })
+
+test('CART-06 start offline in any mode and require the desktop for one Internet decision', () => {
+  const menu = build('windows-arm64')
+  const action = 'connectOnce-4', offline = 'startOffline-4'
+  menu.show('gameAccess', { gameID: game.id, action, offline })
+  assert.equal(menu.layer.focus, 'back')
+  assert.match(menu.view().panel.text, /saves/)
+  assert.equal(menu.action('log'), undefined)
+  assert.equal(menu.action('click-connectOnce-1'), undefined)
+  assert.equal(menu.action('click-' + action, true), undefined)
+  assert.deepEqual(menu.action('click-' + offline, true), { type: 'gameAccess', key: offline })
+  menu.displayMode(true, false)
+  assert.equal(menu.action('click-' + action), undefined)
+  menu.displayMode(false, false)
+  assert.deepEqual(menu.action('click-' + action), { type: 'gameAccess', key: action })
+})
+
+test('CART-06 dismiss the Internet prompt on focus loss or removal of the requested game', async () => {
+  const { GameAccess } = require('../src/console/game-access.cjs')
+  for (const withdrawn of ['active', 'changing', 'source']) {
+    const menu = build()
+    const host = { active: true, menu, present() {}, play() { assert.fail('Stale game choice') } }
+    const access = new GameAccess(host)
+    access.ask({ metadata: game })
+    const key = menu.layer.action
+    if (withdrawn === 'active') host.active = false
+    if (withdrawn === 'changing') host.transitioning = true
+    if (withdrawn === 'source') menu.home.games = [{ ...game }]
+    menu.point(key)
+    await access.choose(key)
+    assert.ok(!menu.layer)
+    await access.choose(key)
+  }
+})

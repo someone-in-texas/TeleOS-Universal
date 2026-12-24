@@ -50,7 +50,7 @@ APP_FILES = (
     "src/checks/shops.cjs", "src/checks/install.cjs", "src/runtime/library.cjs", "src/console/game-manager.cjs",
     "src/checks/local-games.cjs", "src/checks/statistics.cjs", "src/runtime/game-files.cjs", "src/packages/installed.cjs",
     "src/packages/project.cjs", "src/packages/tree.cjs", "src/runtime/local-games.cjs",
-    "src/runtime/game-search.cjs", "src/runtime/game-grants.cjs",
+    "src/runtime/game-search.cjs", "src/runtime/game-grants.cjs", "src/console/game-access.cjs",
     "src/runtime/game-copies.cjs", "src/runtime/shop-copy.cjs",
     "src/packages/install.cjs", "src/console/shop-manager.cjs", "src/console/shop-trust.cjs",
     "src/console/shop-management.cjs", "src/console/developer-site.cjs",

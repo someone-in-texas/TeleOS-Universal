@@ -390,6 +390,9 @@ class ConsoleMenu {
     }
     if (layer?.key === 'shopReview' && key === layer.review.key) return 'installShop'
     if (layer?.key === 'power' && key === layer.action) return 'powerOff'
+    if (layer?.key === 'gameAccess' && [layer.action, layer.offline].includes(key)) {
+      return { type: 'gameAccess', key }
+    }
     if (layer?.key === 'trustReview' && key === layer.action) return 'confirmTrust'
     if (['localReview', 'forgetGame'].includes(layer?.key) && key === layer.action) return 'applyLocal'
     if (layer?.key === 'foundGames' && key.startsWith('found-')) return 'selectFound'
@@ -576,7 +579,7 @@ class ConsoleMenu {
     if (layer?.key === 'library' && ['next', 'previous'].includes(command)) {
       return this.sort(command === 'next' ? 1 : -1)
     }
-    if (command === 'log' && this.contextGame?.hasLog) return 'log'
+    if (command === 'log' && layer?.key !== 'gameAccess' && this.contextGame?.hasLog) return 'log'
     if (layer) return
     if (command === 'close' && this.suspended) return this.show('confirmClose')
     if (command === 'mute') return this.volume(this.settings.music ? 0 : this.settings.previousVolume)

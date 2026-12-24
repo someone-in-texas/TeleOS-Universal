@@ -9,7 +9,7 @@ function controlsAvailable(host) {
     ['home', 'playing'].includes(menu.phase) &&
     !['welcome', 'quit', 'power', 'confirmClose', 'confirmSwitch', 'problem', 'importReview', 'shopReview', 'trustReview',
       'foundGames', 'localReview', 'forgetGame', 'updateReview', 'catalogReview', 'packageReview', 'packagePad',
-      'repository', 'repositoryReview']
+      'repository', 'repositoryReview', 'gameAccess']
       .includes(menu.layer?.key)
 }
 

@@ -117,7 +117,7 @@ class GameManager {
         if (!collection) return this.review(path)
         const found = selectedFolder(path, library.local.library)
         if (!found.choices.length) {
-          return menu.problem('No Games Found', 'Choose a folder with an offline cartridge.xml here or one level inside.')
+          return menu.problem('No Games Found', 'Choose a folder with a cartridge.xml here or one level inside.')
         }
         if (found.direct) return this.review(locate(found.choices[0]), found.choices[0].id, found.choices[0])
         menu.show('foundGames', found)
@@ -140,7 +140,7 @@ class GameManager {
         if (['localReview', 'forgetGame'].includes(menu.layer?.key)) menu.back()
         const message = effect === 'revealGame' ? 'The game manifest is unavailable.' :
           effect === 'forgetGame' || layer.key === 'forgetGame' ? 'Couldn’t remove this game. Refresh All Games and try again.' :
-            'Choose an offline game with a unique ID. Check its files for changes, links or missing resources.'
+            'Choose a game with a unique ID. Check its files for changes, links or missing resources.'
         menu.problem('Local Game', message)
       }
     } finally {

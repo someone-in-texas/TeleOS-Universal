@@ -200,3 +200,23 @@ test('HOME-13 a failed write preserves the earlier registration and malformed re
     assert.throws(() => local.open(id))
   }
 })
+
+test('CART-03 require fresh file review when a game starts or stops requesting network access', t => {
+  const { id, xml, folder, manifest, library, local, valid, register } = setup(t)
+  register()
+  assert.equal(library.open(id).network, 'offline')
+  fs.writeFileSync(manifest, xml.replace('offline', 'https'))
+  assert.throws(() => library.open(id))
+  const reviewed = local.preview(folder)
+  assert.equal(reviewed.network, 'https')
+  assert.equal(reviewed.replacing, true)
+  local.approve(reviewed, valid)
+  const { access, network } = library.open(id)
+  assert.equal(network, 'https')
+  assert.ok(!access.allow({ url: 'https://relay.example.net/', method: 'GET', resourceType: 'xhr' }))
+  assert.ok(!Object.hasOwn(local.records()[0], 'network'))
+  fs.writeFileSync(manifest, xml)
+  assert.throws(() => library.open(id))
+  register()
+  assert.equal(library.open(id).network, 'offline')
+})

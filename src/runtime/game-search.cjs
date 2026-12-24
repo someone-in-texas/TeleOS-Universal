@@ -37,7 +37,7 @@ class GameSearch {
     this.remaining -= bytes.length
     const game = declaration(bytes)
     const { id, title, version } = game.info
-    check(game.network === 'offline' && !this.ids.has(id))
+    check(!this.ids.has(id))
     page(folder, game.prefix + game.entry)
     if (game.log) page(folder, game.prefix + game.log)
     directory(folder, source)

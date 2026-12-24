@@ -129,6 +129,12 @@ function describe(menu, layer) {
     case 'confirmSwitch':
       return { title: 'Close ' + (menu.pausedGame?.title || 'the game') + ' to play ' + game.title + '?',
         text: 'Any unsaved progress will be lost.', rows: [cancel, row('confirmSwitch', 'Close & Play')] }
+    case 'gameAccess':
+      return { title: 'Allow Internet Access?', detail: [game.title, layer.version && 'v' + layer.version].filter(Boolean).join('  ·  '),
+        text: 'This game can load code and send data, including its saves, over HTTPS and secure WebSockets. ' +
+          'Access continues on Home until you close the game. Only allow a game you trust.',
+        controls: layer.gameID, rows: [cancel, row(layer.offline, 'Play Offline'),
+          row(layer.action, 'Allow Once & Play', menu.desktopBlocked ? 'Use a keyboard or mouse in a window' : '', menu.desktopBlocked)] }
     case 'quit':
       return { title: 'Quit TeleOS?', text: 'Closing the game may lose unsaved progress.',
         rows: [cancel, row('confirmQuit', 'Close Game & Quit')] }
@@ -139,7 +145,7 @@ function describe(menu, layer) {
     case 'add':
       return { title: 'Add Game', rows: [row('shop', 'Discover'), row('manual', 'Add Manually', '', menu.desktopBlocked)] }
     case 'manual':
-      return { title: 'Add Manually', text: 'Choose a trusted offline game. Keep personal files outside its game folder.',
+      return { title: 'Add Manually', text: 'Choose a trusted game. Keep personal files outside its game folder.',
         rows: [choose, github('githubGame'), row('chooseGames', 'Find Games in a Folder…', '', menu.desktopBlocked), ...found,
           ...(home.missingGames || []).map((item, i) => row('missing-' + i, item.title, item.reason, menu.desktopBlocked)), done] }
     case 'foundGames':
@@ -168,7 +174,8 @@ function describe(menu, layer) {
         text: (layer.review.personal ? 'This game runs code from MyCartridges.' : 'This game runs code from the selected folder.') +
           ' Only continue if you trust its source.' +
           (played || replacing ? ' It can read and change existing saves for this ID.' : ''),
-        controls: id + '\n' + files + ' files  ·  ' + Math.ceil(bytes / 1024).toLocaleString() + ' KiB  ·  Offline',
+        controls: id + '\n' + files + ' files  ·  ' + Math.ceil(bytes / 1024).toLocaleString() + ' KiB  ·  ' +
+          (layer.review.network === 'https' ? 'Asks for Internet access at launch' : 'Offline'),
         rows: [cancel, row(layer.action, replacing ? 'Use Reviewed Files' : 'Add to Library', '', menu.desktopBlocked)] }
     }
     case 'forgetGame':

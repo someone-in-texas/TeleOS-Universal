@@ -61,6 +61,66 @@ async function verifyPersonal(desktop, root, paint) {
   assert.equal(menu.home.pendingGames.length, 0)
 }
 
+async function verifyAccess(desktop, selected, paint) {
+  const { menu, contents } = desktop
+  const dispatch = key => desktop.dispatch(key)
+  const policy = () => read(desktop.live.game.contents, async function connected() {
+    const response = await fetch(location.href)
+    return response.headers.get('Content-Security-Policy').includes('https: wss:')
+  })
+  await dispatch('select')
+  assert.equal(menu.layer.key, 'gameAccess')
+  assert.equal(menu.layer.focus, 'back')
+  assert.ok(!desktop.live && !desktop.captureTarget())
+  const stale = menu.layer.action
+  await until(contents, function accessReview() {
+    return document.activeElement.dataset.id === 'back' && document.querySelector('[data-panel="gameAccess"]') &&
+      document.body.textContent.includes('Allow Once & Play')
+  })
+  await paint(contents, 'gameAccess')
+  await dispatch('select')
+  assert.ok(!desktop.live && !menu.layer)
+  const target = menu.contextGame.id
+  menu.shelf(selected.id)
+  await dispatch('select')
+  const original = desktop.live
+  await desktop.home()
+  menu.shelf(target)
+  await dispatch('select')
+  await dispatch('click-confirmSwitch')
+  assert.equal(menu.layer.key, 'gameAccess')
+  await dispatch('click-' + stale)
+  await desktop.dispatch('click-' + menu.layer.action, true)
+  assert.equal(menu.layer.key, 'gameAccess')
+  await dispatch('back')
+  assert.equal(menu.layer.key, 'confirmSwitch')
+  assert.ok(desktop.live === original && original.game.suspended)
+  await dispatch('click-confirmSwitch')
+  await dispatch('click-' + menu.layer.offline)
+  assert.ok(original.game.contents.isDestroyed())
+  assert.equal(desktop.live.revision.id, target)
+  assert.equal(await policy(), false)
+  await desktop.stop()
+  await dispatch('select')
+  await dispatch('click-' + menu.layer.action)
+  assert.equal(await policy(), true)
+  const session = desktop.live
+  await desktop.home()
+  await dispatch('select')
+  assert.equal(desktop.live, session)
+  assert.equal(menu.phase, 'playing')
+  assert.equal(await policy(), true)
+  await desktop.stop()
+  await dispatch('select')
+  assert.equal(menu.layer.key, 'gameAccess')
+  assert.ok(!desktop.live)
+  await dispatch('back')
+  await dispatch('details')
+  await dispatch('click-forgetGame')
+  await dispatch('click-' + menu.layer.action)
+  assert.ok(!menu.games.some(game => game.id === target))
+}
+
 // Exercise the native window, session, renderer and isolated storage.
 // Dialog answers and reveal requests stay inside this disposable check.
 async function verifyLocalGames(desktop, paint) {
@@ -171,6 +231,16 @@ async function verifyLocalGames(desktop, paint) {
   await desktop.stop()
   assert.equal(menu.view().status.unread, false)
 
+  const connected = sample(root, 9)
+  selection = connected.manifest
+  fs.writeFileSync(selection, fs.readFileSync(selection, 'utf8').replace('type="web"', 'type="web" network="https"'))
+  await choose()
+  assert.equal(menu.layer.review.network, 'https')
+  assert.match(menu.view().panel.controls, /Asks for Internet access/)
+  await approve()
+  await verifyAccess(desktop, selected, paint)
+  assert.equal(menu.games.length, before + 1)
+
   for (let i = 1; i < 6; i++) {
     selection = sample(root, i).folder
     await choose()
@@ -202,7 +272,7 @@ async function verifyLocalGames(desktop, paint) {
   manager.choose = null
   manager.reveal = null
   return { localReview: true, localResume: true, localRemoval: true, localSearch: true, personalGames: true,
-    longShelf: true, tvScaling: true }
+    networkReview: true, longShelf: true, tvScaling: true }
 }
 
 module.exports = { verifyLocalGames }
