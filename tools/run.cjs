@@ -112,7 +112,8 @@ function accepted(line, phase) {
     (!theme || result.music) && (result.id === 'example.bench' ||
       (result.id === 'teleos.comet-run' && result.liveFlight && result.galleryTrust && result.catalogRefresh &&
         result.featuredPreviews === 4 && result.listingPreview && result.pinnedGame === !!channelBuild &&
-        result.pinnedController === !!channelBuild && !!result.padInstalls === !!(channelBuild && controllerBuild)))
+        result.pinnedController === !!channelBuild && !!result.pinnedUpdates === !!channelBuild &&
+        !!result.padInstalls === !!(channelBuild && controllerBuild)))
   if (result.persistent !== false) return false
   if (!play) return result.replies === 2
   const { rendering } = result
@@ -170,7 +171,8 @@ function preview() {
     'updates.png', 'updateItem.png', 'updateReview.png', 'updateBadge.png', 'rankings.png', 'record.png',
     'catalogReview.png', 'catalogChecks.png', 'checkedListing.png',
     'packageSource.png', 'padAccess.png', 'packageReview.png', 'packageChecked.png', 'trustedGame.png',
-    'padGame.png', 'padConfirm.png', 'padSource.png',
+    'padGame.png', 'padConfirm.png', 'padSource.png', 'padUpdate.png',
+    'mappingUpdate.png', 'gameUpdate.png', 'requiredVersion.png',
     ...(orbit ? ['orbit.png', 'install.png', 'shelf.png', 'library.png', 'switchGame.png', 'relay.png'] : []),
     ...(controllerBuild ? ['controllers.png', 'order.png', 'tester.png', 'usb.png', 'wireless.png'] : [])]
     : play ? ['game.png', 'log.png', 'race.png'] : ['probe.png']
@@ -178,7 +180,8 @@ function preview() {
     const source = path.join(profile, file)
     if (['race.png', 'selector.png', 'shopPreview.png', 'shopAbout.png', 'trust.png', 'wireless.png',
       'packageSource.png', 'padAccess.png', 'packageReview.png', 'packageChecked.png', 'trustedGame.png',
-      'padGame.png', 'padConfirm.png', 'padSource.png',
+      'padGame.png', 'padConfirm.png', 'padSource.png', 'padUpdate.png',
+      'mappingUpdate.png', 'gameUpdate.png', 'requiredVersion.png',
       'catalogReview.png', 'catalogChecks.png', 'checkedListing.png'].includes(file) &&
         !fs.existsSync(source)) continue
     const stat = fs.lstatSync(source)

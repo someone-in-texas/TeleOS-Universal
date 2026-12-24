@@ -36,23 +36,27 @@ function pages(item, revision, shown) {
 }
 
 function controllerPanel(layer, row) {
-  const { name, player, shown, mapping, trusted, phase, token, pages, page } = layer
+  const { name, player, shown, mapping, trusted, phase, token, pages, page, previous } = layer
   if (page !== null) return {
     title: 'Approved source', detail: 'Player ' + player + '  ·  Page ' + (page + 1) + ' of ' + pages.length,
     text: pages[page].join('\n'), controls: 'Use the arrows to read. Press Details to return.',
     rows: [row('back', 'Cancel')]
   }
   const busy = phase === 'checking', armed = phase === 'armed'
-  const title = busy ? 'Verifying and installing…' : mapping ? 'Import this controller?' : 'Install this game?'
+  const title = busy ? 'Verifying and installing…' :
+    previous ? 'Update this game?' : mapping ? 'Import this controller?' : 'Install this game?'
   const risk = mapping ? 'Only Controller.xml will be copied. It can change your controls.' :
     'This offline game runs code and can change its saved data.'
   const scope = trusted ? 'Trusted for games' : 'Approved version'
   const hint = busy ? 'Back or Home cancels.' : !armed ? 'Release all controls.' :
     'Press Right, release, then confirm.' + (trusted ? '' : ' Press Details to review the source.')
   const rows = [row('back', 'Cancel')]
-  if (!busy) rows.push(row('padChoose', mapping ? 'Import Controller' : 'Install Game', '', !armed))
-  return { title, detail: shown.title + '  ·  v' + shown.version,
-    text: name + '  ·  ' + scope + '\n' + risk + '\nConfirm to check GitHub and download this version.',
+  const label = previous ? 'Update Game' : mapping ? 'Import Controller' : 'Install Game'
+  if (!busy) rows.push(row('padChoose', label, '', !armed))
+  const version = (previous ? 'v' + previous + ' → ' : '') + 'v' + shown.version
+  return { title, detail: shown.title + '  ·  ' + version,
+    text: name + '  ·  ' + scope + '\n' + risk + (previous ? ' The previous files stay in recovery.' : '') +
+      '\nConfirm to check GitHub and download this version.',
     controls: 'Player ' + player + '  ·  ' + hint, rows, padReady: phase === 'waiting' ? token : undefined }
 }
 

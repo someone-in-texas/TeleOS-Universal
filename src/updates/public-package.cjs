@@ -17,6 +17,15 @@ const received = new WeakSet()
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 const maximum = 48 * 1024 ** 2
 
+class PackageRequirement extends Error {
+  constructor(release) {
+    const hint = !compatible(version, release.minimum) ? 'Requires TeleOS ' + release.minimum :
+      'Requires network access'
+    super(hint)
+    this.hint = hint
+  }
+}
+
 function check(ok) {
   if (!ok) throw new Error('Review the exact public package and its source again')
 }
@@ -56,7 +65,7 @@ async function inspect(item, options) {
   const pin = await pinnedListing(item, { reader, signal, previous, installed: upgrade?.installed })
   allowed(options)
   const { snapshot, release, bytes, prefix } = pin
-  check(compatible(version, release.minimum) && release.network === 'offline')
+  if (!compatible(version, release.minimum) || release.network !== 'offline') throw new PackageRequirement(release)
   const manifest = manifestFor(item.kind)
   const tree = await snapshot.index()
   tree.verify(prefix + manifest, bytes)
@@ -128,4 +137,4 @@ function claimExport(result) {
   return result
 }
 
-module.exports = { inspectPackage, receivePackage, claimExport }
+module.exports = { inspectPackage, receivePackage, claimExport, PackageRequirement }

@@ -79,18 +79,27 @@ function permissions(menu) {
     hint || (enabled ? 'Individual approvals' : 'Off'), !!hint)]
 }
 
-function installs(menu, item) {
-  if (!menu.packages) return []
-  const { trusted, enabled, saved, shown, reason } = menu.packages.status(item)
+function installs(menu, item, local, status) {
+  if (!status) return []
+  const installed = local && menu.packages.update(item)
+  if (local && !installed) return []
+  const { trusted, enabled, saved, shown, reason, limit } = status
+  if (installed) {
+    const blocked = menu.pad ? !trusted ? 'Desktop review only' : !shown ? 'Check preview first' : '' :
+      menu.desktopBlocked ? 'Windowed desktop only' : ''
+    const hint = reason || blocked
+    const note = limit ? 'Unavailable' : hint || 'Installed v' + installed.version
+    return [row('pkgUpdate', menu.pad ? 'Update…' : 'Review Update…', note, !!hint)]
+  }
   if (menu.pad) {
-    const hint = reason || (shown ? '' : trusted || saved ? 'Check preview first' : 'Needs desktop approval')
+    const hint = limit ? 'Unavailable' : reason || (shown ? '' : trusted || saved ? 'Check preview first' : 'Needs desktop approval')
     return [row('pkgInstall', 'Install…', hint || (trusted ? 'Trusted game' : 'Approved for pad'), !!hint)]
   }
   const windowed = menu.desktopBlocked ? 'Windowed desktop only' : ''
-  const hint = windowed || reason
+  const hint = limit ? 'Unavailable' : windowed || reason
   const rows = [row('pkgInstall', 'Review Installation…', hint || (trusted ? 'Trusted game' : ''), !!hint)]
   if (saved) rows.push(row('pkgRevoke', 'Revoke Approval', windowed || 'Approved for pad', !!windowed))
-  else if (!trusted && enabled) rows.push(row('pkgApprove', 'Approve for Pad…', hint, !!hint))
+  else if (!trusted && enabled && !limit) rows.push(row('pkgApprove', 'Approve for Pad…', hint, !!hint))
   return rows
 }
 
@@ -107,13 +116,16 @@ function listing(menu, layer) {
   const online = galleryEntry(current, selected) && checks
   const state = local ? 'In your library' : item.preview ? 'v' + item.details.version + '  ·  Saved preview'
     : item.repository ? 'Unchecked repository' : 'Local package'
+  const status = online && menu.packages?.status(selected)
+  const limit = status?.limit && local ? 'The update ' + status.limit.replace(/^Requires /, 'requires ') +
+    '. Version ' + local.version + ' is installed.' : status?.limit
   const site = !local && developerSite(item)
   return { title: item.label, detail: detail([summary(item), state]), text: item.description, cover: item.cover,
     address: site?.url,
-    controls: layer.previewMessage ?? (item.note && item.description !== item.note ? item.note : undefined),
+    controls: limit || layer.previewMessage || (item.note && item.description !== item.note ? item.note : undefined),
     rows: [
       ...(game ? [row('play', local.id === menu.suspendedID ? 'Resume' : 'Play')] : []),
-      ...(online && !local ? installs(menu, selected) : []),
+      ...installs(menu, selected, local, status),
       ...(available ? [row('reviewShop', layer.working ? 'Checking files…' : 'Review Installation…',
         reason, !!reason || !!layer.working)] : []),
       ...(!local && item.access ? [row('site', site ? site.title + '…' : 'Developer site',

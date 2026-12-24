@@ -4,10 +4,12 @@ const { policyLabel } = require('../updates/manifest.cjs')
 
 const field = (title, source) => ({ title, source })
 const identity = value => 'Owner ID ' + value.owner + '  ·  Repository ID ' + value.repository
+const mappingName = profile => (profile.driver === 'hid' ? 'HID reports' : 'System gamepad') + '  ·  ' + profile.layout
+const change = (from, to) => from === to ? to : from + ' → ' + to
 
 // Only text and action IDs go to Home. No preferences, transport records,
 // file handles or paths are part of a rendered approval.
-function sources(shop, item) {
+function sources(shop, item, installed) {
   const seed = gallerySeed(shop)
   const rows = [field(shop.name, seed.source), field(identity(seed), seed.branch + '  ·  ' + seed.commit)]
   if (item) {
@@ -15,7 +17,8 @@ function sources(shop, item) {
     rows.push(field(spec.expectedID, spec.repository), field(identity(spec.identity), spec.commit))
     if (spec.subdirectory) rows.push(field('Package folder', spec.subdirectory))
   }
-  return { title: item ? 'Check this package?' : 'Check the Game Gallery?',
+  if (installed) rows.push(field('Installed v' + installed.version, installed.commit))
+  return { title: installed ? 'Check for an update?' : item ? 'Check this package?' : 'Check the Game Gallery?',
     detail: 'One source check', text: 'GitHub receives these public repository names. ' +
       'Universal checks the catalog' + (item ? ', package declaration and file list' : '') +
       ' without signing in or installing anything.',
@@ -32,14 +35,14 @@ function enable(shop) {
     button: 'Allow Controller Installs' }
 }
 
-function packageDetails(shop, plan, approving, trusted) {
+function packageDetails(shop, plan, approving, trusted, installed, view) {
   const pkg = plan.release
   const game = pkg.kind === 'game'
   const seed = gallerySeed(shop)
   const files = plan.count.toLocaleString('en-US') + (plan.count === 1 ? ' file' : ' files') +
     '  ·  ' + plan.size.toLocaleString('en-US') + ' bytes'
   const version = pkg.title + '  ·  v' + pkg.version
-  if (game && trusted) {
+  if (game && trusted && !installed) {
     return { title: 'Install this game?', detail: version,
       text: 'Plays offline. This game runs code and can change its saved data.',
       controls: shop.name + '  ·  Trusted for games\n' + files, button: 'Install Game' }
@@ -47,18 +50,28 @@ function packageDetails(shop, plan, approving, trusted) {
   const rows = [
     field(pkg.source, identity(pkg)), field('Branch  ·  ' + pkg.branch, pkg.commit),
     field('Package ID', pkg.id), field('Package folder', pkg.subdirectory ?? 'Repository root'),
-    field('Download', files), field('Package policy', policyLabel(pkg)), field('Future alerts', 'Reviewed shop versions')
+    field('Download', files), field('Update source', 'Reviewed shop versions')
   ]
-  if (plan.mapping) {
-    const type = plan.mapping.driver === 'hid' ? 'HID reports' : 'System gamepad'
-    rows.splice(3, 0, field('Mapping', type + '  ·  ' + plan.mapping.layout))
-  }
+  if (!installed) rows.push(field('Package policy', policyLabel(pkg)))
+  if (!installed && plan.mapping) rows.splice(3, 0, field('Mapping', mappingName(plan.mapping)))
   if (pkg.minimum) rows.push(field('Requires TeleOS', pkg.minimum))
   if (pkg.tag) rows.push(field('Published release', pkg.tag.name))
   rows.push(field('Shop  ·  ' + shop.name, seed.source), field(identity(seed), seed.branch + '  ·  ' + seed.commit))
   const risk = game ? 'This offline game runs the author’s code and can change its saved data. ' +
     'Universal copies it to MyCartridges.' : 'A bad mapping can interfere with input. Universal copies only ' +
     'Controller.xml into MyControllers. It grants no device permissions.'
+  if (installed) {
+    const before = policyLabel({ ...installed, policy: installed.policy ?? undefined })
+    const access = game ? 'Offline' : change(mappingName(view), mappingName(plan.mapping))
+    rows.splice(1, 0, field('Access', access), field('Package policy', change(before, policyLabel(pkg))),
+      field('Installed v' + installed.version, installed.commit))
+    if (installed.tag) rows.push(field('Installed release', installed.tag))
+    return { title: game ? 'Update this game?' : 'Update this mapping?',
+      detail: pkg.title + '  ·  v' + installed.version + ' → v' + pkg.version,
+      text: risk + ' The previous files stay in a recovery folder.',
+      fields: rows, check: trusted && game ? undefined : 'I reviewed and trust this GitHub repository URL',
+      button: game ? 'Update Game' : 'Update Controller' }
+  }
   return { title: approving ? 'Approve this version for a controller?' :
     game ? 'Add this game?' : 'Import this controller?', detail: version,
     text: (approving ? 'Save approval now so anyone with a controller can install this exact version later. ' : '') + risk,

@@ -53,7 +53,7 @@ function panelRows(panel) {
     help: 'question', consoleLog: 'book', log: 'book', updCheck: 'update', updHelp: 'question',
     updDaily: 'calendar', updLogin: 'keys', updCopy: 'copy', updStop: 'stop', updInstall: 'update',
     gameCalendar: 'calendar', refresh: 'cycle', catalogChecks: 'update', catalogDaily: 'calendar',
-    catalogOnce: 'cycle', catalogPreview: 'cycle', catalogStop: 'stop'
+    catalogOnce: 'cycle', catalogPreview: 'cycle', catalogStop: 'stop', pkgUpdate: 'update', pkgInstall: 'plus'
   }))
   for (const row of panel.rows) {
     const choice = button(row.key, '', 'choice')

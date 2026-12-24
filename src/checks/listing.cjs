@@ -38,7 +38,7 @@ function picture(width, height) {
   return encode({ width, height, rgba })
 }
 
-function transport(shop) {
+function transport(shop, changes = new Map()) {
   const requests = [], reads = [], downloads = []
   const cover = picture(160, 160), scene = picture(320, 180)
   let fail = false
@@ -49,18 +49,21 @@ function transport(shop) {
     const { source, owner, repository, pin: commit } = spec
     const controller = spec.kind === 'controller'
     const game = controller ? pad : games.find(g => g.source === source)
-    assert.equal(game.commit, commit)
+    const update = changes.get(game.id)
+    assert.equal(update?.commit ?? game.commit, commit)
     assert.equal(game.source, source)
     const revision = { source, owner, repository, branch: 'main', commit }
-    const xml = '<cartridge schema="1" id="' + game.id + '"><title>' + game.title + '</title><version>1.1</version>' +
+    const version = update?.version ?? (controller ? '1.2' : '1.1')
+    const xml = '<cartridge schema="1" id="' + game.id + '"><title>' + game.title + '</title>' +
+      '<version>' + version + '</version>' + (update?.extra ?? '') +
       '<developer>Example</developer><description>Trace a path from the coast to the evening sun.</description>' +
       '<runtime type="web"/><icon src="cover.png"/><developerLog src="notes.html"/><shopListing>' +
       '<screenshot src="scene.png" caption="At the coast"/></shopListing></cartridge>'
-    const mapping = '<controller schema="1" id="' + pad.id + '" name="' + pad.name + '" version="1.2" ' +
+    const mapping = '<controller schema="1" id="' + pad.id + '" name="' + pad.name + '" version="' + version + '" ' +
       'driver="gamecontroller" layout="standard"><match vendor="Trail Radio"/><axes rightY="-rightY"/></controller>'
     const files = controller ? new Map([['Controller.xml', Buffer.from(mapping)], ['other.bin', Buffer.from('Unused')]]) :
       new Map([['cartridge.xml', Buffer.from(xml)], ['cover.png', cover], ['scene.png', scene],
-      ['index.html', Buffer.from('<!doctype html><title>Example</title><p>Installation test</p>')],
+      ['index.html', Buffer.from('<!doctype html><title>Example</title><p>Installation test ' + version + '</p>')],
       ['notes.html', Buffer.from('<h1>A longer evening</h1><script>never()</script>')]])
     return { head: revision, revision,
       index: () => publicTree(files),

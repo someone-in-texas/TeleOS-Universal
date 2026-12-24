@@ -70,6 +70,12 @@ For [controller input](controllers.md#device-build-and-limits), launch the conso
 
 In a window or full screen, release all controls. For an individual approval, press Details to read the source and press it again to return to Cancel. On the same controller press Right, release it and press A by itself. This contacts GitHub and installs only after verification. Back or Home on any controller cancels. Changing input mode or disconnecting the initiating controller cancels too. Updates always need a separate review.
 
+### Updating a Gallery package
+
+After a [Gallery check](#gallery-checks), return to the original listing. **Review Update…** appears for an installed Gallery package with a different pin on the same source. Close any game first. Choose **Check Source** to verify the installed files and the new version. The review shows the versions, repository IDs, revisions, access, policy and file count. Scroll or use Page Up and Page Down. **Cancel** is selected first. A controller mapping or individually reviewed game always needs a fresh trust check on a windowed desktop. Only trusted games with a checked preview or review can offer **Update…** on a controller.
+
+The version must increase. A new minimum can block an update while **Play** still opens the installed version. An edit, missing receipt or changed source can also prevent an update. The [previous files and receipts](updates.md#replacing-an-export) stay in a hidden recovery folder. Preserve it if the update fails. Close and reopen the console to apply a changed mapping to the controller service.
+
 ### Gallery checks
 
 With the official bundle, choose **Discover → Manage Shops → Gallery Checks** in a normal window. Select **Check Now…** for one check or **Daily checks on Home** for recurring checks. Both begin with a list of public sources and **Cancel** selected. Scroll or use Page Up and Page Down to review the addresses. Only a keyboard or mouse can approve. **Check Included Files** stays offline.
@@ -106,7 +112,7 @@ Check the project before approving it. Games copy the whole visible package, inc
 
 Orbit Relay gets its own copy under `.local/console-v1/MyCartridges/`, with its notices. Orbit Pad copies only the validated `Controller.xml` under `MyControllers/`. It describes a fictional example device. Restart the optional controller service by reopening the console after adding a mapping. Both packages remain available when you omit `--orbit` on a later run. These operations never modify the shop, replace an existing game or profile, or modify another console.
 
-The library remembers each approved local game independently of its shop. A changed runtime needs a separate review before a fresh launch. Existing suspended sessions keep their original files. This build has no replacement or repair flow for installed copies. Installing through a filesystem without hard links is unsupported. A failed copy or interruption can leave an inactive folder. Preserve any files in it and inspect a private backup before attempting recovery. Refresh reports unrecognized or incomplete game folders. Controller Types lists skipped mappings.
+The library remembers each approved local game independently of its shop. A changed runtime needs a separate review before a fresh launch. Existing suspended sessions keep their original files. Local shop copies have no replacement or repair flow. Installing through a filesystem without hard links is unsupported. A failed copy or interruption can leave an inactive folder. Preserve any files in it and inspect a private backup before attempting recovery. Refresh reports unrecognized or incomplete game folders. Controller Types lists skipped mappings.
 
 ### Play Stats
 

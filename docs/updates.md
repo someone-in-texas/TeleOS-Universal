@@ -127,4 +127,5 @@ A process crash, hardware failure or concurrent edit can leave the folders and s
 
 ```sh
 node --test tests/public-package.test.cjs tests/public-install.test.cjs tests/install.test.cjs tests/channels.test.cjs
+node --test tests/upgrade.test.cjs tests/verified-copy.test.cjs tests/replace-export.test.cjs
 ```

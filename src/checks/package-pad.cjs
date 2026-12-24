@@ -12,13 +12,18 @@ function player(desktop, changed) {
   assert.ok(desktop.smoke && mode === 'virtual' && hub.players[0].switchLayout)
   const set = (mask = 0, key = 2) => service.simulate('set', key, { mask })
   const tap = (bit, key) => { set(1 << bit, key); set(0, key) }
-  const open = async (hold = false) => {
+  const open = async (hold = false, updating = false) => {
     assert.equal(menu.layer.key, 'listing')
     if (!menu.pad) await wait(940)
     // A canceled transfer or a switch to full screen can move focus
     // to About. Navigate back to Install through the pad itself.
     tap(11)
-    await changed(function installRow() { return menu.pad && menu.layer?.focus === 'pkgInstall' })
+    if (updating) {
+      await changed(function playRow() { return menu.pad && menu.layer?.focus === 'play' })
+      tap(12)
+    }
+    const row = updating ? 'pkgUpdate' : 'pkgInstall'
+    await changed(function installRow() { return menu.pad && menu.layer?.focus === row })
     if (hold) set(2)
     else tap(1)
     await changed(function opened() { return menu.layer?.key === 'packagePad' && hub.consent })
@@ -137,4 +142,15 @@ async function trustedExport(desktop, { changed, listing, paint }) {
   await desktop.dispatch('home')
 }
 
-module.exports = { controllerExport, trustedExport }
+async function trustedUpdate(desktop, { changed, paint }) {
+  const { open, confirm, contents } = player(desktop, changed)
+  const prompt = await open(false, true)
+  await until(contents, function updateVisible() {
+    return document.querySelector('#panelTitle')?.textContent === 'Update this game?' &&
+      document.querySelector('.byline')?.textContent.includes('v1.1 → v1.3')
+  })
+  await paint(contents, 'padUpdate')
+  await confirm(prompt)
+}
+
+module.exports = { controllerExport, trustedExport, trustedUpdate }

@@ -2,8 +2,13 @@
 const { gallerySeed, galleryEntry, reviewedGallery } = require('../runtime/shops.cjs')
 const { GalleryPermissions } = require('../runtime/shop-permissions.cjs')
 const { activateExport, destination } = require('../runtime/public-install.cjs')
-const { inspectPackage, receivePackage } = require('../updates/public-package.cjs')
-const { reviewPin } = require('../updates/approvals.cjs')
+const { verifiedCopy } = require('../runtime/verified-copy.cjs')
+const { replaceExport } = require('../runtime/replace-export.cjs')
+const { inspectPackage, receivePackage, PackageRequirement } = require('../updates/public-package.cjs')
+const { reviewPin, checkUpdateRoute } = require('../updates/approvals.cjs')
+const { receipts } = require('../updates/receipts.cjs')
+const { compatible } = require('../updates/check.cjs')
+const { compareVersions } = require('../packages/identity.cjs')
 const { version } = require('../../package.json')
 const { sources, enable, packageDetails, working } = require('./package-panels.cjs')
 const pad = require('./package-consent.cjs')
@@ -18,6 +23,7 @@ class PublicManager {
   #closed = false
   #work = new Set()
   #plans = new WeakMap()
+  #limits = new WeakMap()
 
   constructor(host, checks) {
     this.host = host
@@ -28,19 +34,38 @@ class PublicManager {
   get busy() { return this.#work.size > 0 }
   get shop() { return this.checks.store.shop }
 
+  // This is only a reason to offer a review. Activation requires the
+  // original host view, directory and contents to pass fresh checks.
+  update(item) {
+    const { storage, library } = this.host
+    if (!item || !library.channels?.exchange) return
+    try {
+      const installed = receipts(storage).get(item.packageID)
+      if (!installed || installed.commit === item.commit) return
+      checkUpdateRoute(galleryEntry(this.shop, item), {
+        installed, revision: gallerySeed(this.shop), listing: item.entryID
+      })
+      return installed
+    } catch { return }
+  }
+
   status(item) {
     const { menu, library, photos } = this.host
     const { reader, blocked, busy } = this.checks
     const access = this.permissions.status(gallerySeed(this.shop), item)
     const trusted = item?.kind === 'game' && menu.shops.trust.trusted(this.shop)
-    const reason = !library.channels?.mark ? 'Needs channel helper' :
+    const card = item && menu.shops.display(this.shop, item)
+    const details = card?.preview && card.details
+    const limit = this.#limits.get(item) || (!compatible(version, details?.minimum) ?
+      'Requires TeleOS ' + details.minimum : details?.network === 'https' ? 'Requires network access' : '')
+    const reason = limit || (!library.channels?.mark ? 'Needs channel helper' :
       blocked || menu.home.localShops?.blocked ? 'Check the catalog' :
         busy || this.busy || menu.software.busy ? 'Check in progress' :
           menu.suspended ? 'Close the game first' : photos.writes?.size ? 'Saving photo' :
-            !reader ? 'Unavailable' : ''
+            !reader ? 'Unavailable' : '')
     const shown = item && (trusted || access.saved) &&
-      pad.summary(item, this.#plans.get(item), menu.shops.display(this.shop, item))
-    return { ...access, trusted, reason, shown }
+      pad.summary(item, this.#plans.get(item), card)
+    return { ...access, trusted, reason, limit, shown }
   }
 
   #desktop(layer) {
@@ -67,6 +92,7 @@ class PublicManager {
     if (!item || menu.shops.current !== shop || menu.shops.selected !== item ||
         menu.shops.detail !== request.listing || request.trusted !== state.trusted) return false
     if (kind === 'approve') return !state.trusted && state.enabled && !state.saved
+    if (kind === 'update') return !!request.installed && (!request.player || state.trusted)
     if (request.player && !state.trusted && !state.saved) return false
     return kind === 'install'
   }
@@ -113,7 +139,7 @@ class PublicManager {
 
   // Called synchronously from the hub's isolated confirm dispatch. A
   // logical click or a keyboard event can never supply the connection.
-  #beginPlayer(player) {
+  #beginPlayer(player, updating) {
     const { menu, controllers: { hub }, storage } = this.host
     const shop = this.shop, revision = gallerySeed(shop)
     const item = menu.shops.selected
@@ -121,13 +147,16 @@ class PublicManager {
         menu.shops.current !== shop || !galleryEntry(shop, item)) return
     const { trusted, shown, reason } = this.status(item)
     if (reason || !shown || this.checks.store.working) return
+    const installed = updating ? this.update(item) : undefined
+    if (updating && (!trusted || !installed || compareVersions(shown.version, installed.version) <= 0)) return
     const pages = trusted ? [] : pad.pages(item, revision, shown)
-    const request = this.#request = { shop, item, revision, kind: 'install', reader: this.checks.reader,
+    const request = this.#request = { shop, item, revision, kind: updating ? 'update' : 'install', installed,
+      reader: this.checks.reader,
       listing: menu.shops.detail, trusted, player, full: menu.full, shown }
     try {
       storage.checkCurrent()
       menu.show('packagePad', { token: String(++this.#serial), shown, player: player.index + 1, name: shop.name,
-        mapping: item.kind === 'controller', trusted, pages, page: null, phase: 'waiting' })
+        mapping: item.kind === 'controller', trusted, pages, page: null, phase: 'waiting', previous: installed?.version })
       request.layer = menu.layer
       request.prompt = hub.beginConsent(player.index, player.token, () => this.#live(request), pages.length)
     } catch {
@@ -161,7 +190,7 @@ class PublicManager {
     const { menu } = this.host
     const layer = menu.layer
     if (!layer || key !== layer.focus || !menu.items.some(row => row.key === key)) return
-    if (player && key === 'pkgInstall') return this.#beginPlayer(player)
+    if (player && ['pkgInstall', 'pkgUpdate'].includes(key)) return this.#beginPlayer(player, key === 'pkgUpdate')
     if (!this.#desktop(layer)) return
     if (layer.key === 'packageReview') return this.#choose(key)
     if (this.#request || this.busy) return
@@ -182,13 +211,15 @@ class PublicManager {
       }
     } catch { return this.host.toast('Couldn’t save the controller permissions.') }
     if (status.reason || this.checks.store.working) return
-    const kind = key === 'pkgEnable' && layer.key === 'shops' && !status.blocked && !status.enabled ? 'enable' :
+    const installed = key === 'pkgUpdate' ? this.update(item) : undefined
+    const kind = installed ? 'update' :
+      key === 'pkgEnable' && layer.key === 'shops' && !status.blocked && !status.enabled ? 'enable' :
       item && key === 'pkgApprove' && !status.trusted && status.enabled && !status.saved ? 'approve' :
         item && key === 'pkgInstall' ? 'install' : null
     if (!kind) return
-    const request = this.#request = { shop, item, revision, kind, reader: this.checks.reader,
+    const request = this.#request = { shop, item, revision, kind, installed, reader: this.checks.reader,
       listing: menu.shops.detail, trusted: status.trusted }
-    this.#show(request, sources(shop, item), 'source')
+    this.#show(request, sources(shop, item, installed), 'source')
   }
 
   #choose(key) {
@@ -205,7 +236,7 @@ class PublicManager {
 
   #start(request, checking) {
     const { item, kind, reader } = request
-    const installing = !checking && kind === 'install'
+    const installing = !checking && (kind === 'install' || kind === 'update')
     if (!request.player) {
       this.#show(request, working(installing ? 'Verifying and installing…' : 'Checking the source…', item), 'working')
     }
@@ -213,7 +244,15 @@ class PublicManager {
     const signal = AbortSignal.any([request.stop.signal, AbortSignal.timeout(120000)])
     const active = () => this.#live(request) && !signal.aborted
     const options = { active, signal, reader }
-    const work = this.#run(request, options, checking).catch(() => {
+    const work = this.#run(request, options, checking).catch(error => {
+      if (options.active() && error instanceof PackageRequirement) {
+        this.#limits.set(item, error.hint)
+        request.listing.previewMessage = ''
+        return this.#dismiss(request)
+      }
+      if (kind === 'update' && !signal.aborted) {
+        return this.#dismiss(request, 'Couldn’t update. Check the version, original files and recovery folder.')
+      }
       this.#dismiss(request, signal.aborted ? 'The check stopped.' : installing ?
         'Couldn’t install. Check the source, permissions and library.' :
         'Couldn’t verify this source. Check the listing and try again.')
@@ -228,10 +267,16 @@ class PublicManager {
   async #run(request, options, checking) {
     const { host, checks, permissions } = this
     const { menu, library, profiles } = host
-    const { shop, revision, item, kind, trusted } = request
+    const { shop, revision, item, kind, trusted, installed } = request
     const verify = async () => {
       await checks.store.verify(shop, options)
       return options.active()
+    }
+    if (installed) {
+      if (checking || request.player) request.target = await verifiedCopy(library, installed, options.signal)
+      else request.target.current()
+      check(options.active())
+      options.upgrade = { installed, revision, listing: item.entryID }
     }
     check(await verify())
     if (kind === 'enable') {
@@ -243,8 +288,9 @@ class PublicManager {
     if (checking || request.player) {
       const plan = await inspectPackage(spec, options)
       const event = { ...reviewedGallery(shop, item), release: plan.release, hostVersion: version }
-      const review = reviewPin(event)
-      destination(library, plan.release)
+      const review = reviewPin(event, installed)
+      if (installed) request.target.current()
+      else destination(library, plan.release)
       check(options.active())
       Object.assign(request, { plan, event, review })
       if (request.player) {
@@ -252,10 +298,14 @@ class PublicManager {
           permissions.allows(revision, review, event, false)))
       }
       this.#plans.set(item, plan)
-      if (checking) return this.#show(request, packageDetails(shop, plan, kind === 'approve', trusted), 'review')
+      if (checking) {
+        const model = packageDetails(shop, plan, kind === 'approve', trusted, installed, request.target?.view)
+        return this.#show(request, model, 'review')
+      }
     }
     const { plan, review, event } = request
-    destination(library, plan.release)
+    if (installed) request.target.current()
+    else destination(library, plan.release)
     if (kind === 'approve') {
       const current = await inspectPackage(spec, options)
       const next = reviewPin({ ...reviewedGallery(shop, item), release: current.release, hostVersion: version })
@@ -271,14 +321,17 @@ class PublicManager {
       if (!trusted && !permissions.allows(revision, review, event, false)) return false
       return request.prompt.consume()
     }
-    const receipt = await activateExport(result, event, { library, catalog: profiles.catalog, ...options, verify, confirm })
+    const services = { library, catalog: profiles.catalog, ...options, verify, confirm }
+    const receipt = installed ? await replaceExport(result, event, installed, request.target, services) :
+      await activateExport(result, event, services)
     if (receipt.xmlOnly) profiles.refresh()
     else {
       const keep = menu.home.game.id
       library.refresh()
       menu.realign(keep)
     }
-    this.#dismiss(request, receipt.xmlOnly ? 'Controller imported.' : 'Game installed.')
+    this.#dismiss(request, installed ? 'Updated. The previous copy is in recovery.' :
+      receipt.xmlOnly ? 'Controller imported.' : 'Game installed.')
   }
 }
 

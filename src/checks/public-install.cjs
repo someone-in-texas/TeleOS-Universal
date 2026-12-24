@@ -4,7 +4,7 @@ const path = require('node:path')
 const fs = require('node:fs')
 const { receipts } = require('../updates/receipts.cjs')
 const { transport, games, pad } = require('./listing.cjs')
-const { until } = require('./renderer.cjs')
+const { until, read } = require('./renderer.cjs')
 
 async function verifyExports(desktop, { paint, keys, changed }) {
   const { menu, contents, storage, library } = desktop
@@ -149,11 +149,13 @@ async function verifyExports(desktop, { paint, keys, changed }) {
   await until(desktop.live.game.contents, function started() {
     return TeleOS.id === 'example.solar-sketch' && document.body.textContent.includes('Installation test')
   })
+  await read(desktop.live.game.contents, function record() { localStorage.setItem('rounds', '12') })
   await desktop.stop()
   await send('home')
   if (virtual) await require('./package-pad.cjs').trustedExport(desktop, { changed, listing, paint })
+  await require('./package-update.cjs').verifyUpdates(desktop, { changed, listing, choose, paint, virtual })
   checks.reader = null
-  return { pinnedGame: true, pinnedController: true, padInstalls: virtual }
+  return { pinnedGame: true, pinnedController: true, padInstalls: virtual, pinnedUpdates: true }
 }
 
 module.exports = { verifyExports }
