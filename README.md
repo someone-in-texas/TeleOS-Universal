@@ -57,7 +57,9 @@ For game and controller updates, the preview needs the optional [channel helper]
 
 ## Build options
 
-The starter runs with the files in this checkout. Trying the [optional Comet Run bundle](docs/resources.md), [physical controllers](docs/controllers.md#device-build-and-limits) or [managed GitHub installs](docs/updates.md#shop-markers) takes additional setup. You can [make your own game](#make-your-first-game) without any of them.
+The starter and [your own games](#make-your-first-game) work with this checkout alone. To try **Comet Run** with the Home music, artwork, controller profiles and Game Gallery, [prepare the optional bundle](docs/resources.md#try-comet-run-and-the-home-theme). It downloads about 21 MiB of verified public files once. You can skip cloning any other repository.
+
+[Physical controllers](docs/controllers.md#device-build-and-limits) and [managed GitHub installs](docs/updates.md#shop-markers) have separate setup steps.
 
 ## Play
 

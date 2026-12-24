@@ -30,3 +30,18 @@ test('standalone offline stage verifies all vendored bytes and refuses tampering
   assert.notEqual(bad.status, 0)
   assert.match(bad.stderr, /differ from the reviewed lock/)
 })
+
+test('AGENT-04 public selection requires explicit downloads and keeps approvals and prior output intact', () => {
+  scratch()
+  const plan = python('tools/official.py', ['--list'])
+  assert.equal(plan.status, 0, plan.stderr)
+  assert.match(plan.stdout, /79 pinned files/)
+  assert.match(plan.stdout, /Cartridges\/CometRun\/cartridge.xml/)
+  assert.doesNotMatch(plan.stdout, /Orbit Arcade|MyCartridges/)
+  for (const args of [[], ['--down'], ['--download', '--check'], ['--download', '--root', 'other']]) {
+    assert.equal(python('tools/official.py', args).status, 2)
+  }
+  const tests = python('tests/official_inputs.py')
+  assert.equal(tests.status, 0, tests.stderr)
+  assert.match(tests.stderr, /Ran 5 tests/)
+})

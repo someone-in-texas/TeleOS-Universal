@@ -11,11 +11,29 @@ python3 -I tools/resources.py stage --profile minimal --compare out/sample/manif
 
 [Platform](https://github.com/someone-in-texas/TeleOS-Platform) owns [schema 1](../vendor/contract/profile.schema.json) and the single implementation. The [lock](../contract.lock.json) records its exact commit and every file digest. Standalone builds use only reviewed local files. Verified vendor code is imported after checking the lock. Never modify a vendored file or execute resource code to prepare a bundle.
 
-The standalone default is a tiny fork fixture. The official **production selection** is [official.json](../vendor/contract/profiles/official.json). Supply a clean export of the corresponding public Mac tree including LICENSE and NOTICE using `--profile official --root mac=PATH`. The CLI validates every approved file before writing. Never point a root into a checkout, personal library, ignored draft, cache or previous output. Staging selects resources for a build. It does not install games, grant trust to a catalog or establish device support.
+The standalone default is a tiny fork fixture. The official **production selection** is [official.json](../vendor/contract/profiles/official.json). Either [prepare the public inputs](#try-comet-run-and-the-home-theme) or supply a clean export of the corresponding public Mac tree including LICENSE and NOTICE using `--profile official --root mac=PATH`. The CLI validates every approved file before writing. Never point a root into a checkout, personal library, ignored draft, cache or previous output. Staging selects resources for a build. It does not install games, grant trust to a catalog or establish device support.
 
 For your own selection copy [fork.json](../vendor/contract/profiles/fork.json) outside vendor to an ignored name such as `demo.local.json`. Pass `--profile demo.local.json --root studio=PATH` for a complete replacement using a named clean export. Declare every input, ID, version, checksum and notice. Remove unwanted entries including unused notices. A game folder under Cartridges and a profile under Controllers are independent choices. The primary reference for release restrictions is the Platform bundle guide at the locked revision. Keep the MIT license and media and catalog notices with covered content. Review the terms for each platform and fork.
 
 For an intentional refresh, review the new Platform contract commit and diff first. Export only its tracked contract/ tree into vendor/, regenerate SHA-256 entries and the exact revision, and review the lock and sources together. Verify with `python3 -I tools/resources.py validate --verify-source PATH_TO_PLATFORM`. Run the clean offline stage, tampering tests and official comparison before committing. Never copy uncommitted files or local configuration.
+
+## Try Comet Run and the Home theme
+
+From the root of a trusted Universal checkout, you can prepare the same starter game, controller profiles, shop snapshot and Home artwork and audio as TeleOS for Mac 2.1.0. You only need this checkout. To use your own game or the offline starter, skip this step.
+
+Review the list offline. If you want those files, run the download command once. On Windows substitute `py -3` for `python3`. Use the [preview setup](../README.md#how-to-install) for the npm commands.
+
+```sh
+python3 -I tools/official.py --list
+python3 -I tools/official.py --download
+python3 -I tools/official.py --check
+npm run console:smoke -- --bundle official --theme
+npm run console -- --bundle official --theme
+```
+
+The [helper](../tools/official.py) reads 79 public files (about 21.4 MiB) from [one Mac commit](https://github.com/someone-in-texas/TeleOS-for-Mac/tree/fc3e814f16f52e65c06a2c87944fab8f150630aa) over HTTPS at `raw.githubusercontent.com`. It uses no login or Git checkout. The [official selection](../vendor/contract/profiles/official.json) and [Home pin](../reference/mac/home.json) identify the inputs by name and SHA-256. The Game Gallery snapshot includes its catalog, artwork, audio and notice. Other listed games and the Orbit example stay separate.
+
+Only `--download` requests resources. The shared staging tool prepares `out/official` and the helper places the optional theme under `.local/inputs/home`. Both are ignored. Existing matching selections are reused. If an existing folder differs, inspect it and preserve any work. A separate fresh checkout is a safe way to retry. The offline `--check` verifies both selections. Repeat the last command to play. For developers with a local reference, the [manual export](#build-with-a-reviewed-cartridge) below produces the same inputs.
 
 ## Check the distribution notices
 
@@ -39,7 +57,7 @@ python3 -I tools/resources.py stage --profile fork --out bench
 npm run build -- all --bundle bench
 ```
 
-For a separate official comparison, use a clean export of commit `fc3e814f16f52e65c06a2c87944fab8f150630aa` from the public [TeleOS for Mac](https://github.com/someone-in-texas/TeleOS-for-Mac/tree/fc3e814f16f52e65c06a2c87944fab8f150630aa) repository. Export only LICENSE, NOTICE, Cartridges, Controllers and Shops/Game Gallery. The full archive includes personal directory placeholders and is rejected. Use a dedicated clean directory, for example `.local/inputs/mac`, after verifying the public pin and applicable notices. Never point this at a running console.
+For manual preparation from a local reference, use a clean export of commit `fc3e814f16f52e65c06a2c87944fab8f150630aa` from the public [TeleOS for Mac](https://github.com/someone-in-texas/TeleOS-for-Mac/tree/fc3e814f16f52e65c06a2c87944fab8f150630aa) repository. Export only LICENSE, NOTICE, Cartridges, Controllers and Shops/Game Gallery. The full archive includes personal directory placeholders and is rejected. Use a dedicated clean directory, for example `.local/inputs/mac`, after verifying the public pin and applicable notices. Never point this at a running console.
 
 ```sh
 # Set PUBLIC_MAC to an independently verified public reference. Use a fresh directory.
