@@ -1,6 +1,6 @@
 'use strict'
 const { createView, fitView } = require('./view.cjs')
-const { LogReader, logKey } = require('./reader.cjs')
+const { LogReader, logKey, logZoom } = require('./reader.cjs')
 
 class LogOverlay {
   constructor(window, cartridge, handlers) {
@@ -13,7 +13,8 @@ class LogOverlay {
   async open() {
     if (this.reader || !this.cartridge.access.log) return
     const access = this.cartridge.reader || this.cartridge.access
-    const view = createView({ metadata: this.cartridge.metadata, access }, true)
+    const zoom = logZoom(this.window.getContentSize()[0])
+    const view = createView({ metadata: this.cartridge.metadata, access }, { reader: true, zoomFactor: zoom })
     const reader = new LogReader(view.webContents, access, {
       failure: error => this.handlers.failure(error),
       play: fragment => this.finish(true, fragment),
@@ -21,6 +22,9 @@ class LogOverlay {
     })
     this.view = view
     this.reader = reader
+    view.webContents.on('did-navigate', () => {
+      if (this.reader === reader) this.resize()
+    })
     this.window.contentView.addChildView(view)
     this.resize()
     if (this.handlers.bindKeys) this.handlers.bindKeys(reader)

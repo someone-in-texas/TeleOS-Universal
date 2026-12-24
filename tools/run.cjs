@@ -108,6 +108,7 @@ function accepted(line, phase) {
     result.resume && result.confirm && result.reader && result.stats && result.theme === theme && result.layout && result.photos &&
     result.syntheticPower && result.toolbar && result.profiles && result.virtualControllers === !!controllerBuild &&
     (powerBuild ? ['available', 'hidden'].includes(result.nativePower) : result.nativePower === 'off') &&
+    ['repositioned', 'compositor'].includes(result.displayRecovery) && result.tvScaling &&
     result.usbReports === !!controllerBuild && typeof result.switchProfiles === 'boolean' &&
     (!result.switchProfiles || controllerBuild) &&
     result.starterRounds === 3 && result.starterReconnect && result.localReview && result.localResume && result.localRemoval && result.longShelf && result.guide &&

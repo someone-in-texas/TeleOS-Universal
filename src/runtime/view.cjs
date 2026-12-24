@@ -8,7 +8,8 @@ const { preferences, denyCapabilities } = require('../host/isolation.cjs')
 const restricted = new WeakSet()
 const active = new WeakSet()
 
-function createView(cartridge, reader = false, storage) {
+function createView(cartridge, { reader = false, storage, zoomFactor = 1,
+  offscreen = process.argv.includes('--smoke') } = {}) {
   const { access, metadata } = cartridge
   const key = reader ? 'log-' + randomUUID() : 'game-' + storeID(metadata.id)
   const profile = !reader && storage ? storage.gameFolder(metadata.id) : undefined
@@ -31,11 +32,20 @@ function createView(cartridge, reader = false, storage) {
     const settings = encodeURIComponent(JSON.stringify(options(metadata, false)))
     prefs.additionalArguments = ['--teleos-options=' + settings]
   }
-  const smoke = process.argv.includes('--smoke')
-  const view = new WebContentsView({ webPreferences: { ...prefs, offscreen: smoke,
-    backgroundThrottling: !smoke, autoplayPolicy: 'no-user-gesture-required' } })
+  // Give the first document the requested scale. Chromium's default
+  // origin zoom can reset a pre-navigation change or leak across relaunch.
+  const view = new WebContentsView({ webPreferences: { ...prefs, zoomMode: 'isolated', zoomFactor, offscreen,
+    backgroundThrottling: !offscreen, autoplayPolicy: 'no-user-gesture-required' } })
   const contents = view.webContents
-  if (smoke && contents.isOffscreen()) contents.startPainting()
+  contents.once('dom-ready', () => {
+    // The file chooser guard loads a host-owned blank document first.
+    // Commit the actual compositor scale here so the cartridge's first
+    // inline script sees it, even when the requested zoom was already set.
+    if (!contents.isDestroyed() && contents.getURL() === 'about:blank') {
+      contents.setZoomFactor(contents.getZoomFactor())
+    }
+  })
+  if (offscreen && contents.isOffscreen()) contents.startPainting()
   view.setBackgroundColor('#101924')
   contents.setWindowOpenHandler(() => ({ action: 'deny' }))
   contents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp')
@@ -74,9 +84,19 @@ function fitView(view, bounds) {
   }
   if (!observed.has(view)) {
     observed.add(view)
-    contents.on('did-finish-load', update)
+    // did-finish-load can still report a loading main frame. Wait for
+    // the compositor to finish before sizing the offscreen viewport.
+    contents.on('did-stop-loading', update)
   }
   update()
 }
 
-module.exports = { createView, fitView }
+function attachGame(window, view, bounds) {
+  // Keep Home above the new game during startup. An already hidden child
+  // can reach its first script with a zero-size interactive viewport.
+  window.contentView.addChildView(view, 0)
+  fitView(view, bounds)
+  view.setVisible(false)
+}
+
+module.exports = { createView, fitView, attachGame }

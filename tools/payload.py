@@ -20,7 +20,7 @@ APP_FILES = (
     "src/host/native-helper.cjs", "src/host/native-power.cjs",
     "src/host/smoke.cjs", "src/probe/index.html", "src/probe/probe.css", "src/probe/probe.js",
     "src/checks/storage.cjs", "src/checks/comet.cjs", "src/checks/starter.cjs", "src/checks/snapshot.cjs", "src/checks/video.cjs",
-    "src/checks/pads.cjs", "src/checks/switch.cjs", "src/checks/documents.cjs",
+    "src/checks/pads.cjs", "src/checks/switch.cjs", "src/checks/documents.cjs", "src/checks/displays.cjs",
     "src/checks/reader.cjs", "src/checks/files.cjs",
     "src/checks/renderer.cjs", "src/checks/media.cjs", "src/checks/editing.cjs", "src/checks/rendering.cjs",
     "src/console/menu.cjs", "src/console/panels.cjs", "src/console/controller-panels.cjs", "src/console/keys.cjs",

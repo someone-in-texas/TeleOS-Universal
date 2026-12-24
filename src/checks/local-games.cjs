@@ -12,8 +12,9 @@ function sample(root, index) {
   const page = path.join(folder, 'index.html')
   const manifest = path.join(folder, 'cartridge.xml')
   const xml = '<cartridge id="' + id + '" schema="1"><title>' + title + '</title><developer>Test Pilot</developer>' +
-    '<version>1.0</version><runtime type="web"/></cartridge>'
+    '<version>1.0</version><runtime type="web" viewportWidth="640"/></cartridge>'
   const html = '<!doctype html><title>Sample</title><body><script>document.body.textContent=TeleOS.id;' +
+    'window.firstSize=[innerWidth,innerHeight];' +
     'window.firstVisit=!localStorage.getItem("score");localStorage.setItem("score","19")</script></body>'
   fs.mkdirSync(folder)
   fs.writeFileSync(manifest, xml)
@@ -77,6 +78,7 @@ async function verifyLocalGames(desktop, paint) {
   assert.deepEqual(await read(original, function started() {
     return [window.firstVisit, document.body.textContent, !window.process, !window.require]
   }), [true, selected.id, true, true])
+  await require('./displays.cjs').verifyTV(desktop)
   const replacement = selected.html.replace('TeleOS.id;', 'TeleOS.id + " updated";')
   fs.writeFileSync(selected.page, replacement)
   await desktop.home()
@@ -149,7 +151,7 @@ async function verifyLocalGames(desktop, paint) {
   })
   manager.choose = null
   manager.reveal = null
-  return { localReview: true, localResume: true, localRemoval: true, longShelf: true }
+  return { localReview: true, localResume: true, localRemoval: true, longShelf: true, tvScaling: true }
 }
 
 module.exports = { verifyLocalGames }

@@ -11,7 +11,7 @@ async function checkStorage(target, store, phase) {
   const appDir = app.getAppPath()
   const cartridge = openCartridge(appDir, target.id)
   const window = new BaseWindow({ show: false, width: 960, height: 540 })
-  const view = createView(cartridge, false, store)
+  const view = createView(cartridge, { storage: store })
   const contents = view.webContents
   window.contentView.addChildView(view)
   view.setBounds({ x: 0, y: 0, width: 960, height: 540 })

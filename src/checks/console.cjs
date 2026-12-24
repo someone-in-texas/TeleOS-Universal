@@ -487,6 +487,7 @@ async function verifyConsole(desktop) {
   })
   assert.ok(!desktop.sheetOpen && !menu.history.playing.interrupted)
   assert.equal(desktop.menus.main.getMenuItemById('home').enabled, true)
+  const displayRecovery = await require('./displays.cjs').verifyDisplays(desktop)
   await verifyHomeButton(desktop)
   const comet = game.metadata.id === 'teleos.comet-run'
   if (comet) await require('./comet.cjs').startFlight(game)
@@ -592,7 +593,7 @@ async function verifyConsole(desktop) {
   return { temporaryRoot: true, isolated: true, home: true, layout: true, guide: true, navigation: true, resume: true, profiles: true,
     confirm: true, reader: true, toolbar: true, stats: true, theme: themed, ...shops, edition: storage.values.edition || 'native',
     id: menu.home.game.id, images, music, liveFlight: comet, photos: true, syntheticPower: true, powerAPI,
-    nativePower: desktop.power.nativeStatus }
+    nativePower: desktop.power.nativeStatus, displayRecovery }
 }
 function verifyInstall(desktop) {
   return require('./install.cjs').verifyInstall(desktop, { keys, paint, changed })

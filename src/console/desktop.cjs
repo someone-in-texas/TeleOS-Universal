@@ -13,7 +13,7 @@ const { GameLibrary } = require('../runtime/library.cjs')
 const { LocalShops } = require('../runtime/local-shops.cjs')
 const { galleryStore } = require('../runtime/shops.cjs')
 const { GameSession, deadline } = require('../runtime/session.cjs')
-const { createView, fitView } = require('../runtime/view.cjs')
+const { createView, fitView, attachGame } = require('../runtime/view.cjs')
 const { LogOverlay } = require('../runtime/log-overlay.cjs')
 const protocol = require('./protocol.cjs')
 const { routeKeys } = require('./keys.cjs')
@@ -221,10 +221,10 @@ class Desktop {
     this.present()
   }
 
-  bounds() {
-    const { menu, live, window, toolbar } = this
+  bounds(viewportWidth = this.live?.game.metadata.viewportWidth) {
+    const { menu, window, toolbar } = this
     return layout(window.getContentSize(), menu.mac, menu.full, menu.settings.tvScale,
-      live?.game.metadata.viewportWidth, toolbar.hint)
+      viewportWidth, toolbar.hint)
   }
 
   resize() {
@@ -422,7 +422,8 @@ class Desktop {
     try {
       const cartridge = prepared || this.library.open(id)
       if (cartridge.metadata.id !== id) throw new Error('Game changed during launch')
-      const view = createView(cartridge, false, this.storage)
+      const view = createView(cartridge, { storage: this.storage,
+        zoomFactor: this.bounds(cartridge.metadata.viewportWidth).zoom })
       const game = new GameSession(view.webContents, cartridge, {
         files: this.smoke ? null : fileDialogs(this.window, cartridge.metadata.title, () =>
           this.live === live && menu.phase === 'playing' && !menu.full && !this.log && this.active &&
@@ -440,8 +441,10 @@ class Desktop {
       this.live = live = { view, game, cartridge, revision: menu.home.game }
       if (this.controllers.mode) this.controllers.hub.publish()
       game.contents.setAudioMuted(true)
-      view.setVisible(false)
-      this.window.contentView.addChildView(view)
+      attachGame(this.window, view, this.bounds().game)
+      game.contents.on('did-navigate', () => {
+        if (this.live === live && !game.closing) this.resize()
+      })
       this.toolbar.watchGame(live)
       this.bindKeys(view.webContents, 'game', () =>
         this.live === live && menu.phase === 'playing' && !game.editing && !game.closing)
