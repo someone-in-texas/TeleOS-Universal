@@ -19,8 +19,12 @@ function player(desktop, changed) {
     // to About. Navigate back to Install through the pad itself.
     tap(11)
     if (updating) {
-      await changed(function playRow() { return menu.pad && menu.layer?.focus === 'play' })
-      tap(12)
+      // Fresh listings start at Play. A detail refresh puts focus on
+      // About, so one Up can already land on Update.
+      await changed(function updateActions() {
+        return menu.pad && ['play', 'pkgUpdate'].includes(menu.layer?.focus)
+      })
+      if (menu.layer.focus === 'play') tap(12)
     }
     const row = updating ? 'pkgUpdate' : 'pkgInstall'
     await changed(function installRow() { return menu.pad && menu.layer?.focus === row })
@@ -162,4 +166,15 @@ async function trustedFolder(desktop, changed) {
   await confirm(await open())
 }
 
-module.exports = { controllerExport, trustedExport, trustedUpdate, trustedFolder }
+async function linkedUpdate(desktop, changed, paint) {
+  const { open, confirm, contents } = player(desktop, changed)
+  const prompt = await open(false, true)
+  await until(contents, function updateVisible() {
+    return document.querySelector('#panelTitle')?.textContent === 'Update this game?' &&
+      document.querySelector('.byline')?.textContent.includes('4444444 → 5555555')
+  })
+  await paint(contents, 'linkedUpdate')
+  await confirm(prompt)
+}
+
+module.exports = { controllerExport, trustedExport, trustedUpdate, trustedFolder, linkedUpdate }

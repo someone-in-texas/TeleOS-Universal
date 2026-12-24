@@ -1,11 +1,17 @@
 'use strict'
-const { shopRevision, shopEntry, folderEntry } = require('../runtime/shops.cjs')
+const { shopRevision, shopEntry, folderEntry, rollingEntry } = require('../runtime/shops.cjs')
 const { policyLabel } = require('../updates/manifest.cjs')
 
 const field = (title, source) => ({ title, source })
 const identity = value => 'Owner ID ' + value.owner + '  ·  Repository ID ' + value.repository
 const mappingName = profile => (profile.driver === 'hid' ? 'HID reports' : 'System gamepad') + '  ·  ' + profile.layout
 const change = (from, to) => from === to ? to : from + ' → ' + to
+
+function versionChange(current, next) {
+  const label = item => item.version ? 'v' + item.version : item.commit.slice(0, 7)
+  if (current.version !== next.version) return label(current) + ' → ' + label(next)
+  return (next.version ? label(next) + '  ·  ' : '') + current.commit.slice(0, 7) + ' → ' + next.commit.slice(0, 7)
+}
 
 // Only text and action IDs go to Home. No preferences, transport records,
 // file handles or paths are part of a rendered approval.
@@ -20,11 +26,12 @@ function sources(shop, item, installed) {
       fields: rows, button: 'Check Source' }
   }
   if (item) {
-    const spec = shopEntry(shop, item)
+    const spec = shopEntry(shop, item) ?? rollingEntry(shop, item)
     rows.push(field(spec.expectedID, spec.repository), field(identity(spec.identity), spec.commit))
+    if (spec.rolling) rows.push(field('Updates follow this repository', 'Branch  ·  ' + spec.review[0]))
     if (spec.subdirectory) rows.push(field('Package folder', spec.subdirectory))
   }
-  if (installed) rows.push(field('Installed v' + installed.version, installed.commit))
+  if (installed) rows.push(field(installed.version ? 'Installed v' + installed.version : 'Installed', installed.commit))
   return { title: installed ? 'Check for an update?' : item ? 'Check this package?' :
     shop.channel === 'public' ? 'Check this shop?' : 'Check the Game Gallery?',
     detail: 'One source check', text: 'GitHub receives these public repository names. ' +
@@ -46,6 +53,7 @@ function enable(shop) {
 function packageDetails(shop, plan, approving, trusted, installed, view) {
   const pkg = plan.release
   const game = pkg.kind === 'game'
+  const direct = pkg.channel === 'repository'
   const seed = shopRevision(shop)
   const files = plan.count.toLocaleString('en-US') + (plan.count === 1 ? ' file' : ' files') +
     '  ·  ' + plan.size.toLocaleString('en-US') + ' bytes'
@@ -53,13 +61,18 @@ function packageDetails(shop, plan, approving, trusted, installed, view) {
   if (game && trusted && !installed) {
     return { title: 'Install this game?', detail: version,
       text: 'Plays offline. This game runs code and can change its saved data.',
-      controls: shop.name + '  ·  Trusted for games\n' + files, button: 'Install Game' }
+      controls: shop.name + '  ·  Trusted for games\n' + files +
+        (direct ? '\nUpdates follow the selected repository.' : ''), button: 'Install Game' }
   }
   const rows = [
     field(pkg.source, identity(pkg)), field('Branch  ·  ' + pkg.branch, pkg.commit),
     field('Package ID', pkg.id), field('Package folder', pkg.subdirectory ?? 'Repository root'),
-    field('Download', files), field('Update source', pkg.catalog ? 'Independent copy' : 'Reviewed shop versions')
+    field('Download', files), field('Update source', pkg.catalog ? 'Independent copy' :
+      direct ? 'Selected repository' : 'Reviewed shop versions')
   ]
+  if (direct && pkg.upstream && pkg.source.toLowerCase() !== pkg.upstream.toLowerCase()) {
+    rows.push(field('Different upstream in XML', pkg.upstream + '  ·  Updates stay with the selected repository.'))
+  }
   if (pkg.catalog && pkg.upstream) rows.push(field('Declared upstream for separate checks', pkg.upstream))
   if (!installed && !pkg.catalog) rows.push(field('Package policy', policyLabel(pkg)))
   if (!installed && plan.mapping) rows.splice(3, 0, field('Mapping', mappingName(plan.mapping)))
@@ -73,10 +86,10 @@ function packageDetails(shop, plan, approving, trusted, installed, view) {
     const before = policyLabel({ ...installed, policy: installed.policy ?? undefined })
     const access = game ? 'Offline' : change(mappingName(view), mappingName(plan.mapping))
     rows.splice(1, 0, field('Access', access), field('Package policy', change(before, policyLabel(pkg))),
-      field('Installed v' + installed.version, installed.commit))
+      field(installed.version ? 'Installed v' + installed.version : 'Installed', installed.commit))
     if (installed.tag) rows.push(field('Installed release', installed.tag))
     return { title: game ? 'Update this game?' : 'Update this mapping?',
-      detail: pkg.title + '  ·  v' + installed.version + ' → v' + pkg.version,
+      detail: pkg.title + '  ·  ' + versionChange(installed, pkg),
       text: risk + ' The previous files stay in a recovery folder.',
       fields: rows, check: trusted && game ? undefined : 'I reviewed and trust this GitHub repository URL',
       button: game ? 'Update Game' : 'Update Controller' }
@@ -121,9 +134,8 @@ function repositorySource(item, installed) {
 function repositoryDetails(plan, installed, view) {
   const pkg = plan.release
   const game = pkg.kind === 'game'
-  const label = item => item.version ? 'v' + item.version : item.commit.slice(0, 7)
-  const version = installed && installed.version === pkg.version ? pkg.commit.slice(0, 7) : label(pkg)
-  const detail = pkg.title + '  ·  ' + (installed ? label(installed) + ' → ' : '') + version
+  const version = installed ? versionChange(installed, pkg) : pkg.version ? 'v' + pkg.version : pkg.commit.slice(0, 7)
+  const detail = pkg.title + '  ·  ' + version
   const before = installed && policyLabel({ ...installed, policy: installed.policy ?? undefined })
   const policy = policyLabel(pkg)
   const files = plan.count.toLocaleString('en-US') + (plan.count === 1 ? ' file' : ' files') +
@@ -162,4 +174,4 @@ function packagePanel(menu, layer, row) {
 }
 
 module.exports = { sources, enable, packageDetails, working, packagePanel, repositorySource, repositoryDetails,
-  shopSource, shopDetails }
+  shopSource, shopDetails, versionChange }

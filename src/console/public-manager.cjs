@@ -1,17 +1,18 @@
 'use strict'
-const { shopRevision, shopEntry, folderEntry, reviewedShop } = require('../runtime/shops.cjs')
+const { shopRevision, shopEntry, folderEntry, rollingEntry, reviewedShop } = require('../runtime/shops.cjs')
 const { GalleryPermissions, publicSlots } = require('../runtime/shop-permissions.cjs')
 const { activateExport, activateFolder, destination, copyDestination } = require('../runtime/public-install.cjs')
 const { verifiedCopy } = require('../runtime/verified-copy.cjs')
 const { replaceExport } = require('../runtime/replace-export.cjs')
-const { inspectPackage, receivePackage, inspectFolder, receiveFolder,
+const { inspectPackage, receivePackage, inspectFolder, receiveFolder, inspectRepository, receiveRepository,
   PackageRequirement } = require('../updates/public-package.cjs')
+const { linkedRepository, reviewLinked } = require('../updates/repository.cjs')
 const { reviewPin, checkUpdateRoute } = require('../updates/approvals.cjs')
 const { receipts } = require('../updates/receipts.cjs')
 const { compatible } = require('../updates/check.cjs')
 const { compareVersions } = require('../packages/identity.cjs')
 const { version } = require('../../package.json')
-const { sources, enable, packageDetails, working } = require('./package-panels.cjs')
+const { sources, enable, packageDetails, working, versionChange } = require('./package-panels.cjs')
 const pad = require('./package-consent.cjs')
 
 function check(ok) {
@@ -46,11 +47,18 @@ class PublicManager {
   // This is only a reason to offer a review. Activation requires the
   // original host view, directory and contents to pass fresh checks.
   update(item, shop = this.shop) {
-    const { storage, library } = this.host
-    if (!item || !shopEntry(shop, item) || !library.channels?.exchange) return
+    const { storage, library, menu } = this.host
+    const link = rollingEntry(shop, item)
+    if (!item || !(link || shopEntry(shop, item)) || !library.channels?.exchange) return
     try {
       const installed = receipts(storage).get(item.packageID)
-      if (!installed || installed.commit === item.commit) return
+      if (!installed) return
+      if (link) {
+        const card = menu.shops.display(shop, item)
+        if (!card.preview) return
+        linkedRepository(link, card.details, installed)
+        return installed
+      }
       checkUpdateRoute(shopEntry(shop, item), {
         installed, revision: shopRevision(shop), listing: item.entryID
       })
@@ -63,22 +71,26 @@ class PublicManager {
     const { reader, busy } = this.checks
     const store = this.checks.forShop(shop)
     const folder = folderEntry(shop, item)
-    if (!store || (item && !folder && !shopEntry(shop, item))) return { blocked: true, reason: 'Check the catalog' }
-    const access = folder ? { enabled: false, saved: false } : this.#access(store).status(shopRevision(shop), item)
+    const link = rollingEntry(shop, item)
+    if (!store || (item && !folder && !link && !shopEntry(shop, item))) return { blocked: true, reason: 'Check the catalog' }
+    const access = folder || link ? { enabled: false, saved: false } : this.#access(store).status(shopRevision(shop), item)
     const trusted = item?.kind === 'game' && menu.shops.trust.trusted(shop)
     const card = item && menu.shops.display(shop, item)
-    const offer = item && menu.shops.offer(shop, item)
-    const details = offer || ((folder || card?.preview) && card.details)
+    const offer = link && card.preview ? { version: card.details.version, commit: link.commit } :
+      item && menu.shops.offer(shop, item)
+    const details = link ? card.details : offer || ((folder || card?.preview) && card.details)
     const limit = this.#limits.get(item) || (!compatible(version, details?.minimum ?? undefined) ?
       'Requires TeleOS ' + details.minimum : details?.network === 'https' ? 'Requires network access' : '')
     const reason = limit || (!folder && !library.channels?.mark ? 'Needs channel helper' :
+      link && !card.preview ? 'Check preview first' :
+      link && !menu.repositories?.reader ? 'Unavailable' :
       this.checks.unavailable(store) || menu.home.localShops?.blocked ? 'Check the catalog' :
         busy || this.busy || menu.software.busy ? 'Check in progress' :
           menu.suspended ? 'Close the game first' : photos.writes?.size ? 'Saving photo' :
             !reader || (store !== this.checks.included && !this.checks.subscriptions.reader) ? 'Unavailable' : '')
     const shown = item && (trusted || access.saved) &&
       pad.summary(item, this.#plans.get(item), card)
-    return { ...access, trusted, reason, limit, shown, offer, independent: !!folder }
+    return { ...access, trusted, reason, limit, shown, offer, independent: !!(folder || link), link }
   }
 
   #desktop(layer) {
@@ -94,6 +106,8 @@ class PublicManager {
         menu.layer !== layer ||
         menu.suspended || photos.writes?.size || this.checks.reader !== reader || this.checks.blocked ||
         this.checks.busy || menu.software.busy || menu.home.localShops?.blocked) return false
+    if (request.link && (rollingEntry(shop, item) !== request.link ||
+        menu.repositories?.reader !== request.repositories || menu.repositories.busy)) return false
     if (request.player) {
       const { hub } = this.host.controllers
       const { index, token } = request.player
@@ -158,19 +172,21 @@ class PublicManager {
     const shop = this.shop, revision = shopRevision(shop)
     const item = menu.shops.selected
     if (this.busy || this.#request || !menu.pad || menu.layer?.key !== 'listing' ||
-        menu.shops.current !== shop || !(shopEntry(shop, item) || folderEntry(shop, item))) return
-    const { trusted, shown, reason } = this.status(item)
+        menu.shops.current !== shop) return
+    const { trusted, shown, reason, link, offer } = this.status(item)
     if (reason || !shown || this.checks.store.working) return
     const installed = updating ? this.update(item) : undefined
-    if (updating && (!trusted || !installed || compareVersions(shown.version, installed.version) <= 0)) return
+    if (updating && (!trusted || !installed || (!link && compareVersions(shown.version, installed.version) <= 0))) return
     const pages = trusted ? [] : pad.pages(item, revision, shown)
     const request = this.#request = { shop, item, revision, kind: updating ? 'update' : 'install', installed,
       reader: this.checks.reader, store: this.checks.store,
+      link, repositories: menu.repositories?.reader,
       listing: menu.shops.detail, trusted, player, full: menu.full, shown }
     try {
       storage.checkCurrent()
       menu.show('packagePad', { token: String(++this.#serial), shown, player: player.index + 1, name: shop.name,
-        mapping: item.kind === 'controller', trusted, pages, page: null, phase: 'waiting', previous: installed?.version })
+        mapping: item.kind === 'controller', trusted, pages, page: null, phase: 'waiting', previous: installed?.version,
+        linkedChange: link && installed && versionChange(installed, offer) })
       request.layer = menu.layer
       request.prompt = hub.beginConsent(player.index, player.token, () => this.#live(request), pages.length)
     } catch {
@@ -212,7 +228,7 @@ class PublicManager {
     const item = layer.key === 'listing' && menu.shops.selected
     const managing = ['shops', 'publicShop'].includes(layer.key) && menu.shops.managed === shop
     const store = this.checks.forShop(shop)
-    if (!store || (!managing && (!item || !(shopEntry(shop, item) || folderEntry(shop, item))))) return
+    if (!store || (!managing && !item)) return
     const status = this.status(item)
     // Revoke from the accepted listing, even when a preview or the
     // network is unavailable. No other action can reuse these keys.
@@ -234,7 +250,7 @@ class PublicManager {
         item && key === 'pkgInstall' ? 'install' : null
     if (!kind) return
     const request = this.#request = { shop, store, item, revision, kind, installed, reader: this.checks.reader,
-      listing: menu.shops.detail, trusted: status.trusted }
+      listing: menu.shops.detail, trusted: status.trusted, link: status.link, repositories: menu.repositories?.reader }
     this.#show(request, sources(shop, item, installed), 'source')
   }
 
@@ -285,7 +301,7 @@ class PublicManager {
     const { host } = this
     const permissions = this.#access(request.store)
     const { menu, library, profiles } = host
-    const { shop, revision, item, kind, trusted, installed } = request
+    const { shop, revision, item, kind, trusted, installed, link } = request
     const verify = async () => {
       await request.store.verify(shop, options)
       return options.active()
@@ -294,7 +310,7 @@ class PublicManager {
       if (checking || request.player) request.target = await verifiedCopy(library, installed, options.signal)
       else request.target.current()
       check(options.active())
-      options.upgrade = { installed, revision, listing: item.entryID }
+      options.upgrade = link ? { installed } : { installed, revision, listing: item.entryID }
     }
     check(await verify())
     if (kind === 'enable') {
@@ -304,11 +320,13 @@ class PublicManager {
     }
     const folder = folderEntry(shop, item)
     if (folder) return this.#folder(request, folder, options, checking, verify)
-    const spec = shopEntry(shop, item)
+    if (link) check(kind !== 'approve' && (!request.player || trusted))
+    const spec = link ? linkedRepository(link, menu.shops.card.details, installed) : shopEntry(shop, item)
+    const transfer = link ? { ...options, reader: request.repositories } : options
     if (checking || request.player) {
-      const plan = await inspectPackage(spec, options)
-      const event = { ...reviewedShop(shop, item), release: plan.release, hostVersion: version }
-      const review = reviewPin(event, installed)
+      const plan = link ? await inspectRepository(spec, transfer) : await inspectPackage(spec, transfer)
+      const event = { ...(link ? spec : reviewedShop(shop, item)), release: plan.release, hostVersion: version }
+      const review = link ? reviewLinked(link, event, installed) : reviewPin(event, installed)
       if (installed) request.target.current()
       else destination(library, plan.release)
       check(options.active())
@@ -334,7 +352,7 @@ class PublicManager {
       permissions.approve(revision, next)
       return this.#dismiss(request, 'Approved for a controller. Choose Install to add this version.')
     }
-    const result = await receivePackage(spec, plan, options)
+    const result = link ? await receiveRepository(spec, plan, transfer) : await receivePackage(spec, plan, transfer)
     const confirm = fresh => {
       if (fresh.fingerprint !== review.fingerprint || !options.active()) return false
       if (!request.player) return true

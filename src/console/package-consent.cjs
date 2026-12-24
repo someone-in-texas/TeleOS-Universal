@@ -37,7 +37,8 @@ function pages(item, revision, shown) {
 }
 
 function controllerPanel(layer, row) {
-  const { name, player, shown, mapping, trusted, phase, token, pages, page, previous } = layer
+  const { name, player, shown, mapping, trusted, phase, token, pages, page, linkedChange } = layer
+  const previous = layer.previous || linkedChange
   if (page !== null) return {
     title: 'Approved source', detail: 'Player ' + player + '  ·  Page ' + (page + 1) + ' of ' + pages.length,
     text: pages[page].join('\n'), controls: 'Use the arrows to read. Press Details to return.',
@@ -54,7 +55,7 @@ function controllerPanel(layer, row) {
   const rows = [row('back', 'Cancel')]
   const label = previous ? 'Update Game' : mapping ? 'Import Controller' : 'Install Game'
   if (!busy) rows.push(row('padChoose', label, '', !armed))
-  const version = (previous ? 'v' + previous + ' → ' : '') + 'v' + shown.version
+  const version = linkedChange || (previous ? 'v' + previous + ' → ' : '') + 'v' + shown.version
   return { title, detail: shown.title + '  ·  ' + version,
     text: name + '  ·  ' + scope + '\n' + risk + (previous ? ' The previous files stay in recovery.' : '') +
       '\nConfirm to check GitHub and download this version.',

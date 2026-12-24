@@ -90,7 +90,13 @@ Review the publisher, source URL, numeric owner and repository IDs, branch, comm
 
 Browsing, adding a shop and [checking previews](#public-previews) work without the channel helper. Free listings with a pinned version and verified IDs use the [same package review](#installing-a-gallery-package) as the Gallery. A listing that omits the package ID or numeric GitHub IDs needs an explicit preview first.
 
-If the saved catalog is missing but the listing history is intact, open **Shop Checks… → Restore Catalog…**. **Remove Shop…** works offline. It clears permissions and pauses updates from that shop. Bookmarks, installed games, mappings and saves stay in the library. Adding the same source again requires fresh permission. A listing in another shop cannot take over updates.
+If the saved catalog is missing but the listing history is intact, open **Shop Checks… → Restore Catalog…**. **Remove Shop…** works offline. It clears permissions and pauses pinned updates from that shop. Bookmarks, installed games, mappings and saves stay in the library. Adding the same source again requires fresh permission. A listing in another shop cannot take over a pinned installation.
+
+### Installing a repository recommendation
+
+When the shop leaves the version open, use **Check Preview…** in a window first. The [channel helper](updates.md#shop-markers) is required to install. Choose **Review Installation…**, check both sources, then choose **Check Source**. Look for **Selected repository** under **Update source**. If the source changes during review, refresh the preview and check again.
+
+These installations follow the selected repository. You can check for updates in **Settings → Updates** even after removing the shop. You can also use **Refresh Preview…** on a listing for the same repository and review an eligible update there. When a commit changes without a new version number, the review shows the two revisions. Trusted games with a checked version can use the controller confirmation. Untrusted games and all mappings require desktop review every time. Individual pad approvals require an explicit shop pin.
 
 ### Installing a public shop folder
 

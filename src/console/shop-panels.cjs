@@ -2,6 +2,7 @@
 const { installed } = require('./discovery.cjs')
 const { localOffer, personalOffer, shopEntry, folderEntry, lookupEntry, rollingEntry } = require('../runtime/shops.cjs')
 const { developerSite } = require('./developer-site.cjs')
+const { versionChange } = require('./package-panels.cjs')
 
 const row = (key, label, value = '', disabled = false) => ({ key, label, value, disabled })
 const done = row('back', 'Done')
@@ -95,7 +96,7 @@ function installs(menu, item, local, status) {
     const blocked = menu.pad ? !trusted ? 'Desktop review only' : !shown ? 'Check preview first' : '' :
       menu.desktopBlocked ? 'Windowed desktop only' : ''
     const hint = reason || blocked
-    const label = status.offer ? 'v' + installed.version + ' → v' + status.offer.version : 'Installed v' + installed.version
+    const label = status.offer ? versionChange(installed, status.offer) : 'Installed v' + installed.version
     const note = limit ? 'Unavailable' : hint || label
     return [row('pkgUpdate', menu.pad ? 'Update…' : 'Review Update…', note, !!hint)]
   }
@@ -127,9 +128,10 @@ function listing(menu, layer) {
   const savedVersion = item.details?.version && 'v' + item.details.version
   const state = local ? 'In your library' : item.preview ? detail([savedVersion, 'Saved preview'])
     : item.repository ? 'Unchecked repository' : current.channel === 'public' ? 'Shop folder' : 'Local package'
-  const status = (online || folderEntry(current, selected)) && menu.packages?.status(selected)
+  const status = (online || rollingEntry(current, selected) || folderEntry(current, selected)) &&
+    menu.packages?.status(selected)
   const limit = status?.limit && local ? 'The update ' + status.limit.replace(/^Requires /, 'requires ') +
-    '. Version ' + local.version + ' is installed.' : status?.limit
+    (local.version ? '. Version ' + local.version + ' is installed.' : '.') : status?.limit
   const site = !local && developerSite(item)
   return { title: item.label, detail: detail([summary(item), state]), text: item.description, cover: item.cover,
     address: site?.url,
