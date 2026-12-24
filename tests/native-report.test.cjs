@@ -24,6 +24,8 @@ function sample(target = 'linux-x64', official = false) {
     scheduling: [...require('../src/checks/scheduling.cjs').expectedSchedules],
     rendering, location: 'teleos://example.bench/private' }
   const home = { target, id, temporaryRoot: true, isolated: true, home: true, layout: true, navigation: true,
+    homeHeader: true, homeMotion: true, menuFocus: true, volumeControls: true, shortcutEditing: true,
+    guide: true, updateReminders: true,
     coverMenu: true, reader: true, toolbar: true, confirm: true, stats: true, photos: true, rankedStats: true, sortOrders: 8,
     shutdown: true, manualControllers: 0, displayRecovery: 'repositioned', tvScaling: true, syntheticPower: true,
     localReview: true, localResume: true, localSearch: true, localRemoval: true, personalGames: true,
@@ -57,7 +59,7 @@ test('native observation format covers all development targets and never creates
       assert.equal(data.os, { win32: 'Windows', darwin: 'macOS', linux: 'Linux' }[platform] + ' 6.12.9')
       assert.equal(data.date, '2026-12-01')
       assert.equal(data.execution, 'native')
-      assert.equal(data.observations.length, official ? 48 : 44)
+      assert.equal(data.observations.length, official ? 56 : 52)
       assert.equal(new Set(data.observations.map(item => item.id)).size, data.observations.length)
       assert.ok(data.observations.every(item => item.status === 'partial' && item.method.includes('--native ' + id)))
       assert.doesNotMatch(JSON.stringify(data), /private|teleos:\/\/|"device"|"location"/i)
@@ -74,7 +76,7 @@ for (const mode of ['virtualized', 'emulated']) {
         const request = plan(['--' + mode, id, ...(official ? ['--bundle', 'official'] : [])])
         const data = collect(request, step => inputs[step.key], () => host.revision, host.release)
         assert.equal(data.execution, mode)
-        assert.equal(data.observations.length, official ? 48 : 44)
+        assert.equal(data.observations.length, official ? 56 : 52)
         assert.ok(data.observations.every(item => item.status === mode &&
           item.method.includes('--' + mode + ' ' + id)))
         assert.doesNotMatch(JSON.stringify(data), /private|--native|partial|teleos:\/\//i)
@@ -95,7 +97,7 @@ test('keep each unavailable rendering check blocked in native and guest reports'
     if (missing === 'video') data.game.rendering.video = { mp4: 'unavailable' }
     const result = report({ ...host, execution }, data)
     for (const item of result.observations) assert.equal(item.status, item.id === 'WEB-09' ? 'blocked' : status)
-    assert.equal(summary(result), '44 observations (43 ' + status + ', 1 blocked)')
+    assert.equal(summary(result), '52 observations (51 ' + status + ', 1 blocked)')
   }
 })
 
@@ -156,6 +158,7 @@ test('refuse untrusted details, inconsistent targets, missing phases, timing and
 
 test('a desktop report requires the console observations it describes', () => {
   for (const field of ['layout', 'navigation', 'longShelf', 'coverMenu', 'reader', 'toolbar', 'confirm', 'stats',
+    'homeHeader', 'homeMotion', 'menuFocus', 'volumeControls', 'guide', 'shortcutEditing', 'updateReminders',
     'photos', 'rankedStats', 'sortOrders', 'shutdown', 'manualControllers', 'displayRecovery', 'tvScaling',
     'syntheticPower', 'localReview', 'localResume', 'localSearch', 'localRemoval', 'personalGames',
     'localShop', 'shopReopen', 'shopRemoval', 'independentCopy', 'localMapping']) {
@@ -167,6 +170,22 @@ test('a desktop report requires the console observations it describes', () => {
     const [host, data] = sample()
     Object.assign(data.home, fields)
     assert.throws(() => report(host, data), /Incomplete/)
+  }
+})
+
+test('reports describe only the sampled Home and Settings interactions on both selections', () => {
+  for (const official of [false, true]) {
+    const [host, data] = sample('windows-arm64', official)
+    const results = new Map(report(host, data).observations.map(row => [row.id, row.observed]))
+    for (const [id, text] of [
+      ['HOME-03', 'one-update badge'], ['HOME-04', '54 twinkling stars'], ['HOME-08', 'Cancel'],
+      ['MENU-01', 'speaker'], ['MENU-02', '20 historical rows'], ['MENU-05', 'comma'],
+      ['MENU-06', 'duplicate'], ['MENU-07', 'boolean']
+    ]) assert.ok(results.get(id)?.includes(text), id)
+    for (const field of ['homeHeader', 'homeMotion', 'menuFocus', 'volumeControls', 'guide', 'shortcutEditing', 'updateReminders']) {
+      const home = { ...data.home, [field]: 'yes' }
+      assert.throws(() => report(host, { ...data, home }), /Incomplete/, field)
+    }
   }
 })
 

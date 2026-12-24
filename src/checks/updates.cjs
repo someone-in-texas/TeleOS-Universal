@@ -118,12 +118,15 @@ async function verifyUpdates(desktop, { paint, changed, pointer }) {
       badge.getAttribute('aria-label') === '1 update available. Open Updates.' &&
       gear.getAttribute('aria-label') === 'Settings, 1 update'
   })
+  desktop.toast('Checking for updates')
   desktop.toast('Review available updates in Settings.')
+  desktop.expireToast('Checking for updates')
   desktop.present()
   await until(contents, function positions() {
     const box = selector => document.querySelector(selector).getBoundingClientRect()
     const badge = box('#updateBadge'), message = box('.homeMessage span')
-    return box('.brand').right < badge.left && badge.right < message.left && message.width > 0 &&
+    return document.querySelector('.homeMessage span').textContent === 'Review available updates in Settings.' &&
+      box('.brand').right < badge.left && badge.right < message.left && message.width > 0 &&
       message.right < box('.status').left && badge.bottom < box('.heading').top
   })
   await paint(contents, 'updateBadge')

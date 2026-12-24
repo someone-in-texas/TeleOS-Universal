@@ -127,6 +127,7 @@ function accepted(line, phase) {
     (result.id !== 'teleos.comet-run' || (result.pilots?.slots === (phase === 'write' ? 5 : 6) &&
       (phase === 'write' || result.pilots.protectedSlots) && (phase !== 'reopen' || result.pilots.quotaWarning)))
   if (consoleMode) return result.temporaryRoot && result.isolated && result.home && result.navigation &&
+    result.homeHeader && result.homeMotion && result.menuFocus && result.volumeControls && result.shortcutEditing &&
     result.resume && result.confirm && result.reader && result.stats && result.theme === theme && result.layout && result.photos &&
     result.syntheticPower && result.toolbar && result.profiles && result.simulatedPairing &&
     result.virtualControllers === !!controllerBuild &&

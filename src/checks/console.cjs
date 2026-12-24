@@ -176,12 +176,21 @@ async function verifyShortcuts(desktop, command) {
   keys(contents, 'Return')
   await changed(function recording() { return menu.recording === 'home' })
   assert.equal(desktop.menus.main.getMenuItemById('quit').enabled, false)
+  keys(contents, 'H')
+  await until(contents, function modifierRequired() {
+    return document.querySelector('.conflict')?.textContent.includes('Hold ')
+  })
+  keys(contents, 'K', command)
+  await until(contents, function duplicate() {
+    return document.querySelector('.conflict')?.textContent.includes('already used for Controllers')
+  })
   keys(contents, 'Q', command)
   await until(contents, function reserved() {
     return document.querySelector('.conflict')?.textContent.includes('reserved for Quit')
   })
   keys(contents, 'Escape')
   await changed(function cancel() { return !menu.recording && menu.layer.key === 'keys' })
+  assert.equal(storage.values.keyboardShortcuts, undefined)
   keys(contents, 'Return')
   await changed(function recording() { return menu.recording === 'home' })
   keys(contents, 'Backspace')
@@ -200,12 +209,19 @@ async function verifyShortcuts(desktop, command) {
   keys(contents, 'H', command)
   await changed(function newCommand() { return menu.layer.key === 'controllers' })
   await desktop.dispatch('back')
-  await desktop.dispatch('settings')
+  keys(contents, ',', command)
+  await changed(function defaultSettings() { return menu.layer?.key === 'settings' })
   await desktop.dispatch('click-keys')
+  await desktop.dispatch('click-reset-controllers')
+  assert.deepEqual(storage.values.keyboardShortcuts, { home: null })
+  await until(contents, function oneDefault() {
+    return document.querySelector('[data-id="controllers"]').title.endsWith('K') &&
+      document.querySelector('[data-id="bind-home"] kbd').textContent === 'None'
+  })
   await desktop.dispatch('click-restoreShortcuts')
   assert.equal(storage.values.keyboardShortcuts, undefined)
   await until(contents, function defaultHints() {
-    return document.querySelector('[data-id="controllers"]').title.endsWith('K')
+    return document.querySelector('[data-id="bind-home"] kbd').textContent.endsWith('H')
   })
   await desktop.dispatch('back')
 }
@@ -307,13 +323,20 @@ async function homeAtSizes(desktop) {
       const toast = 'W'.repeat(128)
       const bounds = selector => document.querySelector(selector).getBoundingClientRect()
       try {
-        renderShelf({ ...state, toast, power, updateNotice: '128 updates' })
+        renderShelf({ ...state, toast, power, players: [{}, null, null, {}], updateNotice: '128 updates' })
         const badge = bounds('#updateBadge')
         const message = bounds('.homeMessage span')
         const status = bounds('.status')
         const line = document.querySelector('.homeMessage span')
+        const lamps = [...document.querySelectorAll('.players b')]
+        const clock = document.getElementById('clock')
+        const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
+        const now = Date.now()
         return [bounds('.brand').right < badge.left, badge.right < message.left, message.width > 0,
           message.right < status.left, status.right <= innerWidth, message.bottom < bounds('.heading').top,
+          lamps.map(lamp => Number(lamp.classList.contains('connected'))).join('') === '1001',
+          document.querySelector('.players').getAttribute('aria-label') === 'Controllers. Player 1, Player 4 connected',
+          clock.clientWidth > 0 && [time.format(now), time.format(now - 60000)].includes(clock.textContent),
           line.textContent === toast, line.style.getPropertyValue('--fit') === '0.7',
           getComputedStyle(line).textOverflow === 'ellipsis']
       } finally { renderShelf(state) }
@@ -356,6 +379,10 @@ async function homeAtSizes(desktop) {
 async function homeLegends(desktop) {
   const { contents } = desktop
   await desktop.dispatch('down', true)
+  for (let i = 0; i < 5; i++) await desktop.dispatch('right', true)
+  assert.equal(desktop.menu.focus, 'settings')
+  for (let i = 0; i < 4; i++) await desktop.dispatch('left', true)
+  assert.equal(desktop.menu.focus, 'controllers')
   await desktop.dispatch('down', true)
   await until(contents, function padLibrary() {
     const key = document.querySelector('[data-action="select"] kbd')
@@ -721,6 +748,8 @@ async function verifyConsole(desktop) {
   await until(contents, function dismissed() { return document.querySelector('#layer').hidden })
   await desktop.dispatch('settings')
   await until(contents, function settings() { return document.activeElement.dataset.id === 'music' })
+  assert.deepEqual(menu.settings, { music: 2, previousVolume: 2, chimes: true, haptics: true, lights: true,
+    tvScale: true, fullAtLaunch: false, reduced: false })
   assert.equal(await read(contents, function settingsRows() {
     return Array.from(document.querySelectorAll('.choice')).every(node =>
       node.querySelector('svg') && node.querySelector('.name').scrollWidth <= node.querySelector('.name').clientWidth &&
@@ -761,10 +790,21 @@ async function verifyConsole(desktop) {
       !document.querySelector('#stars').clientHeight && !document.querySelector('.halo').clientHeight &&
       getComputedStyle(cover, '::after').opacity === '0.76' && !document.getAnimations().length
   })
-  await desktop.dispatch('mute')
-  assert.equal(storage.values.settings.music, 0)
-  await desktop.dispatch('mute')
-  assert.equal(storage.values.settings.music, 1)
+  for (const [level, label] of [[0, 'Play Home music'], [1, 'Mute Home music']]) {
+    await pointer(contents, function speaker() {
+      const { x, y, width, height } = document.getElementById('volumeButton').getBoundingClientRect()
+      return { x: Math.round(x + width / 2), y: Math.round(y + height / 2) }
+    })
+    await changed(function volumeRestored() { return storage.values.settings.music === level })
+    await until(contents, level ? function audible() {
+      return document.querySelector('#volumeButton use').getAttribute('href') === '#volume'
+    } : function muted() {
+      return document.querySelector('#volumeButton use').getAttribute('href') === '#muted'
+    })
+    assert.equal(await read(contents, function speakerLabel() {
+      return document.getElementById('volumeButton').getAttribute('aria-label')
+    }), label)
+  }
   const shops = await require('./shops.cjs').verifyShops(desktop, { keys, paint, changed, pointer })
   assert.equal(await desktop.dispatch('capture'), undefined)
   await until(contents, function returned() { return document.activeElement.dataset.id === 'game' })
@@ -938,12 +978,16 @@ async function verifyConsole(desktop) {
   assert.ok(game.suspended)
   assert.equal(menu.layer.key, 'quit')
   assert.equal(menu.layer.focus, 'back')
+  await desktop.dispatch('right', true)
+  assert.equal(menu.layer.focus, 'back')
   await desktop.dispatch('select')
   assert.equal(game.closing, false)
   const close = (await coverMenu(desktop)).getMenuItemById('close')
   assert.ok(close.enabled)
   close.click()
   await changed(function cancelFirst() { return menu.layer?.key === 'confirmClose' && menu.layer.focus === 'back' })
+  await desktop.dispatch('right')
+  assert.equal(menu.layer.focus, 'back')
   await desktop.dispatch('select')
   assert.ok(game.suspended && !game.closing)
   await desktop.dispatch('close')
@@ -996,7 +1040,8 @@ async function verifyConsole(desktop) {
   await require('./profiles.cjs').verifyProfiles(desktop)
   const simulatedPairing = await require('./paired.cjs').verifyPaired(desktop, { paint, changed })
   return { temporaryRoot: true, simulatedPairing, isolated: true, home: true, layout: true, guide: true, navigation: true,
-    accessibilityTree: true, simulatedContrast: true, coverMenu: true,
+    accessibilityTree: true, simulatedContrast: true, coverMenu: true, homeMotion: true, homeHeader: true,
+    menuFocus: true, volumeControls: true, shortcutEditing: true,
     resume: true, profiles: true,
     confirm: true, reader: true, toolbar: true, stats: true, theme: themed, ...shops, edition: storage.values.edition || 'native',
     id: menu.home.game.id, images, music, liveFlight: comet, photos: true, syntheticPower: true, powerAPI,

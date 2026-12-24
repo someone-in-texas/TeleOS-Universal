@@ -96,19 +96,28 @@ function shopChecks(home, add, official) {
 
 function consoleChecks(home, add, official) {
   const required = ['layout', 'navigation', 'longShelf', 'accessibilityTree', 'resume', 'reader', 'toolbar',
+    'homeHeader', 'homeMotion', 'menuFocus', 'volumeControls', 'shortcutEditing', 'guide', 'updateReminders',
     'confirm', 'coverMenu', 'stats', 'rankedStats', 'photos', 'shutdown', 'tvScaling', 'syntheticPower',
     'localReview', 'localSearch', 'personalGames', 'localResume', 'localRemoval']
   check(required.every(key => home[key] === true) && home.sortOrders === 8 && home.manualControllers === 0)
   check(['repositioned', 'compositor'].includes(home.displayRecovery))
   add('HOME-01', 'The test navigated Home and a long shelf, checked layout and resumed a game. Compare visible layout and artwork with the reference host.')
   add('HOME-02', 'The test reached Add Game at the end of a long shelf, moved down to Controllers and returned to the first cover. Check physical pad navigation separately.')
+  add('HOME-03', 'The header showed seats one and four and a minute clock alongside a simulated charge, update count and long message. Clicking the one-update badge opened Updates without starting a new check. The Add legend followed the input device.')
+  add('HOME-04', 'Chromium counted 54 twinkling stars, an arrival pulse and a Discover shimmer. Simulated system motion reduction stopped them and kept the notice visible. The app setting stopped decorative animation separately. Compare on a physical display.')
   add('HOME-05', 'The Chromium accessibility tree identified new, suspended and updated games. Sampled panels kept a named focused action and excluded the shelf. Assistive software and the reference app were not used.')
   add('HOME-06', 'Synthetic wheel input on two dominant axes moved focus between the last game and Add Game. Check dwell and momentum with real devices.')
+  add('HOME-08', 'Pad navigation stopped at Settings before the desktop display control. Side presses kept Quit and Close Game on Cancel. Returning from Updates and the console log restored the correct Settings row. Check held buttons with hardware.')
   add('HOME-09', 'The library visited all eight sort orders and retained Home order. The controls wrapped to Players and back. More locale and tie cases remain open.')
   add('HOME-10', 'The library action sheet focused Play and showed the last play date and Go To hint. The log opened from the sheet. Check refresh with real folder changes separately.')
   add('HOME-11', 'A long details page scrolled both ways. Removing an external reference preserved the file. Adding it back restored the test score with the updated content. File manager responses were simulated.')
   add('HOME-12', 'Quit and Close Game focused Cancel first. Cancel kept the suspended session. Confirming close destroyed the renderer. Check replacement with a second game separately.')
   add('HOME-13', 'Add Manually led to a simulated file choice and a separate folder selection. Review opened on Cancel and a changed project required another decision. Real desktop pickers remain open.')
+  add('MENU-01', 'Settings opened with Home music at two and the expected switch defaults. Two pointer buttons and a key changed the level. Clicking the speaker twice muted and restored the last audible setting. Check sound output separately.')
+  add('MENU-02', 'Settings identified the active build. The console log showed 20 historical rows. Returning scrolled the last setting into view and a pointer reopened the log. Help returned to its row while the game stayed suspended.')
+  add('MENU-05', 'The primary modifier with comma opened Settings, with Shift and S captured Home, and with Return suspended a running game. Check system shortcuts and other keyboard layouts on a visible desktop.')
+  add('MENU-06', 'The recorder rejected a bare key, a duplicate and Quit. Escape canceled, Backspace cleared Home and the freed shortcut opened Controllers. Separate and full resets restored the displayed defaults.')
+  add('MENU-07', 'The game editing probe observed only boolean changes during password field, read-only, shadow tree and removal checks. During shortcut recording Quit was disabled. Check composition and hardware repeat separately.')
   add('HOST-01', 'The interactive view fixture reported 640 by 360 CSS pixels at 1.5x on its first script. TV scaling changed without replacing a game. Test physical displays and native frames separately.')
   add('HOST-02', 'Simulated full-screen changes dismissed Power and prevented capture. The suspended game received the transition, full-screen and windowed states. Native window manager behavior remains open.')
   add('HOST-03', 'A simulated display change interrupted a file choice. The same document and its viewport were checked. ' +
