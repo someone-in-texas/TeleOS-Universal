@@ -122,7 +122,7 @@ The [tree reader](../src/packages/tree.cjs) streams local package files in block
 
 The Swift library and the JavaScript reader agreed on both unchanged fixture packages, both Orbit packages and 170 generated trees on Apple Silicon. The synthetic cases included decomposed Unicode, non-Latin names, empty files and folders, dot files and files spanning multiple blocks. This comparison covers tree digests only.
 
-The [copy service](../src/packages/install.cjs) writes each visible file with exclusive creation and rereads the result. It checks the source and staged trees again before linking the manifest into place. Canceling leaves a changed file or a different folder alone. An interruption can leave an inactive directory on disk.
+The [copy service](../src/packages/install.cjs) writes each visible file with exclusive creation and rereads the result. Before linking the manifest into place it compares exact directory membership, file identities and the digest of each copied file in the source and staged trees. A new child or a same-size edit can leave timestamps unchanged. This check takes additional time proportional to the package size. Keep the folders idle during review and publication. The host cannot lock out other processes. Canceling leaves a changed file or a different folder alone. An interruption can leave an inactive directory on disk.
 
 ## Preview checks
 

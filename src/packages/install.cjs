@@ -144,6 +144,10 @@ function publish(stage, verify) {
     if (stage.source) directory(stage.source)
     if (stage.records) recheck(stage.records)
     for (const [file, record] of stage.owned) check(record.stamp === identity(info(file)), 'Staged package changed')
+    if (stage.pending) {
+      if (stage.entryName === manifest) readLocked(stage.target, stage.pending)
+      else check(!fs.readdirSync(stage.target).length, 'Staged mapping changed')
+    }
     const entry = stage.owned.get(stage.staged)
     check(entry && digest(readDirect(stage.staged, 8 * 1024 ** 2)) === entry.digest, 'Staged manifest changed')
     requireFolder(stage, stage.target)
@@ -226,7 +230,6 @@ function installGame(root, name, files, expected, verify) {
   const stage = stageExport(root, name, manifest, files, expected)
   const target = publish(stage, () => {
     check(verify() === true, 'Installation canceled')
-    readLocked(stage.target, stage.pending)
     check(stage.owned.get(stage.staged).digest === expected[manifest])
     return true
   })

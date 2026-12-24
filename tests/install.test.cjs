@@ -253,3 +253,64 @@ test('SHOP-12 stage a single XML document and publish only after review', t => {
   assert.deepEqual(fs.readdirSync(copy.target), ['Controller.xml'])
   assert.deepEqual(fs.readFileSync(path.join(copy.target, 'Controller.xml')), bytes)
 })
+
+// Simulate a volume whose metadata is unchanged within one clock tick.
+// Keep device and inode numbers, modes and actual file sizes intact.
+function coarseClock(t) {
+  for (const name of ['lstatSync', 'fstatSync']) {
+    const raw = fs[name]
+    t.mock.method(fs, name, (...args) => {
+      const stat = raw(...args)
+      if (typeof stat?.ino === 'bigint') {
+        stat.ctimeNs = stat.mtimeNs = 1n
+        if (stat.isDirectory()) {
+          stat.nlink = 2n
+          stat.size = 4096n
+        }
+      }
+      return stat
+    })
+  }
+}
+
+test('SHOP-15 detect a same-size edit to either copy even if timestamps stay fixed', t => {
+  coarseClock(t)
+  for (const source of [true, false]) {
+    const { input, copy, target, manifest } = staged(t)
+    const stage = structuredClone(copy())
+    const notice = path.join(source ? input : target, 'NOTICE')
+    fs.writeFileSync(notice, 'Changed')
+    assert.throws(() => publish(stage, yes), /changed/i)
+    assert.equal(fs.existsSync(manifest), false)
+    assert.equal(fs.readFileSync(notice, 'utf8'), 'Changed')
+  }
+})
+
+test('SHOP-15 detect a new child in either nested folder even when directory metadata stays fixed', t => {
+  coarseClock(t)
+  for (const source of [true, false]) {
+    const { input, copy, target, manifest } = staged(t)
+    const stage = structuredClone(copy())
+    const added = path.join(source ? input : target, 'site', 'locale', '.draft')
+    fs.writeFileSync(added, 'Later')
+    assert.throws(() => publish(stage, yes))
+    assert.equal(fs.existsSync(manifest), false)
+    assert.equal(fs.readFileSync(added, 'utf8'), 'Later')
+  }
+})
+
+test('UPD-08 refuse an extra file in a staged export with unchanged directory metadata', t => {
+  coarseClock(t)
+  for (const controller of [true, false]) {
+    const { root, files, expected } = setup(t)
+    const entry = controller ? 'Controller.xml' : 'cartridge.xml'
+    const bytes = Buffer.from('Checked')
+    const stage = stageExport(root, 'example.package', entry,
+      controller ? new Map([[entry, bytes]]) : files, controller ? { [entry]: hash(bytes) } : expected)
+    const added = path.join(stage.target, 'Extra')
+    fs.writeFileSync(added, 'Keeper')
+    assert.throws(() => publish(stage, yes))
+    assert.equal(fs.existsSync(path.join(stage.target, entry)), false)
+    assert.equal(fs.readFileSync(added, 'utf8'), 'Keeper')
+  }
+})

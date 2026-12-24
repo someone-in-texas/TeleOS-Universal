@@ -16,8 +16,71 @@ function identity(stat) {
   return [stat.dev, stat.ino, stat.mode, stat.size, stat.nlink, stat.ctimeNs, stat.mtimeNs].join(':')
 }
 
-function recheck(records) {
-  for (const [file, stamp] of records) check(identity(info(file)) === stamp, changed)
+function checkActive(poll) {
+  check(!poll?.(), 'Package check canceled')
+}
+
+// Read through the same checked descriptor until EOF. Reuse one block
+// across files so verification stays bounded even for large local games.
+function checksum(file, stat, stamp, block, poll, { copy, relative, treeHash } = {}) {
+  check(stat.isFile() && stat.nlink === 1n && stat.size >= 0n && stat.size <= 512n * 1024n ** 2n, invalid)
+  const hash = createHash('sha256')
+  const fd = fs.openSync(file, flags)
+  let target
+  try {
+    check(identity(fs.fstatSync(fd, { bigint: true })) === stamp, changed)
+    target = copy?.open(relative)
+    for (let left = Number(stat.size); left;) {
+      checkActive(poll)
+      const n = fs.readSync(fd, block, 0, Math.min(left, MiB), null)
+      check(n > 0, changed)
+      const bytes = block.subarray(0, n)
+      hash.update(bytes)
+      treeHash?.update(bytes)
+      target?.write(bytes)
+      left -= n
+    }
+    check(fs.readSync(fd, block, 0, 1, null) === 0 &&
+      identity(fs.fstatSync(fd, { bigint: true })) === stamp, changed)
+  } finally {
+    try { fs.closeSync(fd) } finally { target?.close() }
+  }
+  check(identity(info(file)) === stamp, changed)
+  return hash.digest('hex')
+}
+
+// A directory can keep its size, link count and timestamps after gaining
+// a file. Compare exact names, including hidden entries, without loading
+// an unexpectedly large directory. The activation manifest may live
+// outside this directory until the final link.
+function membership(folder, stamp, names, poll) {
+  const remaining = new Set(names)
+  check(remaining.size === names.length && identity(directory(folder)) === stamp, changed)
+  const stream = fs.opendirSync(folder, { encoding: 'buffer' })
+  try {
+    for (let item; (item = stream.readSync());) {
+      checkActive(poll)
+      const name = item.name.toString('utf8')
+      check(Buffer.from(name).equals(item.name) && remaining.delete(name), changed)
+    }
+  } finally { stream.closeSync() }
+  check(remaining.size === 0 && identity(directory(folder)) === stamp, changed)
+}
+
+function recheck(records, poll) {
+  const folders = []
+  let block
+  for (const [file, stamp, expected] of records) {
+    checkActive(poll)
+    const stat = info(file)
+    check(identity(stat) === stamp, changed)
+    if (Array.isArray(expected)) folders.push([file, stamp, expected])
+    else if (expected !== undefined) {
+      block ??= Buffer.allocUnsafe(MiB)
+      check(checksum(file, stat, stamp, block, poll) === expected, changed)
+    }
+  }
+  for (const [folder, stamp, names] of folders) membership(folder, stamp, names, poll)
 }
 
 // Pinned Mac LocalShopInstall.PackageTree hashes type, normalized path,
@@ -31,9 +94,9 @@ function tree(folder, { strict = false, copy, manifest, canceled, byteLimit = 20
   function poll() { check(!canceled?.(), 'Package check canceled') }
 
   function names(dir, prefix) {
-    const list = [], seen = new Set()
+    const list = [], children = [], seen = new Set()
     const stamp = identity(directory(dir))
-    records.push([dir, stamp])
+    records.push([dir, stamp, children])
     const stream = fs.opendirSync(dir, { encoding: 'buffer' })
     function add(leaf, file) {
       poll()
@@ -54,6 +117,7 @@ function tree(folder, { strict = false, copy, manifest, canceled, byteLimit = 20
       for (let entry; (entry = stream.readSync());) {
         const leaf = entry.name.toString('utf8')
         check(Buffer.from(leaf).equals(entry.name), invalid)
+        children.push(leaf)
         add(leaf, path.join(dir, leaf))
       }
       // The manifest stays outside the inactive game directory until the
@@ -69,31 +133,11 @@ function tree(folder, { strict = false, copy, manifest, canceled, byteLimit = 20
     check(stat.size >= 0n && stat.size <= 512n * 1024n ** 2n && size + Number(stat.size) <= 2048 * MiB, oversized)
     check(size + Number(stat.size) <= byteLimit, changed)
     const stamp = identity(stat)
-    records.push([file, stamp])
     size += Number(stat.size)
     count++
     hash.update('F' + stat.size + '\0' + relative + '\0')
-    const fd = fs.openSync(file, flags)
-    let target
-    try {
-      check(identity(fs.fstatSync(fd, { bigint: true })) === stamp, changed)
-      target = copy?.open(relative)
-      let left = Number(stat.size)
-      while (left) {
-        poll()
-        const n = fs.readSync(fd, block, 0, Math.min(left, MiB), null)
-        check(n > 0, changed)
-        const bytes = block.subarray(0, n)
-        hash.update(bytes)
-        target?.write(bytes)
-        left -= n
-      }
-      check(fs.readSync(fd, block, 0, 1, null) === 0 &&
-        identity(fs.fstatSync(fd, { bigint: true })) === stamp, changed)
-    } finally {
-      try { fs.closeSync(fd) } finally { target?.close() }
-    }
-    check(identity(info(file)) === stamp, changed)
+    const digest = checksum(file, stat, stamp, block, canceled, { copy, relative, treeHash: hash })
+    records.push([file, stamp, digest])
   }
 
   function visit(dir, prefix) {
@@ -110,7 +154,7 @@ function tree(folder, { strict = false, copy, manifest, canceled, byteLimit = 20
   }
   visit(folder, '')
   directory(folder)
-  recheck(records)
+  recheck(records, canceled)
   poll()
   return { digest: hash.digest('hex'), count, size, records }
 }

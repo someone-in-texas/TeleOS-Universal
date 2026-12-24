@@ -84,7 +84,7 @@ async function inspect(library, installed, signal, adoption) {
   }
   current()
   const entry = manifestFor(kind), file = path.join(folder, entry)
-  if (!game) records = [[folder, identity(stat)], [file, identity(info(file))]]
+  if (!game) records = [[folder, identity(stat), [entry]], [file, identity(info(file)), manifest]]
   const bytes = game ? readDirect(file, limitFor(kind)) :
     readLocked(folder, { [entry]: manifest }, 65536).get(entry)
   const declaration = releaseInfo(kind, bytes)
