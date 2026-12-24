@@ -23,7 +23,7 @@ const game = version => '<cartridge schema="1" id="example.one"><title>Test</tit
 
 // Never take a checkout from the command line. Every operation below is
 // on a new, disposable repository with no shared objects or real remote.
-function fixture(t, change) {
+function fixture(t, change, setup) {
   const base = fs.mkdtempSync(path.join(scratch().temp, 'fast-forward-'))
   t.after(() => fs.rmSync(base, { recursive: true, force: true }))
   const root = path.join(base, 'One game Å')
@@ -56,6 +56,7 @@ function fixture(t, change) {
   write('art/One Å.txt', 'Example')
   write('.gitignore', 'private/\n*.local\n')
   git('add', '--', 'cartridge.xml', 'index.html', 'art', '.gitignore')
+  setup?.({ git, file, write })
   git('commit', '--quiet', '-m', 'First')
   const commit = git('rev-parse', 'HEAD')
   git('switch', '--quiet', '--create', 'candidate')
@@ -274,4 +275,111 @@ test('UPD-11 no activation for a package identity change, a new minimum or an un
     }
     assert.equal(git('rev-parse', 'HEAD'), selection.commit)
   }
+})
+
+const { playerSettings } = require('../tools/player-access.cjs')
+const defaultName = 'Settings/Contributor.conf'
+const localName = 'Settings/Contributor.local.conf'
+const siteName = 'Settings/Website.local.conf'
+const off = { override: false, website: null }
+const present = { override: true, website: null }
+
+// The template is installed only in the fresh, synthetic Git fixture.
+// Never read or write the user's settings or a repository outside it.
+function player(t, change) {
+  const h = fixture(t, undefined, ({ git, file, write }) => {
+    for (const [name, target] of [[defaultName, defaultName], ['ignore.in', '.gitignore'], ['AGENTS.md.in', 'AGENTS.md']]) {
+      write(target, fs.readFileSync(path.join(__dirname, '..', 'player', name)))
+    }
+    git('add', '--', defaultName, '.gitignore', 'AGENTS.md')
+    change?.({ git, file, write })
+  })
+  const settings = extra => playerSettings(h.options, { ...h.selection, ...extra })
+  return { ...h, settings }
+}
+
+test('AGENT-01 an untouched checkout is off and the ignored override never grants consent', t => {
+  const { file, write, settings, git } = player(t)
+  const index = fs.readFileSync(file('.git/index'))
+  assert.equal(fs.readFileSync(file(defaultName), 'utf8'), '0\n')
+  assert.deepEqual(settings(), off)
+  assert.ok(!fs.existsSync(file(localName)))
+  write(localName, '1\n')
+  assert.deepEqual(settings(), present)
+  assert.deepEqual(settings({ source: source + '-fork' }), off)
+  assert.deepEqual(settings({ branch: 'other' }), off)
+  assert.deepEqual(settings({ commit: 'b'.repeat(40) }), off)
+  assert.deepEqual(fs.readFileSync(file('.git/index')), index)
+  assert.equal(git('status', '--porcelain'), '')
+  for (const value of ['', '1', '1\n1\n', 'yes\n', '1\r\n', '0\n', '1\n\n', '1\0', '\uFEFF1\n']) {
+    write(localName, value)
+    assert.deepEqual(settings(), off)
+    assert.equal(fs.readFileSync(file(localName), 'utf8'), value)
+  }
+  write(localName, '1\n')
+  write(defaultName, '1\n')
+  assert.deepEqual(settings(), off)
+  write(defaultName, '0\n')
+  git('update-index', '--assume-unchanged', defaultName)
+  assert.deepEqual(settings(), off)
+  git('update-index', '--no-assume-unchanged', defaultName)
+  git('add', '-f', '--', localName)
+  assert.deepEqual(settings(), off)
+})
+
+test('AGENT-01 an unignored, linked, hardlinked or committed override is off', t => {
+  const { file, settings, write } = player(t)
+  write(localName, '1\n')
+  write('.gitignore', 'elsewhere\n')
+  assert.deepEqual(settings(), off)
+  write('.gitignore', '/' + localName + '\n')
+  assert.deepEqual(settings(), present)
+  fs.linkSync(file(localName), file('elsewhere'))
+  assert.deepEqual(settings(), off)
+  fs.unlinkSync(file('elsewhere'))
+  if (process.platform !== 'win32') {
+    fs.renameSync(file(localName), file('elsewhere'))
+    fs.symlinkSync(file('elsewhere'), file(localName))
+    assert.deepEqual(settings(), off)
+    fs.unlinkSync(file(localName))
+    fs.renameSync(file('elsewhere'), file(localName))
+    fs.renameSync(file('Settings'), file('Other'))
+    fs.symlinkSync(file('Other'), file('Settings'))
+    assert.deepEqual(settings(), off)
+  }
+  const tracked = player(t, ({ git, write }) => {
+    write(localName, '1\n')
+    git('add', '-f', '--', localName)
+  })
+  assert.deepEqual(tracked.settings(), off)
+  tracked.git('rm', '--cached', '--', localName)
+  assert.deepEqual(tracked.settings(), off)
+  const committed = player(t, ({ git, write }) => {
+    write(defaultName, '1\n')
+    git('add', '--', defaultName)
+  })
+  committed.write(defaultName, '0\n')
+  committed.write(localName, '1\n')
+  assert.deepEqual(committed.settings(), off)
+  assert.deepEqual(playerSettings(committed.options), off)
+})
+
+test('AGENT-03 website review is opt-in and returns one literal value without resolving it', t => {
+  const { file, write, settings } = player(t)
+  const review = () => settings({ reviewWebsite: true })
+  const value = '  $HOME/Companion Site/$(touch forbidden) *  '
+  write(siteName, value + '\n')
+  assert.deepEqual(review(), off)
+  write(localName, '1\n')
+  assert.deepEqual(settings(), present)
+  assert.deepEqual(review(), { override: true, website: value })
+  assert.equal(fs.readFileSync(file(siteName), 'utf8'), value + '\n')
+  assert.ok(!fs.existsSync(file('forbidden')))
+  for (const bad of ['a\nb\n', 'a\0b\n', 'a\r', '\n', Buffer.from([0xff])]) {
+    write(siteName, bad)
+    assert.deepEqual(settings(), present)
+    assert.deepEqual(review(), off)
+  }
+  fs.unlinkSync(file(siteName))
+  assert.deepEqual(review(), present)
 })
