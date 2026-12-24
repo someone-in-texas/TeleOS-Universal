@@ -6,7 +6,7 @@ const { readShop } = require('../packages/shop.cjs')
 const { compareVersions } = require('../packages/identity.cjs')
 const { seed, origin, edition, freeCatalog, artwork, reconcile } = require('../packages/gallery.cjs')
 const { publicSnapshot } = require('./github.cjs')
-const { pinnedListing } = require('./listing.cjs')
+const { loadPreview } = require('./preview.cjs')
 
 const MiB = 1024 ** 2
 const manifest = 'TeleOS-Shop.xml'
@@ -83,8 +83,7 @@ async function refreshGallery(previous, { signal, reader = publicSnapshot, permi
   if (order === 0) check(sameContent(prior, revision))
   for (const change of next.changed) {
     check(permit(change.item) === true)
-    const pin = await pinnedListing(change.item, { reader, signal, previous: change.previous })
-    await pin.snapshot.recheck()
+    await loadPreview(change.item, { reader, signal, previousCommit: change.previous })
   }
   await live.recheck()
   signal?.throwIfAborted()

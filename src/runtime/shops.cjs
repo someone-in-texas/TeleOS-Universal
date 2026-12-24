@@ -26,6 +26,21 @@ function freeze(value) {
 
 function gallerySeed(shop) { return verified.get(shop)?.revision }
 
+// Keep the exact package and presentation declarations in the host.
+// A projected card, screenshot address or clone cannot select a source.
+function recordGallery(shop, revision, history, catalog) {
+  const entries = new Map()
+  for (const entry of catalog.entries) {
+    const { kind, expectedID, repository, commit, identity, subdirectory, cover, screenshots, previews } = entry
+    const item = shop.items[expectedID]
+    check(item && !entry.access && !entry.folder)
+    entries.set(item, freeze({ kind, expectedID, repository, commit, identity, subdirectory, cover, screenshots, previews }))
+  }
+  verified.set(freeze(shop), { revision, history, entries })
+}
+
+function galleryEntry(shop, item) { return verified.get(shop)?.entries.get(item) }
+
 function galleryStore(subscriptions, storage) {
   const shop = subscriptions.included.find(gallerySeed)
   if (!shop) return
@@ -33,8 +48,9 @@ function galleryStore(subscriptions, storage) {
   const included = { shop, revision, history: verified.get(shop).history }
   return new GalleryStore(storage, included, (previous, next) => {
     const media = new Map()
-    const result = projectShop(readShop(next.files), media, 'included')
-    verified.set(freeze(result), { revision: next.revision, history: next.history })
+    const catalog = readShop(next.files)
+    const result = projectShop(catalog, media, 'included')
+    recordGallery(result, next.revision, next.history, catalog)
     return { shop: result, publish: () => subscriptions.replaceGallery(previous, result, media) }
   })
 }
@@ -88,7 +104,7 @@ function presentShop(files, media, channel = 'included', previous) {
   const official = channel === 'included' && catalog.id === gallery.seed.id
   const revision = official && gallery.included(catalog)
   const result = projectShop(catalog, media, channel, previous)
-  if (official) verified.set(freeze(result), { revision, history: gallery.reconcile(catalog).history })
+  if (official) recordGallery(result, revision, gallery.reconcile(catalog).history, catalog)
   return result
 }
 
@@ -129,4 +145,4 @@ function projectShop(catalog, media, channel, previous) {
 }
 
 module.exports = { presentShop, orbitShop, orbitSource, orbitID, orbitRoot, localOffer, personalOffer,
-  gallerySeed, galleryStore }
+  gallerySeed, galleryEntry, galleryStore }

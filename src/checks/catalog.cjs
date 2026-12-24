@@ -6,7 +6,7 @@ const { openHome } = require('../runtime/cartridge.cjs')
 const { LocalShops } = require('../runtime/local-shops.cjs')
 const { gallerySeed, galleryStore } = require('../runtime/shops.cjs')
 
-async function verifyCatalog(desktop, paint, keys) {
+async function verifyCatalog(desktop, paint, keys, changed) {
   const { menu, contents, catalog, storage } = desktop
   const checks = menu.catalogChecks
   assert.ok(desktop.smoke && !desktop.live && !menu.layer && !menu.full)
@@ -18,12 +18,11 @@ async function verifyCatalog(desktop, paint, keys) {
   const bundled = menu.shops.gallery
   assert.equal(gallerySeed(bundled).commit, seed.commit)
   const requests = []
+  const { listings, verifyPreviews } = require('./listing.cjs')
   const next = 'd'.repeat(40)
   const xml = Buffer.from('<shop format="1"><id>' + seed.id + '</id><name>Test Shelf</name>' +
     '<publisher>TeleOS</publisher><version>1.3.0</version><description>Example</description>' +
-    '<collection name="One"><cartridge id="example.star"><repository>https://github.com/example/star</repository>' +
-    '<identity owner="123" repository="456"/><commit>' + '2'.repeat(40) + '</commit><label>Star</label>' +
-    '</cartridge></collection></shop>')
+    '<collection name="One">' + listings + '</collection></shop>')
   let mode = 'wait'
   checks.reader = async (source, signal) => {
     requests.push({ source, signal })
@@ -115,10 +114,7 @@ async function verifyCatalog(desktop, paint, keys) {
     assert.equal(gallerySeed(restored.shop).commit, next)
     assert.deepEqual(restored.shop, current)
   } finally { copies.close() }
-  await send('back')
-  assert.equal(menu.layer.key, 'shops')
-  await send('home')
-  return { catalogRefresh: true }
+  return { catalogRefresh: true, ...await verifyPreviews(desktop, { paint, changed }) }
 }
 
 module.exports = { verifyCatalog }

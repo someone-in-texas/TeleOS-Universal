@@ -50,7 +50,7 @@ APP_FILES = (
     "src/console/update-panels.cjs", "src/console/update-manager.cjs", "src/updates/manifest.cjs", "src/checks/updates.cjs",
     "src/updates/github.cjs", "src/updates/git-tree.cjs", "src/updates/inventory.cjs", "src/updates/software.cjs",
     "src/updates/preferences.cjs", "src/runtime/catalog-cache.cjs", "src/runtime/preview-store.cjs",
-    "src/packages/preview-log.cjs", "src/updates/preview.cjs",
+    "src/packages/preview-log.cjs", "src/updates/preview.cjs", "src/console/preview-shelf.cjs", "src/checks/listing.cjs",
     "src/updates/check.cjs", "src/updates/history.cjs", "src/updates/releases.cjs", "src/updates/resolver.cjs",
     "src/console/desktop.cjs", "src/console/guide.cjs", "src/checks/console.cjs", "src/checks/controllers.cjs",
     "src/console/protocol.cjs", "src/console/preload.cjs", "src/console/ui/index.html",

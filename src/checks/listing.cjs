@@ -1,0 +1,138 @@
+'use strict'
+const assert = require('node:assert/strict')
+const { encode } = require('../photos/pixels.cjs')
+const { PreviewShelf } = require('../console/preview-shelf.cjs')
+const { galleryEntry, gallerySeed } = require('../runtime/shops.cjs')
+const { until } = require('./renderer.cjs')
+
+const titles = ['Solar Sketch', 'City Maps', 'Sky Loop', 'Pinwheel', 'Painter']
+const games = titles.map((title, i) => {
+  const name = title.toLowerCase().replace(' ', '-')
+  const source = 'https://github.com/example/' + name
+  const id = 'example.' + name
+  const commit = String(i + 1).repeat(40)
+  const xml = '<cartridge id="' + id + '"><repository>' + source + '</repository>' +
+    '<identity owner="123" repository="' + (456 + i) + '"/><commit>' + commit + '</commit>' +
+    '<label>' + title + '</label></cartridge>'
+  return { source, xml, title, id, commit }
+})
+
+function picture(width, height) {
+  const rgba = Buffer.alloc(4 * width * height)
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const i = (y * width + x) * 4
+    const satellite = Math.hypot(x - width * .64, y - height * .34) < height * .18
+    const sea = y > height * (.68 + .08 * Math.sin(x / 28))
+    rgba[i] = satellite ? 250 : sea ? 24 : 65 + 154 * y / height
+    rgba[i + 1] = satellite ? 204 : sea ? 82 : 42 + 80 * y / height
+    rgba[i + 2] = satellite ? 92 : sea ? 112 : 155
+    rgba[i + 3] = 255
+  }
+  return encode({ width, height, rgba })
+}
+
+function transport(shop) {
+  const requests = [], reads = []
+  const cover = picture(160, 160), scene = picture(320, 180)
+  let fail = false
+  async function reader(spec, signal) {
+    requests.push(spec)
+    signal.throwIfAborted()
+    if (spec.kind === 'shop') return { revision: gallerySeed(shop), recheck: () => signal.throwIfAborted() }
+    const { source, owner, repository, pin: commit } = spec
+    const game = games.find(g => g.source === source)
+    assert.equal(game.commit, commit)
+    const revision = { source, owner, repository, branch: 'main', commit }
+    const xml = '<cartridge schema="1" id="' + game.id + '"><title>' + game.title + '</title><version>1.1</version>' +
+      '<developer>Example</developer><description>Trace a path from the coast to the evening sun.</description>' +
+      '<runtime type="web"/><icon src="cover.png"/><developerLog src="notes.html"/><shopListing>' +
+      '<screenshot src="scene.png" caption="At the coast"/></shopListing></cartridge>'
+    const files = new Map([['cartridge.xml', Buffer.from(xml)], ['cover.png', cover], ['scene.png', scene],
+      ['notes.html', Buffer.from('<h1>A longer evening</h1><script>never()</script>')]])
+    return { head: revision, revision,
+      index: () => ({ file(name) { assert.ok(name === 'index.html' || files.has(name)) } }),
+      file(name) { reads.push(name); assert.ok(files.has(name)); return files.get(name) },
+      recheck() { if (fail) throw new Error('Changed') }
+    }
+  }
+  return { reader, requests, reads, fail() { fail = true } }
+}
+
+async function verifyPreviews(desktop, { paint, changed }) {
+  const { storage, menu, contents } = desktop
+  const checks = menu.catalogChecks
+  const shop = menu.shops.gallery
+  const api = transport(shop)
+  const send = key => desktop.dispatch(key)
+  const item = shop.items[games[0].id]
+  assert.equal(galleryEntry(shop, { ...item }), undefined)
+  assert.equal(galleryEntry({ ...shop }, item), undefined)
+  assert.ok(Object.isFrozen(galleryEntry(shop, item)))
+  checks.reader = api.reader
+  checks.now = () => Date.now() - 2 * 86400000
+  await send('click-catalogDaily')
+  await send('click-' + menu.layer.action)
+  await checks.finished
+  assert.equal(checks.status, 'On')
+  assert.equal(api.requests.length, 1)
+  checks.now = Date.now
+  const start = performance.now()
+  await send('home')
+  await changed(function backgroundCheck() { return api.requests.length > 1 })
+  await checks.finished
+  assert.ok(performance.now() - start >= 1450)
+  assert.equal(api.requests[1].source, gallerySeed(shop).source)
+  assert.deepEqual(api.requests.slice(2).map(r => r.source), games.slice(0, 4).map(g => g.source))
+  assert.deepEqual(api.reads, Array(4).fill(['cartridge.xml', 'cover.png']).flat())
+  assert.equal(storage.values.galleryPreviews.entries.length, 4)
+  await send('shop')
+  await send('click-store-0')
+  await send('click-item-0')
+  assert.equal(menu.shops.selected, item)
+  assert.equal(menu.shops.card.screenshots.length, 0)
+  assert.equal(menu.shops.card.details.version, '1.1')
+  await send('click-catalogPreview')
+  assert.equal(menu.layer.focus, 'back')
+  assert.deepEqual(menu.layer.sources, [{ title: games[0].title, source: games[0].source }])
+  await send('select')
+  assert.equal(api.requests.length, 6)
+  await send('click-catalogPreview')
+  await send('click-' + menu.layer.action)
+  await checks.finished
+  assert.deepEqual(api.reads.slice(8), ['cartridge.xml', 'cover.png', 'scene.png', 'notes.html'])
+  assert.equal(menu.layer.focus, 'shopPreview')
+  assert.equal(menu.shops.card.preview.log, 'A longer evening')
+  await until(contents, function checkedListing() {
+    return document.querySelector('.description img')?.naturalWidth === 160 &&
+      document.querySelector('.description')?.textContent.includes('Listing checked') &&
+      document.activeElement?.dataset.id === 'shopPreview'
+  })
+  await paint(contents, 'checkedListing')
+  await send('select')
+  await until(contents, function previewImage() {
+    return document.querySelector('.shopMedia img')?.naturalWidth === 320
+  })
+  await send('back')
+  await send('click-shopAbout')
+  assert.match(menu.layer.pages.flat().join(' '), /A longer evening/)
+  await send('back')
+  const saved = menu.shops.card
+  api.fail()
+  await send('click-catalogPreview')
+  await send('click-' + menu.layer.action)
+  await checks.finished
+  assert.equal(menu.shops.card, saved)
+  assert.match(menu.layer.previewMessage, /Couldn’t verify/)
+  checks.reader = null
+  await send('home')
+  const media = new Map()
+  const reopened = new PreviewShelf({ media }, storage)
+  assert.deepEqual(reopened.display(shop, item), saved)
+  assert.equal(media.size, 2)
+  reopened.clear()
+  assert.equal(media.size, 0)
+  checks.schedule.save(null, Date.now())
+  return { featuredPreviews: 4, listingPreview: true }
+}
+
+module.exports = { listings: games.map(g => g.xml).join(''), verifyPreviews }

@@ -23,6 +23,8 @@ class ShopPages {
   get current() { return this.stores[this.index] || this.stores[0] }
   get detail() { return this.menu.layers.find(layer => layer.key === 'listing') }
   get selected() { return this.current?.items[this.detail?.id] }
+  get card() { return this.display(this.current, this.selected) }
+  display(shop, item) { return this.menu.catalogChecks?.previews.display(shop, item) ?? item }
   get shelves() { return this.current ? this.data.shelves(this.current) : [] }
   get matches() { return this.data.wishlist.matches(this.stores) }
   get localSelection() {
@@ -159,7 +161,7 @@ class ShopPages {
   }
 
   photo(delta) {
-    const count = this.selected?.screenshots?.length
+    const count = this.card?.screenshots?.length
     if (count) this.detail.photo = (this.detail.photo + delta + count) % count
   }
 

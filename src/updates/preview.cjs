@@ -118,9 +118,9 @@ async function branchArt(item, pin, previous, now, signal) {
   }
 }
 
-async function loadPreview(item, { reader, signal, details = false, previous, now = Date.now } = {}) {
+async function loadPreview(item, { reader, signal, details = false, previous, previousCommit, now = Date.now } = {}) {
   const key = previewKey(item)
-  const pin = await pinnedListing(item, { reader, signal })
+  const pin = await pinnedListing(item, { reader, signal, previous: previousCommit })
   const { snapshot, bytes: manifest, release, prefix } = pin
   const { pages, icons, icon: path, images: frames } = plan(item, manifest)
   const prior = previous?.record

@@ -1,6 +1,6 @@
 'use strict'
 const { installed } = require('./discovery.cjs')
-const { localOffer, personalOffer } = require('../runtime/shops.cjs')
+const { localOffer, personalOffer, galleryEntry } = require('../runtime/shops.cjs')
 const { developerSite } = require('./developer-site.cjs')
 
 const row = (key, label, value = '', disabled = false) => ({ key, label, value, disabled })
@@ -30,7 +30,7 @@ function selector(menu) {
 }
 
 function card(menu, store, item, index) {
-  const { id, kind, label, description, genre, cover } = item
+  const { id, kind, label, description, genre, cover } = menu.shops.display(store, item)
   const saved = menu.shops.data.wishlist.contains(store, item)
   return { key: 'item-' + index, id, label, description, genre: genre || (kind === 'controller' ? 'Controller' : ''),
     saved, installed: !!installed(menu.home, item), cover }
@@ -72,19 +72,22 @@ function summary(item) {
 }
 
 function listing(menu, layer) {
-  const { current, selected: item, data } = menu.shops
-  const saved = data.wishlist.contains(current, item)
+  const { current, selected, card: item, data } = menu.shops
+  const saved = data.wishlist.contains(current, selected)
   const local = installed(menu.home, item)
   const game = local && item.kind !== 'controller'
-  const offer = personalOffer(current, item)
+  const offer = personalOffer(current, selected)
   const available = !local && (offer || localOffer(current, item))
   const reason = offer?.reason || (menu.suspended ? 'Close the game first' : menu.desktopBlocked ? 'Windowed desktop only' : '')
   const count = item.screenshots?.length || 0
-  const state = local ? 'In your library' : item.repository ? 'Unchecked repository' : 'Local package'
+  const checks = menu.catalogChecks
+  const online = galleryEntry(current, selected) && checks
+  const state = local ? 'In your library' : item.preview ? 'v' + item.details.version + '  ·  Saved preview'
+    : item.repository ? 'Unchecked repository' : 'Local package'
   const site = !local && developerSite(item)
   return { title: item.label, detail: detail([summary(item), state]), text: item.description, cover: item.cover,
     address: site?.url,
-    controls: item.note && item.description !== item.note ? item.note : undefined,
+    controls: layer.previewMessage ?? (item.note && item.description !== item.note ? item.note : undefined),
     rows: [
       ...(game ? [row('play', local.id === menu.suspendedID ? 'Resume' : 'Play')] : []),
       ...(available ? [row('reviewShop', layer.working ? 'Checking files…' : 'Review Installation…',
@@ -92,6 +95,11 @@ function listing(menu, layer) {
       ...(!local && item.access ? [row('site', site ? site.title + '…' : 'Developer site',
         !site ? 'Check address' : menu.desktopBlocked ? 'Windowed desktop only' : '', !site || menu.desktopBlocked)] : []),
       row('shopAbout', 'About'), ...(count ? [row('shopPreview', 'Previews', (layer.photo + 1) + ' / ' + count)] : []),
+      ...(online ? [checks.busy ? row('catalogStop', 'Stop Checking') :
+        row('catalogPreview', item.preview?.details ? 'Refresh Preview…' : 'Check Preview…',
+          menu.desktopBlocked ? 'Windowed desktop only' : '', checks.blocked || !checks.reader ||
+          checks.previews.blocked || checks.previews.working || menu.home.localShops?.blocked ||
+          menu.software.busy || menu.desktopBlocked)] : []),
       ...(game && local.hasLog ? [row('log', 'Developer Log')] : []),
       row('wish', saved ? 'Remove from Wishlist' : 'Add to Wishlist', '', data.readOnly), done] }
 }
@@ -99,7 +107,7 @@ function listing(menu, layer) {
 // Paginate by Unicode code point so all details, including long source
 // addresses, remain reachable with the same controls used to browse.
 function about(menu) {
-  const item = menu.shops.selected, info = item.details
+  const item = menu.shops.card, info = item.details
   const local = installed(menu.home, item)
   const lines = [info?.developer && 'By ' + info.developer, item.description, summary(item)]
   if (info) {
@@ -117,7 +125,10 @@ function about(menu) {
     lines.push(item.repository)
     if (item.subdirectory) lines.push('Package folder  ·  ' + item.subdirectory)
     if (item.commit) lines.push('Commit  ·  ' + item.commit)
-    lines.push('Repository unchecked. Online installs and updates are unavailable.')
+    if (item.preview) {
+      lines.push('Saved public preview. Check the package again before installing.')
+      if (item.preview.log) lines.push('Developer Log', item.preview.log)
+    } else lines.push('Repository unchecked. Online installs and updates are unavailable.')
   } else lines.push('Shop folder  ·  ' + item.folder, 'Installs an independent local copy.')
   if (local) lines.push(detail(['Installed', local.version, 'Managed separately']))
   const wrapped = []
@@ -158,11 +169,11 @@ function shopPanel(menu, layer) {
         rows: [done, row('removeWish', 'Remove from Wishlist', '', pages.data.readOnly)] }
     case 'shopPreview': {
       const { photo } = pages.detail
-      const item = pages.selected
+      const item = pages.card
       return { title: item.label, frame: { ...item.screenshots[photo], index: photo, total: item.screenshots.length },
         rows: [done] }
     }
-    case 'shopAbout': return { title: pages.selected.label, page: {
+    case 'shopAbout': return { title: pages.card.label, page: {
       index: layer.page, total: layer.count, lines: layer.pages[layer.page] }, rows: [done] }
     case 'trustReview': return { title: 'Trust this shop for games?', detail: layer.name,
       text: 'Anyone with a controller could install games and updates from this shop, including future listings, ' +
@@ -184,9 +195,12 @@ function shopPanel(menu, layer) {
           row('catalogDaily', 'Daily checks on Home', status, menu.desktopBlocked || (!schedule.enabled && (busy || disabled))),
           done] }
     }
-    case 'catalogReview': return { title: layer.daily ? 'Check the Gallery daily?' : 'Check the Gallery now?',
+    case 'catalogReview': return { title: layer.preview ? 'Check this preview?' :
+      layer.daily ? 'Check the Gallery daily?' : 'Check the Gallery now?',
       detail: layer.daily ? 'Now and daily on Home' : 'One check only',
-      text: 'GitHub receives public repository names. Universal checks the catalog, artwork and listed versions ' +
+      text: layer.preview ? 'GitHub receives this public repository name. Save details, stills and a log excerpt from ' +
+        'the listed version. Only the cover can come from a newer revision. No game will run or install.' :
+        'GitHub receives public repository names. Universal checks the catalog, artwork and listed versions ' +
         'without signing in or installing software.', sources: layer.sources,
       rows: [row('back', 'Cancel'), row(layer.action, layer.daily ? 'Enable Daily Checks' : 'Check Now', '',
         menu.desktopBlocked)] }

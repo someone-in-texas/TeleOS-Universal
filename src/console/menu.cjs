@@ -322,7 +322,7 @@ class ConsoleMenu {
     if (['updates', 'updateItem', 'updateReview'].includes(layer?.key) && key.startsWith('upd')) {
       return { type: 'update', key }
     }
-    if (['catalogChecks', 'catalogReview'].includes(layer?.key) && key.startsWith('catalog')) {
+    if (['catalogChecks', 'catalogReview', 'listing'].includes(layer?.key) && key.startsWith('catalog')) {
       return { type: 'catalog', key }
     }
     if (layer?.key === 'keys') {

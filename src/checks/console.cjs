@@ -614,7 +614,7 @@ function verifyUpdates(desktop) {
 }
 
 function verifyCatalog(desktop) {
-  return require('./catalog.cjs').verifyCatalog(desktop, paint, keys)
+  return require('./catalog.cjs').verifyCatalog(desktop, paint, keys, changed)
 }
 
 // Last check. Confirm against the disposable game installed from the test

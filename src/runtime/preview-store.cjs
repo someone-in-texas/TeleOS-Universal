@@ -47,6 +47,10 @@ class PreviewStore {
   get working() { return this.#working }
   get blocked() { return this.#blocked }
 
+  has(key) {
+    return !this.#blocked && records(this.#saved).some(row => row[0] === key)
+  }
+
   #current() {
     this.#storage.checkCurrent()
     check(!this.#blocked && isDeepStrictEqual(this.#storage.values.galleryPreviews, this.#saved))

@@ -48,7 +48,7 @@ Only one document can be suspended. Its badge stays on its cover when you select
 
 ### Discover
 
-After [preparing the optional Orbit Arcade export](resources.md#optional-offline-shop-example), use `npm run console -- --orbit` with the fixture or `npm run console -- --bundle official --theme --orbit` for both shops. The included Game Gallery lists five games. Browsing uses local images and tracks checked before playback. Repository-hosted previews stay unchecked.
+After [preparing the optional Orbit Arcade export](resources.md#optional-offline-shop-example), use `npm run console -- --orbit` with the fixture or `npm run console -- --bundle official --theme --orbit` for both shops. The included Game Gallery lists five games. Browsing uses local images and tracks checked before playback. Public listing previews need a separate review or daily permission.
 
 - Move left and right to choose a shop. Up moves through notification, reminder, music, Wishlist and management controls. Press Return to enter. Brackets or shoulder buttons always switch shops on the selector.
 - Move left and right through listings. Up, Down and the shoulder buttons change shelves. Each shelf remembers its own selection. The console adds relevant categories after the curated shelves. Only newly added sources count as arrivals. Changing the order or a pin does not create one.
@@ -65,6 +65,12 @@ With the official bundle, choose **Discover → Manage Shops → Gallery Checks*
 GitHub receives the public repository names and revision requests. Universal uses anonymous requests to check the catalog, shop media and changed pins. A verified newer catalog becomes the offline copy. **Stop Checking**, leaving the panel or losing focus cancels an unfinished manual check. The last accepted catalog remains available if the next check fails.
 
 Daily checks start off. Enabling them starts a check now. A subsequent attempt waits at least 24 hours and runs only on Home, after a short delay. Turn them off here even when offline. Changed source lists pause the schedule until you turn it off and approve the new list. [The schedule](updates.md#game-gallery) is independent of game trust and Settings → Updates.
+
+### Public previews
+
+On a Game Gallery listing, use **Check Preview…** to review one public repository in a normal window. **About** shows the version and any available developer excerpt. Open **Previews** for stills. **Refresh Preview…** repeats the check. Failing to fetch a new preview leaves any previous one available. The game never starts during a preview.
+
+An approved daily Gallery check can refresh the covers and descriptions of up to four featured listings after checking the catalog. Screenshots and log excerpts wait for an explicit check on the listing. Only the cover may use a more recent revision than the listed game. See [preview storage and verification](updates.md#listing-previews).
 
 ### Developer sites
 

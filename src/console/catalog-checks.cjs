@@ -1,5 +1,7 @@
 'use strict'
 const { CatalogSchedule, sourceReview } = require('../updates/catalog-schedule.cjs')
+const { galleryEntry } = require('../runtime/shops.cjs')
+const { PreviewShelf } = require('./preview-shelf.cjs')
 
 class CatalogChecks {
   #pending
@@ -16,6 +18,7 @@ class CatalogChecks {
     this.reader = reader
     this.now = now
     this.schedule = new CatalogSchedule(host.storage)
+    this.previews = new PreviewShelf(host.menu.home, host.storage)
     this.message = ''
   }
 
@@ -53,7 +56,7 @@ class CatalogChecks {
       }
     }
     if (this.busy && !this.allowed(this.#job.layer)) this.stop()
-    if (layer?.key === 'catalogChecks' && !menu.items.some(row => row.key === layer.focus)) {
+    if (['catalogChecks', 'listing'].includes(layer?.key) && !menu.items.some(row => row.key === layer.focus)) {
       layer.focus = menu.items[0]?.key
     }
     if (this.busy || layer || !this.allowed(undefined)) return this.#unschedule()
@@ -97,7 +100,16 @@ class CatalogChecks {
       if (layer !== request?.layer || layer.action !== key || request.review !== this.review) return
       this.#pending = null
       menu.back()
-      this.#start(request.review, request.daily, menu.layer)
+      this.#start(request.review, request.daily, menu.layer, request.item)
+      return
+    }
+    if (layer.key === 'listing' && key === 'catalogPreview') {
+      const { current, selected: item } = menu.shops
+      const spec = galleryEntry(current, item)
+      if (!spec || current !== this.store.shop || !this.review.permit(spec) || this.previews.blocked) return
+      menu.show('catalogReview', { preview: true, sources: [{ title: item.label, source: item.repository +
+        (item.subdirectory ? '  ·  ' + item.subdirectory : '') }], action: 'catalogAllow-' + ++this.#sequence })
+      this.#pending = { layer: menu.layer, review: this.review, item }
       return
     }
     if (layer.key !== 'catalogChecks' || !['catalogOnce', 'catalogDaily'].includes(key)) return
@@ -106,8 +118,11 @@ class CatalogChecks {
     this.#pending = { layer: menu.layer, review, daily }
   }
 
-  #start(review, daily, layer) {
-    if (!this.allowed(layer) || this.busy || this.store.working || this.review !== review) return
+  #start(review, daily, layer, item) {
+    if (!this.allowed(layer) || this.busy || this.store.working || this.previews.working || this.review !== review) return
+    const { shops } = this.host.menu
+    const old = this.store.shop
+    if (item && (layer?.key !== 'listing' || shops.current !== old || shops.selected !== item)) return
     if (daily) {
       try { this.schedule.save(review, this.now()) } catch {
         this.message = 'Couldn’t save the Gallery schedule.'
@@ -115,25 +130,50 @@ class CatalogChecks {
       }
     }
     const controller = new AbortController()
-    const old = this.store.shop
-    const job = this.#job = { controller, layer }
+    const job = this.#job = { controller, layer, item }
     if (layer) layer.focus = 'catalogStop'
-    const active = () => this.#job === job && this.allowed(layer)
-    this.message = 'Checking the Gallery…'
+    const active = () => this.#job === job && this.allowed(layer) &&
+      (!item || (this.store.shop === old && shops.current === old && shops.selected === item))
     const timeout = AbortSignal.timeout(120000)
     const signal = AbortSignal.any([controller.signal, timeout])
-    const result = this.store.refresh({ signal, active, reader: this.reader, permit: review.permit, now: this.now })
-    this.finished = result.then(changed => {
-      if (!active()) return
-      if (changed) this.host.menu.shops.positions.delete(old)
-      this.message = changed ? 'The Gallery has been updated.' : 'The Gallery is up to date.'
-    }).catch(() => {
-      if (active()) this.message = 'Couldn’t verify the Gallery. Your catalog is unchanged.'
-    }).finally(() => {
+    const options = { signal, active, reader: this.reader, permit: review.permit, now: this.now }
+    const result = item ? this.#detail(old, item, layer, options) : this.#catalog(old, !layer, options)
+    this.finished = result.finally(() => {
       if (this.#job === job) this.#job = null
       if (!this.#closed) this.host.present()
     })
     this.host.present()
+  }
+
+  async #detail(shop, item, layer, options) {
+    layer.previewMessage = 'Checking this listing…'
+    try {
+      const card = await this.previews.refresh(shop, item, { ...options, details: true })
+      if (!options.active() || !card) return
+      layer.photo = 0
+      layer.focus = card.screenshots.length ? 'shopPreview' : 'shopAbout'
+      layer.previewMessage = 'Listing checked'
+    } catch {
+      if (options.active()) layer.previewMessage = 'Couldn’t verify this preview.'
+    }
+  }
+
+  async #catalog(old, automatic, options) {
+    this.message = 'Checking the Gallery…'
+    let changed
+    try { changed = await this.store.refresh(options) } catch {
+      if (options.active()) this.message = 'Couldn’t verify the Gallery. Your catalog is unchanged.'
+      return
+    }
+    if (changed) {
+      this.host.menu.shops.positions.delete(old)
+      this.previews.clear()
+    }
+    if (!options.active()) return
+    this.message = changed ? 'The Gallery has been updated.' : 'The Gallery is up to date.'
+    if (automatic && this.schedule.matches(this.review)) {
+      await this.previews.warm(this.store.shop, options)
+    }
   }
 
   stop() {
@@ -141,7 +181,8 @@ class CatalogChecks {
     this.#job = null
     if (job) {
       job.controller.abort()
-      this.message = 'Check stopped.'
+      if (job.item) job.layer.previewMessage = 'Check stopped.'
+      else this.message = 'Check stopped.'
     }
   }
 

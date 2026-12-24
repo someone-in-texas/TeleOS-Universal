@@ -53,7 +53,7 @@ test('SHOP-04 an existing pin needs separate permission, matching package and un
   assert.deepEqual(active.checked, ['game', 'shop'])
   for (const patch of [
     { package: { owner: '1234' } }, { package: { repository: '457' } }, { package: { commit: pin } },
-    { game: game('new') }, { game: game('2', 'other.id') }, { fail: 'game' }, { fail: 'shop' },
+    { game: game('new') }, { game: game('2', 'other.id') }, { missingPage: true }, { fail: 'game' }, { fail: 'shop' },
     { game: game('1', 'example.one', '<updatePolicy>release</updatePolicy>') }
   ]) {
     await assert.rejects(refreshGallery(current, { ...publicFiles({ ...patch, xml: next }), permit }))

@@ -37,6 +37,11 @@ function publicFiles(options = {}) {
       ...(kind === 'shop' ? options.origin : options.package) }
     return {
       revision, head: revision,
+      index() {
+        return { file(name) {
+          if (name !== 'Test Game/index.html' || options.missingPage) throw new Error('Unavailable')
+        } }
+      },
       async file(name, max) {
         reads.push(name)
         options.observe?.(name)
