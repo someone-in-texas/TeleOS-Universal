@@ -95,24 +95,27 @@ function installMedia() {
   })
 }
 
-const raw = process.argv.find(value => value.startsWith('--teleos-options='))
-if (raw && process.sandboxed && process.contextIsolated && process.isMainFrame) {
-  const config = JSON.parse(decodeURIComponent(raw.slice('--teleos-options='.length)))
-  if (location.protocol === 'teleos:' && location.host === config.id && !location.username && !location.password) {
-    contextBridge.executeInMainWorld({ func: offlineDocument })
-    observeEditing(value => ipcRenderer.send('document:editing', value))
-    function post(message) {
-      if (typeof message === 'string' && /^(?:home|controllers|script-error|players:[1-4])$/.test(message)) {
-        ipcRenderer.send('game:request', message)
-      }
+if (process.sandboxed && process.contextIsolated && process.isMainFrame &&
+    location.protocol === 'teleos:' && !location.username && !location.password) {
+  // The first inline script needs the current seats and display mode.
+  // A static launch argument would replay stale state after a reload.
+  const initial = ipcRenderer.sendSync('game:initial')
+  if (!initial || location.host !== initial.config.id) throw new Error('Missing initial game state')
+  const { config } = initial
+  contextBridge.executeInMainWorld({ func: offlineDocument })
+  observeEditing(value => ipcRenderer.send('document:editing', value))
+  function post(message) {
+    if (typeof message === 'string' && /^(?:home|controllers|script-error|players:[1-4])$/.test(message)) {
+      ipcRenderer.send('game:request', message)
     }
-    async function rumble(body) {
-      if (typeof body !== 'string' || body.length > 1024) return 'preempted'
-      try {
-        return await ipcRenderer.invoke('game:rumble', body) === 'complete' ? 'complete' : 'preempted'
-      } catch { return 'preempted' }
-    }
-    contextBridge.executeInMainWorld({ func: installGame, args: [config, post, rumble] })
-    contextBridge.executeInMainWorld({ func: installMedia })
   }
+  async function rumble(body) {
+    if (typeof body !== 'string' || body.length > 1024) return 'preempted'
+    try {
+      return await ipcRenderer.invoke('game:rumble', body) === 'complete' ? 'complete' : 'preempted'
+    } catch { return 'preempted' }
+  }
+  contextBridge.executeInMainWorld({ func: installGame, args: [config, post, rumble] })
+  contextBridge.executeInMainWorld({ func: installMedia })
+  if (initial.suspended) contextBridge.executeInMainWorld({ func: () => window.__teleos.suspend() })
 }

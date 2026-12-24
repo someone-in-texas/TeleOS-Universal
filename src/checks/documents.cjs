@@ -13,6 +13,8 @@ function fixture(id, version, broken = false) {
     windowedOnly: '[data-native]', panel: '#picker', rawHoripad: true }
   const html = `<!doctype html><script>
     window.early = [document.readyState, TeleOS.version, TeleOS.id, TeleOS.playerCount, TeleOS.maxPlayers]
+    window.initial = [TeleOS.fullscreen, TeleOS.suspended, navigator.getGamepads().map(pad =>
+      pad ? [pad.id, pad.buttons[0].pressed, pad.axes[0]] : null)]
     window.loadedMarker = localStorage.getItem("marker")
     window.stopped = localStorage.getItem("close-events")
     const events = []
@@ -49,6 +51,7 @@ function open(window, cartridge, files, permission) {
 }
 
 async function documents({ window }) {
+  await firstFrame(window)
   const id = 'example.lifecycle'
   const cartridge = fixture(id, '1')
   const first = open(window, cartridge)
@@ -115,9 +118,41 @@ async function documents({ window }) {
   await require('./network.cjs').network(window, open)
   await require('./files.cjs').fileInputs(window, open, fixture('example.files', '1'))
   await require('./files.cjs').fileExports(window, open, fixture('example.downloads', '1'))
-  return { rendering, syntheticPads: true, syntheticRumble: true, documentStart: true, cooperative: true, idIsolation: true,
+  return { rendering, syntheticPads: true, syntheticRumble: true, documentStart: true, reload: true, cooperative: true, idIsolation: true,
     closeOrder: true, editing: true, sourceLog: true, simulatedNetwork: true,
     fileGuard: true, fileInputs: true, fileExports: true }
+}
+
+async function firstFrame(window) {
+  const { pad } = require('./pads.cjs')
+  const { game, contents, close } = open(window, fixture('example.first-frame', '1'))
+  const launch = pad('Launch')
+  launch.buttons[0] = 1
+  launch.axes[0] = 1
+  try {
+    await game.input([null, launch, null, null])
+    await game.displayMode(true)
+    await game.load()
+    const initial = () => read(contents, function documentStart() {
+      return [window.initial, document.getElementById('keep').disabled, TeleOS.playerCount, document.readyState]
+    })
+    assert.deepEqual(await initial(), [[true, false, [null, ['Launch', false, 0], null, null]], true, 4, 'complete'])
+    await read(contents, function reduce() { TeleOS.setPlayerCount(1) })
+    assert.equal(game.playerCount, 1)
+    await game.suspend()
+    await game.input([null, null, null, pad('New')])
+    await game.displayMode(false)
+    const loaded = once(contents, 'did-finish-load')
+    contents.reload()
+    await deadline(loaded, 5000, 'Could not reload game')
+    assert.deepEqual(await initial(), [[false, true, [null, null, null, ['New', false, 0]]], false, 4, 'complete'])
+    await game.resume()
+    assert.deepEqual(await read(contents, function live() {
+      return [TeleOS.suspended, TeleOS.fullscreen, navigator.getGamepads()[3].id]
+    }), [false, false, 'New'])
+  } finally {
+    await close()
+  }
 }
 
 module.exports = { documents, fixture, open }

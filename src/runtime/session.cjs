@@ -62,12 +62,29 @@ class GameSession {
     this.closing = false
     this.immersive = false
     this.failure = null
+    this.initialPending = false
     this.choosers = new FileChoosers(this, callbacks.files)
     trackEditing(this)
+    contents.ipc.on('game:initial', (event, ...args) => {
+      // This synchronous request only copies bounded in-memory fields.
+      // Answer every request, including rejected or detached senders.
+      let result = null
+      try {
+        if (!args.length && this.initialPending && !this.closing && !this.failure &&
+            owned(contents, this.access, event)) {
+          this.initialPending = false
+          const config = options(this.metadata, this.immersive)
+          config.frames = this.inputs.resume().slice()
+          result = { config, suspended: this.suspended }
+        }
+      } catch { /* Frame retired while reading its identity. */ }
+      event.returnValue = result
+    })
     contents.ipc.on('game:request', (event, ...args) => this.receive(event, args))
     contents.ipc.handle('game:rumble', (event, ...args) => this.rumble(event, args))
     contents.on('did-start-navigation', details => {
       if (details.isMainFrame && !details.isSameDocument) {
+        this.initialPending = false
         this.ready = false
         this.callbacks.stopRumble?.()
       }
@@ -75,11 +92,13 @@ class GameSession {
     contents.on('did-navigate', () => {
       if (this.closing || this.failure || !this.access.document(contents.getURL())) return
       this.ready = false
+      this.initialPending = true
       this.playerCount = this.metadata.maxPlayers
       this.inputs.reset(this.playerCount)
       this.callbacks.players?.(this.playerCount)
     })
     contents.on('did-finish-load', () => {
+      this.initialPending = false
       if (this.closing || this.failure || !this.access.document(contents.getURL())) return
       this.ready = true
       if (this.suspended) this.#send('suspend').catch(error => this.failed(error))

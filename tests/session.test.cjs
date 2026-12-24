@@ -203,3 +203,63 @@ test('PAD-18 output requires the current delivered handle in a ready owned main 
   assert.deepEqual(stops, [1, 2, undefined, undefined, undefined])
   assert.deepEqual(attempts, [request, request, request])
 })
+
+test('WEB-01 the owned main frame can read its starting state once per committed document', async () => {
+  const { game, contents, event } = fixture()
+  function initial(sender, ...args) {
+    const packet = { ...event, ...sender }
+    contents.ipc.emit('game:initial', packet, ...args)
+    return packet.returnValue
+  }
+  await game.displayMode(true)
+  const held = { id: 'One', buttons: Array(16).fill(1), axes: [1, 0, 0, 0], serial: 'hidden' }
+  await game.input([held, null, null, held])
+  assert.equal(initial(), null)
+  contents.emit('did-navigate')
+  for (const change of [{ sender: {} }, { senderFrame: null }, { senderFrame: { ...contents.mainFrame } }]) {
+    assert.equal(initial(change), null)
+  }
+  assert.equal(initial({}, false), null)
+  contents.mainFrame.detached = true
+  assert.equal(initial(), null)
+  contents.mainFrame.detached = false
+  contents.mainFrame.url += '#changed'
+  assert.equal(initial(), null)
+  contents.mainFrame.url = game.access.entry
+  const { config, suspended } = initial()
+  assert.equal(suspended, false)
+  assert.equal(config.immersive, true)
+  assert.equal(config.frames[0].buttons[0], 0)
+  assert.equal(config.frames[0].axes[0], 0)
+  assert.equal(config.frames[3], null)
+  assert.doesNotMatch(JSON.stringify(config), /hidden|serial/)
+  assert.equal(initial(), null)
+  contents.emit('did-start-navigation', { isMainFrame: true })
+  assert.equal(initial(), null)
+  await game.suspend()
+  await game.displayMode(false)
+  contents.emit('did-navigate')
+  assert.deepEqual(initial(), { config: { ...config, immersive: false }, suspended: true })
+  contents.emit('did-navigate')
+  contents.emit('did-finish-load')
+  assert.equal(initial(), null)
+  contents.emit('did-navigate')
+  await game.close()
+  assert.equal(initial(), null)
+})
+
+test('WEB-01 a failed or superseded view returns no document options', () => {
+  for (const action of ['failed', 'closed', 'moved', 'superseded']) {
+    const { game, contents, event } = fixture()
+    contents.emit('did-navigate')
+    if (action === 'failed') game.failed(new Error('Stopped'))
+    if (action === 'closed') contents.isDestroyed = () => true
+    if (action === 'moved') {
+      contents.mainFrame.url = 'about:blank'
+      contents.getURL = () => contents.mainFrame.url
+    }
+    if (action === 'superseded') contents.emit('did-start-navigation', { isMainFrame: true })
+    contents.ipc.emit('game:initial', event)
+    assert.equal(event.returnValue, null)
+  }
+})

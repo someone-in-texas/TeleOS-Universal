@@ -2,7 +2,7 @@
 const path = require('node:path')
 const { randomUUID } = require('node:crypto')
 const { WebContentsView, session } = require('electron')
-const { storeID, options } = require('./session.cjs')
+const { storeID } = require('./session.cjs')
 const { preferences, denyCapabilities } = require('../host/isolation.cjs')
 const { consume } = require('./package.cjs')
 const { connect } = require('./network.cjs')
@@ -28,10 +28,6 @@ function createView(cartridge, { reader = false, storage, permission, zoomFactor
   const local = details => access.allow(details) && !(details.resourceType === 'mainFrame' && blocked(details.url))
   partition.webRequest.onBeforeRequest((details, done) => done({ cancel: !local(details) }))
   const prefs = preferences(partition, path.join(__dirname, reader ? 'reader-preload.cjs' : 'game-preload.cjs'))
-  if (!reader) {
-    const settings = encodeURIComponent(JSON.stringify(options(metadata, false)))
-    prefs.additionalArguments = ['--teleos-options=' + settings]
-  }
   // Give the first document the requested scale. Chromium's default
   // origin zoom can reset a pre-navigation change or leak across relaunch.
   const view = new WebContentsView({ webPreferences: { ...prefs, zoomMode: 'isolated', zoomFactor, offscreen,
