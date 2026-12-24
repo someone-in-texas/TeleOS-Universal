@@ -77,6 +77,39 @@ test('a retired browser journal cannot block a relaunch or conceal a linked file
   storage.close()
 })
 
+test('a last zero-link stat requires a vanished regular file and cannot hide a replacement', t => {
+  const root = fixture(t)
+  const storage = openStorage(root)
+  const open = () => storage.gameFolder('example.leveldb')
+  const folder = open()
+  const file = path.join(folder, 'MANIFEST-000001')
+  const original = path.join(root, 'keep')
+  fs.writeFileSync(original, 'untouched')
+  const stat = fs.lstatSync
+  for (const action of ['retired', 'present', 'replaced', 'linked']) {
+    fs.writeFileSync(file, 'temporary')
+    let observed = false
+    const during = t.mock.method(fs, 'lstatSync', (name, options) => {
+      const info = stat(name, options)
+      if (!observed && name === file && info) {
+        observed = true
+        if (action !== 'present') fs.unlinkSync(file)
+        if (action === 'replaced') fs.writeFileSync(file, 'new')
+        if (action === 'linked') fs.linkSync(original, file)
+        info.nlink = 0n
+      }
+      return info
+    })
+    if (action === 'retired') assert.equal(open(), folder)
+    else assert.throws(open, /Unrecognized developer state/)
+    assert.ok(observed)
+    during.mock.restore()
+    if (action !== 'retired') fs.unlinkSync(file)
+  }
+  assert.equal(fs.readFileSync(original, 'utf8'), 'untouched')
+  storage.close()
+})
+
 test('per-ID state survives reopen with a single writer and no cross-game access', t => {
   const base = fixture(t)
   const store = openStorage(base)

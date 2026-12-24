@@ -97,6 +97,9 @@ function verifyTree(directory, expected) {
     try {
       if (entry.isDirectory()) verifyTree(file, entry)
       else {
+        // macOS can return a last stat for a LevelDB file being unlinked.
+        // Only skip a regular file with no links once the name is gone.
+        if (entry.isFile() && entry.nlink === 0n && !fileInfo(file)) continue
         requireSafe(entry.isFile() && entry.nlink === 1n)
         requireSafe(fs.realpathSync(file) === file)
       }
