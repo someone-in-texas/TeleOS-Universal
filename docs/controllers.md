@@ -39,6 +39,8 @@ The [shutdown routine](../src/input/shutdown.cjs) stops input and motor effects.
 
 The [Switch decoder](../src/input/switch.cjs) compares all 170 bytes of the Bluetooth descriptor by digest and requires the reviewed bundled profile, USB vendor and product IDs, product name and gamepad usage. A matching SDL alias alone cannot open it. The [synthetic reports](../tests/switch.test.cjs) cover the 12-byte simple and 49-byte full formats, battery bands, subcommand replies and separate factory and user calibration for each Pro stick. Addresses and serial numbers are unnecessary.
 
+The play smoke test sends generated reports through the host input service into the unchanged bridge. A game that declares `horipad-native` receives the five-axis layout only for the verified HORIPAD connection. The hat is first, its neutral value is 9/7, and button positions 12 through 15 stay neutral. The layout survives suspension. A lookalike label stays standard. The tester uses the regular directional positions. Charge bands stay in the console and never become invented percentages.
+
 The desktop uses SDL for real Bluetooth controllers. These protocol checks do not access Bluetooth, request permissions, change pairing or operate a controller.
 
 ## Personal profiles

@@ -1,4 +1,5 @@
 'use strict'
+const { openSwitch, switchProfile } = require('./switch.cjs')
 
 // Count OS aliases and direct endpoints per input profile. A fallback
 // label is only a grouping key. It can never open a direct connection.
@@ -17,7 +18,9 @@ class InputSources {
 
   constructor(profiles, send, now = () => performance.now(), selected = null) {
     this.#profiles = profiles
-    const enabled = profiles.entries.filter(item => item.reader && (!selected || selected === item))
+    const enabled = profiles.entries.filter(item =>
+      (item.reader || (item.bundled && ['switch-pro', 'horipad'].includes(item.driver))) &&
+      (!selected || selected === item))
     this.#enabled = new Map(enabled.map(item => [item.id, item]))
     this.#send = send
     this.#now = now
@@ -106,27 +109,44 @@ class InputSources {
     for (const id of new Set([...this.#system.values()].map(row => row.add.fallback))) this.#reconcile(id, now)
   }
 
-  // A direct mapping has no actuator or command channel. Do not replace a
-  // working OS input until this endpoint supplies a matching report.
+  // Personal mappings have no actuator or command channel.
   open(device, key = 0) {
-    if (this.#closed || this.#direct.size >= 16 || !Number.isInteger(key) || key < 0 || key > 64) return
     const profile = this.#profiles.direct(device)
+    return this.#reader(profile, key, (id, bytes) => ({ frame: profile.reader.decode(id, bytes) }))
+  }
+
+  wireless(device, descriptor, key = 0) {
+    const input = openSwitch(this.#profiles, device, descriptor)
+    return this.#reader(switchProfile(input), key, bytes => input.read(bytes), input)
+  }
+
+  // Preserve a working OS connection until the first real input frame.
+  // A battery or subcommand reply alone never displaces it.
+  #reader(profile, key, decode, wireless) {
+    if (this.#closed || this.#direct.size >= 16 || !Number.isInteger(key) || key < 0 || key > 64) return
     if (!profile || this.#enabled.get(profile.id) !== profile) return
-    const { id, reader, gamepadID, switchLayout } = profile
+    const { id, gamepadID, switchLayout } = profile
     const endpoint = { id, token: Symbol(), active: false }
     this.#direct.add(endpoint)
     return Object.freeze({
-      input: (reportID, data) => {
+      input: (...args) => {
         if (!this.#direct.has(endpoint)) return false
-        const frame = reader.decode(reportID, data)
-        if (!frame) return false
+        const sample = decode(...args)
+        if (!sample || (!sample.frame && !wireless)) return false
         if (!endpoint.active) {
+          if (!sample.frame) return true
           endpoint.active = true
           this.#reconcile(id, -Infinity)
-          this.#send({ kind: 'add', token: endpoint.token, key: key ? 'reported-' + key : 0,
-            profile: { gamepadID, switchLayout }, rumble: false })
+          const name = wireless ? 'wireless-' : 'reported-'
+          this.#send({ kind: 'add', token: endpoint.token, key: key ? name + key : 0,
+            profile: { gamepadID, switchLayout }, wireless, rumble: false })
         }
-        this.#send({ kind: 'state', token: endpoint.token, frame })
+        if (wireless && (endpoint.power?.bars !== wireless.power?.bars ||
+            endpoint.power?.status !== wireless.power?.status)) {
+          endpoint.power = wireless.power
+          this.#send({ kind: 'power', token: endpoint.token, ...(endpoint.power || { status: 0, percent: -1 }) })
+        }
+        if (sample.frame) this.#send({ kind: 'state', token: endpoint.token, frame: sample.frame })
         return true
       },
       close: () => {

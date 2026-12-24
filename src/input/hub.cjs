@@ -34,15 +34,15 @@ class ControllerHub {
 
   frames() {
     return this.players.map(player => player && ({ ...player.gate.state, id: player.id,
-      switchLayout: player.switchLayout, rumble: player.motor?.device }))
+      switchLayout: player.switchLayout, wireless: player.wireless, rumble: player.motor?.device }))
   }
 
-  connect({ token, key, switchLayout, rumble, profile, fallback }) {
+  connect({ token, key, switchLayout, rumble, profile, fallback, wireless }) {
     const index = this.seats.add(token, key)
     const motor = rumble && this.callbacks.output
       ? new Motor((...values) => this.callbacks.output(token, ...values)) : null
     this.devices.set(token, { token, gate: new InputGate(), switchLayout: profile?.switchLayout ?? switchLayout,
-      map: profile?.map, motor, lastPulse: -Infinity, proFeedback: fallback === 'teleos.switch-pro',
+      map: profile?.map, motor, wireless, lastPulse: -Infinity, proFeedback: fallback === 'teleos.switch-pro',
       id: profile?.gamepadID ?? (switchLayout ? 'Switch Layout Controller' : 'Game Controller') })
     this.callbacks.changed?.('add', index)
     this.publish()
@@ -76,7 +76,8 @@ class ControllerHub {
     if (!player) return
     const index = this.seats.slots.indexOf(token)
     if (kind === 'power') {
-      player.power = { status: event.status, percent: event.percent }
+      player.power = Number.isInteger(event.bars) && event.bars >= 0 && event.bars <= 4 && player.wireless ?
+        { status: event.status, bars: event.bars } : { status: event.status, percent: event.percent }
       if (index >= 0) this.callbacks.changed?.('power', index)
     } else if (kind === 'state') {
       player.latest = player.map ? player.map(event.frame) : event.frame

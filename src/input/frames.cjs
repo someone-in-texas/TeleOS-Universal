@@ -1,5 +1,8 @@
 'use strict'
 const { handle } = require('./motor.cjs')
+const { switchProfile } = require('./switch.cjs')
+
+const quiet = Object.freeze({ buttons: Object.freeze(Array(16).fill(0)), axes: Object.freeze([0, 0, 0, 0]) })
 
 // Translate a trusted adapter's snapshot into the small game-facing record.
 // Never forward a hardware key, raw report, reserved button or device path.
@@ -18,11 +21,12 @@ function frame(index, device) {
   if (!Number.isInteger(index) || index < 0 || index > 3 || !device ||
     typeof device.id !== 'string' || !device.id.trim() || device.id.length > 160 ||
     /[\\/\x00-\x1f\x7f]/.test(device.id)) throw new TypeError('Invalid controller or seat')
+  const profile = switchProfile(device.wireless)
   const result = { index, id: device.id, buttons: vector(device.buttons, 16, 0),
     axes: vector(device.axes, 4, -1), switchLayout: device.switchLayout === true,
-    verifiedHoripad: device.verifiedHoripad === true }
+    verifiedHoripad: profile?.driver === 'horipad' && profile.gamepadID === device.id }
   const output = device.rumble
-  if (output?.profile === 'system' && typeof output.id === 'string' && handle.test(output.id)) {
+  if (!profile && output?.profile === 'system' && typeof output.id === 'string' && handle.test(output.id)) {
     result.rumble = Object.freeze({ id: output.id, profile: 'system' })
   }
   return Object.freeze(result)
@@ -76,7 +80,7 @@ class GameInputs {
     return this.latest.map((value, i) => {
       if (i >= this.count || !value) return null
       if (this.blocked[i] && !centered(value)) {
-        return frame(i, { ...value, buttons: Array(16).fill(0), axes: Array(4).fill(0) })
+        return Object.freeze({ ...value, ...quiet })
       }
       this.blocked[i] = false
       return value

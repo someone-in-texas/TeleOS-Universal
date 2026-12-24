@@ -3,6 +3,9 @@ const assert = require('node:assert/strict')
 const { setTimeout: wait } = require('node:timers/promises')
 const { read, until } = require('./renderer.cjs')
 const { Motor } = require('../input/motor.cjs')
+const { InputSources } = require('../input/sources.cjs')
+const { ControllerHub } = require('../input/hub.cjs')
+const { sample, full } = require('./switch.cjs')
 const neutralHat = 8 * 2 / 7 - 1
 
 function pad(id, flags = {}) {
@@ -10,10 +13,15 @@ function pad(id, flags = {}) {
 }
 
 async function verifyPads({ game, contents }) {
-  const one = pad('Standard')
+  const one = pad('Wireless HORIPAD', { verifiedHoripad: true })
   const three = pad('Switch layout', { switchLayout: true })
-  const four = pad('Wireless HORIPAD', { verifiedHoripad: true, switchLayout: true })
-  const input = () => game.input([one, null, three, four])
+  const { profiles, device, descriptor } = sample(false)
+  const hub = new ControllerHub()
+  hub.context({ active: true, count: 4, playing: true })
+  const sources = new InputSources(profiles, event => hub.event(event))
+  const wireless = sources.wireless({ ...device, serial: 'private' }, descriptor)
+  wireless.input(full())
+  const input = () => game.input([one, null, three, hub.frames()[0]])
   await read(contents, function listen() {
     window.edges = []
     addEventListener('gamepadconnected', e => edges.push(['in', e.gamepad.index]))
@@ -54,12 +62,15 @@ async function verifyPads({ game, contents }) {
   await input()
   await wait(100)
   assert.equal(await read(contents, function expired() { return TeleOS.pollGamepads()[0].buttons[0].pressed }), false)
-  four.buttons[12] = 1
+  const hat = full([3482, 2048], [2048, 3482])
+  hat[5] = 2
+  wireless.input(hat)
   await input()
   assert.deepEqual(await read(contents, function rawHat() {
     const d = navigator.getGamepads()[3]
-    return [d.axes[0], d.buttons[12].pressed]
-  }), [-1, false])
+    return [d.axes, d.buttons.slice(12).map(button => button.value), d.id,
+      d.vibrationActuator, TeleOS.getRumbleCapabilities(3), 'wireless' in d, 'serial' in d]
+  }), [[-1, 1, 0, 0, -1], [0, 0, 0, 0], '0f0d-00f6-Lic Pro Controller', null, null, false, false])
   one.buttons[1] = 1
   await input()
   await game.suspend()
@@ -84,6 +95,9 @@ async function verifyPads({ game, contents }) {
   three.buttons[1] = 1
   await input()
   assert.equal(await read(contents, function enabled() { return navigator.getGamepads()[2].buttons[1].pressed }), true)
+  wireless.close()
+  sources.close()
+  hub.clear()
   await game.input([null, null, null, null])
   assert.deepEqual(await read(contents, function done() { return [TeleOS.pollGamepads(), edges] }),
     [[null, null, null, null], [['in', 0], ['in', 2], ['in', 3], ['out', 2], ['out', 3],

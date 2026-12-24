@@ -2,10 +2,11 @@
 
 function powerLabel(power) {
   if (power?.status === 2) return 'Wired'
-  const percent = power?.percent >= 0 && power.status !== 0 ? power.percent + '%' : ''
-  if (power?.status === 3) return [percent, 'Charging'].filter(Boolean).join(' · ')
+  const level = Number.isInteger(power?.bars) && power.bars >= 0 && power.bars <= 4 ?
+    power.bars + ' of 4 bars' : power?.percent >= 0 && power.status !== 0 ? power.percent + '%' : ''
+  if (power?.status === 3) return [level, 'Charging'].filter(Boolean).join(' · ')
   if (power?.status === 4) return 'Charged'
-  return percent
+  return level
 }
 
 function playerRow(key, index, label, value, disabled = false) {
