@@ -56,6 +56,10 @@ The [file input guard](../src/runtime/choosers.cjs) uses that local connection t
 
 The pinned runtime supplies the original chooser event with a node identifier. Recheck support and event semantics when changing Chromium. `npm run play:smoke` exercises a picker request from an immersive game and a developer log. It checks the local picker functions are absent and tests a synthetic file drop.
 
+In a window an active game can request a file input. The guard verifies the main frame, cartridge origin, owner document, input type, enabled state and selection mode. A [parented dialog](https://www.electronjs.org/docs/latest/api/dialog#dialogshowopendialogwindow-options) selects up to eight ordinary files, 8 MiB combined. Each gets a new memory-backed File in an isolated world. No selected paths, handles or modification dates enter the game. Adjusting the control or leaving the document can discard the answer. Cancellation preserves any previous selection. Directory inputs, links, hidden filenames and application storage are unavailable. The log has no file dialog service.
+
+The [hidden checks](../src/checks/files.cjs) use actual Chromium input controls, simulated dialog answers and short disposable files. They cover selection, cancellation, suspension, competing requests, full-screen transitions, navigation and closing. Test the visible picker, focus and return to play on each desktop separately.
+
 ## Developer storage
 
 The console store belongs to a single Universal development checkout. The launcher runs with an independent temporary user-data directory. Before Electron becomes ready, the host sets its session-data parent to the verified developer store. Each game opens a separate [session by path](https://www.electronjs.org/docs/latest/api/session#sessionfrompathpath-options) below that parent, using the same stable ID calculation as Mac. All game permissions are still denied. No URLs, directory names or installation decisions come from a page. The log stays in a new memory partition every time.

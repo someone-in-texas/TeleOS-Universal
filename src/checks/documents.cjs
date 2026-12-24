@@ -32,13 +32,13 @@ function fixture(id, version, broken = false) {
   return { metadata, access: grant(metadata, assets) }
 }
 
-function open(window, cartridge) {
+function open(window, cartridge, files) {
   const view = createView(cartridge)
   window.contentView.addChildView(view)
   view.setBounds({ x: 0, y: 0, width: 800, height: 450 })
   const contents = view.webContents
   const requests = []
-  const game = new GameSession(contents, cartridge, { home: flag => requests.push(flag) })
+  const game = new GameSession(contents, cartridge, { home: flag => requests.push(flag), files })
   async function close() {
     const done = once(contents, 'destroyed')
     window.contentView.removeChildView(view)
@@ -108,8 +108,9 @@ async function documents({ window }) {
   await assert.rejects(broken.game.load(), /startup script failed/)
   await broken.close()
   await require('./source-log.cjs').sourceLog(window, open)
+  await require('./files.cjs').fileInputs(window, open, fixture('example.files', '1'))
   return { syntheticPads: true, syntheticRumble: true, documentStart: true, cooperative: true, idIsolation: true,
-    closeOrder: true, editing: true, sourceLog: true, fileGuard: true }
+    closeOrder: true, editing: true, sourceLog: true, fileGuard: true, fileInputs: true }
 }
 
 module.exports = { documents, fixture, open }

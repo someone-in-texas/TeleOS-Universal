@@ -61,7 +61,7 @@ class GameSession {
     this.closing = false
     this.immersive = false
     this.failure = null
-    this.choosers = new FileChoosers(this)
+    this.choosers = new FileChoosers(this, callbacks.files)
     trackEditing(this)
     contents.ipc.on('game:request', (event, ...args) => this.receive(event, args))
     contents.ipc.handle('game:rumble', (event, ...args) => this.rumble(event, args))

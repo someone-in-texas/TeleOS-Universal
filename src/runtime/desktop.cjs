@@ -5,6 +5,7 @@ const { GameSession } = require('./session.cjs')
 const { createView } = require('./view.cjs')
 const { logKey } = require('./reader.cjs')
 const { LogOverlay } = require('./log-overlay.cjs')
+const { fileDialogs } = require('../host/file-dialogs.cjs')
 
 async function play(target, smoke, fail) {
   const cartridge = openCartridge(app.getAppPath(), target.id)
@@ -15,6 +16,7 @@ async function play(target, smoke, fail) {
   window.contentView.addChildView(view)
   const players = []
   const game = new GameSession(contents, cartridge, {
+    files: smoke ? null : fileDialogs(window, cartridge.metadata.title, () => !quitting && !log.reader),
     players: smoke ? count => players.push(count) : undefined,
     home: () => window.minimize(),
     failure: fail

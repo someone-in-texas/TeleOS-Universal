@@ -3,6 +3,7 @@ const path = require('node:path')
 const { once } = require('node:events')
 const { app, BaseWindow, WebContentsView, session, shell, dialog, powerMonitor } = require('electron')
 const { preferences } = require('../host/isolation.cjs')
+const { fileDialogs } = require('../host/file-dialogs.cjs')
 const { openHome } = require('../runtime/cartridge.cjs')
 const { GameLibrary } = require('../runtime/library.cjs')
 const { GameSession, deadline } = require('../runtime/session.cjs')
@@ -274,6 +275,7 @@ class Desktop {
     if (this.smoke || this.transitioning || this.ending) return
     this.menu.cancelRecording()
     this.transitioning = true
+    this.live?.game.choosers.invalidate()
     this.profiles.sync()
     this.shopManager.sync()
     this.controllers.sync()
@@ -333,6 +335,9 @@ class Desktop {
       if (cartridge.metadata.id !== id) throw new Error('Game changed during launch')
       const view = createView(cartridge, false, this.storage)
       const game = new GameSession(view.webContents, cartridge, {
+        files: this.smoke ? null : fileDialogs(this.window, cartridge.metadata.title, () =>
+          this.live === live && menu.phase === 'playing' && !menu.full && !this.log && this.active &&
+          !this.transitioning && !this.ending && !this.profiles.busy),
         home: controllers => this.run(() => this.live === live && this.home(controllers ? 'controllers' : null)),
         players: () => { if (this.live === live) this.controllers.sync() },
         rumble: request => this.live === live && this.controllers.hub.rumble(request),
