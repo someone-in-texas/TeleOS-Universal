@@ -59,6 +59,19 @@ class GalleryStore {
     if (key) check(createHash('sha256').update(this.#cache.read(key)).digest('hex') === key)
   }
 
+  // Approval and activation recheck the active catalog without moving
+  // its pointer, fetching changed pins or resetting the daily schedule.
+  async verify(shop, { reader, signal, active }) {
+    check(!this.#blocked && !this.#working && this.shop === shop && typeof reader === 'function' && active())
+    this.#working = true
+    try {
+      this.#verify()
+      check(!await refreshGallery(this.#current, { reader, signal, verify: true }))
+      this.#verify()
+      check(active() && this.shop === shop && !signal.aborted)
+    } finally { this.#working = false }
+  }
+
   async refresh({ reader, permit, signal, active, now = Date.now }) {
     check(!this.#blocked && !this.#working && typeof reader === 'function' && active())
     this.#working = true

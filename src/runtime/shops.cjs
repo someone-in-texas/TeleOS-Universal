@@ -28,7 +28,7 @@ function gallerySeed(shop) { return verified.get(shop)?.revision }
 
 // Keep the exact package and presentation declarations in the host.
 // A projected card, screenshot address or clone cannot select a source.
-function recordGallery(shop, revision, history, catalog) {
+function recordGallery(shop, revision, history, catalog, files) {
   const entries = new Map()
   for (const entry of catalog.entries) {
     const { kind, expectedID, repository, commit, identity, subdirectory, cover, screenshots, previews } = entry
@@ -36,10 +36,19 @@ function recordGallery(shop, revision, history, catalog) {
     check(item && !entry.access && !entry.folder)
     entries.set(item, freeze({ kind, expectedID, repository, commit, identity, subdirectory, cover, screenshots, previews }))
   }
-  verified.set(freeze(shop), { revision, history, entries })
+  const bytes = Buffer.from(files.get('TeleOS-Shop.xml', 256 * 1024))
+  check(hash(bytes) === revision.manifest)
+  verified.set(freeze(shop), { revision, history, entries, bytes })
 }
 
 function galleryEntry(shop, item) { return verified.get(shop)?.entries.get(item) }
+
+function reviewedGallery(shop, item) {
+  const original = verified.get(shop)
+  check(original?.entries.has(item))
+  return { revision: { ...original.revision, policy: shop.policy }, bytes: Buffer.from(original.bytes),
+    listing: item.entryID }
+}
 
 function galleryStore(subscriptions, storage) {
   const shop = subscriptions.included.find(gallerySeed)
@@ -50,7 +59,7 @@ function galleryStore(subscriptions, storage) {
     const media = new Map()
     const catalog = readShop(next.files)
     const result = projectShop(catalog, media, 'included')
-    recordGallery(result, next.revision, next.history, catalog)
+    recordGallery(result, next.revision, next.history, catalog, next.files)
     return { shop: result, publish: () => subscriptions.replaceGallery(previous, result, media) }
   })
 }
@@ -104,7 +113,7 @@ function presentShop(files, media, channel = 'included', previous) {
   const official = channel === 'included' && catalog.id === gallery.seed.id
   const revision = official && gallery.included(catalog)
   const result = projectShop(catalog, media, channel, previous)
-  if (official) recordGallery(result, revision, gallery.reconcile(catalog).history, catalog)
+  if (official) recordGallery(result, revision, gallery.reconcile(catalog).history, catalog, files)
   return result
 }
 
@@ -145,4 +154,4 @@ function projectShop(catalog, media, channel, previous) {
 }
 
 module.exports = { presentShop, orbitShop, orbitSource, orbitID, orbitRoot, localOffer, personalOffer,
-  gallerySeed, galleryEntry, galleryStore }
+  gallerySeed, galleryEntry, reviewedGallery, galleryStore }

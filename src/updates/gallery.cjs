@@ -48,7 +48,7 @@ function sameContent(a, b) {
 
 // The caller owns consent and the previous history. Resolve changed pins
 // only within that consent. A failed check never edits the current catalog.
-async function refreshGallery(previous, { signal, reader = publicSnapshot, permit = () => false } = {}) {
+async function refreshGallery(previous, { signal, reader = publicSnapshot, permit = () => false, verify = false } = {}) {
   const { revision: prior, history } = previous
   check(edition(prior) !== 'previous')
   signal?.throwIfAborted()
@@ -65,6 +65,7 @@ async function refreshGallery(previous, { signal, reader = publicSnapshot, permi
   const shop = catalog(bytes)
   freeCatalog(shop)
   const order = compareVersions(prior.version, shop.version)
+  if (verify) check(order === 0)
   check(order < 0 || (order === 0 && prior.manifest === shop.manifest))
   const next = reconcile(shop, history)
   check(next.changed.every(({ item }) => permit(item) === true))
