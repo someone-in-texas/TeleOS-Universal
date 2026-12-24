@@ -1,0 +1,138 @@
+* { box-sizing: border-box }
+:root {
+  --u: min(16.8vh, 11.4vw);
+  color-scheme: dark;
+  font-family: ui-rounded, "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  color: #fff7dc;
+  background: #071737;
+}
+body, h1, p { margin: 0 }
+body { display: grid; place-items: center; width: 100vw; height: 100vh; overflow: hidden }
+#sky { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+main {
+  width: calc(var(--u) * 5.41);
+  position: relative;
+  text-align: center;
+  user-select: none;
+}
+h1 {
+  font-size: min(7.3vh, 7vw);
+  font-weight: 760;
+  line-height: 1.13;
+  letter-spacing: -.02em;
+  text-shadow: 0 .06em 0 #1a2647;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#goal {
+  margin-top: 1vh;
+  color: #c4edff;
+  font-size: calc(var(--u) * .21);
+  line-height: 1.25;
+  font-weight: 550;
+}
+#stage {
+  position: relative;
+  width: 100%;
+  margin: 3.25vh auto 3.6vh;
+}
+#buoy, #tower { position: absolute; height: auto; pointer-events: none }
+#buoy {
+  width: 21%; right: 98%; top: 50%; transform: translateY(-50%);
+  filter: drop-shadow(0 0 calc(var(--u) * .12) #fb9807aa);
+}
+#tower { width: 21%; left: 98%; top: 50%; transform: translateY(-26.3158%); overflow: visible }
+#beam { opacity: 0 }
+[data-state="won"] #beam { opacity: .46 }
+[data-state="won"] #lamp, [data-state="won"] #wire { fill: #fff399; stroke: #ffdf72 }
+#board {
+  display: grid;
+  position: relative;
+  grid-template-columns: repeat(5, 1fr);
+  gap: calc(var(--u) * .05);
+  padding: calc(var(--u) * .105);
+  background: #0a1935;
+  border-radius: calc(var(--u) * .22);
+  box-shadow: 0 .85vh #051028, 0 2vh 4vh #0005;
+}
+button {
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  background: #132c4c;
+  border: 0;
+  touch-action: manipulation;
+}
+button:focus-visible { outline: .19em solid white; outline-offset: .12em }
+.tile {
+  padding: 0;
+  display: block;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 13%;
+  color: #8fb7d2;
+  background: linear-gradient(140deg, #34597a, #214465);
+  box-shadow: inset 0 .42vh #6384a5aa, inset 0 -.51vh #072544bb;
+}
+.tile svg { display: block; width: 100%; height: 100%; pointer-events: none }
+.tile path { fill: none; stroke: currentColor; stroke-width: 10 }
+.tile .base { stroke: #102948; stroke-width: 20 }
+.tile.lit {
+  background: linear-gradient(140deg, #327777, #125564);
+  color: #ffe584;
+  box-shadow: inset 0 .42vh #8bc9ac88, inset 0 -.51vh #08274399;
+}
+.tile.lit path:last-child { filter: drop-shadow(0 0 .32vh #ffba18a8) }
+.tile:hover { background: #396986 }
+.tile:focus { outline: none }
+.tile.chosen {
+  outline: calc(var(--u) * .045) solid #fff6d3;
+  outline-offset: calc(var(--u) * -.036);
+  box-shadow: inset 0 0 0 calc(var(--u) * .078) #0a2744, 0 0 2vh #70e6ff66;
+  position: relative;
+}
+footer, .meter, .actions { display: flex; align-items: center; gap: .7em }
+footer { font-size: calc(var(--u) * .193); justify-content: space-between; font-weight: 650 }
+#level { color: #ffe088 }
+#turns { color: #c0def2 }
+.meter { text-shadow: 0 .1em .14em #0a1835 }
+.actions button, #next {
+  border: .09em solid #91b6ce;
+  border-radius: 2em;
+  padding: .31em 1em .36em;
+  font-weight: 700;
+}
+.actions button:hover { background: #23496b }
+#help {
+  font-size: calc(var(--u) * .156);
+  font-weight: 550;
+  margin-top: 1.8vh;
+  color: #d7edf8;
+}
+#message:not([hidden]) {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: .5em;
+  background: #061531e8;
+  font-size: calc(var(--u) * .34);
+  border-radius: calc(var(--u) * .22);
+}
+#next { font-size: .74em; color: #112846; background: #ffde7b; border-color: #fff0a7 }
+#next:hover { background: #fff2b5 }
+#live { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
+@media (max-aspect-ratio: 6/5) {
+  :root { --u: 12.55vw }
+  h1 { font-size: 6.4vw }
+  #goal, #help { font-size: min(3.4vw, 3.45vh); text-wrap: balance }
+  footer { font-size: 2.8vw }
+  #help { line-height: 1.35 }
+  #message:not([hidden]) { font-size: 5vw }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #lamp, #beam { transition: fill .3s ease, opacity .5s ease }
+  .tile { transition: color .15s ease }
+}

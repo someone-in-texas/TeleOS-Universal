@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Harbor Lights</title>
+  <link rel="stylesheet" href="harbor.css">
+  <script src="circuit.js" defer></script>
+  <script src="harbor.js" defer></script>
+</head>
+<body>
+  <svg id="sky" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="dusk" x1="0" x2="0" y1="0" y2="1">
+        <stop stop-color="#081330"/>
+        <stop offset=".47" stop-color="#254b78"/>
+        <stop offset=".75" stop-color="#bb6685"/>
+        <stop offset="1" stop-color="#ffc36f"/>
+      </linearGradient>
+      <linearGradient id="deep" x1="0" x2="0" y1="0" y2="1">
+        <stop stop-color="#397794"/><stop offset=".55" stop-color="#0e3758"/><stop offset="1" stop-color="#081832"/>
+      </linearGradient>
+      <pattern id="stars" width="306" height="212" patternUnits="userSpaceOnUse">
+        <path d="M35 26v8m-4-4h8m184 90v12m-6-6h12" stroke="#b6eef9" stroke-width="1.6"/>
+        <circle cx="97" cy="111" r="1.8" fill="white"/>
+        <circle cx="280" cy="60" r="1.6" fill="#fcefc4"/>
+        <circle cx="150" cy="73" r="1" fill="white"/>
+        <circle cx="68" cy="180" r="2" fill="#fcefc4"/>
+      </pattern>
+    </defs>
+    <path fill="url(#dusk)" d="M0 0h1280v506H0z"/>
+    <path fill="url(#stars)" opacity=".77" d="M0 0h1280v355H0z"/>
+    <path fill="#fff5ca" d="M1123 87a52 52 0 0 1-73 69 54 54 0 1 0 73-69"/>
+    <path fill="#654772" d="m0 380 48 28 30 4 79 48 117-62 140 59 540-28 83 26 105-38 59 10 79-53v150H0z"/>
+    <path fill="#2a345d" d="m0 432 112 33 60-3 45 31 85-35 178 23 463 4 102-26 90 13 64-41 81-13v109H0z"/>
+    <path fill="#17284b" d="m0 440 36 7 61 41 86 14 100 9 743-4 121-22 38-31 95-23v99H0z"/>
+    <path fill="url(#deep)" d="M0 504h1280v216H0z"/>
+    <g fill="none" stroke-linecap="round" stroke-width="3">
+      <path stroke="#97d6d8" opacity=".53" d="M0 516h166m43 0h44m-167 10h44m25 8h66M0 551h57m66 19h63m884-56h112m-35 19h52m49 0h32m-181 22h89m-170 25h99"/>
+      <path stroke="#6aa7bd" opacity=".5" d="M32 596h56m83 31h57m-141 50h244m-332 22h148m986-103h147m-77 21h25m-194 51h246m-124 32h92"/>
+    </g>
+  </svg>
+
+  <main>
+    <header>
+      <h1>Harbor Lights</h1>
+      <p id="goal">Guide the light from the sun to the lighthouse</p>
+    </header>
+    <section id="stage" aria-label="Circuit puzzle">
+      <svg id="buoy" viewBox="0 0 100 100" aria-hidden="true">
+        <path stroke="#ffcf6c" stroke-width="9" d="M47 50h53"/>
+        <g stroke="#ffe9a0" stroke-linecap="round" stroke-width="4">
+          <path d="M42 16V8m0 76v8M8 50H0m17-25-6-6m56 6 6-6M17 75l-6 6m56-6 6 6"/>
+        </g>
+        <circle cx="42" cy="50" r="25" fill="#ffd56d" stroke="#fff6c2" stroke-width="4"/>
+      </svg>
+      <div id="board" role="group" aria-label="Fifteen tiles"></div>
+      <svg id="tower" viewBox="0 0 112 190" aria-hidden="true">
+        <path id="wire" stroke="#9cbdd3" stroke-width="10" d="M0 50h57"/>
+        <path id="beam" fill="#fff197" opacity=".85" d="m65 48 144-46v75z"/>
+        <path fill="#ffeed5" d="m45 73-17 94h62L73 73z"/>
+        <path fill="#d45249" d="m39 103 4-19 37 21 4 23zm-8 47 4-23 54 27 1 13H65z"/>
+        <path fill="#10284a" d="M48 166v-18a10 10 0 0 1 20 0v18z"/>
+        <path fill="#142746" d="M31 30h56v43H31zM21 69h76v10H21z"/>
+        <path id="lamp" fill="#376083" d="M38 36h42v28H38z"/>
+        <path fill="none" stroke="#132b4d" stroke-width="4" d="M52 35v30m14 0V35M59 4v16"/>
+        <path fill="#f67659" d="M24 31h70L59 12z"/>
+        <path fill="#112244" d="m0 182 27-20h66l19 20z"/>
+        <path fill="#88c9d5" d="M8 181h90v3H8z"/>
+      </svg>
+      <div id="message" hidden>
+        <strong id="result"></strong>
+        <button id="next" type="button"></button>
+      </div>
+    </section>
+    <footer>
+      <div class="meter">
+        <b id="level"></b>
+        <span id="turns"></span>
+      </div>
+      <div class="actions">
+        <button type="button" id="retry">Reset</button>
+        <button type="button" id="pause">Pause</button>
+      </div>
+    </footer>
+    <div id="help">Arrows to move · Enter to turn · R to reset · P to pause</div>
+    <output id="live" aria-live="polite"></output>
+  </main>
+</body>
+</html>

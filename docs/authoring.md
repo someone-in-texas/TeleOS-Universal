@@ -26,6 +26,12 @@ Use an author-owned folder outside the console checkout, installed app, linked g
 
 A project is one real directory directly under its personal folder. Avoid links, borrowed repositories, ambiguous names and ID changes. Keep subscriptions, grants, receipts, photos and caches separate. For edits, first confirm the exact existing project with its owner. Respect uncommitted changes. Never search a home directory to find a project.
 
+## Try the game starter
+
+[Harbor Lights](../player/harbor/index.html) is an original, silent, single-player puzzle. Open the local HTML file in a browser to try it without a server. Direct a beam from the setting sun to the lighthouse. Move with the arrows, press Enter to rotate a tile or Z to turn it back. Press P to pause and R to reset the current round. On a standard gamepad use the directional pad, bottom face button, right face button, Start and top face button respectively. You can also tap a tile. Win the third round to play again. Each session starts fresh.
+
+Change the routes in [circuit.js](../player/harbor/circuit.js) inside your own copy. The [test solver](../tests/harbor.test.cjs) checks that each starting board needs a move and can be solved through its visible ports. A browser preview covers local rendering and basic input. Test the actual cartridge in the console for Home, resume and controller handoff.
+
 ## Check one project
 
 ```sh
