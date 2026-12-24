@@ -6,7 +6,7 @@ const { Readable } = require('node:stream')
 const { readFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { checkUpdate } = require('../src/updates/check.cjs')
-const { publicRepository, publicSnapshot } = require('../src/updates/github.cjs')
+const { publicRepository, publicSnapshot, repositorySnapshot } = require('../src/updates/github.cjs')
 const { releaseInfo } = require('../src/updates/manifest.cjs')
 
 const tip = 'a'.repeat(40), published = 'b'.repeat(40), annotated = 'c'.repeat(40)
@@ -363,4 +363,93 @@ test('UPD-08 an accepted release stays bound to the old pin across a newer shop 
     await assert.rejects(publicSnapshot({ ...spec, ...change }, null, blocked.send))
     assert.equal(blocked.requests.length, 0)
   }
+})
+
+function manifestReplies(data, sha = tip) {
+  const index = require('../src/checks/public-source.cjs').publicTree(new Map([['cartridge.xml', data]]))
+  return [json({ sha, tree: { sha: index.root } }),
+    json({ sha: index.root, tree: index.entries(), truncated: false }), { value: data }]
+}
+
+test('UPD-04 direct source reads a verified root declaration once and rechecks the chosen default branch', async () => {
+  const options = { kind: 'game', source }
+  const start = [json(repository), json(ref), ...manifestReplies(bytes)]
+  const { send, requests } = transport([...start, json(repository), json(ref)])
+  const result = await repositorySnapshot(options, null, send)
+  assert.equal(result.revision.commit, tip)
+  assert.deepEqual(result.discovered, releaseInfo('game', bytes))
+  const file = await result.file('cartridge.xml', 65536)
+  assert.deepEqual(file, bytes)
+  file.fill(0)
+  assert.deepEqual(await result.file('cartridge.xml', 65536), bytes)
+  await assert.rejects(result.coverFile('cartridge.xml'))
+  await result.recheck()
+  assert.equal(requests.length, 7)
+  assert.equal(requests.some(r => r.hostname !== 'api.github.com' || r.headers.Authorization), false)
+  for (const ending of [[json({ ...repository, default_branch: 'other' })],
+    [json(repository), json({ ...ref, object: { type: 'commit', sha: annotated } })]]) {
+    const reader = await repositorySnapshot(options, null, transport([...start, ...ending]).send)
+    await assert.rejects(reader.recheck())
+  }
+})
+
+test('UPD-07 a release declaration selects a stable ancestor and revalidates the latest eligible tag', async () => {
+  const name = 'v1.0'
+  const head = Buffer.from(bytes.toString().replace('</cartridge>', '<updatePolicy>release</updatePolicy></cartridge>'))
+  const listing = json([{ tag_name: name, draft: false, prerelease: false, published_at: '2026-01-02T00:00:00Z' }])
+  const at = sha => json({ ref: 'refs/tags/' + name, object: { type: 'commit', sha } })
+  const stable = [listing, at(published), json(compare(tip, published))]
+  const start = [json(repository), json(ref), ...manifestReplies(head), ...stable, ...manifestReplies(head, published)]
+  const options = { kind: 'game', source }
+  for (const changed of [false, true]) {
+    const end = changed ? [listing, at(tip)] : [...stable, json(repository), json(ref)]
+    const reader = await repositorySnapshot(options, null, transport([...start, ...end]).send)
+    assert.deepEqual(reader.tag, { name, commit: published })
+    assert.equal(reader.head.commit, tip)
+    assert.equal(reader.revision.commit, published)
+    assert.deepEqual(await reader.file('cartridge.xml', 65536), head)
+    if (changed) await assert.rejects(reader.recheck())
+    else await reader.recheck()
+  }
+})
+
+test('UPD-08 direct export follows its approved branch and refuses an older or unrelated history', async () => {
+  const current = { ...game, branch: repository.default_branch, owner: '51', repository: '21', commit: published }
+  const options = { source, kind: 'game', current }
+  const fork = { ...repository, default_branch: 'another' }
+  const start = [json(fork), json(ref)]
+  const ok = transport([...start, json(compare(tip, published)), ...start])
+  const reader = await repositorySnapshot(options, null, ok.send)
+  assert.equal(reader.revision.branch, current.branch)
+  assert.equal(reader.revision.commit, tip)
+  await reader.recheck()
+  assert.equal(ok.requests[1].path, ok.requests.at(-1).path)
+  assert.equal(ok.requests[2].path, '/repos/example/one/compare/' + tip + '...' + published + '?per_page=1')
+  for (const change of [{ owner: '1' }, { repository: '22' }, { commit: tip }, { source: source + 'x' },
+    { pin: {} }, { kind: 'controller' }, { branch: 'other' }, { commit: 'HEAD' }]) {
+    const attempt = transport([...start, json(compare(tip, published))])
+    await assert.rejects(repositorySnapshot({ ...options, current: { ...current, ...change } }, null, attempt.send))
+    assert.ok(attempt.requests.length <= 2)
+  }
+  const rewritten = [...start, json({ ...compare(tip, published), status: 'diverged' })]
+  await assert.rejects(repositorySnapshot(options, null, transport(rewritten).send))
+})
+
+test('UPD-07 only an installed tag can be checked before reading release pages', async () => {
+  const name = 'v1.0'
+  const tag = { name, commit: published }
+  const item = { ...game, branch: repository.default_branch, owner: '51', repository: '21', commit: published,
+    version: '1.0', policy: 'commit', tag }
+  const approved = { ...tag, version: item.version }
+  const at = sha => json({ ref: 'refs/tags/' + name, object: { type: 'commit', sha } })
+  const start = [json(repository), json(ref)]
+  const { reader, requests } = fixture([...start, at(published), { value: bytes }], { ...item, approved })
+  assert.equal((await checkUpdate(item, reader)).available, true)
+  assert.equal(requests[2].path, '/repos/example/one/git/ref/tags/' + name)
+  const moved = fixture([...start, at(tip)], { ...item, approved })
+  await assert.rejects(checkUpdate(item, moved.reader), /tag moved/)
+  const blocked = fixture([...start, at(published)], item)
+  await assert.rejects(checkUpdate(item, blocked.reader))
+  assert.equal(blocked.requests.length, 2)
+  assert.throws(() => fixture([], { ...item, approved: { ...approved, name: '../tag' } }))
 })

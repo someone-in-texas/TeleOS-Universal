@@ -118,9 +118,10 @@ function connection(source, cancellation, send, files = false) {
 // A short-lived reader for one explicitly reviewed public package. Only
 // the selected tip and objects GitHub returns for published tags may be
 // compared or inspected. Local commit IDs cannot become request cursors.
-function publicRepository({ source, kind }, cancellation, send = https.request) {
+function publicRepository({ source, kind, approved }, cancellation, send = https.request) {
   const api = connection(source, cancellation, send)
-  return releasesFor(api, source, kind)
+  if (approved) verifiedTag(approved, approved.commit, approved.version)
+  return releasesFor(api, source, kind, undefined, approved)
 }
 
 function releasesFor(api, source, kind, selected, receiptTag) {
@@ -217,9 +218,71 @@ async function publicSnapshot(spec, cancellation, send = https.request) {
   const approved = receiptTag &&
     new Releases(releasesFor(api, source, kind, head, receiptTag), api.signal)
   if (approved) await approved.recheck(receiptTag)
+  const access = treeAccess(api, send, kind, head, commit, pin && bound, !!pin)
+  let releases, tag
+  return Object.freeze({ ...access,
+    async published(version) {
+      check(!shop && !releases && pin === commit)
+      releases = new Releases(releasesFor(api, source, kind, head), api.signal)
+      tag = await releases.pinned(commit, version)
+      return tag
+    },
+
+    async recheck() {
+      if (approved) await approved.recheck(receiptTag)
+      if (releases) await releases.recheck(tag)
+      const fresh = await api.branch(undefined, head)
+      check(head.commit === fresh.commit)
+      return access.revision
+    }
+  })
+}
+
+// A direct installation starts at the public default branch. Subsequent
+// checks stay on the installed branch even when the default has changed.
+// Nothing in the downloaded declaration chooses a transport or checkout.
+async function repositorySnapshot({ source, kind, current }, cancellation, send = https.request) {
+  const file = manifestFor(kind)
+  const previous = current?.commit
+  if (current) {
+    check(!current.pin && current.source === source && current.kind === kind)
+    identity(current, !previous)
+    if (current.tag) verifiedTag(current.tag, previous, current.version)
+  }
+  const api = connection(source, cancellation, send, true)
+  const head = await api.branch(current?.branch, previous ? current : undefined)
+  const releases = new Releases(releasesFor(api, source, kind, head, current?.tag), api.signal)
+  let access, discovered
+  if (!current) {
+    access = treeAccess(api, send, kind, head, head.commit, true)
+    discovered = releaseInfo(kind, await access.file(file, limitFor(kind)))
+  }
+  const published = (current || discovered).policy === 'release'
+  const tag = published ? await releases.latest(head.commit, current?.tag) : undefined
+  if (!published && current?.tag) await releases.recheck(current.tag)
+  const commit = tag?.commit ?? head.commit
+  if (previous) check(previous !== commit && await new Releases(api, api.signal).contains(commit, previous))
+  if (!access || access.revision.commit !== commit) access = treeAccess(api, send, kind, head, commit, true)
+  return Object.freeze({ ...access, discovered, tag,
+    async recheck() {
+      if (current?.tag) await releases.recheck(current.tag)
+      if (tag) {
+        const latest = await releases.latest(head.commit)
+        check(latest.name === tag.name && latest.commit === tag.commit)
+      }
+      const fresh = await api.branch(current?.branch, head)
+      check(head.commit === fresh.commit)
+      return access.revision
+    }
+  })
+}
+
+function treeAccess(api, send, kind, head, commit, exportable, allowArtwork = false) {
+  const { source } = head
+  const shop = kind === 'shop'
   const revision = Object.freeze({ ...head, commit })
   const blobs = new Map()
-  let loading, artwork, releases, tag
+  let loading, artwork
   let remaining = 48 * MiB, files = 0
 
   async function load(commit) {
@@ -259,7 +322,7 @@ async function publicSnapshot(spec, cancellation, send = https.request) {
     // checked slug, immutable pin and exact path in the selected Git tree.
     // Each file must also match the blob ID, independent of its origin.
     async gameFile(name) {
-      check(kind === 'game' && pin === commit && bound)
+      check(kind === 'game' && exportable)
       const tree = await index()
       const { size } = tree.file(name)
       check(++files <= 256 && size <= remaining)
@@ -272,28 +335,13 @@ async function publicSnapshot(spec, cancellation, send = https.request) {
     // The optional rolling cover shares the pin's transfer budget. Never
     // substitute this tree for the package tree or supply an entry page.
     async coverFile(name, cached) {
-      check(!shop && pin === commit && commit !== head.commit && typeof name === 'string')
+      check(allowArtwork && !shop && commit !== head.commit && typeof name === 'string')
       const xml = name.split('/').at(-1) === manifestFor(kind)
       if (!xml) imagePath(name)
       const tree = await (artwork ??= load(head.commit))
       return blob(tree, name, xml ? limitFor(kind) : 4 * MiB, cached)
-    },
-
-    async published(version) {
-      check(!shop && !releases && pin === commit)
-      releases = new Releases(releasesFor(api, source, kind, head), api.signal)
-      tag = await releases.pinned(commit, version)
-      return tag
-    },
-
-    async recheck() {
-      if (approved) await approved.recheck(receiptTag)
-      if (releases) await releases.recheck(tag)
-      const fresh = await api.branch(undefined, head)
-      check(head.commit === fresh.commit)
-      return revision
     }
   })
 }
 
-module.exports = { publicRepository, publicSnapshot }
+module.exports = { publicRepository, publicSnapshot, repositorySnapshot }
