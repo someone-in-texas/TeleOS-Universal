@@ -530,3 +530,33 @@ test('SHOP-04 a release shop selects and rechecks its stable tag and the previou
   const agreed = await shopSnapshot({ source, current }, null, again.send)
   await assert.rejects(agreed.recheck(), /moved/)
 })
+
+test('UPD-02 approved CLI use keeps public identity checks, request limits and redirect refusal', async () => {
+  const { GitHubAccess } = require('../src/host/github-cli.cjs')
+  const signal = new AbortController().signal
+  const valid = [json(repository), json(ref), { value: bytes }]
+  for (const replies of [valid, [json({ ...repository, private: true, visibility: 'private' })],
+    [{ statusCode: 302, headers: { location: 'https://example.org/' }, value: bytes }],
+    [{ value: Buffer.alloc(512 * 1024 + 1) }], [{ error: true }]]) {
+    const { requests, send } = transport(replies)
+    const access = new GitHubAccess(() => Buffer.from('mock-login\n'), send)
+    await access.enable(signal)
+    const pending = access.withRepository(source, access.approval, signal, (request, current) =>
+      checkUpdate({ ...game, policy: 'commit' }, publicRepository(game, current, request), { signal: current }))
+    if (replies === valid) {
+      const result = await pending
+      assert.equal(result.observation.commit, tip)
+      assert.doesNotMatch(JSON.stringify(result), /mock-login/)
+    } else {
+      await assert.rejects(pending, error => error.message.startsWith('GitHub CLI access is unavailable') && !error.cause)
+    }
+    assert.equal(requests.length, replies.length)
+    for (const req of requests) {
+      assert.equal(req.headers.Authorization, 'Bearer mock-login')
+      assert.equal(req.hostname, 'api.github.com')
+      assert.match(req.path, /^\/repos\/example\/one(?:\/|$)/)
+      assert.ok(req.signal.aborted)
+    }
+    access.disable()
+  }
+})
