@@ -1,6 +1,6 @@
 'use strict'
 
-// Home and the six cues are fixed resources. Shop URLs are content
+// Home and its cues are fixed resources. Shop URLs are content
 // digests and can change on every refresh. Keep only the current shop.
 function menuAudio() {
   const home = 'Audio/NightWindow.m4a'
@@ -77,7 +77,7 @@ function menuAudio() {
       choose(track, track ? settings.music * .075 : 0)
     }
     if (!foreground || !settings.chimes || !theme ||
-        !['move', 'select', 'back', 'home', 'launch', 'capture'].includes(cue)) return
+        !['move', 'select', 'back', 'home', 'capture'].includes(cue)) return
     const sound = player('Audio/' + cue + '.m4a')
     sound.volume = cue === 'move' ? .23 : .39
     sound.currentTime = 0

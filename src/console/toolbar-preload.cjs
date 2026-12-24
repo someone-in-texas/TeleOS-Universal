@@ -9,6 +9,15 @@ if (process.sandboxed && process.contextIsolated && process.isMainFrame &&
     const find = name => document.querySelector(name)
     const nav = find('nav')
     const home = find('#home')
+    const sounds = new Map()
+    ipcRenderer.on('toolbar:cue', (_, name) => {
+      if (name !== 'launch' && name !== 'select') return
+      if (!sounds.has(name)) sounds.set(name, new Audio('Audio/' + name + '.m4a'))
+      const cue = sounds.get(name)
+      cue.volume = .39
+      cue.currentTime = 0
+      cue.play().catch(() => {})
+    })
     let generation
     ipcRenderer.on('toolbar:view', (_, number, state) => {
       generation = number

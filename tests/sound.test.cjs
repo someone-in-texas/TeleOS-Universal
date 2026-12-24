@@ -148,7 +148,7 @@ test('MENU-08 gameplay, global mute and lost focus cancel pending fades synchron
 
 test('MENU-08 cues have their own switch and volume', () => {
   const { play, plays, players } = fixture()
-  for (const name of ['move', 'select', 'home', 'back', 'launch', 'capture']) {
+  for (const name of ['move', 'select', 'home', 'back', 'capture']) {
     play({ settings: { chimes: true, music: 0 } }, name)
     const sound = players.get('Audio/' + name + '.m4a')
     assert.equal(sound.volume, name === 'move' ? .23 : .39)
@@ -157,5 +157,35 @@ test('MENU-08 cues have their own switch and volume', () => {
   play({ settings: { chimes: false, music: 0 } }, 'move')
   play({ foreground: false }, 'move')
   play({ theme: false }, 'move')
-  assert.equal(plays.length, 6)
+  play({ settings: { chimes: true, music: 0 } }, 'launch')
+  play({ settings: { chimes: true, music: 0 } }, 'resume')
+  assert.equal(plays.length, 5)
+})
+
+test('MENU-08 only isolated host controls play the two transition sounds over gameplay', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../src/console/toolbar-preload.cjs'), 'utf8')
+  function load(href, isolated = true) {
+    const listeners = new Map()
+    const plays = []
+    const ipcRenderer = { on: (name, handler) => listeners.set(name, handler) }
+    class Audio {
+      constructor(file) { this.file = file }
+      async play() { plays.push(this) }
+    }
+    vm.runInNewContext(source, {
+      Audio, location: { href }, process: { sandboxed: true, contextIsolated: isolated, isMainFrame: true },
+      require(name) { assert.equal(name, 'electron'); return { ipcRenderer } },
+      window: { addEventListener(name, ready) { assert.equal(name, 'DOMContentLoaded'); ready() } },
+      document: { querySelector: () => ({ addEventListener() {} }) }
+    })
+    return { cue: listeners.get('toolbar:cue'), plays }
+  }
+  const page = 'teleos-lab://home/toolbar.html'
+  assert.equal(load(page, false).cue, undefined)
+  assert.equal(load('teleos-lab://home/index.html').cue, undefined)
+  const { cue, plays } = load(page)
+  for (const name of ['launch', 'select', 'launch', 'home', '../other', ['launch'], null]) cue({}, name)
+  assert.deepEqual(plays.map(sound => sound.file), ['Audio/launch.m4a', 'Audio/select.m4a', 'Audio/launch.m4a'])
+  assert.equal(plays[0], plays[2])
+  assert.ok(plays.every(sound => sound.currentTime === 0 && sound.volume === .39))
 })

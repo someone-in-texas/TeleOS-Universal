@@ -689,6 +689,7 @@ async function verifyConsole(desktop) {
   const loading = desktop.dispatch('select')
   await desktop.background()
   await loading
+  assert.ok(desktop.toolbar.contents.isAudioMuted())
   assert.equal(menu.phase, 'home')
   assert.equal(menu.suspended, true, 'Launch did not suspend on lost focus')
   assert.equal(menu.view().status.unplayed, true, 'Background load counted as play')
@@ -728,6 +729,7 @@ async function verifyConsole(desktop) {
   assert.equal(menu.view().status.unplayed, false)
   assert.equal(contents.isAudioMuted(), true)
   assert.equal(game.contents.isAudioMuted(), false)
+  assert.equal(desktop.toolbar.contents.isAudioMuted(), false)
   await until(game.contents, function awake() { return !TeleOS.suspended && !TeleOS.fullscreen })
   await desktop.withSheet(async () => {
     const before = summary(menu.history.entry(menu.home.game)).total

@@ -314,6 +314,7 @@ class Desktop {
     const playing = menu.phase === 'playing'
     const foreground = active && !this.log && !this.sheetOpen && !this.transitioning && menu.phase !== 'shutdown'
     contents.setAudioMuted(!foreground || playing)
+    this.toolbar.sound(foreground, cue)
     const view = menu.view()
     if (menu.phase === 'shutdown') view.shutdown = this.shutdownMessage
     view.power = this.power.update()
@@ -542,7 +543,7 @@ class Desktop {
     menu.history.start(live.revision)
     menu.shelf(live.revision.id)
     menu.phase = 'playing'
-    this.present()
+    this.present(resuming ? 'resume' : undefined)
     live.game.contents.setAudioMuted(false)
     if (resuming) await live.game.resume()
   }

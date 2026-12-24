@@ -13,7 +13,7 @@ class Toolbar {
     this.generation = 0
     const prefs = preferences(desktop.contents.session, path.join(__dirname, 'toolbar-preload.cjs'))
     this.view = new WebContentsView({ webPreferences: { ...prefs, offscreen: desktop.smoke,
-      backgroundThrottling: !desktop.smoke, transparent: true } })
+      backgroundThrottling: !desktop.smoke, transparent: true, autoplayPolicy: 'no-user-gesture-required' } })
     this.view.setBackgroundColor('#00000000')
     this.view.setVisible(false)
     if (!desktop.screenReader) desktop.window.contentView.addChildView(this.view)
@@ -38,6 +38,16 @@ class Toolbar {
   async open() {
     await this.contents.loadURL(barURL)
     this.ready = true
+  }
+
+  // Keep transition sounds in host controls. A fast game load can mute
+  // Home before its first audio sample, and Resume starts in play.
+  sound(foreground, cue) {
+    const { menu } = this.host
+    this.contents.setAudioMuted(!foreground)
+    if (!foreground || !menu.settings.chimes || !this.ready) return
+    const name = cue === 'launch' ? 'launch' : cue === 'resume' ? 'select' : null
+    if (name && menu.home.media.has('Audio/' + name + '.m4a')) this.contents.send('toolbar:cue', name)
   }
 
   watchGame(live) {

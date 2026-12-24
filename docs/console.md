@@ -40,6 +40,12 @@ Move the mouse and rest it on a cover for 180 ms to focus it. Scroll either way 
 
 **Settings → TeleOS Developer Log** shows the running Universal package version and its 16-character build ID. The ID comes from the verified build manifest. The table below it summarizes the [Mac release history](../reference/mac/README.md). Those entries describe the official Mac edition. Back and Done return to the same Settings row without resuming a game. The nearby controls guide uses your current shortcuts, with AirPlay guidance on Mac and display help elsewhere.
 
+### Check Home audio
+
+With the optional [Home theme](resources.md) installed, run `npm run console -- --theme` and select Signal Bench. Set **Settings → Home music** to Off and leave **Sound effects** on. Press Enter to launch, Ctrl+Enter to return Home and Enter again to resume. Listen for the launch chime, Home sound and shorter selection sound. Ctrl+Shift+S in the game should play the shutter sound on a successful capture.
+
+Turn off **Sound effects** to silence those cues. Raise **Home music** to hear the loop again. To compare the two [example shops](resources.md#optional-offline-shop-example), start with `npm run console -- --bundle official --theme --orbit` after preparing all three exports. In Discover, switch shops quickly and listen for the last selection after the fade. Press M to mute just that shop. Return Home and check that the loop resumes where it left off.
+
 ### Add a local game
 
 In a normal window, use a keyboard or mouse to open **Add Game → Add Manually → Choose Local…**. Select a trusted project's `cartridge.xml` and use the Open or Review button. On Linux, if Enter in the GTK location field closes the picker without a review, try again with **Open** (Alt+O on an English desktop). On Mac you can also select its folder. You can also open a reviewed local checkout. Choosing a local file never contacts a remote or updates the original project. A controller goes directly to Discover.
