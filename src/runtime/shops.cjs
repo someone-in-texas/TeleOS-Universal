@@ -28,10 +28,11 @@ function freeze(value) {
 
 function shopRevision(shop) { return verified.get(shop)?.revision }
 function gallerySeed(shop) { if (shop?.channel === 'included') return shopRevision(shop) }
+function galleryInstance(shop) { return verified.get(shop)?.instance }
 
 // Keep the exact package and presentation declarations in the host.
 // A projected card, screenshot address or clone cannot select a source.
-function recordShop(shop, revision, history, catalog, bytes) {
+function recordShop(shop, revision, history, catalog, bytes, instance) {
   const entries = new Map()
   for (const entry of catalog.entries) {
     const { kind, expectedID, repository, commit, identity, subdirectory, cover, screenshots, previews } = entry
@@ -44,7 +45,7 @@ function recordShop(shop, revision, history, catalog, bytes) {
     entries.set(item, freeze({ kind, expectedID, repository, commit, identity, subdirectory, cover, screenshots, previews }))
   }
   check(hash(bytes) === revision.manifest)
-  verified.set(freeze(shop), { revision, history, entries, bytes: Buffer.from(bytes) })
+  verified.set(freeze(shop), { revision, history, entries, bytes: Buffer.from(bytes), instance })
 }
 
 function shopEntry(shop, item) { return verified.get(shop)?.entries.get(item) }
@@ -73,16 +74,16 @@ function publicView(previous, bytes) {
 
 function galleryStore(subscriptions, storage) {
   const shop = subscriptions.included.find(gallerySeed)
-  if (!shop) return
-  const revision = Object.freeze({ ...gallerySeed(shop), policy: shop.policy })
-  const included = { shop, revision, history: verified.get(shop).history }
-  return new GalleryStore(storage, included, (previous, next) => {
+  const included = shop && { shop, revision: Object.freeze({ ...gallerySeed(shop), policy: shop.policy }),
+    history: verified.get(shop).history }
+  return new GalleryStore(storage, included, (previous, next, instance, unavailable) => {
     const media = new Map()
+    if (!next) return { publish: () => subscriptions.replaceGallery(previous, undefined, media, unavailable) }
     const catalog = readShop(next.files)
     const result = projectShop(catalog, media, 'included')
-    recordShop(result, next.revision, next.history, catalog, next.files.get('TeleOS-Shop.xml'))
+    recordShop(result, next.revision, next.history, catalog, next.files.get('TeleOS-Shop.xml'), instance)
     return { shop: result, publish: () => subscriptions.replaceGallery(previous, result, media) }
-  })
+  }, () => subscriptions.canAdd)
 }
 
 function localOffer(shop, item) {
@@ -176,4 +177,4 @@ function projectShop(catalog, media, channel, previous) {
 }
 
 module.exports = { presentShop, orbitShop, orbitSource, orbitID, orbitRoot, localOffer, personalOffer,
-  gallerySeed, galleryEntry, reviewedGallery, galleryStore, shopRevision, shopEntry, reviewedShop, publicView }
+  gallerySeed, galleryInstance, galleryEntry, reviewedGallery, galleryStore, shopRevision, shopEntry, reviewedShop, publicView }

@@ -19,12 +19,14 @@ class CatalogChecks {
 
   constructor(host, store, reader, now = Date.now, subscriptions) {
     this.host = host
-    this.included = store
+    this.gallery = store
     this.subscriptions = subscriptions
     this.reader = reader
     this.now = now
     this.previews = new PreviewShelf(host.menu.home, host.storage)
   }
+
+  get included() { if (this.gallery?.shop) return this.gallery }
 
   forShop(shop) {
     if (!shop) return
@@ -43,9 +45,9 @@ class CatalogChecks {
   #state(store) {
     if (!store) return
     let state = this.#states.get(store)
-    if (!state) {
+    if (!state || state.instance !== store.instance) {
       const slot = store === this.included ? undefined : publicSlots(store.revision).checks
-      state = { store, schedule: new CatalogSchedule(this.host.storage, slot), message: '' }
+      state = { store, instance: store.instance, schedule: new CatalogSchedule(this.host.storage, slot), message: '' }
       this.#states.set(store, state)
     }
     if (!state.review || state.shop !== store.shop) {

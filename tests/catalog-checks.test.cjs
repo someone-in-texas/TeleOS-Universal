@@ -179,7 +179,7 @@ function multiple(t) {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const h = setup(t)
   const { menu, checks, storage } = h
-  checks.included = undefined
+  checks.gallery = undefined
   const calls = [], stores = []
   for (let i = 0; i < 4; i++) {
     const revision = { ...first, source: first.source + i, repository: String(700 + i) }

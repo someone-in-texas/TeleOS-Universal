@@ -6,7 +6,7 @@ const { directory, local } = require('../packages/files.cjs')
 const { identity } = require('../packages/tree.cjs')
 const { limit, registrations, serialize } = require('../packages/subscription.cjs')
 const { loadProject } = require('./shop-project.cjs')
-const { personalOffer } = require('./shops.cjs')
+const { personalOffer, gallerySeed } = require('./shops.cjs')
 const { PublicShops } = require('./public-shops.cjs')
 const fold = name => name.normalize().toLowerCase()
 
@@ -16,6 +16,7 @@ class LocalShops {
   #entries = new Map()
   #owned = new Set()
   #gallery = new Map()
+  #unavailable = false
   #pending
   #book
   #closed = false
@@ -46,15 +47,17 @@ class LocalShops {
       this.#entries.clear()
       this.#book = null
     }
-    this.public = new PublicShops(this.storage, () => this.#publish(), () =>
-      !this.#closed && !this.#pending && this.home.localShops.canAdd)
+    this.public = new PublicShops(this.storage, () => this.#publish(), () => this.canAdd)
     this.#publish()
   }
 
-  replaceGallery(previous, shop, media) {
-    const position = this.included.indexOf(previous)
-    check(!this.#closed && position >= 0 && shop.key === previous.key)
-    this.included[position] = shop
+  get canAdd() { return !this.#closed && !this.#pending && this.home.localShops.canAdd }
+
+  replaceGallery(previous, shop, media, unavailable = false) {
+    check(!this.#closed && this.included.find(gallerySeed) === previous && (!shop || gallerySeed(shop)))
+    if (previous) this.included.splice(this.included.indexOf(previous), 1)
+    if (shop) this.included.unshift(shop)
+    this.#unavailable = unavailable
     this.#gallery = media
     this.#publish()
   }
@@ -87,7 +90,7 @@ class LocalShops {
     }
     for (const key of this.#owned) if (!owned.has(key)) home.media.delete(key)
     this.#owned = owned
-    const count = this.included.length + this.#entries.size + this.public.size
+    const count = this.included.length + this.#entries.size + this.public.size + Number(this.#unavailable)
     const canAdd = !!this.#book && !this.public.blocked && count < limit
     home.localShops = { descriptors, blocked: !this.#book, count, limit, canAdd }
     home.publicShops = { descriptors: remote, blocked: this.public.blocked, canAdd }
