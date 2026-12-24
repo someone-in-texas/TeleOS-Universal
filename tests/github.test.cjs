@@ -6,7 +6,7 @@ const { Readable } = require('node:stream')
 const { readFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { checkUpdate } = require('../src/updates/check.cjs')
-const { publicRepository, publicSnapshot, repositorySnapshot, shopSnapshot } = require('../src/updates/github.cjs')
+const { updateRepository, publicSnapshot, repositorySnapshot, shopSnapshot } = require('../src/updates/github.cjs')
 const { releaseInfo } = require('../src/updates/manifest.cjs')
 
 const tip = 'a'.repeat(40), published = 'b'.repeat(40), annotated = 'c'.repeat(40)
@@ -47,7 +47,7 @@ function transport(replies) {
 
 function fixture(replies, item = game, signal) {
   const { requests, send } = transport(replies)
-  const reader = publicRepository(item, signal, send)
+  const reader = updateRepository(item, signal, send)
   return { reader, requests }
 }
 
@@ -476,7 +476,7 @@ test('SHOP-04 public shop discovery uses its verified tree and exposes no packag
   await reader.recheck()
   assert.equal(requests.length, 7)
   assert.ok(requests.every(q => q.hostname === 'api.github.com' && !q.headers.Authorization))
-  assert.throws(() => publicRepository({ source, kind: 'shop' }, null, send))
+  assert.throws(() => updateRepository({ source, kind: 'shop' }, null, send))
   const changed = await shopSnapshot({ source }, null, transport([...start, json({ ...repository, id: 1 })]).send)
   await assert.rejects(changed.recheck())
 })
@@ -542,7 +542,7 @@ test('UPD-02 approved CLI use keeps public identity checks, request limits and r
     const access = new GitHubAccess(() => Buffer.from('mock-login\n'), send)
     await access.enable(signal)
     const pending = access.withRepository(source, access.approval, signal, (request, current) =>
-      checkUpdate({ ...game, policy: 'commit' }, publicRepository(game, current, request), { signal: current }))
+      checkUpdate({ ...game, policy: 'commit' }, updateRepository(game, current, request), { signal: current }))
     if (replies === valid) {
       const result = await pending
       assert.equal(result.observation.commit, tip)
@@ -598,5 +598,82 @@ test('UPD-10 direct login uses only verified API blob IDs and never signs a shop
     assert.throws(() => signedReader(stale, source))
     assert.equal(requests[5].path, '/repos/example/one/git/blobs/' + tree.file(name).sha)
     assert.ok(requests.every(req => req.hostname === 'api.github.com' && req.headers.Authorization === 'Bearer fixture'))
+  }
+})
+
+const privateRepo = { ...repository, private: true, visibility: 'private' }
+
+async function directLogin(replies, run) {
+  const { GitHubAccess } = require('../src/host/github-cli.cjs')
+  const signal = new AbortController().signal
+  const mock = transport(replies)
+  const access = new GitHubAccess(() => Buffer.from('mock-access'), mock.send)
+  await access.enable(signal)
+  try {
+    await access.withRepository(source, access.approval, signal, run)
+    return mock.requests
+  } finally {
+    access.disable()
+  }
+}
+
+test('UPD-10 only an explicitly authenticated direct import may discover a private source', async () => {
+  const start = [json(privateRepo), json(ref), ...manifestReplies(bytes)]
+  const options = { kind: 'game', source, authenticated: true }
+  const missing = transport(start)
+  await assert.rejects(repositorySnapshot(options, null, missing.send))
+  assert.equal(missing.requests.length, 0)
+  const anonymous = transport(start)
+  await assert.rejects(repositorySnapshot({ source, kind: 'game' }, null, anonymous.send))
+  assert.equal(anonymous.requests.length, 1)
+  const requests = await directLogin([...start, json(privateRepo), json(ref)], async (send, signal) => {
+    const reader = await repositorySnapshot(options, signal, send)
+    assert.equal(reader.head.privateSource, true)
+    assert.equal(reader.revision.privateSource, true)
+    await reader.recheck()
+  })
+  assert.equal(requests.length, 7)
+  assert.ok(requests.every(req => req.headers.Authorization === 'Bearer mock-access'))
+  for (const metadata of [{ ...privateRepo, private: false }, { ...privateRepo, visibility: 'public' },
+    { ...privateRepo, visibility: 'internal' }, { ...privateRepo, visibility: undefined },
+    { ...privateRepo, disabled: true }, { ...privateRepo, full_name: 'example/two' }]) {
+    const calls = await directLogin([json(metadata), ...start.slice(1)], async (send, signal) => {
+      await assert.rejects(repositorySnapshot(options, signal, send))
+    })
+    assert.equal(calls.length, 1)
+  }
+  for (const [before, after] of [[privateRepo, repository], [repository, privateRepo]]) {
+    const calls = await directLogin([json(before), ...start.slice(1), json(after), json(ref)], async (send, signal) => {
+      const preview = await repositorySnapshot(options, signal, send)
+      await assert.rejects(preview.recheck())
+    })
+    assert.equal(calls.length, 6)
+  }
+})
+
+test('UPD-03 never issue an anonymous request for a known private source or follow changed visibility', async () => {
+  const options = { kind: 'game', source, privateSource: true }
+  const current = { ...game, ...options, branch: repository.default_branch, owner: '51', repository: '21', commit: published }
+  const anonymous = transport([json(privateRepo), json(ref)])
+  assert.throws(() => updateRepository(options, undefined, anonymous.send))
+  await assert.rejects(repositorySnapshot({ source, kind: 'game', current }, null, anonymous.send))
+  await assert.rejects(repositorySnapshot({ source, kind: 'game', current, authenticated: true }, null, anonymous.send))
+  assert.equal(anonymous.requests.length, 0)
+  const requests = await directLogin([json(privateRepo), json(ref), { value: bytes }], async (send, signal) => {
+    const service = updateRepository(options, signal, send)
+    const result = await checkUpdate({ ...current, policy: 'commit' }, service, { signal })
+    assert.ok(result.release.privateSource)
+    assert.equal(result.release.commit, tip)
+    assert.doesNotMatch(JSON.stringify(result), /mock-access/)
+  })
+  assert.equal(requests.length, 3)
+  for (const [privateSource, metadata] of [[true, repository], [undefined, privateRepo]]) {
+    const calls = await directLogin([json(metadata), json(metadata)], async (send, signal) => {
+      const service = updateRepository({ ...options, privateSource }, signal, send)
+      await assert.rejects(service.select(source, current.branch))
+      await assert.rejects(repositorySnapshot({ ...options, authenticated: true,
+        current: { ...current, privateSource } }, signal, send))
+    })
+    assert.equal(calls.length, 2)
   }
 })

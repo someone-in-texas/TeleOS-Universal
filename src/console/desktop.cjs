@@ -35,7 +35,7 @@ const { UpdateManager } = require('./update-manager.cjs')
 const { CatalogChecks } = require('./catalog-checks.cjs')
 const { PublicManager } = require('./public-manager.cjs')
 const { RepositoryManager } = require('./repository-manager.cjs')
-const { publicRepository, publicSnapshot, repositorySnapshot, shopSnapshot } = require('../updates/github.cjs')
+const { updateRepository, publicSnapshot, repositorySnapshot, shopSnapshot } = require('../updates/github.cjs')
 const { Power } = require('./power.cjs')
 const { initialSize, layout, DisplayRequests } = require('./window.cjs')
 const { watchDisplays, restoreX11, showConsole } = require('./displays.cjs')
@@ -95,7 +95,7 @@ class Desktop {
       this.library.channels = Object.freeze({ read: () => 'direct' })
     }
     const confirm = smoke ? null : options => this.withSheet(() => dialog.showMessageBox(this.window, options))
-    this.updates = new UpdateManager(this, smoke ? null : publicRepository,
+    this.updates = new UpdateManager(this, smoke ? null : updateRepository,
       smoke ? null : url => require('electron').clipboard.writeText(url),
       smoke ? null : folder => shell.showItemInFolder(folder), login && { access: login, confirm })
     home.game = this.menu.games[0]

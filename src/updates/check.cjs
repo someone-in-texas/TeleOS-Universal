@@ -82,6 +82,8 @@ async function checkUpdate(installed, service, { pin: nextPin, observed, origin,
   const shared = current.commit === undefined
   identity(current, shared)
   packageInfo(current, shared)
+  check(current.privateSource === undefined ||
+    (current.privateSource === true && !shared && !current.pin && !current.expectsPin && !pin))
   check(!current.expectsPin || current.pin !== undefined, 'Missing shop receipt')
   check(!current.xmlOnly || (!shared && current.kind === 'controller' && current.installedDigest === current.digest),
     'Controller mapping has local edits')
@@ -93,6 +95,7 @@ async function checkUpdate(installed, service, { pin: nextPin, observed, origin,
   const read = (...args) => releases.read(...args)
   const branch = structuredClone(await read('select', current.source, current.branch))
   identity(branch)
+  check(branch.privateSource === current.privateSource)
   check((shared && githubSource(branch.source).identity === githubSource(current.source).identity) ||
     sameSource(branch, current))
   if (previous) check(sameSource(branch, previous))
@@ -117,7 +120,8 @@ async function checkUpdate(installed, service, { pin: nextPin, observed, origin,
     const found = structuredClone(await read('inspect', sha, current.kind, pin?.subdirectory))
     identity(found)
     packageInfo(found)
-    check(sameSource(branch, found) && found.id === current.id && found.kind === current.kind &&
+    check(sameSource(branch, found) && found.privateSource === current.privateSource &&
+      found.id === current.id && found.kind === current.kind &&
       found.commit === sha && found.tag === undefined && found.pin === undefined &&
       found.subdirectory === pin?.subdirectory)
     return found

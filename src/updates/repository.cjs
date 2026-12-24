@@ -99,7 +99,7 @@ async function repositoryListing(item, { reader, signal, installed, shared, auth
   // Shared copies track the public default branch. No local digest or
   // path and no unverified commit can become an upstream request.
   const selection = shared ? { source, kind, policy: current.policy } : current
-  const snapshot = await reader({ source, kind, current: selection }, signal)
+  const snapshot = await reader({ source, kind, current: selection, ...(authenticated && { authenticated: true }) }, signal)
   const { revision, head, tag, discovered } = snapshot
   identity(head)
   check(head.privateSource === revision.privateSource &&

@@ -11,7 +11,7 @@ const { Releases, verifiedTag } = require('./releases.cjs')
 const { gitTree } = require('./git-tree.cjs')
 
 function check(ok) {
-  if (!ok) throw new Error('Could not verify public update metadata')
+  if (!ok) throw new Error('Could not verify GitHub update metadata')
 }
 
 function decode(bytes) {
@@ -67,11 +67,12 @@ async function receive(send, path, raw, limit, signal, asset = false) {
 
 const MiB = 1024 ** 2
 
-// All callers select one public slug. Keep arbitrary transport paths inside
+// All callers select one exact slug. Keep arbitrary transport paths inside
 // this module. Reserve response capacity before awaiting concurrent reads.
-function connection(source, cancellation, send, files = false) {
+function connection(source, cancellation, send, files = false, visibility = 'public') {
   const target = githubSource(source)
   check(target.url === source)
+  if (visibility !== 'public') check(signedReader(send, source))
   const timeout = AbortSignal.timeout(files ? 90000 : 45000)
   const signal = cancellation ? AbortSignal.any([cancellation, timeout]) : timeout
   let remaining = (files ? 48 : 12) * MiB, calls = 0
@@ -88,23 +89,27 @@ function connection(source, cancellation, send, files = false) {
       return raw ? bytes : decode(bytes)
     } catch {
       cancellation?.throwIfAborted()
-      throw new Error('Could not read public GitHub metadata')
+      throw new Error(visibility === 'public' ? 'Could not read public GitHub metadata' : 'Could not read GitHub metadata')
     }
   }
 
   async function branch(requested, expected) {
     const repo = await read('')
+    const privateSource = repo?.private === true && repo.visibility === 'private'
+    const isPublic = repo?.private === false && repo.visibility === 'public'
+    check(privateSource ? visibility !== 'public' : isPublic && visibility !== 'private')
     check(typeof repo?.full_name === 'string' && repo.full_name.toLowerCase() === target.identity &&
-      repo.private === false && repo.visibility === 'public' && repo.disabled === false &&
-      typeof repo.id === 'bigint' && typeof repo.owner?.id === 'bigint')
+      repo.disabled === false && typeof repo.id === 'bigint' && typeof repo.owner?.id === 'bigint')
     const branch = requested ?? repo.default_branch
     const owner = String(repo.owner.id), repository = String(repo.id)
-    check(validBranch(branch) && (!expected || (owner === expected.owner && repository === expected.repository &&
+    check(validBranch(branch) && (!expected || (privateSource === !!expected.privateSource &&
+      owner === expected.owner && repository === expected.repository &&
       (expected.branch === undefined || branch === expected.branch))))
     const name = branch.split('/').map(encodeURIComponent).join('/')
     const ref = await read('/git/ref/heads/' + name)
     check(ref?.ref === 'refs/heads/' + branch && ref.object?.type === 'commit')
     const result = { source, owner, repository, branch, commit: ref.object.sha }
+    if (privateSource) result.privateSource = true
     identity(result)
     return Object.freeze(result)
   }
@@ -117,12 +122,13 @@ function connection(source, cancellation, send, files = false) {
   return { read, branch, compare, signal }
 }
 
-// A short-lived reader for one explicitly reviewed public package. Only
+// A short-lived reader for one explicitly reviewed package. Only
 // the selected tip and objects GitHub returns for published tags may be
 // compared or inspected. Local commit IDs cannot become request cursors.
-function publicRepository({ source, kind, approved }, cancellation, send = https.request) {
+function updateRepository({ source, kind, approved, privateSource }, cancellation, send = https.request) {
   manifestFor(kind)
-  const api = connection(source, cancellation, send)
+  check(privateSource === undefined || privateSource === true)
+  const api = connection(source, cancellation, send, false, privateSource ? 'private' : 'public')
   if (approved) verifiedTag(approved, approved.commit, approved.version)
   return releasesFor(api, source, kind, undefined, approved)
 }
@@ -242,18 +248,23 @@ async function publicSnapshot(spec, cancellation, send = https.request) {
   })
 }
 
-// A direct installation starts at the public default branch. Subsequent
+// A direct installation starts at the selected default branch. Subsequent
 // checks stay on the installed branch even when the default has changed.
 // Nothing in the downloaded declaration chooses a transport or checkout.
-async function repositorySnapshot({ source, kind, current }, cancellation, send = https.request) {
+async function repositorySnapshot({ source, kind, current, authenticated }, cancellation, send = https.request) {
   const file = manifestFor(kind)
   const previous = current?.commit
+  if (authenticated !== undefined) check(authenticated === true && signedReader(send, source))
   if (current) {
     check(!current.pin && current.source === source && current.kind === kind)
+    check(current.privateSource === undefined || (current.privateSource === true && previous && authenticated))
     identity(current, !previous)
     if (current.tag) verifiedTag(current.tag, previous, current.version)
   }
-  const api = connection(source, cancellation, send, true)
+  // Only the initial, explicitly authenticated direct review may discover
+  // a private source. Updates must preserve the installed visibility.
+  const visibility = current?.privateSource ? 'private' : !current && authenticated ? 'discover' : 'public'
+  const api = connection(source, cancellation, send, true, visibility)
   const head = await api.branch(current?.branch, previous ? current : undefined)
   const releases = new Releases(releasesFor(api, source, kind, head, current?.tag), api.signal)
   let access, discovered
@@ -391,4 +402,4 @@ function treeAccess(api, send, kind, head, commit, exportable, allowArtwork = fa
   })
 }
 
-module.exports = { publicRepository, publicSnapshot, repositorySnapshot, shopSnapshot }
+module.exports = { updateRepository, publicSnapshot, repositorySnapshot, shopSnapshot }
