@@ -146,6 +146,8 @@ On a Mac, use the committed [validation sources](resources.md#compare-the-mac-va
 
 The first run found an extra movement at the 0.46 stick threshold. The nearest single-precision input represents a slightly larger number in JavaScript. Universal now compares stick, trigger and button thresholds at the precision of the Mac controller state. The samples in game frames keep their original precision. The comparison checks 3,010 reports across both layouts, including simultaneous buttons, repeat timing and cancellation. It also covers 300 seat operations and all 64 combinations of four connected positions and four player counts.
 
+Run `node tests/mac-switch.cjs` with the same sources to [compare Switch reports](../tests/mac-switch.cjs) with [Mac](../tests/SwitchCheck.swift). Both profiles receive 1,801 synthetic reports apiece. The comparison covers every button bit, hat positions, exact stick values, factory and user calibration, malformed input and 1,117 output decisions per profile. These include the light masks, command counter, status requests, fixed calibration reads, sleep and 1,105 rumble effects. The check compares the bytes in memory, including refusal to generate Pro commands for the HORIPAD. Physical effects still need separate verification.
+
 ## Evidence
 
 Native macOS Apple Silicon development, CMake 4.5.1 and SDL 3.4.22 produced both helper modes. Only the virtual binary was run. Its linked driver table was checked separately. Repeat on all [native targets](targets.md) and report the OS, CPU, controller, transport and driver for hardware checks. No real controller, input latency, battery, Bluetooth, sleep, rumble motor, Windows, Linux or Intel Mac result is implied.
