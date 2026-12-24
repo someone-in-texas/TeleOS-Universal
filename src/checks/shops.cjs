@@ -142,6 +142,30 @@ async function verifyCollections(desktop, { keys, click, paint, changed }) {
   assert.equal(menu.layer.focus, 'item-1')
 }
 
+async function selectorSizes(desktop) {
+  const { window, contents } = desktop
+  const original = window.getContentSize()
+  for (const [width, height] of [[850, 510], [1304, 724], [1408, 792], original]) {
+    window.setContentSize(width, height)
+    desktop.resize()
+    const clipped = await read(contents, async function selectorWidths() {
+      await new Promise(requestAnimationFrame)
+      await new Promise(requestAnimationFrame)
+      const range = document.createRange()
+      const controls = [...document.querySelectorAll('.storefront .selectorButton span')]
+      if (controls.length !== 5) return ['Missing controls']
+      return controls.flatMap(node => {
+        range.selectNodeContents(node)
+        const needs = range.getBoundingClientRect().width
+        const space = node.getBoundingClientRect().width
+        return space && needs <= space && node.scrollWidth <= node.clientWidth ? [] :
+          [[node.parentElement.dataset.id, needs, space, innerWidth, innerHeight]]
+      })
+    })
+    assert.deepEqual(clipped, [], 'Clipped selector action ' + JSON.stringify(clipped))
+  }
+}
+
 async function verifyShops(desktop, { keys, paint, changed, pointer }) {
   const { menu, contents, storage } = desktop
   const click = pointerClick(contents, pointer)
@@ -168,6 +192,7 @@ async function verifyShops(desktop, { keys, paint, changed, pointer }) {
   await until(contents, function selector() { return document.activeElement.dataset.id === 'store-0' })
   assert.equal(await read(contents, function choices() { return document.querySelectorAll('.storeCard').length }), stores.length)
   await paint(contents, 'selector')
+  await selectorSizes(desktop)
   if (gallerySeed(stores[0])) await galleryMotion(desktop)
   assert.deepEqual(await read(contents, function shopOptions() {
     const box = selector => document.querySelector(selector).getBoundingClientRect()

@@ -66,9 +66,9 @@
 .storeControls { gap: 1.8rem }
 .storeControls .count { font-size: 2.1rem; color: var(--soft) }
 .shopReminder { gap: .8rem; color: var(--ice); font-size: 2rem }
-.storeControls [data-id=notifications] { margin-left: auto; width: 38.4rem; padding-right: .8rem; gap: 1rem }
+.storeControls [data-id=notifications] { margin-left: auto; width: 38.4rem; padding-inline: 1.5rem .7rem; gap: .85rem }
 .storeControls [data-id=notifications] small { margin-left: auto; width: 5.4rem; flex: none }
-.storeControls [data-id=markShop] { width: 22.8rem }
+.storeControls [data-id=markShop] { width: 22.8rem; padding-inline: 1.3rem; gap: 1rem }
 .storeHeader { margin-top: auto; gap: 1.5rem; padding-bottom: 2.3rem }
 .storeHeader h3 { font-size: 2.8rem; margin-right: auto }
 .storeList { gap: 2.8rem }
