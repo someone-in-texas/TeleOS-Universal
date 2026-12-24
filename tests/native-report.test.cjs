@@ -1,0 +1,93 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { report } = require('../tools/native-report.cjs')
+const { electron, targets } = require('../targets.json')
+const { expectedTour } = require('../src/checks/comet-tour.cjs')
+
+function sample(target = 'linux-x64', official = false) {
+  const id = official ? 'teleos.comet-run' : 'example.bench'
+  const host = { target, official, release: '6.12.9', revision: '4'.repeat(40),
+    date: new Date('2026-12-01T23:00:00Z'), device: 'Private name' }
+  const probe = { target, engine: '156.0.0.1', runtime: electron, replies: 2, persistent: false,
+    nodeAbsent: true, popupDenied: true, geolocation: 'denied', webgl2: 'Pixel passed' }
+  const offscreen = { samples: 30, medianMs: 16.7, p95Ms: 17, maxMs: 37.2,
+    over34ms: 1, resized: true, emulated2x: true }
+  const rendering = { backend: 'Vulkan', webgl2Shader: 'pixels verified', audioGesture: true,
+    offscreen, video: { mp4: 'pixels verified', seeks: 3, resume: true } }
+  const game = { target, id, offline: true, version: 1, frozen: true, isolated: true, reload: true, log: true,
+    persistent: false, documentStart: true, lifecycle: true, syntheticPads: true, simulatedNetwork: true,
+    idIsolation: true, mode: true, closeOrder: true, closeFallback: { milliseconds: 1501, closeWrite: false },
+    rendering, location: 'teleos://example.bench/private' }
+  const home = { target, id, temporaryRoot: true, isolated: true, home: true, layout: true, navigation: true,
+    resume: true, longShelf: true, virtualControllers: false, nativePower: 'off', name: 'Private user' }
+  const phases = ['write', 'read', 'reopen'].map(phase => ({
+    target, id, phase, temporaryRoot: true, indexedDB: true, domStorage: true
+  }))
+  if (official) {
+    game.mp3Decoded = true
+    game.comet = { players: 4, pointer: true, resize: true, canvas: true, resourcesIntact: true,
+      campaign: true, replay: true, courses: 14, stars: 42, upgrades: 12, ghosts: 14, ...expectedTour,
+      pacing: { normal: { ...offscreen, samples: 120 }, reduced: { ...offscreen, samples: 120 },
+        pressure: { moving: [2918, 1642], paused: [3840, 2160] } } }
+    phases[0].pilots = { slots: 5 }
+    phases[1].pilots = { slots: 6, protectedSlots: true }
+    phases[2].pilots = { slots: 6, protectedSlots: true, quotaWarning: true }
+  }
+  return [host, { probe, game, phases, home }]
+}
+
+test('native observation format covers all development targets and never creates a parity pass', () => {
+  for (const { id, arch, platform } of targets) {
+    for (const official of [false, true]) {
+      const data = report(...sample(id, official))
+      assert.equal(data.target, id)
+      assert.equal(data.arch, arch)
+      assert.equal(data.os, { win32: 'Windows', darwin: 'macOS', linux: 'Linux' }[platform] + ' 6.12.9')
+      assert.equal(data.date, '2026-12-01')
+      assert.equal(data.execution, 'native')
+      assert.equal(data.observations.length, official ? 10 : 8)
+      assert.equal(new Set(data.observations.map(item => item.id)).size, data.observations.length)
+      assert.ok(data.observations.every(item => item.status === 'partial' && item.method.includes('--native ' + id)))
+      assert.doesNotMatch(JSON.stringify(data), /private|teleos:\/\/|"device"|"location"/i)
+    }
+  }
+})
+
+test('unavailable shaders and video remain visible, including a missing final write', () => {
+  const [host, data] = sample()
+  data.probe.webgl2 = 'Unavailable'
+  Object.assign(data.game.rendering, { backend: 'unavailable', webgl2Shader: 'unavailable', video: { mp4: 'unavailable' } })
+  const result = report(host, data)
+  const observation = id => result.observations.find(item => item.id === id).observed
+  assert.match(observation('WEB-09'), /Probe WebGL 2 unavailable.*shader unavailable.*MP4 unavailable/)
+  assert.match(observation('WEB-05'), /absent/)
+})
+
+test('refuse untrusted details, inconsistent targets, missing phases, timing and replay errors', () => {
+  for (const change of [
+    host => { host.release = '6.0.1-Private' },
+    host => { host.target = 'linux-arm64' },
+    host => { host.revision = '0'.repeat(40) },
+    (_, data) => { data.probe.engine = '156.0.0.1\nPrivate' },
+    (_, data) => { data.probe.runtime = '45.0.0' },
+    (_, data) => { data.game.rendering.backend = 'Private' },
+    (_, data) => { data.game.rendering.offscreen.p95Ms = Infinity },
+    (_, data) => { data.game.rendering.offscreen.maxMs = '25' },
+    (_, data) => { data.game.rendering.video.seeks = 2 },
+    (_, data) => { data.game.comet.pacing.normal.over34ms = -1 },
+    (_, data) => { data.game.comet.pacing.pressure.moving[1] = 'Private' },
+    (_, data) => { data.game.comet.tourDigest = '0'.repeat(64) },
+    (_, data) => { data.game.closeFallback.milliseconds = 3 },
+    (_, data) => { data.phases.pop() },
+    (_, data) => { data.phases.reverse() },
+    (_, data) => { data.phases[1].id = 'example.bench' },
+    (_, data) => { data.phases[2].pilots.quotaWarning = false },
+    (_, data) => { data.home.resume = false },
+    (_, data) => { data.home.nativePower = 'available' }
+  ]) {
+    const args = sample('linux-x64', true)
+    change(...args)
+    assert.throws(() => report(...args))
+  }
+})

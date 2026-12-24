@@ -3,6 +3,12 @@ const assert = require('node:assert/strict')
 const { createHash } = require('node:crypto')
 const { read } = require('./renderer.cjs')
 
+// Matched in WebKit and Chromium for Comet Run 4.0.1. Review both
+// traces again if either the pinned cartridge or the pilot changes.
+const expectedTour = Object.freeze({
+  samples: 9875, tourDigest: '657ef45126cccde1dbb3d78ef2c15457f8b2c0296be824b8ef968723e17a3110'
+})
+
 // Run inside the isolated cartridge. Steer with the exposed simulation
 // inputs and buy upgrades with earned credits. The game still owns the
 // clock, collisions, score, unlocks, recordings and every award.
@@ -66,10 +72,8 @@ function verifyTour(result) {
     samples += lanes.length
   }
   const tourDigest = createHash('sha256').update(JSON.stringify([result.scores, result.tracks])).digest('hex')
-  // Matched in WebKit and Chromium for Comet Run 4.0.1. Review both
-  // traces again if either the pinned cartridge or the pilot changes.
-  assert.equal(samples, 9875)
-  assert.equal(tourDigest, '657ef45126cccde1dbb3d78ef2c15457f8b2c0296be824b8ef968723e17a3110')
+  assert.equal(samples, expectedTour.samples)
+  assert.equal(tourDigest, expectedTour.tourDigest)
   return { scores: result.scores, samples, tourDigest }
 }
 
@@ -96,4 +100,4 @@ async function checkTour(contents, scores) {
     ghosts: Array(14).fill(true), levels: [3, 3, 3, 3] })
 }
 
-module.exports = { completeTour, checkTour, flyTour, verifyTour }
+module.exports = { completeTour, checkTour, flyTour, verifyTour, expectedTour }
