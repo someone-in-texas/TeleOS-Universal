@@ -55,35 +55,108 @@ async function verifyOwnedUpdates(desktop, { paint, changed }) {
         recheck() { signal.throwIfAborted(); return revision } }
     }
 
+    async function attempt(interrupt) {
+      await send('settings')
+      await click('updates')
+      const at = software.items.findIndex(item => item.id === id)
+      const before = software.items[at]
+      assert.ok(at >= 0 && software.scan.owned(before))
+      assert.equal(software.detail(before).muted, game)
+      await click('updItem-' + at)
+      await click('updCheck')
+      await click(menu.layer.action)
+      await changed(function pending() { return !software.busy })
+      assert.equal(software.detail(menu.layer.item).pending?.version, info.version)
+      if (game) assert.match(menu.view().panel.text, /plays offline/)
+      await click('updInstall')
+      assert.deepEqual(requests, [])
+      await accept()
+      assert.equal(menu.layer.checked, false, menu.toast)
+      assert.equal(menu.layer.focus, 'back')
+      if (game) assert.ok(menu.layer.model.fields.some(row => row.title === 'Access' &&
+        row.source === 'Asks at launch (HTTPS) → Offline'))
+      assert.ok(!JSON.stringify(menu.view()).includes(folder))
+      await until(contents, function retained() {
+        return document.body.textContent.includes('keep the original folder for recovery') &&
+          document.activeElement?.dataset.id === 'back'
+      })
+      assert.ok(menu.layer.model.text.includes(game ? 'MyCartridges' : 'MyControllers'))
+      if (!interrupt) await paint(contents, game ? 'ownedGame' : 'ownedMapping')
+      assert.deepEqual(transfers, [])
+      await click(menu.layer.toggle)
+      await accept()
+      return before
+    }
+
+    // Interrupt a real native exchange in disposable storage after the
+    // candidate moved. The old version can only return through Settings.
+    const channels = library.channels
+    library.channels = Object.freeze({ ...channels,
+      adopt(...args) {
+        channels.adopt(...args)
+        throw new Error('Lost reply')
+      },
+      undoAdoption() { throw new Error('Rollback unavailable') }
+    })
+    try { await attempt(true) } finally { library.channels = channels }
+    assert.equal(menu.layer.key, 'problem')
+    assert.ok(storage.values.pendingExchange)
+    assert.equal(channels.read(folder), 'repository')
+    assert.ok(![...menu.home.games, ...menu.home.profiles].some(item => item.id === id))
+    await send('home')
     await send('settings')
     await click('updates')
-    const at = software.items.findIndex(item => item.id === id)
-    const before = software.items[at]
-    assert.ok(at >= 0 && software.scan.owned(before))
-    assert.equal(software.detail(before).muted, game)
-    await click('updItem-' + at)
-    await click('updCheck')
-    await click(menu.layer.action)
-    await changed(function pending() { return !software.busy })
-    assert.equal(software.detail(menu.layer.item).pending?.version, info.version)
-    if (game) assert.match(menu.view().panel.text, /plays offline/)
-    await click('updInstall')
-    assert.deepEqual(requests, [])
-    await accept()
-    assert.equal(menu.layer.checked, false, menu.toast)
+    assert.equal(menu.layer.focus, 'updRecover')
+    assert.equal(repositories.reason, 'Finish update recovery')
+    assert.deepEqual(requests, [source, source])
+    await click('updRecover')
+    const stale = menu.layer.action
+    assert.equal(menu.layer.key, 'updateReview')
     assert.equal(menu.layer.focus, 'back')
-    if (game) assert.ok(menu.layer.model.fields.some(row => row.title === 'Access' &&
-      row.source === 'Asks at launch (HTTPS) → Offline'))
+    assert.equal(desktop.capture.permitted(), undefined)
     assert.ok(!JSON.stringify(menu.view()).includes(folder))
-    await until(contents, function retained() {
-      return document.body.textContent.includes('keep the original folder for recovery') &&
+    await until(contents, function previousSelection() {
+      return document.querySelector('#panelTitle')?.textContent === 'Restore the previous version?' &&
+        document.querySelector('.updateSources li')?.textContent.includes('github.com/example/') &&
         document.activeElement?.dataset.id === 'back'
     })
-    assert.ok(menu.layer.model.text.includes(game ? 'MyCartridges' : 'MyControllers'))
-    await paint(contents, game ? 'ownedGame' : 'ownedMapping')
-    assert.deepEqual(transfers, [])
-    await click(menu.layer.toggle)
-    await accept()
+    await paint(contents, game ? 'restoreGame' : 'restoreMapping')
+    await send('select')
+    assert.equal(menu.layer.key, 'updates')
+    await click('updRecover')
+    await click(stale)
+    assert.equal(menu.layer.focus, 'back')
+    await desktop.dispatch('down', true)
+    assert.equal(menu.layer.key, 'updates')
+    await send('motion')
+    await click('updRecover')
+    assert.equal(menu.layer.key, 'updateReview')
+    const saving = Promise.resolve()
+    desktop.capture.pending.add(saving)
+    try {
+      desktop.present()
+      assert.equal(menu.layer.key, 'updates')
+      assert.ok(!menu.items.some(item => item.key === 'updRecover'))
+    } finally {
+      desktop.capture.pending.delete(saving)
+      desktop.present()
+    }
+    assert.equal(channels.read(folder), 'repository')
+    await click('updRecover')
+    const action = menu.layer.action
+    await click(action)
+    assert.equal(menu.layer.key, 'updates', menu.toast)
+    assert.equal(storage.values.pendingExchange, undefined)
+    assert.equal(channels.read(folder), 'direct')
+    assert.equal(tree(folder, { strict: true }).digest, approved)
+    assert.ok([...menu.home.games, ...menu.home.profiles].some(item => item.id === id))
+    assert.equal(receipts(storage).has(id), false)
+    await click(action)
+    assert.deepEqual(requests, [source, source])
+    assert.deepEqual(transfers, game ? ['NOTICE', 'index.html'] : [])
+    requests.length = transfers.length = 0
+    await send('home')
+    const before = await attempt(false)
     assert.equal(menu.layer.key, 'updateItem', menu.toast)
     const replacement = menu.layer.item
     assert.equal(replacement.version, info.version)

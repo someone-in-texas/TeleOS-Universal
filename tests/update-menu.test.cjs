@@ -91,3 +91,45 @@ test('UPD-02 show no-source help and manage a checkout locally without disclosin
   assert.ok(!JSON.stringify(menu.view()).includes(base))
   assert.deepEqual(calls, [])
 })
+
+test('UPD-01 recovery requires an idle desktop, the channel helper and a verified record', t => {
+  const { host, menu, library, storage, manager, press, calls } = setup(t)
+  host.capture = { pending: new Set() }
+  host.photos = { writes: new Set() }
+  host.gallery = {}
+  host.profiles = { available: () => true, refresh() {} }
+  host.gamesManager = {}
+  const row = () => menu.view().panel.rows.find(r => r.key === 'updRecover')
+  const unavailable = reason => {
+    manager.sync()
+    assert.equal(row().disabled, true)
+    assert.equal(row().value, reason)
+    press('click-updRecover')
+    assert.equal(menu.layer.key, 'updates')
+  }
+  assert.equal(row(), undefined)
+  storage.values.pendingExchange = { name: 'unknown' }
+  unavailable('Needs channel helper')
+  library.channels.exchange = assert.fail
+  menu.suspended = true
+  unavailable('Close the game first')
+  menu.suspended = false
+  host.capture.pending.add(1)
+  unavailable('Saving photo')
+  host.capture.pending.clear()
+  host.photos.writes.add(1)
+  unavailable('Saving photo')
+  host.photos.writes.clear()
+  host.profiles.busy = true
+  unavailable('Try again when idle')
+  host.profiles.busy = false
+  manager.sync()
+  press('click-updRecover', true)
+  assert.equal(menu.layer.key, 'updates')
+  press('motion')
+  press('click-updRecover')
+  assert.equal(menu.layer.key, 'problem')
+  assert.equal(menu.view().panel.title, 'Recovery paused')
+  assert.deepEqual(storage.values.pendingExchange, { name: 'unknown' })
+  assert.equal(calls.length, 0)
+})

@@ -35,6 +35,7 @@ class RepositoryManager {
   #blocked(kind) {
     const { library, menu, live, photos, capture, gallery } = this.host
     const shop = kind === 'shop'
+    if (!shop && !this.#request && menu.storage.values.pendingExchange !== undefined) return 'Finish update recovery'
     if (!shop && !library.channels?.mark) return 'Needs channel helper'
     if (this.#closed || !(shop ? this.subscriptions?.reader : this.reader)) return 'Unavailable'
     if (shop && !menu.home.publicShops?.canAdd) return 'Check saved shops'
@@ -192,7 +193,9 @@ class RepositoryManager {
     const active = () => !signal.aborted && this.#live(request)
     const work = this.#run(request, { reader: request.reader, signal, active, reviewNetwork: true }, checking).catch(error => {
       if (!this.#live(request)) return this.#dismiss(request)
-      this.#dismiss(request, error instanceof PackageRequirement ? error.hint :
+      this.#dismiss(request, menu.storage.values.pendingExchange !== undefined ?
+        'Keep both copies. Review the interrupted update in Settings → Updates.' :
+        error instanceof PackageRequirement ? error.hint :
         signal.aborted ? 'The check timed out. Try again later.' : shop ?
           'Check the public shop URL, TeleOS-Shop.xml and saved subscriptions. Each repository can be added only once.' :
           request.shared ? 'Couldn’t update. Check for local edits, extra files or a change to the repository.' :

@@ -70,7 +70,8 @@ function inspect(library, catalog) {
   directory(backup, saved)
   storage.checkCurrent()
   const review = Object.freeze({ id, kind, moved, title: details.title, source: original.source,
-    version: original.version, candidateVersion: next.version })
+    version: original.version, candidateVersion: next.version,
+    revision: original.commit?.slice(0, 7), candidateRevision: next.commit.slice(0, 7) })
   return { review, pending, local, channels, live, backup, current, saved }
 }
 

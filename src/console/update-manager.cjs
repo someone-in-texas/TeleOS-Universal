@@ -2,6 +2,7 @@
 const { SoftwareUpdates } = require('../updates/software.cjs')
 const { shopRevision, shopEntry } = require('../runtime/shops.cjs')
 const { previousCopy } = require('../runtime/recovery.cjs')
+const { reviewExchange, restoreExchange } = require('../runtime/restore-export.cjs')
 const { originalFolder } = require('../runtime/shared-project.cjs')
 const { version } = require('../../package.json')
 
@@ -13,6 +14,7 @@ class UpdateManager {
     this.copy = copy
     this.reveal = reveal
     const { menu, library } = host
+    this.interruption = menu.storage.values.pendingExchange
     this.games = menu.home.games
     this.profiles = menu.home.profiles
     this.catalogs = this.#catalogs()
@@ -55,8 +57,49 @@ class UpdateManager {
       !window.isDestroyed() && !window.isMinimized()
   }
 
+  #recoveryReason() {
+    const { library, menu, live, capture, photos, gallery, profiles, gamesManager } = this.host
+    if (!library.channels?.exchange) return 'Needs channel helper'
+    if (menu.desktopBlocked) return 'Windowed desktop only'
+    if (live || menu.suspended) return 'Close the game first'
+    if (capture.pending.size || photos.writes?.size || gallery.saving) return 'Saving photo'
+    if (menu.software.busy || menu.catalogChecks?.busy || menu.packages?.busy || menu.repositories?.busy ||
+        profiles.busy || gamesManager.busy) return 'Try again when idle'
+    return ''
+  }
+
+  #recover(layer) {
+    const { menu, profiles, library } = this.host
+    if (menu.storage.values.pendingExchange === undefined || this.#recoveryReason() ||
+        !profiles.available(layer)) return
+    try {
+      if (layer.key === 'updates') {
+        const recovery = reviewExchange(library, profiles.catalog)
+        menu.show('updateReview', { recovery, action: 'updRestore-' + ++this.#serial })
+        return
+      }
+      const restored = restoreExchange(layer.recovery, library, profiles.catalog, () =>
+        this.allowed() && !this.#recoveryReason() && profiles.available(layer) && layer.focus === layer.action)
+      menu.back()
+      if (restored) this.host.toast('Previous version kept. Both folders are preserved.')
+    } catch {
+      if (menu.layer === layer && layer.key === 'updateReview') menu.back()
+      menu.problem('Recovery paused', 'Keep both folders and your settings. Check the original files, ' +
+        'update records and channel helper before trying again.')
+    }
+  }
+
   sync() {
-    const { menu } = this.host
+    const { menu, library, profiles: manager } = this.host
+    const pending = menu.storage.values.pendingExchange
+    if (this.interruption !== pending && !this.host.live) {
+      this.interruption = pending
+      const keep = menu.home.game.id
+      manager.refresh()
+      library.refresh()
+      menu.realign(keep)
+    }
+    menu.recoveryReason = pending === undefined ? undefined : this.#recoveryReason()
     const { games, profiles } = menu.home
     const catalogs = this.#catalogs()
     const changed = this.games !== games || this.profiles !== profiles || this.catalogs.length !== catalogs.length ||
@@ -69,7 +112,7 @@ class UpdateManager {
       software.refresh()
     }
     if (menu.layer?.key === 'updateReview') {
-      if (changed || menu.desktopBlocked || !this.allowed()) {
+      if (changed || menu.desktopBlocked || !this.allowed() || (menu.layer.recovery && menu.recoveryReason !== '')) {
         software.cancel()
         menu.back()
       }
@@ -101,6 +144,7 @@ class UpdateManager {
     const software = this.software
     if (layer.key === 'updateReview') {
       if (menu.desktopBlocked || key !== layer.action) return
+      if (layer.recovery) return this.#recover(layer)
       const request = layer.request
       menu.back()
       // Keep the desktop event loop available for Stop while reading.
@@ -111,6 +155,7 @@ class UpdateManager {
     }
     const listing = layer.key === 'updates'
     if (!listing && layer.key !== 'updateItem') return
+    if (listing && key === 'updRecover') return this.#recover(layer)
     if (key === 'updStop') return software.stop()
     if (listing && key.startsWith('updItem-')) {
       const item = software.items[Number(key.slice(8))]

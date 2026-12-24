@@ -81,7 +81,8 @@ class PublicManager {
     const details = link ? card.details : offer || ((folder || card?.preview) && card.details)
     const limit = this.#limits.get(item) || (!compatible(version, details?.minimum ?? undefined) ?
       'Requires TeleOS ' + details.minimum : '')
-    const reason = limit || (!folder && !library.channels?.mark ? 'Needs channel helper' :
+    const reason = limit || (menu.storage.values.pendingExchange !== undefined ? 'Finish update recovery' :
+      !folder && !library.channels?.mark ? 'Needs channel helper' :
       link && !card.preview ? 'Check preview first' :
       link && !menu.repositories?.reader ? 'Unavailable' :
       this.checks.unavailable(store) || menu.home.localShops?.blocked ? 'Check the catalog' :
@@ -284,6 +285,9 @@ class PublicManager {
         return this.#dismiss(request)
       }
       if (kind === 'update' && !signal.aborted) {
+        if (this.host.storage.values.pendingExchange !== undefined) {
+          return this.#dismiss(request, 'Keep both copies. Review the interrupted update in Settings → Updates.')
+        }
         return this.#dismiss(request, 'Couldn’t update. Check the version, original files and recovery folder.')
       }
       this.#dismiss(request, signal.aborted ? 'The check stopped.' : installing ?

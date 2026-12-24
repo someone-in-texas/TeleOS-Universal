@@ -219,7 +219,7 @@ function preview() {
     ...(channelBuild ? ['repositoryEntry.png', 'repositoryReview.png', 'repositoryUpdate.png'] : []),
     'shopSource.png', 'publicShop.png', 'shopAccess.png', 'galleryAccess.png', 'folderPackage.png', 'personalGames.png',
     'identityPreview.png', ...(channelBuild ? ['linkedReview.png', 'linkedUpdate.png', 'externalUpdate.png',
-      'ownedGame.png', 'ownedMapping.png'] : []),
+      'ownedGame.png', 'ownedMapping.png', 'restoreGame.png', 'restoreMapping.png'] : []),
     ...(orbit ? ['orbit.png', 'install.png', 'shelf.png', 'library.png', 'switchGame.png', 'relay.png'] : []),
     ...(controllerBuild ? ['controllers.png', 'order.png', 'tester.png', 'usb.png', 'wireless.png', 'player.png'] : [])]
     : play ? ['game.png', 'log.png', 'race.png'] : ['probe.png']

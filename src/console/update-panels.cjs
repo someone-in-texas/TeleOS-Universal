@@ -19,6 +19,8 @@ function updatePanel(menu, layer, row) {
     row('updCheck', 'Check Now', '', blocked || !software.canCheck(layer.item ? [layer.item] : items))
   if (layer.key === 'updates') {
     const rows = [
+      ...(menu.recoveryReason === undefined ? [] :
+        [row('updRecover', 'Review Interrupted Update', menu.recoveryReason, blocked || !!menu.recoveryReason)]),
       check,
       row('updDaily', 'Automatic checks', automatic ? 'On' : 'Off',
         blocked || busy || (!automatic && !software.canCheck(items))),
@@ -33,8 +35,24 @@ function updatePanel(menu, layer, row) {
     if (!items.length) rows.push(row('updHelp', 'Where are my updates?'))
     rows.push(row('about', 'About TeleOS Universal'))
     const notice = summary(menu, software)
+    if (menu.recoveryReason !== undefined) notice.detail = 'Finish recovery before installing another game or controller.'
     if (software.changedSources && !busy) notice.text += '\nSources changed. Turn automatic checks off and on to review them again.'
     return { title: 'Updates', ...notice, rows }
+  }
+
+  if (layer.key === 'updateReview' && layer.recovery) {
+    const { kind, title, source, moved, version, candidateVersion, revision, candidateRevision } = layer.recovery
+    const distinct = version && candidateVersion && version !== candidateVersion
+    const previous = distinct ? 'v' + version : revision ? 'revision ' + revision : 'your local copy'
+    const candidate = distinct ? 'v' + candidateVersion : 'revision ' + candidateRevision
+    return { title: moved ? 'Restore the previous version?' : 'Keep the current version?',
+      detail: (kind === 'game' ? 'Game' : 'Controller') + '  ·  ' + title,
+      text: 'TeleOS couldn’t finish installing ' + candidate + '. ' +
+        (moved ? 'Restore ' : 'Keep ') + previous + ' and leave the update in the recovery folder. ' +
+        (kind === 'game' ? 'Your saves stay where they are.' : 'Restart Universal to reload controller mappings.'),
+      sources: [{ title: 'Update source', source }],
+      rows: [row('back', 'Cancel'), row(layer.action, moved ? 'Restore Previous Version' : 'Keep Current Version', '',
+        blocked || menu.recoveryReason !== '')] }
   }
 
   if (layer.key === 'updateReview') {
