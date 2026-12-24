@@ -29,6 +29,8 @@ The host sends up to 256 ordered profile aliases over an anonymous pipe at start
 
 Only a match number, positional values, power indicators, process-local connection numbers and capability or output status come back. The game sees the matched standard profile label, the matching alias for a fallback device, or a generic name. A match never authorizes direct device output. When SDL supplies a path the helper keeps a small reconnect cache in process memory. A missing or changed path loses that preference. Numeric input and output fields are bounded and malformed records close the service. The controller process receives an isolated home and no SDL settings from the shell. The game has no service command channel.
 
+The [shutdown routine](../src/input/shutdown.cjs) stops input and motor effects. It tracks original connections, including waiting controllers, and counts only actual removals. With the current SDL service all connected devices need manual attention. [Simulated backend tests](../tests/shutdown.test.cjs) exercise sleep, a connection-specific disconnect fallback after four seconds and a six-second deadline. Neither a recognized label nor a personal mapping authorizes those commands.
+
 ## Personal profiles
 
 In a normal window, open **Controllers → Controller Types → Import Controller…** with a keyboard or mouse. Choose a local Controller.xml, up to 64 KiB. On Mac the [file picker](https://www.electronjs.org/docs/latest/api/dialog#dialogshowopendialogwindow-options) also accepts the containing folder. Review the name, version and ID before selecting Import. A bad mapping can interfere with input. Use Cancel to leave the library alone.

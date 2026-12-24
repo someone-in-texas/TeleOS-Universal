@@ -3,9 +3,11 @@ const { InputGate, NavigationPriority, beganInput } = require('./gate.cjs')
 const { Motor, menuEffect } = require('./motor.cjs')
 const { Seats } = require('./seats.cjs')
 const { ControllerConsent } = require('./consent.cjs')
+const { powerDown } = require('./shutdown.cjs')
 
 class ControllerHub {
   #selecting
+  #shutdown
 
   constructor(callbacks = {}, now = () => performance.now()) {
     this.callbacks = callbacks
@@ -90,6 +92,7 @@ class ControllerHub {
   }
 
   context({ active, playing, count, panel, usingPad, haptics }) {
+    if (this.#shutdown) return
     const transition = this.active !== active || this.playing !== playing || this.panel !== panel
     if (transition || !usingPad) this.consent?.cancel()
     const first = Math.min(this.count, count)
@@ -101,6 +104,15 @@ class ControllerHub {
 
   stop(first = 0) {
     for (const player of this.players.slice(first)) player?.motor?.stop()
+  }
+
+  powerDown() {
+    if (this.#shutdown) return this.#shutdown
+    this.active = this.playing = false
+    this.consent?.cancel()
+    this.#shutdown = powerDown(this.devices, this.callbacks.power)
+    this.release()
+    return this.#shutdown
   }
 
   release(first = 0) {
