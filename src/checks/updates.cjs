@@ -113,9 +113,32 @@ async function verifyUpdates(desktop, { paint, changed, pointer }) {
   await press('home')
   await until(contents, function badge() {
     const gear = document.querySelector('[data-id="settings"]')
-    return gear?.classList.contains('hasNotice') && gear.getAttribute('aria-label') === 'Settings, 1 update'
+    const badge = document.getElementById('updateBadge')
+    return !badge.hidden && badge.textContent.trim() === '1 update' &&
+      badge.getAttribute('aria-label') === '1 update available. Open Updates.' &&
+      gear.getAttribute('aria-label') === 'Settings, 1 update'
+  })
+  desktop.toast('Review available updates in Settings.')
+  desktop.present()
+  await until(contents, function positions() {
+    const box = selector => document.querySelector(selector).getBoundingClientRect()
+    const badge = box('#updateBadge'), message = box('.homeMessage span')
+    return box('.brand').right < badge.left && badge.right < message.left && message.width > 0 &&
+      message.right < box('.status').left && badge.bottom < box('.heading').top
   })
   await paint(contents, 'updateBadge')
+  const before = calls.length
+  await pointer(contents, function openUpdates() {
+    const { x, y, width, height } = document.getElementById('updateBadge').getBoundingClientRect()
+    return { x: Math.round(x + width / 2), y: Math.round(y + height / 2) }
+  })
+  await changed(function list() { return menu.layer?.key === 'updates' })
+  assert.equal(menu.view().panel.detail, '1 update')
+  await press('back')
+  assert.equal(menu.layer.key, 'settings')
+  assert.equal(menu.layer.focus, 'updates')
+  await press('back')
+  assert.equal(calls.length, before)
   assert.equal(desktop.live, live)
   await press('select')
   assert.equal(menu.phase, 'playing')

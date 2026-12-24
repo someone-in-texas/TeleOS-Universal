@@ -179,7 +179,7 @@ async function quietHeader(desktop) {
   await read(contents, function observeAnnouncements() {
     window.announced = 0
     window.monitor = new MutationObserver(() => window.announced++)
-    for (const area of document.querySelectorAll('.heading, #message')) {
+    for (const area of document.querySelectorAll('.heading, .homeMessage, #message')) {
       window.monitor.observe(area, { subtree: true, characterData: true, childList: true })
     }
   })

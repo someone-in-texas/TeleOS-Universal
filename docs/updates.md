@@ -76,7 +76,7 @@ The [check coordinator](../src/updates/software.cjs) accepts a one-use review in
 
 Mute and single-version dismissal follow the package kind and ID within the library, including a shared copy’s first repository update. A change of source, files or receipt invalidates pending notices and source observations. The new installation needs separate permission for daily access. A preference saved by an earlier Universal build remains readable for the same source.
 
-The [hidden desktop test](../src/checks/updates.cjs) checks two disposable installed packages while a game is suspended. It verifies cancellation, a minimum-version lock, the Settings badge, separate dismissal and mute controls, and resume of the original game. The reader and clipboard are substitutes in this test. No real repository or installation changes.
+The [hidden desktop test](../src/checks/updates.cjs) checks two disposable installed packages while a game is suspended. It verifies cancellation, a minimum-version lock, the Home update count and its return path through Settings, separate dismissal and mute controls, and resume of the original game. The reader and clipboard are substitutes in this test. No real repository or installation changes.
 
 ## Individual controller approvals
 

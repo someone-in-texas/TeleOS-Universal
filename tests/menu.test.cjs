@@ -17,6 +17,28 @@ function go(menu, ...keys) {
   return last
 }
 
+test('HOME-03 open only a visible update count and return through Settings without changing the selected cover', () => {
+  const menu = build()
+  const badge = 'click-updateBadge'
+  go(menu, 'right', badge)
+  assert.equal(menu.layer, undefined)
+  menu.software = { badge: '', canCheck: () => false, items: [], issues: [] }
+  go(menu, badge)
+  assert.equal(menu.layer, undefined)
+  menu.software.badge = '2 updates'
+  menu.action(badge, true)
+  assert.equal(menu.layer, undefined)
+  go(menu, 'settings', badge)
+  assert.equal(menu.layer.key, 'settings')
+  go(menu, 'back', badge)
+  assert.equal(menu.layer.key, 'updates')
+  assert.equal(menu.view().panel.detail, '2 updates')
+  go(menu, 'back')
+  assert.equal(menu.layer.focus, 'updates')
+  go(menu, 'back')
+  assert.equal(menu.focus, 'add')
+})
+
 test('HOST-02 remove power and focus an enabled action when the desktop becomes unavailable', () => {
   const menu = build('linux-arm64', {})
   go(menu, 'power')

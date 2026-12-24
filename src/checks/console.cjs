@@ -290,6 +290,23 @@ async function homeAtSizes(desktop) {
       'Home viewport ' + layout.slice(0, 2) + ' differs from window contents ' + size)
     assert.ok(layout[0] >= 800 && layout[1] >= 440, JSON.stringify(layout))
     assert.deepEqual(layout.slice(2), [275, true, true, true, true, true, true, 264, 301, true], JSON.stringify(layout))
+    const header = await read(contents, function crowdedHeader() {
+      const power = { source: 'charging', percent: 100 }
+      const toast = 'W'.repeat(128)
+      const bounds = selector => document.querySelector(selector).getBoundingClientRect()
+      try {
+        renderShelf({ ...state, toast, power, updateNotice: '128 updates' })
+        const badge = bounds('#updateBadge')
+        const message = bounds('.homeMessage span')
+        const status = bounds('.status')
+        const line = document.querySelector('.homeMessage span')
+        return [bounds('.brand').right < badge.left, badge.right < message.left, message.width > 0,
+          message.right < status.left, status.right <= innerWidth, message.bottom < bounds('.heading').top,
+          line.textContent === toast, line.style.getPropertyValue('--fit') === '0.7',
+          getComputedStyle(line).textOverflow === 'ellipsis']
+      } finally { renderShelf(state) }
+    })
+    assert.ok(header.every(Boolean), 'Header bounds at ' + layout.slice(0, 2) + ': ' + header)
     const heading = await read(contents, function titleWidths() {
       const label = document.getElementById('title')
       const genre = document.getElementById('genre')

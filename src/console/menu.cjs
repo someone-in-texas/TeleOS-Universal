@@ -538,6 +538,11 @@ class ConsoleMenu {
     }
     if (command.startsWith('click-')) {
       const key = command.slice(6)
+      if (key === 'updateBadge' && !layer && !pad && this.software?.badge) {
+        this.show('settings')
+        if (this.point('updates')) this.activate('updates')
+        return
+      }
       if (key === 'shopMute' && !pad && ['browseShop', 'listing', 'shopPreview', 'shopAbout'].includes(layer?.key)) {
         return this.toggleShopMusic()
       }

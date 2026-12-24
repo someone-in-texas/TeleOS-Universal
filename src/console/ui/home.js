@@ -127,6 +127,10 @@ function fitLabel(title, minimum, multiline = false) {
   title.style.setProperty('--fit', String(low / 100))
 }
 new ResizeObserver(fitTitle).observe(home)
+const homeMessage = $('.homeMessage span')
+new ResizeObserver(() => {
+  if (homeMessage.textContent) fitLabel(homeMessage, 70)
+}).observe(homeMessage.parentElement)
 
 function renderCovers(cards) {
   const nodes = Array.from(home.querySelectorAll('.game'))
@@ -196,7 +200,12 @@ function renderShelf(view) {
   shop.classList.toggle('hasNotice', !!view.shopNotice)
   shop.setAttribute('aria-label', view.shopNotice ? 'Discover, ' + view.shopNotice : 'Discover')
   const gear = home.querySelector('[data-id=settings]')
-  gear.classList.toggle('hasNotice', !!view.updateNotice)
+  const badge = $('#updateBadge')
+  badge.hidden = !view.updateNotice
+  setText(badge.querySelector('span'), view.updateNotice || '')
+  if (view.updateNotice) badge.setAttribute('aria-label', view.updateNotice + ' available. Open Updates.')
+  const message = !view.panel && view.phase === 'home' && view.toast
+  if (setText(homeMessage, message || '') && message) fitLabel(homeMessage, 70)
   gear.setAttribute('aria-label', view.updateNotice ? 'Settings, ' + view.updateNotice : 'Settings')
   for (const [id, name] of [['full', 'fullScreen'], ['controllers', 'controllers'], ['shop', 'shops'],
     ['settings', 'settings']]) {
@@ -240,8 +249,9 @@ function render(view, cue) {
   const modal = showPanel(view.phase === 'home' && view.panel)
   const banner = $('#message')
   const footer = layer.querySelector('.shopStory .shopHints')
-  banner.hidden = !!footer
-  setText(banner, footer ? '' : view.toast || '')
+  const onShelf = !view.panel && view.phase === 'home'
+  banner.hidden = !!footer || onShelf
+  setText(banner, banner.hidden ? '' : view.toast || '')
   if (footer) {
     let notice = footer.querySelector('.shopToast')
     if (!notice) {

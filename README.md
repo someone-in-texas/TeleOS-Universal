@@ -109,6 +109,8 @@ Choose **Full Screen** on Home. In **Settings**, try **Scale games for TV** and 
 
 Game Details shows **New · Never played** until you play a game. A blue dot marks an unread update. Right-click a cover to open **Game Details**, read the [Developer Log](docs/console.md#window-and-log-controls) when available or choose **Mark as Unread**. During play, press **Ctrl+L** to read the game’s log.
 
+When Home shows an update count next to TeleOS, select it to [review available updates](docs/console.md#update-checks).
+
 ## Browse shops
 
 Open **Discover** to browse, check a listing or keep a wishlist. From **Manage Shops**, [add a local shop](docs/console.md#add-a-local-shop) or [review a public GitHub shop](docs/console.md#add-a-public-shop).
