@@ -66,24 +66,30 @@ test('PAD-11 refuse partial, malformed, duplicated and unrelated controller reco
 test('PAD-11 use a pipe with a synthetic child and stop on panel change without exposing errors', async () => {
   const { temp } = scratch()
   let runs = 0
-  let stopped
-  const closed = new Promise(resolve => { stopped = resolve })
+  const ready = Promise.withResolvers(), closed = Promise.withResolvers()
   const invoke = exchange(() => process.execPath, temp, (program, args, options, done) => {
     assert.deepEqual(args, [])
     assert.equal(options.cwd, temp)
     assert.equal(options.env.HOME, undefined)
     assert.ok(!options.shell)
-    const source = [
-      "const fs = require('node:fs'); const input = fs.readFileSync(0, 'utf8');",
-      "if (input === 'B1 list\\n') process.stdout.write('B1\\nP 020000000001 000508 1 506164\\nEND\\n');",
-      "else if (input === 'B1 find\\n') process.stdout.write('B1\\nDONE\\nEND\\n');",
-      "else { process.stderr.write('private error'); process.exitCode = 1 }"
-    ].join('\n')
-    ++runs
-    return execFile(program, ['-e', source], options, (error, stdout) => {
+    const source = String.raw`
+      let input = ''
+      process.stdin.setEncoding('utf8').on('data', data => {
+        input += data
+        if (input === 'B1 find\n') process.stdout.write('B1\n')
+      }).on('end', () => {
+        if (input === 'B1 list\n') process.stdout.write('B1\nP 020000000001 000508 1 506164\nEND\n')
+        else if (input === 'B1 find\n') process.stdout.write('DONE\nEND\n')
+        else { process.stderr.write('private error'); process.exitCode = 1 }
+      })
+    `
+    const search = ++runs === 3
+    const child = execFile(program, ['-e', source], options, (error, stdout) => {
       done(error, stdout)
-      if (runs === 3) stopped(error)
+      if (search) closed.resolve({ error, stdout })
     })
+    if (search) child.stdout.once('data', () => ready.resolve(true))
+    return child
   })
   const adapter = bridge('darwin', invoke)
   const pads = new PairedControllers(adapter, () => {})
@@ -95,11 +101,34 @@ test('PAD-11 use a pipe with a synthetic child and stop on panel change without 
     error => error.message === 'Bluetooth service unavailable')
   pads.sync({ key: 'controllers' })
   const search = pads.discover()
+  // Measure graceful shutdown after the synthetic helper reads the
+  // search request. Starting Node can itself exceed the grace period.
+  assert.equal(await Promise.race([ready.promise, closed.promise]), true)
   pads.close()
   await search
-  assert.equal(await closed, null)
+  assert.deepEqual(await closed.promise, { error: null, stdout: encode(['DONE']) })
   await assert.rejects(adapter.list(AbortSignal.abort()))
   assert.equal(runs, 3)
+})
+
+test('PAD-11 cancel a search during startup and enforce the 400 ms shutdown limit', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const stopped = []
+  const invoke = exchange(() => 'synthetic', scratch().temp, (_, args, options, done) => {
+    const stdin = Object.assign(new EventEmitter(), {
+      write(command) { assert.equal(command, 'B1 find\n') },
+      end() { stopped.push('EOF') }
+    })
+    return { stdin, kill(signal) { stopped.push(signal); done(new Error('interrupted')) } }
+  })
+  const controller = new AbortController()
+  const search = bridge('darwin', invoke).search(controller.signal)
+  controller.abort()
+  t.mock.timers.tick(399)
+  assert.deepEqual(stopped, ['EOF'])
+  t.mock.timers.tick(1)
+  await assert.rejects(search, /Bluetooth service unavailable/)
+  assert.deepEqual(stopped, ['EOF', 'SIGKILL'])
 })
 
 test('HOST-02 settings use only fixed OS panels and an available Linux tool', async () => {
