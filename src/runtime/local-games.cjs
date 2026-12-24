@@ -6,6 +6,7 @@ const { check, plain } = require('../packages/xml.cjs')
 const { directory, readDirect, separateProject } = require('../packages/files.cjs')
 const { project, projectFolder } = require('../packages/project.cjs')
 const { gameID } = require('../packages/cartridge.cjs')
+const { installed } = require('../packages/installed.cjs')
 const { reviewedGame } = require('./package.cjs')
 const { track } = require('./game-files.cjs')
 
@@ -62,7 +63,8 @@ function details({ game, folder }, media, external = true) {
     cover = 'game/' + id + '.' + game.icon.format
     media.set(cover, game.icon.bytes)
   }
-  return track(Object.freeze({ ...game.info, external, cover }),
+  const view = installed(Object.freeze({ ...game.info, external, cover }), folder, game)
+  return track(view,
     path.join(folder, 'cartridge.xml'), path.join(folder, game.prefix + game.entry))
 }
 

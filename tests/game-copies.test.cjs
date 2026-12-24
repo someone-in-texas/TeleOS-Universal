@@ -6,6 +6,7 @@ const path = require('node:path')
 const { openStorage } = require('../src/console/storage.cjs')
 const { GameLibrary, unused } = require('../src/runtime/library.cjs')
 const { receipt, records } = require('../src/runtime/game-copies.cjs')
+const { inventory } = require('../src/updates/inventory.cjs')
 const { snapshot } = require('../src/runtime/shop-project.cjs')
 const { project } = require('../src/packages/project.cjs')
 const { tree } = require('../src/packages/tree.cjs')
@@ -13,7 +14,7 @@ const { encode } = require('../src/photos/pixels.cjs')
 const { scratch } = require('../tools/scratch.cjs')
 
 const id = 'examples.satellite'
-function create(t) {
+function create(t, repository = '') {
   const base = fs.mkdtempSync(path.join(scratch().temp, 'receipt-'))
   const storage = openStorage(base)
   t.after(() => { storage.close(); fs.rmSync(base, { recursive: true, force: true }) })
@@ -26,7 +27,7 @@ function create(t) {
     '<description>Offline</description><id>examples.astro</id><collection name="Space">' +
     '<cartridge><folder>Packages/Satellite</folder></cartridge></collection></shop>')
   fs.writeFileSync(path.join(folder, 'cartridge.xml'), '<cartridge schema="1" id="' + id + '">' +
-    '<title>Satellite</title><version>1</version><icon src="icon.png"/><runtime type="web"/></cartridge>')
+    '<title>Satellite</title><version>1</version>' + repository + '<icon src="icon.png"/><runtime type="web"/></cartridge>')
   fs.writeFileSync(path.join(folder, 'icon.png'), encode({ width: 1, height: 1, rgba: Buffer.from([40, 1, 5, 255]) }))
   fs.writeFileSync(path.join(folder, 'index.html'), '<!doctype html><title>Satellite</title>')
   fs.writeFileSync(path.join(folder, 'NOTICE'), 'Keep this file.')
@@ -38,6 +39,20 @@ function create(t) {
   const library = new GameLibrary(path.join(base, 'app'), 'windows-x64', storage, home)
   return { base, storage, home, library, source, target, record }
 }
+
+test('UPD-04 a local shop copy requires its receipt even with a declared shared upstream', t => {
+  const upstream = 'https://github.com/example/satellite'
+  const { storage, library, record } = create(t, '<repository>' + upstream + '</repository>')
+  library.copies.remember(record)
+  library.refresh()
+  const found = inventory(library)
+  assert.equal(found.items[0].source, upstream)
+  assert.ok(found.current(found.items[0]))
+  delete storage.values.gameCopies
+  storage.write()
+  assert.ok(!found.current(found.items[0]))
+  assert.deepEqual(inventory(library).items, [])
+})
 
 test('SHOP-15 an accepted game survives removing its shop and reopening the library without source access', t => {
   const { base, storage, home, library, source, target, record } = create(t)

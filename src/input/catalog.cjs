@@ -2,6 +2,7 @@
 const path = require('node:path')
 const { info, local, directory, folders, readDirect, portable, installManifest } = require('../packages/files.cjs')
 const { personalProfile } = require('./manifest.cjs')
+const { installed } = require('../packages/installed.cjs')
 const { Profiles } = require('./profiles.cjs')
 
 const filename = 'Controller.xml'
@@ -41,7 +42,7 @@ class ProfileCatalog {
         const { profile } = selection(folder)
         if (rules + profile.matches.length > 256) throw new Error('Too many controller matches')
         inputProfiles.addPersonal(profile)
-        profiles.push(profile)
+        profiles.push(installed(profile, folder, profile))
         rules += profile.matches.length
       } catch (error) {
         const label = portable(name) && name.length <= 64 ? name : 'Controller folder'
