@@ -7,7 +7,7 @@ const { app, BaseWindow, WebContentsView, session, shell, dialog, powerMonitor }
 const { preferences } = require('../host/isolation.cjs')
 const { channels } = require('../host/channels.cjs')
 const { nativePower } = require('../host/native-power.cjs')
-const { fileDialogs } = require('../host/file-dialogs.cjs')
+const { fileDialogs, parentFocused } = require('../host/file-dialogs.cjs')
 const { openHome } = require('../runtime/cartridge.cjs')
 const { GameLibrary } = require('../runtime/library.cjs')
 const { LocalShops } = require('../runtime/local-shops.cjs')
@@ -372,6 +372,8 @@ class Desktop {
       menu.history.sheet(true)
       this.present()
       const result = await show()
+      if (revision !== this.sheetRevision || !allowed()) return
+      if (!this.smoke && !await parentFocused(window)) return
       if (revision === this.sheetRevision && allowed()) return result
     } finally {
       this.sheetOpen = false

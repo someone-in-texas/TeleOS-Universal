@@ -5,7 +5,7 @@ const { GameSession } = require('./session.cjs')
 const { createView } = require('./view.cjs')
 const { logKey } = require('./reader.cjs')
 const { LogOverlay } = require('./log-overlay.cjs')
-const { fileDialogs } = require('../host/file-dialogs.cjs')
+const { fileDialogs, parentFocused } = require('../host/file-dialogs.cjs')
 
 async function play(target, smoke, fail) {
   const cartridge = openCartridge(app.getAppPath(), target.id)
@@ -18,7 +18,10 @@ async function play(target, smoke, fail) {
   let sheetOpen = false
   async function present(show) {
     sheetOpen = true
-    try { return await show() } finally {
+    try {
+      const result = await show()
+      if (await parentFocused(window)) return result
+    } finally {
       sheetOpen = false
       if (!window.isDestroyed() && !window.isFocused()) await game.suspend()
     }

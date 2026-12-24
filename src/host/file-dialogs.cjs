@@ -1,15 +1,42 @@
 'use strict'
 const { exclusions } = require('./portable.cjs')
-const { app, dialog } = require('electron')
 
 // A modal sheet is shared by every game in the parent window. If a
 // document retires while one is open, its successor must wait for dismissal.
 const busy = new WeakSet()
 
+function canPresent(window) {
+  return !window.isDestroyed() && window.isVisible() && !window.isMinimized() &&
+    !window.isFullScreen() && !window.isSimpleFullScreen?.()
+}
+
+// A native chooser may resolve before the desktop sends focus back to
+// the parent. Keep the sheet active through that handoff. Never move
+// focus ourselves or use an answer while another window has focus.
+async function parentFocused(window, timeout = 250) {
+  if (!canPresent(window)) return false
+  if (window.isFocused()) return true
+  const returned = await new Promise(resolve => {
+    const cancel = () => finish(false)
+    const focus = () => finish(true)
+    const interrupted = ['closed', 'hide', 'minimize', 'enter-full-screen']
+    const timer = setTimeout(cancel, timeout)
+    function finish(value) {
+      clearTimeout(timer)
+      window.off('focus', focus)
+      for (const event of interrupted) window.off(event, cancel)
+      resolve(value)
+    }
+    window.on('focus', focus)
+    for (const event of interrupted) window.on(event, cancel)
+  })
+  return returned && canPresent(window) && window.isFocused()
+}
+
 function fileDialogs(window, title, current, present) {
+  const { app, dialog } = require('electron')
   const excluded = exclusions(app.getAppPath(), app.getPath('temp'), app.getPath('sessionData'))
-  const available = () => !window.isDestroyed() && window.isVisible() && window.isFocused() &&
-    !window.isMinimized() && !window.isFullScreen() && !window.isSimpleFullScreen?.() && current()
+  const available = () => canPresent(window) && window.isFocused() && current()
   async function sheet(show) {
     if (!available() || busy.has(window)) return
     busy.add(window)
@@ -39,4 +66,4 @@ function fileDialogs(window, title, current, present) {
     }
   }
 }
-module.exports = { fileDialogs }
+module.exports = { fileDialogs, parentFocused }

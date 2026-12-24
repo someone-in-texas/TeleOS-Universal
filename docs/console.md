@@ -233,6 +233,8 @@ The development host accepts common data, text and media extensions for exports.
 
 While a native file dialog is open, the console pauses time tracking and blocks shortcuts, controller input, screenshots and other file dialogs. A display transition or interruption cancels a pending choice. Controls must return to neutral before controller input resumes.
 
+On Linux a native chooser can finish before the desktop returns focus. The console and standalone player keep the dialog active for up to 250 ms while waiting for the parent. They never request focus. Switching away, minimizing, entering full screen or closing the parent can invalidate the answer. On the X11 test desktop, choosing a manifest now leads to a separate review with Cancel selected. An in-game file input read a synthetic file. A new export matched byte for byte and the host refused to replace the original. Repeat these checks on a disposable desktop with local files before relying on a file portal.
+
 ### Keyboard & Mouse
 
 Open Settings → Keyboard & Mouse. Select any of the six actions and hold Ctrl (⌘ on Mac) with a letter, number, symbol or punctuation key. Escape cancels. Delete or Backspace clears. Left and right reach Clear and Reset. Up and down change rows. Restore All Defaults removes all overrides. Ctrl+Enter (⌘↩ on Mac) remains available for Home even after clearing its shortcut. Home also works from a game. Tab switches between cards and tools.
