@@ -117,3 +117,45 @@ test('UPD-01 reject damaged, missing, stale and oversized update settings and ro
   current.checksum = crypto.createHash('sha256').update(JSON.stringify(current.data)).digest('hex')
   assert.throws(() => read(storage))
 })
+
+test('UPD-03 retain reminder choices across a channel change without carrying source access', async t => {
+  const { storage, library } = libraryFixture(t)
+  const item = inventory(library).items[0]
+  const initial = read(storage)
+  const change = await checkUpdate(item, repository(item, {}, { version: '2.0' }))
+  const row = resultFor(initial, item, change)
+  const prior = save(storage, initial, { automatic: [item.binding], rows: [
+    { ...row, hidden: row.pending.reminder, muted: true }] })
+  const direct = { ...item, key: '3'.repeat(64), binding: '1'.repeat(64) }
+  const after = record(prior, direct)
+  assert.ok(after.muted)
+  assert.equal(after.hidden, row.pending.reminder)
+  assert.equal(after.pending, null)
+  assert.deepEqual(history(prior, direct), { origin: null })
+  assert.ok(!prior.automatic.includes(direct.binding))
+  for (const other of [{ ...direct, kind: 'controller' }, { ...direct, id: 'example.other' }]) {
+    assert.equal(record(prior, other).muted, false)
+    assert.equal(record(prior, other).hidden, null)
+  }
+  const saved = save(storage, prior, { rows: [after] })
+  assert.equal(saved.records.length, 1)
+  assert.ok(record(saved, item).muted)
+  assert.equal(record(saved, item).pending, null)
+})
+
+test('UPD-01 read earlier source-scoped preferences and update the same entry on the next decision', async t => {
+  const { storage, library } = libraryFixture(t)
+  const item = inventory(library).items[0]
+  const empty = read(storage)
+  const result = await checkUpdate(item, repository(item, {}, { version: '3.0' }))
+  const row = resultFor(empty, item, result)
+  const earlier = save(storage, empty, { rows: [{ ...row, key: item.key, muted: true }] })
+  const old = record(read(storage), item)
+  assert.equal(old.muted, true)
+  assert.deepEqual(old.pending, row.pending)
+  assert.equal(record(earlier, { ...item, binding: '0'.repeat(64) }).pending, null)
+  const now = save(storage, earlier, { rows: [{ ...old, muted: false }] })
+  assert.equal(now.records.length, 1)
+  assert.notEqual(now.records[0].key, item.key)
+  assert.equal(record(read(storage), item).muted, false)
+})

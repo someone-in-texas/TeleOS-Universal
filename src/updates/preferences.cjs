@@ -55,13 +55,14 @@ function read(storage) {
   return valid(updates.data)
 }
 
-// Mute and dismissal are scoped to an item and its declared repository.
-// Evidence, pending notices and daily access also depend on this exact
-// installation. None of these fields is an installation receipt.
+// Mac keys mute and dismissal by package kind and ID within a library.
+// The exact installation still gates every observation, pending notice
+// and daily check. Older Universal builds keyed a row by source as well.
 function record(data, item) {
-  const old = data.records.find(entry => entry.key === item.key)
-  if (old?.binding === item.binding) return old
-  return { key: item.key, binding: item.binding, muted: old?.muted ?? false, hidden: old?.hidden ?? null,
+  const key = hash([item.kind, item.id])
+  const old = data.records.find(entry => entry.key === key) ?? data.records.find(entry => entry.key === item.key)
+  if (old?.binding === item.binding) return old.key === key ? old : { ...old, key }
+  return { key, binding: item.binding, muted: old?.muted ?? false, hidden: old?.hidden ?? null,
     origin: null, observed: null, pending: null }
 }
 
@@ -92,7 +93,9 @@ function resultFor(data, item, result) {
 }
 
 function save(storage, prior, { last = prior.last, automatic = prior.automatic, rows = [] }) {
-  const records = new Map(prior.records.map(row => [row.key, row]))
+  // Replace an older entry for this exact installation in the same write.
+  const changed = new Set(rows.map(row => row.binding))
+  const records = new Map(prior.records.filter(row => !changed.has(row.binding)).map(row => [row.key, row]))
   for (const row of rows) records.set(row.key, row)
   const data = valid(structuredClone({ last, automatic, records: [...records.values()] }))
   const current = read(storage)
