@@ -115,14 +115,16 @@ def export_directory(path):
 
 def regular_file(path, limit=128 * 1024**2, unique_link=True):
     info = path.lstat()
-    check(stat.S_ISREG(info.st_mode) and not link_or_reparse(info) and info.st_size <= limit
+    check(stat.S_ISREG(info.st_mode) and not link_or_reparse(info) and 0 <= info.st_size <= limit
           and (not unique_link or info.st_nlink == 1), "expected a bounded regular unlinked file")
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
     with os.fdopen(os.open(path, flags), "rb") as stream:
         opened = os.fstat(stream.fileno())
-        check(os.path.samestat(info, opened), "input changed before read")
-        data = stream.read(limit + 1)
-        check(len(data) == info.st_size <= limit, "input changed during read")
+        check(os.path.samestat(info, opened) and opened.st_size == info.st_size, "input changed before read")
+        # A buffered read may reserve the entire requested size. Allocate
+        # only the file's length and check for growth with a separate byte.
+        data = stream.read(info.st_size)
+        check(len(data) == info.st_size and not stream.read(1), "input changed during read")
         return data
 
 
