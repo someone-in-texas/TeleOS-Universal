@@ -61,6 +61,24 @@ for (const value of [
   field('<description>First\r\nSecond<![CDATA[\r\n<fly> &amp;]]></description>'),
   field('<controls>Up&#x9;Down\n<b>A</b> &amp; B</controls>'),
   field('<controls>Move<br/>Sideways</controls>'), manifest.replace('Flight', 'A<![CDATA[]]>B'),
+  field('<custom name="ignored"/>'), field('<custom><![CDATA[ignored]]></custom>'),
+  field('<custom><runtime type="web" network="https"/><repository>https://github.com/o/r</repository></custom>'),
+  manifest.replace('Flight', '<span lang="en">Flight</span>'),
+  manifest.replace('Flight', '<runtime type="web"/>Flight'),
+  manifest.replace('Flight', 'F<runtime type="web" network="https">light</runtime>'),
+  manifest.replace('<title>', '<title lang="en">'),
+  manifest.replace('Flight', 'Fl<!--ig-->ht'),
+  field('<description> A <sup data-source="path">B <!--C--> D</sup> E</description>'),
+  field('<controls>A<!-- &amp; -->B</controls><description>a<!--\r\nB \r-->C</description>'),
+  field('<version><![CDATA[1.0]]></version>'), field('<version>👩‍👧</version>'),
+  field('<version><![CDATA[1.0]]></version><updatePolicy><![CDATA[release]]></updatePolicy>'),
+  field('<version><![CDATA[1.0]]></version><updatePolicy>version</updatePolicy>'),
+  field('<version>1.<!--2.-->3</version><updatePolicy>commit</updatePolicy>'),
+  field('<version lang="en">1</version><updatePolicy>commit</updatePolicy>'),
+  field('<version><b>1.0</b></version>'), field('<updated><![CDATA[2024-02-29]]></updated>'),
+  field('<updated>2024-<b>02-29</b></updated>'),
+  field('<repository><![CDATA[https://github.com/example/game]]></repository>'),
+  field('<minimumTeleOSVersion>1<![CDATA[.0]]></minimumTeleOSVersion>'),
   manifest.padEnd(8 * 1024 ** 2)
 ]) check(value, true)
 
@@ -88,6 +106,18 @@ for (const value of [
   field('<minimumTeleOSVersion>2.1.0&#xFEFF;</minimumTeleOSVersion>'),
   field('<minimumTeleOSVersion>2</minimumTeleOSVersion><minimumTeleOSVersion>3</minimumTeleOSVersion>'),
   field('<minimumTeleOSVersion><x>1</x></minimumTeleOSVersion>'),
+  field('<custom><minimumTeleOSVersion>1</minimumTeleOSVersion></custom>'),
+  field('<custom minimumTeleOSVersion="2"/>'),
+  field('<description><b minimumTeleOSVersion="1">Text</b></description>'),
+  manifest.replace('Flight', 'Flight<em><minimumTeleOSVersion>2</minimumTeleOSVersion></em>'),
+  field('<minimumTeleOSVersion>1<!--2--></minimumTeleOSVersion>'),
+  field('<minimumTeleOSVersion><![CDATA[1.02]]></minimumTeleOSVersion>'),
+  field('<repository>https://git<!--hub-->.com/example/game</repository>'),
+  field('<updatePolicy>re<!--l-->ease</updatePolicy>'),
+  field('<version><b>1</b></version><updatePolicy>version</updatePolicy>'),
+  field('<version lang="en">1.2.3</version><updatePolicy>release</updatePolicy>'),
+  field('<version>1.<!--2.-->3</version><updatePolicy>version</updatePolicy>'),
+  field('<version><![CDATA[v1]]></version><updatePolicy><![CDATA[release]]></updatePolicy>'),
   field('<updatePolicy>version</updatePolicy>'), field('<updatePolicy>unknown</updatePolicy>'),
   field('<repository>https://example.com/example/flight</repository>'),
   field('<repository>https://github.com/example/flight&#xFEFF;</repository>'),
@@ -97,11 +127,8 @@ for (const value of [
     'viewportWidth="3841"', 'viewportWidth="1.5"'].map(web), manifest.padEnd(8 * 1024 ** 2 + 1)
 ]) check(value, false)
 
-// Keep configuration and extension data out of the local display grammar.
 // Check a selector beyond the installed reader's separate IPC budget.
 for (const value of [
-  field('<custom name="ignored"/>'), manifest.replace('Flight', '<span lang="en">Flight</span>'),
-  manifest.replace('Flight', '<runtime type="web"/>Flight'), field('<version><![CDATA[1.0]]></version>'),
   field('<input controllerPanel="' + 'a'.repeat(4097) + '"/>')
 ]) check(value, false, true)
 

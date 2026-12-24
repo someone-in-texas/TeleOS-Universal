@@ -10,9 +10,20 @@ const digest = bytes => createHash('sha256').update(bytes).digest('hex')
 const gameFields = ['title', 'developer', 'version', 'updated', 'genre', 'description',
   'controls', 'players', 'runtime', 'input', 'developerLog', 'icon', 'repository', 'updatePolicy',
   'minimumTeleOSVersion', 'shopListing']
-const display = {
-  fields: new Set(['title', 'developer', 'genre', 'description', 'controls']),
-  inline: new Set(['b', 'i', 'u', 'em', 'strong', 'span', 'br', 'sub', 'sup', 'small', 'code'])
+const labels = new Set(['title', 'developer', 'genre', 'description', 'controls', 'version', 'updated'])
+const manifestLimit = 8 * 1024 ** 2
+const localText = {
+  stringValue: tag => labels.has(tag) || !gameFields.includes(tag),
+  literals: new Set(['minimumTeleOSVersion', 'repository', 'updatePolicy'])
+}
+const installedXML = { ...localText, reserved: 'minimumTeleOSVersion' }
+
+// An existing package can occupy an ID even if its runtime, minimum
+// version or other declarations are invalid. Read only its identity,
+// using the same XML syntax and whitespace rules as local discovery.
+function claimedGameID(bytes) {
+  const { id } = parse(bytes, manifestLimit, localText).attrs
+  return id && trimmed(id)
 }
 
 function gameID(value) {
@@ -38,14 +49,9 @@ function installedFields(root) {
     for (const key of Object.keys(node.attrs)) node.attrs[key] = trimmed(node.attrs[key])
   }
   normalize(root)
-  // The Mac reader ignores extensions. Accept only empty markers at
-  // the root. Never strip a recognized field, including an empty one.
-  root.children = root.children.filter(child => {
-    if (gameFields.includes(child.tag)) return true
-    structure(child)
-    check(!child.comments && !child.text)
-    return false
-  })
+  // The XML reader already checked the whole tree for hidden minimum
+  // requirements. Only recognized direct children define a cartridge.
+  root.children = root.children.filter(child => gameFields.includes(child.tag))
   for (const child of root.children) {
     if (['players', 'input', 'runtime', 'icon', 'developerLog'].includes(child.tag)) normalize(child)
     if (child.tag === 'developerLog') {
@@ -62,10 +68,12 @@ function installedFields(root) {
 function label(root, tag, limit, { allowBlank = true, installed = false } = {}) {
   const field = single(root, tag)
   if (!field) return
-  check(!field.children.length && !field.comments && !Object.keys(field.attrs).length)
+  const display = installed && labels.has(tag)
+  check(!field.children.length)
+  if (!display) check(!field.mixed && !field.comments && !Object.keys(field.attrs).length)
   const value = trimmed(field.text.replace(/^\uFEFF/, ''))
   if (!value && allowBlank) return
-  if (!installed || !display.fields.has(tag)) return plain(value, limit)
+  if (!display) return plain(value, limit)
   check(displayText(value, limit, tag === 'description' || tag === 'controls'), 'Invalid cartridge text')
   return value
 }
@@ -103,7 +111,7 @@ function cover(icon) {
 // An update check reads the declaration alone. It does not fetch artwork,
 // open the game or confer permission to run it.
 function declaration(bytes, { installed = false } = {}) {
-  const root = parse(bytes, 8 * 1024 ** 2, installed ? display : undefined)
+  const root = parse(bytes, manifestLimit, installed ? installedXML : undefined)
   if (installed) installedFields(root)
   const { id } = root.attrs
   check(root.tag === 'cartridge' && root.attrs.schema === '1' && gameID(id), 'Invalid cartridge identity')
@@ -138,13 +146,16 @@ function declaration(bytes, { installed = false } = {}) {
   if (players) structure(players, ['min', 'max'])
   const minPlayers = decimal(players?.attrs.min ?? '1', 1, 4)
   const maxPlayers = decimal(players?.attrs.max ?? '1', minPlayers, 4)
-  const updated = label(root, 'updated', 10)
+  const updated = detail('updated', 10)
   if (updated) {
     const date = new Date(updated + 'T00:00:00Z')
     check(/^\d{4}-\d\d-\d\d$/.test(updated) && date.getUTCFullYear() >= 1 &&
       date.toISOString().slice(0, 10) === updated, 'Invalid update date')
   }
-  const version = label(root, 'version', 32)
+  const declared = label(root, 'updatePolicy', 16, { allowBlank: false })
+  // A numeric policy requires a plain version. A commit-tracked or
+  // unversioned game can have an ordinary display label here.
+  const version = declared && declared !== 'commit' ? label(root, 'version', 32) : detail('version', 32)
   const minimum = minimumVersion(root)
   if (minimum) packageVersion(minimum)
   const repository = label(root, 'repository', 240, { allowBlank: false })
@@ -160,7 +171,7 @@ function declaration(bytes, { installed = false } = {}) {
   })
   return { id, info, metadata, entry, log, source, prefix, network, minimum, playersDeclared: !!players,
     manifest: digest(bytes), repository: repository && githubSource(repository).url,
-    policy: updatePolicy(label(root, 'updatePolicy', 16, { allowBlank: false }), version), listing: packageListing(root),
+    policy: updatePolicy(declared, version), listing: packageListing(root),
     icon: cover(single(root, 'icon')) }
 }
 
@@ -194,4 +205,4 @@ function readGame(files, { shop = false } = {}) {
   return withCover(game, files, shop)
 }
 
-module.exports = { readGame, gameListing, gameID, declaration }
+module.exports = { readGame, gameListing, gameID, claimedGameID, declaration }

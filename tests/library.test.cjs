@@ -85,6 +85,28 @@ test('SHOP-15 recheck IDs on disk across games and controllers, including copies
   assert.equal(unused(storage, home, 'sample.unused'), false)
 })
 
+test('SHOP-15 reserve installed cartridge IDs before opening any pages or granting access', t => {
+  const { storage, home, folder } = setup(t)
+  const other = path.join(folder, 'Example')
+  fs.mkdirSync(other)
+  const file = path.join(other, 'cartridge.xml')
+  const id = 'example.survey'
+  for (const [owner, field] of [
+    [id, '<title><![CDATA[Survey]]></title>'],
+    ['&#x85;' + id + '&#x200B;', '<title>Survey</title>'],
+    [id, '<version><![CDATA[1.0]]></version>'],
+    [id, '<custom><![CDATA[legacy]]></custom>'],
+    [id, '<title><b minimumTeleOSVersion="3">Invalid</b></title>']
+  ]) {
+    const xml = '<cartridge schema="1" id="' + owner + '">' + field +
+      '<runtime type="web" network="https"/></cartridge>'
+    fs.writeFileSync(file, xml)
+    assert.equal(unused(storage, home, id), false)
+    assert.equal(unused(storage, home, 'example.other'), true)
+    assert.equal(fs.readFileSync(file, 'utf8'), xml)
+  }
+})
+
 test('SHOP-15 a listing cannot authorize a controller import with a different digest', t => {
   const { storage } = setup(t)
   const catalog = new ProfileCatalog(storage, [])

@@ -2,7 +2,7 @@
 const path = require('node:path')
 const { check, parse } = require('../packages/xml.cjs')
 const { info, directory, folders, readDirect, readLocked, portable } = require('../packages/files.cjs')
-const { readGame } = require('../packages/cartridge.cjs')
+const { readGame, claimedGameID } = require('../packages/cartridge.cjs')
 const { gameFolderName } = require('../packages/project.cjs')
 const { location } = require('../packages/installed.cjs')
 const { reviewedGame } = require('./package.cjs')
@@ -63,9 +63,11 @@ function noOtherCopy(storage, id, original) {
       if (!info(file)) continue
       const bytes = readDirect(file, Math.min(max, budget))
       budget -= bytes.length
-      let doc
-      try { doc = parse(bytes, max) } catch { continue }
-      if (doc.attrs.id?.trim() === id) return false
+      let owner
+      try {
+        owner = name === 'cartridge.xml' ? claimedGameID(bytes) : parse(bytes, max).attrs.id
+      } catch { continue }
+      if (owner?.trim() === id) return false
     }
   }
   return true

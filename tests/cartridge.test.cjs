@@ -76,7 +76,12 @@ test('CART-02 flatten installed display text in document order and hash the orig
 })
 
 test('CART-02 installed display syntax never reaches a shop, preview or release declaration', () => {
-  for (const xml of [add('<custom/>'), text.replace('Moon', '<![CDATA[Moon]]>'),
+  for (const xml of [add('<custom/>'), add('<custom name="tag">ignored</custom>'),
+    add('<version><![CDATA[2]]></version>'), add('<updated><![CDATA[2024-02-29]]></updated>'),
+    add('<minimumTeleOSVersion><![CDATA[2.1.0]]></minimumTeleOSVersion>'),
+    add('<updatePolicy><![CDATA[commit]]></updatePolicy>'),
+    add('<repository><![CDATA[https://github.com/example/game]]></repository>'),
+    text.replace('Moon', '<span lang="en">Moon</span>'), text.replace('Moon', '<![CDATA[Moon]]>'),
     text.replace('Moon', '<b>Moon</b>'), add('<controls>A\nB</controls>'),
     add('<genre>Space <em>Flight</em></genre>')]) {
     const files = packageFiles(xml)
@@ -87,20 +92,80 @@ test('CART-02 installed display syntax never reaches a shop, preview or release 
   }
 })
 
+test('CART-02 installed labels use nested text and ignore decorations and extensions', () => {
+  const xml = add('<custom type="test"><runtime network="https"/><version>5</version>' +
+    '<input gamepads="horipad-native"/><repository>https://github.com/example/game</repository></custom>' +
+    '<controls>A<!-- &amp; -->B</controls><developer>Name<!--\r\nNext--></developer>' +
+    '<version lang="en"><sup>1.</sup>0</version><updated>2024-<em>02-29</em></updated>')
+    .replace('Moon', '<runtime network="https"/><b class="red">M</b><span lang="en">oo</span>n')
+    .replace('<title>', '<title lang="en">')
+  // A multiline developer label fails even if part of it is a comment.
+  assert.throws(() => parse(xml))
+  const clean = xml.replace('Name<!--\r\nNext-->', 'Name<!-- X -->')
+  const game = parse(clean)
+  assert.equal(game.info.title, 'Moon')
+  assert.equal(game.info.developer, 'Name X')
+  assert.equal(game.info.controls, 'A &amp; B')
+  assert.equal(game.info.version, '1.0')
+  assert.equal(game.info.updated, '2024-02-29')
+  assert.equal(game.metadata.rawHoripad, false)
+  assert.equal(game.repository, undefined)
+  assert.equal(game.network, 'offline')
+  assert.equal(game.manifest, createHash('sha256').update(clean).digest('hex'))
+  assert.throws(() => parse(clean.replace('<runtime type="web"/>', '')))
+  assert.equal(parse(add('<custom><![CDATA[extra]]></custom>')).info.title, 'Moon')
+  assert.equal(parse(text.replace('Moon', 'A<script>B</script><i><version>C</version></i>')).info.title, 'ABC')
+})
+
+test('CART-03 enforce the single direct minimum even in ignored XML and inline labels', () => {
+  const requirement = '<minimumTeleOSVersion>1</minimumTeleOSVersion>'
+  for (const hidden of [requirement, '<span minimumTeleOSVersion="1"/>', '<b>' + requirement + '</b>']) {
+    for (const xml of [text.replace('Moon', 'Moon' + hidden), add('<custom>' + hidden + '</custom>')]) {
+      assert.throws(() => parse(xml), /requirement/)
+      assert.throws(() => parse(xml.replace('</cartridge>', requirement + '</cartridge>')), /requirement/)
+    }
+  }
+  assert.throws(() => parse(add('<custom minimumTeleOSVersion="2"/>')))
+  assert.throws(() => parse(add('<version minimumTeleOSVersion="2">3</version>')))
+  assert.throws(() => parse(text.replace('<title>', '<title minimumTeleOSVersion="1">')))
+})
+
+test('CART-03 literal sections still obey version, source, update and access checks', () => {
+  const game = parse(add('<version><![CDATA[1.2.3]]></version><updatePolicy><![CDATA[release]]></updatePolicy>' +
+    '<minimumTeleOSVersion>1<![CDATA[.0]]></minimumTeleOSVersion>' +
+    '<repository><![CDATA[https://github.com/example/game]]></repository>'))
+  assert.equal(game.info.version, '1.2.3')
+  assert.equal(game.minimum, '1.0')
+  assert.equal(game.policy, 'release')
+  assert.equal(game.repository, 'https://github.com/example/game')
+  for (const version of ['<version><b>1.2.3</b></version>', '<version a="1">1.2.3</version>',
+    '<version>1.<!--2.-->3</version>']) {
+    assert.equal(parse(add(version + '<updatePolicy>commit</updatePolicy>')).info.version, '1.2.3')
+    for (const policy of ['release', 'version']) {
+      assert.throws(() => parse(add(version + '<updatePolicy>' + policy + '</updatePolicy>')))
+    }
+  }
+  assert.throws(() => parse(add('<minimumTeleOSVersion><![CDATA[02.0]]></minimumTeleOSVersion>')))
+  assert.throws(() => parse(add('<repository><![CDATA[https://example.com/me/foo]]></repository>')))
+  assert.throws(() => parse(add('<updatePolicy><![CDATA[unknown]]></updatePolicy>')))
+  assert.throws(() => parse(add('<version><![CDATA[v1]]></version><updatePolicy>release</updatePolicy>')))
+  assert.throws(() => reviewedGame(packageFiles(runtime('network="https"')
+    .replace('Moon', '<runtime network="offline"/>Moon'))), /separate review/)
+})
+
 test('CART-02 keep inline text out of policy, source, structure and asset declarations', () => {
   for (const field of [
-    '<custom location="private"/>', '<custom>ignored</custom>', '<custom><runtime type="web"/></custom>',
-    '<custom><!-- no --></custom>', '<custom/><runtime/>', '<custom/><title/>', '<custom/><input bad="1"/>',
+    '<custom x="a" x="b"/>', '<custom>&invalid;</custom>', '<custom><unclosed></custom>',
+    '<custom/><runtime/>', '<custom/><title/>', '<custom/><input bad="1"/>',
     '<minimumTeleOSVersion/>', '<minimumTeleOSVersion><b>2</b></minimumTeleOSVersion>',
-    '<minimumTeleOSVersion><![CDATA[2.1.0]]></minimumTeleOSVersion>',
-    '<version><![CDATA[2]]></version>', '<updatePolicy><![CDATA[commit]]></updatePolicy>',
+    '<minimumTeleOSVersion>1<!--2--></minimumTeleOSVersion>',
+    '<updatePolicy>re<!--l-->ease</updatePolicy>', '<repository>https://git<!--hub-->.com/me/game</repository>',
     '<icon encoding="base64"><![CDATA[AA==]]></icon>', '<runtime><![CDATA[]]></runtime>',
     '<repository><span>https://github.com/example/game</span></repository>',
     '<shopListing><description><b>Text</b></description></shopListing>'
   ]) assert.throws(() => parse(add(field)))
   for (const title of [
-    'A<b class="red">B</b>', 'A<runtime type="web"/>B', 'A<custom/>B', '<script>Title</script>',
-    'A<em><!-- note -->Title</em>', 'A<i><version>1</version></i>', '<b></b>', 'A\nB',
+    'A<b xmlns="test">B</b>', 'A<runtime x="1" x="2"/>B', 'A<custom/>B<custom>', '<b></b>', 'A\nB',
     'A<![CDATA[missing end', 'A<![CDATA[bad ]]>]]>', 'A<![CDATA[<!DOCTYPE demo>]]>',
     'A<![CDATA[<?unsafe?>]]>', 'A<![CDATA[<!ENTITY test "text">]]>', 'A<![CDATA[B]]>&unknown;',
     'A' + '<![CDATA[]]>'.repeat(4094), '<i>'.repeat(15) + 'A' + '</i>'.repeat(15),

@@ -23,14 +23,14 @@ function decode(value) {
   })
 }
 
-function parse(bytes, limit, display) {
+function parse(bytes, limit, local) {
   check(bytes instanceof Uint8Array && bytes.byteLength && bytes.byteLength <= limit, 'Invalid manifest size')
   const source = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
   check(!forbidden.test(source) && !/<!\s*(?:DOCTYPE|ENTITY)/i.test(source))
   const declaration = header.exec(source.slice(0, 512))?.[0] ?? ''
   check(declaration.replace(/\r\n/g, '\n').length <= 256)
   let pos = declaration.length
-  check(!source.includes('<?', pos) && (display || !source.includes('<![CDATA[')))
+  check(!source.includes('<?', pos) && (local || !source.includes('<![CDATA[')))
   let count = 0
   const token = /[a-zA-Z][a-zA-Z0-9_-]{0,63}/y
   function take(literal) {
@@ -63,10 +63,12 @@ function parse(bytes, limit, display) {
   function element(depth, inline = false) {
     check(depth <= 16 && ++count <= 4096 && take('<'))
     const tag = name()
-    // Only the caller's named, direct children can start display text.
-    // Flatten a small set of unstyled spans in order. No nested element
-    // can introduce an attribute, executable markup or a schema field.
-    const label = inline || (depth === 2 && display?.fields.has(tag) === true)
+    // A minimum in an ignored extension or inside a title must never
+    // disappear when the installed reader takes the field's stringValue.
+    if (local) check(tag !== local.reserved || depth === 2, 'Nested package requirement')
+    const field = depth === 2 && local
+    const label = inline || (field && local.stringValue(tag))
+    const literal = label || (field && local.literals.has(tag))
     const attrs = Object.create(null)
     const node = { tag, attrs, children: [], text: '', comments: false }
     let fields = 0
@@ -76,6 +78,7 @@ function parse(bytes, limit, display) {
       if (take('>')) break
       check(gap && ++fields <= 32)
       const key = name()
+      if (local) check(key !== local.reserved, 'Misplaced package requirement')
       space()
       check(!Object.hasOwn(attrs, key) && take('='))
       space()
@@ -89,9 +92,13 @@ function parse(bytes, limit, display) {
       pos = end + 1
     }
     while (!take('</')) {
+      const start = pos
       if (comment()) {
         node.comments = true
-      } else if (label && take('<![CDATA[')) {
+        // Foundation includes XML comment content in an element's
+        // stringValue. Keep character references in comments literal.
+        if (label) node.text += source.slice(start + 4, pos - 3).replace(/\r\n?/g, '\n')
+      } else if (literal && take('<![CDATA[')) {
         const end = source.indexOf(']]>', pos)
         check(++count <= 4096 && end >= pos)
         // CartridgeKit leaves these characters and line endings literal.
@@ -100,7 +107,9 @@ function parse(bytes, limit, display) {
       } else if (source[pos] === '<') {
         const child = element(depth + 1, label)
         if (label) {
-          check(display.inline.has(child.tag) && !child.comments && !Object.keys(child.attrs).length)
+          // Only text survives. An inner runtime, for example, never
+          // becomes a declaration or changes the root network policy.
+          node.mixed = true
           node.text += child.text
         } else node.children.push(child)
       } else {
