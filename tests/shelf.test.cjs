@@ -48,7 +48,7 @@ test('HOME-01, HOME-02, HOME-05 stable unplayed group, per-title badges, indexed
   assert.equal(menu.layer, undefined)
   press(menu, 'gameDetails-1')
   assert.equal(menu.view().panel.title, 'Alpha')
-  assert.equal(menu.view().panel.rows[0].label, 'Play')
+  assert.equal(menu.view().panel.rows[0].label, 'Play Game')
   assert.ok(!menu.items.some(row => row.key === 'close'))
   assert.equal(menu.action('log'), 'log')
   const { cards } = menu.view()
@@ -58,7 +58,7 @@ test('HOME-01, HOME-02, HOME-05 stable unplayed group, per-title badges, indexed
   assert.equal(JSON.stringify(menu.view()).includes('private'), false)
   assert.equal(press(menu, 'back', 'home'), 'resume')
   press(menu, 'gameDetails')
-  assert.equal(menu.view().panel.rows[0].label, 'Resume')
+  assert.equal(menu.view().panel.rows[0].label, 'Resume Game')
   assert.equal(menu.view().panel.rows[1].key, 'close')
   press(menu, 'back', 'hover-game-1', 'close')
   assert.equal(menu.view().panel.title, 'Close Gamma?')
@@ -155,4 +155,55 @@ test('HOME-09 preserve discovery order for ties and restore the selected title a
   menu.history.records[gamma.id].lastPlayed = null
   assert.deepEqual(recent(menu), [alpha, beta, gamma])
   assert.deepEqual(menu.home.games, [gamma, alpha, beta])
+})
+
+test('HOME-09, HOME-10 keep library issues, unread updates and actions attached to the selected game', () => {
+  const menu = build()
+  menu.home.gameIssues = ['A folder is missing.', 'Another issue.']
+  menu.history.markUnread(alpha)
+  press(menu, 'library', 'down')
+  const library = menu.view().panel
+  assert.equal(library.issue, menu.home.gameIssues[0])
+  assert.deepEqual(library.rows.slice(0, 3).map(row => row.unread), [false, true, false])
+  press(menu, 'select')
+  const { heading, rows } = menu.view().panel
+  assert.deepEqual(heading, { cover: alpha.cover, unread: true, byline: '1–2 players',
+    release: 'Updated 2026-02-08', last: undefined })
+  assert.equal(rows[1].detail, 'Select the cover on Home')
+  assert.equal(rows[2].label, 'Developer Log')
+  assert.equal(rows[2].disabled, false)
+  menu.home.games = menu.home.games.filter(game => game.id !== alpha.id)
+  assert.deepEqual(menu.view().panel.rows.map(row => row.key), ['back'])
+  assert.equal(press(menu, 'click-play'), undefined)
+  assert.equal(press(menu, 'click-log'), undefined)
+  assert.equal(press(menu, 'click-back'), undefined)
+  assert.equal(menu.layer.key, 'library')
+})
+
+test('HOME-10 game actions retain the paused title and show an unavailable log without enabling it', () => {
+  const menu = build()
+  menu.suspended = true
+  press(menu, 'library', 'select')
+  const { title, rows } = menu.view().panel
+  assert.equal(title, gamma.title)
+  assert.deepEqual(rows.map(row => [row.label, row.value]), [
+    ['Play', 'Resume'], ['Go To', ''], ['Developer Log', 'No log'], ['Play Stats', '']
+  ])
+  assert.equal(rows[2].disabled, true)
+  assert.equal(press(menu, 'click-log'), undefined)
+  assert.equal(press(menu, 'select'), 'play')
+})
+
+test('HOME-09 show a local play time or a civil day without inventing a time for older history', () => {
+  const menu = build()
+  press(menu, 'library', 'down', 'select')
+  const day = '2025-04-06'
+  const record = { ...menu.history.entry(alpha), days: { [day]: 1000 } }
+  menu.history.records[alpha.id] = record
+  const fields = { calendar: 'gregory', dateStyle: 'medium' }
+  const date = new Intl.DateTimeFormat(undefined, { ...fields, timeZone: 'UTC' })
+  assert.equal(menu.view().panel.heading.last, date.format(new Date(day + 'T00:00:00Z')))
+  record.lastPlayed = new Date(2025, 3, 6, 23, 45).getTime()
+  const local = new Intl.DateTimeFormat(undefined, { ...fields, timeStyle: 'short' })
+  assert.equal(menu.view().panel.heading.last, local.format(record.lastPlayed))
 })

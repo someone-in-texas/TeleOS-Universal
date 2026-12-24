@@ -11,8 +11,10 @@ function sample(root, index) {
   const title = index === 0 ? 'Star Chart' : index === 3 ? 'Sky'.repeat(26) : 'Sky Survey ' + index
   const page = path.join(folder, 'index.html')
   const manifest = path.join(folder, 'cartridge.xml')
+  const longNotes = index === 3 ? '<description>' + 'Visit a new world. '.repeat(25) + '</description>' +
+    '<controls>' + 'Move with the stick. '.repeat(17) + '</controls>' : ''
   const xml = '<cartridge id="' + id + '" schema="1"><title>' + title + '</title><developer>Test Pilot</developer>' +
-    '<version>1.0</version><runtime type="web" viewportWidth="640"/></cartridge>'
+    '<version>1.0</version>' + longNotes + '<runtime type="web" viewportWidth="640"/></cartridge>'
   const html = '<!doctype html><title>Sample</title><body><script>document.body.textContent=TeleOS.id;' +
     'window.firstSize=[innerWidth,innerHeight];' +
     'window.firstVisit=!localStorage.getItem("score");localStorage.setItem("score","19")</script></body>'
@@ -123,7 +125,7 @@ async function verifyAccess(desktop, selected, paint) {
 
 // Exercise the native window, session, renderer and isolated storage.
 // Dialog answers and reveal requests stay inside this disposable check.
-async function verifyLocalGames(desktop, paint) {
+async function verifyLocalGames(desktop, { keys, paint }) {
   const { menu, contents, storage, library, gamesManager: manager } = desktop
   const temp = app.getPath('temp')
   assert.ok(desktop.smoke && !desktop.live && !manager.choose && !manager.reveal && !menu.full && !menu.layer)
@@ -249,6 +251,21 @@ async function verifyLocalGames(desktop, paint) {
     selection = sample(root, i).folder
     await choose()
     await approve()
+    if (i === 3) {
+      await dispatch('details')
+      await until(contents, function longNotes() {
+        const panel = document.querySelector('[data-panel="details"] .sheet')
+        const body = panel?.querySelector('.gameInfo')
+        return body && body.scrollHeight > body.clientHeight && body.clientHeight > 0 &&
+          panel.scrollWidth <= panel.clientWidth && panel.scrollHeight <= panel.clientHeight + 1 &&
+          panel.querySelector('h2').textContent.length === 78 && document.activeElement.dataset.id === 'play'
+      })
+      keys(contents, 'PageDown')
+      await until(contents, function more() { return document.querySelector('.gameInfo').scrollTop > 0 })
+      keys(contents, 'PageUp')
+      await until(contents, function first() { return document.querySelector('.gameInfo').scrollTop < 1 })
+      await dispatch('back')
+    }
   }
   for (let i = 0; i < menu.cards.length; i++) await dispatch('right')
   assert.equal(menu.focus, 'add')

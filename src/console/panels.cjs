@@ -12,6 +12,7 @@ const periodNames = ['Day', 'Month', 'All time']
 const format = fields => new Intl.DateTimeFormat(undefined, { calendar: 'gregory', timeZone: 'UTC', ...fields })
 const medium = format({ dateStyle: 'medium' })
 const fullDate = key => key ? medium.format(civilDay(key)) : '—'
+const lastPlayed = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short', calendar: 'gregory' })
 const dayLabel = format({ dateStyle: 'full' })
 const weekday = format({ weekday: 'short' })
 const monthLabel = format({ month: 'long', year: 'numeric' })
@@ -66,6 +67,24 @@ function stats(menu, layer) {
   }
 }
 
+function players(game) {
+  const n = game.minPlayers === game.maxPlayers ? game.maxPlayers : game.minPlayers + '–' + game.maxPlayers
+  return n ? n + (n === 1 ? ' player' : ' players') : ''
+}
+
+function gameHeading(history, game) {
+  const record = history.entry(game)
+  const time = record.lastPlayed
+  const exact = Number.isFinite(time) && Number.isFinite(new Date(time).getTime())
+  const day = exact ? null : summary(record).last
+  return {
+    cover: game.cover, unread: !!history.status(game).unread,
+    byline: [game.genre, players(game), game.developer].filter(Boolean).join('  ·  '),
+    release: [game.version && 'v' + game.version, game.updated && 'Updated ' + game.updated].filter(Boolean).join('  ·  '),
+    last: exact ? lastPlayed.format(time) : day && fullDate(day)
+  }
+}
+
 function libraryValue(menu, game) {
   const record = menu.history.entry(game)
   const stats = summary(record)
@@ -76,20 +95,17 @@ function libraryValue(menu, game) {
     case 'Play time': return duration(stats.total)
     case 'Days played': return stats.activeDays + (stats.activeDays === 1 ? ' day' : ' days')
     case 'Last updated': return game.updated || 'Undated'
-    default: {
-      const n = game.minPlayers === game.maxPlayers ? game.maxPlayers : game.minPlayers + '–' + game.maxPlayers
-      return n ? n + (n === 1 ? ' player' : ' players') : ''
-    }
+    default: return players(game)
   }
 }
 
 function describe(menu, layer) {
   const { home, settings, suspended, history, mac } = menu
   const { profiles } = home
-  const game = menu.contextGame || home.game
+  const selected = menu.contextGame
+  const game = selected || home.game
   const paused = game.id === menu.suspendedID
-  const play = row('play', paused ? 'Resume' : 'Play')
-  const log = row('log', game.hasLog ? 'Developer Log' : 'No log', '', !game.hasLog)
+  const log = row('log', 'Developer Log', game.hasLog ? '' : 'No log', !game.hasLog)
   const cancel = row('back', 'Cancel')
   const done = row('back', 'Done')
   const choose = row('chooseGame', 'Choose Local…', '', menu.desktopBlocked)
@@ -99,30 +115,36 @@ function describe(menu, layer) {
     const reason = menu.repositories?.reason ?? 'Needs channel helper'
     return row(key, 'From GitHub…', reason, !!reason || menu.desktopBlocked)
   }
-  const forget = row('forgetGame', 'Remove from Library…', '', menu.desktopBlocked)
+  const forget = { ...row('forgetGame', 'Remove from Library…', '', menu.desktopBlocked),
+    detail: 'Keep game files and saves.' }
   const confirm = paused ? [row('close', 'Close Game…')] : []
-  const info = [game.developer, game.genre, game.version && 'v' + game.version].filter(Boolean).join('  ·  ')
   switch (layer.key) {
     case 'welcome':
       return { title: 'Playing on a Mac?', detail: 'TeleOS for Mac is the official, recommended Mac edition.',
         text: 'You can also test Universal here. It keeps a separate library and leaves your Mac games and saves alone.',
         rows: [row('getMac', 'Get TeleOS for Mac', '↗', menu.desktopBlocked), row('continue', 'Continue with Universal')] }
     case 'details':
-      return { title: game.title, detail: info, text: game.description, controls: game.controls, cover: game.cover,
-        rows: [play, ...confirm, ...(game.hasLog ? [log] : []), row('gameStats', 'Play Stats'),
+      return { title: game.title, heading: gameHeading(history, game), text: game.description, controls: game.controls,
+        rows: [row('play', paused ? 'Resume Game' : 'Play Game'), ...confirm, ...(game.hasLog ? [log] : []),
+          row('gameStats', 'Play Stats'),
           ...(!history.status(game).unread ? [row('mark', 'Mark as Unread')] : []),
           row('revealGame', mac ? 'Show in Finder' : 'Show in Folder', '', menu.desktopBlocked),
           ...(game.external && !paused ? [forget] : [])] }
     case 'library': {
       const titles = menu.libraryRows
       return { title: 'All Games', detail: titles.length + (titles.length === 1 ? ' game' : ' games'),
-        order: orders[menu.order], rows: [
-        ...titles.map(({ game, key }) => ({ ...row(key, game.title, libraryValue(menu, game)), cover: game.cover })),
+        order: orders[menu.order], issue: home.gameIssues?.[0], rows: [
+        ...titles.map(({ game, key }) => ({ ...row(key, game.title, libraryValue(menu, game)),
+          cover: game.cover, unread: !!history.status(game).unread })),
         ...found, row('add', 'Add Game'), row('refresh', 'Refresh Library')
       ] }
     }
     case 'libraryGame':
-      return { title: game.title, detail: info, rows: [play, row('go', 'Go To'), log, row('gameStats', 'Play Stats')] }
+      if (!selected) return { title: 'Game', rows: [row('back', 'Back to All Games')] }
+      return { title: game.title, heading: gameHeading(history, game), rows: [
+        row('play', 'Play', paused ? 'Resume' : ''), { ...row('go', 'Go To'), detail: 'Select the cover on Home' },
+        log, row('gameStats', 'Play Stats')
+      ] }
     case 'confirmClose':
       return { title: 'Close ' + (menu.pausedGame?.title || 'the game') + '?', text: 'Any unsaved progress will be lost.',
         rows: [cancel, row('confirmClose', 'Close Game')] }

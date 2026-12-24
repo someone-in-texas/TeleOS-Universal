@@ -61,7 +61,9 @@ From a development checkout, [build and verify the channel helper](updates.md#sh
 
 Home shows unplayed titles first, followed by recent games. All Games has a separate order. Click the order at the top, use the arrows next to it or press Left, Right or the bracket keys. Changing the order returns to the first row. The eight choices are Home order, Alphabetical, First played, Last played, Play time, Days played, Last updated and Players.
 
-Select a title for Play, Go To, its developer log or its own play history. Go To moves the selection on Home. Refresh Library checks the included game, reviewed local folders and the console's own `MyCartridges` directory.
+A blue dot marks an unread update. Select a title to see its release, player count and last play time. A record with only daily totals shows the date. **Play** shows **Resume** for a paused game. **Go To** selects its cover on Home. **Developer Log** stays dimmed when there is no log. **Play Stats** opens the selected game's history.
+
+All Games shows the first library issue under the sort control. **Refresh Library** checks the included game, reviewed local folders and the console's own `MyCartridges` directory.
 
 ### New games in MyCartridges
 

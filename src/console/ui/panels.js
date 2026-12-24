@@ -60,6 +60,8 @@ function panelRows(panel) {
     settings: 'gear', add: 'plus', music: 'music', chimes: 'volume', full: 'expand', tvScale: 'television',
     fullAtLaunch: 'expand', reduced: 'motion', haptics: 'haptic', shops: 'store', updates: 'update',
     help: 'question', consoleLog: 'book', log: 'book', updCheck: 'update', updHelp: 'question',
+    play: 'startGame', go: 'goHome', mark: 'envelope', revealGame: 'folder', close: 'stop',
+    forgetGame: 'minusCircle', back: 'returnArrow',
     updDaily: 'calendar', updLogin: 'keys', updCopy: 'copy', updStop: 'stop', updInstall: 'update',
     updPrevious: 'folder', updOriginal: 'folder', updHide: 'visibility', updMute: 'bell',
     paired: 'pair', bluetooth: 'bluetooth', search: 'antenna', refreshPairs: 'cycle', order: 'swap',
@@ -86,6 +88,7 @@ function panelRows(panel) {
     else if (row.key.startsWith('sleep-')) choice.append(icon('moon'))
     else if (row.key.startsWith('light-')) choice.append(icon('light'))
     else if (row.cover) choice.append(picture(row.cover))
+    else if (row.key.startsWith('libraryGame')) choice.append(icon('pad'))
     else if (row.key.startsWith('confirmPower-')) choice.append(icon('power'))
     else if (icons.has(row.key)) choice.append(icon(icons.get(row.key)))
     else choice.append(element('i', 'bullet'))
@@ -95,6 +98,11 @@ function panelRows(panel) {
     if (row.detail || (row.key.startsWith('pair-') && Number.isInteger(row.seat))) {
       choice.classList.toggle('twoLines', !!row.detail)
       choice.append(padTitle(row))
+    } else if (row.unread) {
+      const label = element('span', 'libraryLabel')
+      label.append(element('span', 'name', row.label), element('span', 'unread'))
+      choice.append(label)
+      choice.setAttribute('aria-label', [row.label, 'Updated', row.value].filter(Boolean).join(', '))
     } else choice.append(element('span', 'name', row.label))
     if (row.value) {
       const value = element('span', 'value', row.key === 'consoleLog' ? row.value.replace('  ·  ', '\n') : row.value)
@@ -256,6 +264,30 @@ function repositoryPanel(panel) {
   return view
 }
 
+function gameHeading(panel) {
+  const game = panel.heading
+  const block = element('div', 'gameInfo')
+  const row = element('div', 'gameHeading')
+  if (game.cover) row.append(picture(game.cover))
+  const text = element('div', 'gameMetadata')
+  if (game.unread) {
+    const tag = element('span', 'gameUpdate')
+    tag.append(element('span', 'unread'), 'Unread update')
+    text.append(tag)
+  }
+  const byline = element('strong', '', game.byline)
+  byline.title = game.byline
+  text.append(byline)
+  if (game.release) text.append(element('span', 'gameRelease', game.release))
+  text.append(game.last ? element('span', 'gameLast', 'Last played ' + game.last)
+    : element('span', 'gameNew', 'New  ·  Never played'))
+  row.append(text)
+  block.append(row)
+  if (panel.text) block.append(element('p', '', panel.text))
+  if (panel.controls) block.append(element('p', '', panel.controls))
+  return block
+}
+
 function basicPanel(panel) {
   if (panel.editor) return repositoryPanel(panel)
   if (panel.guide || panel.releases) return guidePanel(panel)
@@ -263,10 +295,17 @@ function basicPanel(panel) {
   if (panel.key === 'keys') return shortcutPanel(panel)
   const view = element('div', 'sheet')
   const bar = titleBar(panel.title)
-  if (panel.order) bar.querySelector('.dismiss').before(orderControl(panel.order))
   view.append(bar)
   if (panel.player) view.append(playerHeader(panel.player))
-  if (panel.detail || panel.text || panel.controls || panel.cover) {
+  if (panel.heading) {
+    bar.querySelector('h2').title = panel.title
+    view.append(gameHeading(panel))
+  } else if (panel.order) {
+    const order = element('div', 'libraryOrder')
+    order.append(element('span', '', panel.detail + '  ·  ← → Sort'), orderControl(panel.order))
+    view.append(order)
+    if (panel.issue) view.append(element('p', 'libraryIssue', panel.issue))
+  } else if (panel.detail || panel.text || panel.controls || panel.cover) {
     const head = element('div', 'description')
     if (panel.cover) head.append(picture(panel.cover))
     const body = element('div')

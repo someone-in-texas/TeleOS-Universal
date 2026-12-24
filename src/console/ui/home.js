@@ -209,7 +209,7 @@ function render(view, cue) {
 
 document.addEventListener('keydown', event => {
   if (event.altKey || event.metaKey || event.ctrlKey || !['PageUp', 'PageDown'].includes(event.code)) return
-  const description = layer.querySelector('.description')
+  const description = layer.querySelector('.description, .gameInfo')
   if (!description || description.scrollHeight <= description.clientHeight) return
   event.preventDefault()
   description.scrollTop += (event.code === 'PageDown' ? 1 : -1) * description.clientHeight * 0.85

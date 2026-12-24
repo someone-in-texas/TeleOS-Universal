@@ -42,13 +42,17 @@ async function verifyStatistics(desktop, { keys, paint, pointer, changed }) {
     storage.values.records = {}
     menu.history = new History(storage)
     const removed = sessions(menu.history, menu.games, library.bundled)
+    menu.history.markUnread(menu.games.find(game => game.id === 'demo.orbit-3'))
     assert.deepEqual(new History(storage).timeline('demo.orbit-0'), { '2024-02-28': 600000, '2024-02-29': 600000 })
     menu.shelf('demo.orbit-0')
     const shelf = menu.games.map(game => game.id)
     menu.order = 0
     await send('library')
     await until(contents, function libraryReady() {
-      return document.activeElement.dataset.id === 'libraryGame' && document.querySelector('.orderControl') !== null
+      const order = document.querySelector('.libraryOrder .orderControl')
+      const updated = document.querySelector('.choice[aria-label*="Updated"]')
+      return document.activeElement.dataset.id === 'libraryGame' && order && updated?.querySelector('.unread') &&
+        updated.scrollWidth <= updated.clientWidth && updated.querySelector('.name').textContent.length === 78
     })
     await click('.orderControl button:first-child')
     await changed(function reverse() { return menu.order === orders.length - 1 })

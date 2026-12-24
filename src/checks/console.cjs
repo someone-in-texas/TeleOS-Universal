@@ -630,7 +630,11 @@ async function verifyConsole(desktop) {
   keys(contents, 'Up')
   keys(contents, 'I')
   await until(contents, function details() {
-    return document.activeElement.dataset.id === 'play' && document.querySelector('#home').inert
+    return document.activeElement.dataset.id === 'play' && document.querySelector('#home').inert &&
+      document.activeElement.querySelector('.name')?.textContent === 'Play Game' &&
+      document.querySelector('.gameHeading .gameUpdate')?.textContent === 'Unread update' &&
+      document.querySelector('.gameHeading .gameNew')?.textContent.includes('Never played') &&
+      document.querySelector('.gameHeading .gameRelease')?.textContent.startsWith('v')
   })
   await paint(contents, 'details')
   await accessibleHome(contents, 'details', menu.home.game.title)
@@ -772,6 +776,13 @@ async function verifyConsole(desktop) {
   await desktop.dispatch('back')
   await desktop.dispatch('library')
   await desktop.dispatch('select')
+  await until(contents, function actionHeading() {
+    return document.activeElement.dataset.id === 'play' &&
+      document.querySelector('.gameLast')?.textContent.startsWith('Last played ') &&
+      document.querySelector('[data-id="go"] .padDetail')?.textContent === 'Select the cover on Home' &&
+      !document.querySelector('.gameUpdate, .gameNew')
+  })
+  await paint(contents, 'libraryActions')
   await desktop.dispatch('click-log')
   assert.ok(desktop.log.reader)
   assert.ok(menus.main.getMenuItemById('refresh').label.startsWith('Reload Developer Log'))
@@ -851,7 +862,7 @@ function verifyInstall(desktop) {
 
 async function verifyLocalGames(desktop) {
   const starter = await require('./starter.cjs').verifyStarter(desktop, { keys, paint })
-  const local = await require('./local-games.cjs').verifyLocalGames(desktop, paint)
+  const local = await require('./local-games.cjs').verifyLocalGames(desktop, { keys, paint })
   return { ...starter, ...local }
 }
 
