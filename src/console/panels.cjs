@@ -93,6 +93,8 @@ function describe(menu, layer) {
   const cancel = row('back', 'Cancel')
   const done = row('back', 'Done')
   const choose = row('chooseGame', 'Choose Local…', '', menu.desktopBlocked)
+  const pending = home.pendingGames?.length
+  const found = pending ? [row('reviewGames', 'Review New Games…', String(pending), menu.desktopBlocked)] : []
   const github = key => {
     const reason = menu.repositories?.reason ?? 'Needs channel helper'
     return row(key, 'From GitHub…', reason, !!reason || menu.desktopBlocked)
@@ -116,7 +118,7 @@ function describe(menu, layer) {
       return { title: 'All Games', detail: titles.length + (titles.length === 1 ? ' game' : ' games'),
         order: orders[menu.order], rows: [
         ...titles.map(({ game, key }) => ({ ...row(key, game.title, libraryValue(menu, game)), cover: game.cover })),
-        row('add', 'Add Game'), row('refresh', 'Refresh Library')
+        ...found, row('add', 'Add Game'), row('refresh', 'Refresh Library')
       ] }
     }
     case 'libraryGame':
@@ -138,10 +140,10 @@ function describe(menu, layer) {
       return { title: 'Add Game', rows: [row('shop', 'Discover'), row('manual', 'Add Manually', '', menu.desktopBlocked)] }
     case 'manual':
       return { title: 'Add Manually', text: 'Choose a trusted offline game. Keep personal files outside its game folder.',
-        rows: [choose, github('githubGame'), row('chooseGames', 'Find Games in a Folder…', '', menu.desktopBlocked),
+        rows: [choose, github('githubGame'), row('chooseGames', 'Find Games in a Folder…', '', menu.desktopBlocked), ...found,
           ...(home.missingGames || []).map((item, i) => row('missing-' + i, item.title, item.reason, menu.desktopBlocked)), done] }
     case 'foundGames':
-      return { title: 'Games in This Folder',
+      return { title: layer.personal ? 'New Games in MyCartridges' : 'Games in This Folder',
         text: 'Choose one game to review.' + (layer.skipped ? ' Skipped ' + layer.skipped +
           ' with duplicate IDs or unsupported files.' : ''),
         rows: [...layer.choices.map((item, i) => row('found-' + i, item.title, item.id, menu.desktopBlocked)), cancel] }
@@ -163,7 +165,8 @@ function describe(menu, layer) {
       const { title, id, developer, version, minimum, files, bytes, played, replacing } = layer.review
       return { title: (replacing ? 'Update ' : 'Add ') + title + '?',
         detail: [developer, version && 'v' + version, minimum && 'Requires TeleOS ' + minimum].filter(Boolean).join('  ·  '),
-        text: 'This game runs code from the selected folder. Only continue if you trust its source.' +
+        text: (layer.review.personal ? 'This game runs code from MyCartridges.' : 'This game runs code from the selected folder.') +
+          ' Only continue if you trust its source.' +
           (played || replacing ? ' It can read and change existing saves for this ID.' : ''),
         controls: id + '\n' + files + ' files  ·  ' + Math.ceil(bytes / 1024).toLocaleString() + ' KiB  ·  Offline',
         rows: [cancel, row(layer.action, replacing ? 'Use Reviewed Files' : 'Add to Library', '', menu.desktopBlocked)] }

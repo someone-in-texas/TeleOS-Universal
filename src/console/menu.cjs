@@ -422,6 +422,9 @@ class ConsoleMenu {
       case 'gameStats': return this.show('gameStats', { gameID: this.contextGame.id })
       case 'log': return 'log'
       case 'back': return this.back()
+      case 'reviewGames':
+        if (this.desktopBlocked || !this.home.pendingGames?.length) return
+        return this.show('foundGames', { choices: this.home.pendingGames, personal: true })
       case 'refresh': return 'refresh'
       case 'refreshTypes':
       case 'chooseGame':

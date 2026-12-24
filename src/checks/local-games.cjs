@@ -22,6 +22,45 @@ function sample(root, index) {
   return { folder, title, id, page, manifest, html }
 }
 
+async function verifyPersonal(desktop, root, paint) {
+  const { storage, menu, library, contents } = desktop
+  const first = sample(storage.cartridgeFolder(), 7)
+  const second = sample(storage.cartridgeFolder(), 8)
+  const dispatch = key => desktop.dispatch(key)
+  const before = menu.games.length
+  await dispatch('library')
+  await dispatch('click-refresh')
+  assert.equal(menu.layer.key, 'library')
+  assert.equal(menu.games.length, before)
+  await dispatch('click-reviewGames')
+  assert.deepEqual(menu.layer.choices.map(row => row.id), [first.id, second.id])
+  assert.ok(!desktop.captureTarget())
+  await until(contents, function newGames() {
+    return document.activeElement.dataset.id === 'found-0' && document.body.textContent.includes('Sky Survey 8')
+  })
+  await paint(contents, 'personalGames')
+  await dispatch('select')
+  assert.equal(menu.layer.focus, 'back')
+  await dispatch('select')
+  assert.throws(() => library.open(first.id))
+  await dispatch('click-found-1')
+  await dispatch('click-' + menu.layer.action)
+  assert.equal(menu.contextGame.id, second.id)
+  assert.equal(menu.games.length, before + 1)
+  await dispatch('select')
+  assert.equal(await read(desktop.live.game.contents, function played() { return document.body.textContent }), second.id)
+  await desktop.stop()
+  await dispatch('details')
+  await dispatch('click-forgetGame')
+  await dispatch('click-' + menu.layer.action)
+  assert.equal(menu.games.length, before)
+  assert.equal(menu.home.pendingGames.length, 2)
+  assert.equal(fs.readFileSync(second.page, 'utf8'), second.html)
+  for (const item of [first, second]) fs.renameSync(item.folder, path.join(root, '.reviewed-' + item.id))
+  await dispatch('refresh')
+  assert.equal(menu.home.pendingGames.length, 0)
+}
+
 // Exercise the native window, session, renderer and isolated storage.
 // Dialog answers and reveal requests stay inside this disposable check.
 async function verifyLocalGames(desktop, paint) {
@@ -30,6 +69,7 @@ async function verifyLocalGames(desktop, paint) {
   assert.ok(desktop.smoke && !desktop.live && !manager.choose && !manager.reveal && !menu.full && !menu.layer)
   assert.equal(path.dirname(path.dirname(storage.cartridgeFolder())), temp)
   const root = fs.mkdtempSync(path.join(temp, 'local-games-'))
+  await verifyPersonal(desktop, root, paint)
   const before = menu.games.length
   const selected = sample(root, 0)
   const dispatch = key => desktop.dispatch(key)
@@ -161,7 +201,8 @@ async function verifyLocalGames(desktop, paint) {
   })
   manager.choose = null
   manager.reveal = null
-  return { localReview: true, localResume: true, localRemoval: true, localSearch: true, longShelf: true, tvScaling: true }
+  return { localReview: true, localResume: true, localRemoval: true, localSearch: true, personalGames: true,
+    longShelf: true, tvScaling: true }
 }
 
 module.exports = { verifyLocalGames }

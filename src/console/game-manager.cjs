@@ -2,6 +2,7 @@
 const { isDeepStrictEqual } = require('node:util')
 const { unused } = require('../runtime/library.cjs')
 const { selectedFolder, locate } = require('../runtime/game-search.cjs')
+const { projectFolder } = require('../packages/project.cjs')
 const { check } = require('../packages/xml.cjs')
 const { pickerOptions } = require('./profile-manager.cjs')
 
@@ -30,12 +31,13 @@ class GameManager {
     return !sheetOpen && !profiles.busy && !capture.pending.size && !gallery.saving && profiles.available(layer)
   }
 
-  canAdd(review) {
-    const { menu, live, storage } = this.host
+  canAdd(review, original) {
+    const { menu, live, storage, library } = this.host
     // A reviewed update can coexist with its suspended predecessor. The
     // old document and revision persist until the player closes the game.
     if (live?.revision.id === review.id && !(live.revision.external && review.replacing)) return false
-    return unused(storage, menu.home, review.id, true)
+    if (review.personal && library.channels && library.channels.read(original) !== 'direct') return false
+    return unused(storage, menu.home, review.id, true, original)
   }
 
   current(layer) {
@@ -61,10 +63,11 @@ class GameManager {
   review(path, expected, choice) {
     const { menu, library } = this.host
     const review = library.local.preview(path, choice)
-    check((!expected || review.id === expected) && this.canAdd(review))
+    const original = review.personal ? projectFolder(path) : undefined
+    check((!expected || review.id === expected) && this.canAdd(review, original))
     const action = 'installLocal-' + (++this.#sequence)
     menu.show('localReview', { review, action })
-    this.#pending = { layer: menu.layer, review, action }
+    this.#pending = { layer: menu.layer, review, action, original }
   }
 
   remove(id) {
@@ -81,9 +84,9 @@ class GameManager {
   apply(layer) {
     const { menu, library, live } = this.host
     check(this.current(layer))
-    const { review, record } = this.#pending
+    const { review, record, original } = this.#pending
     if (layer.key === 'localReview') {
-      library.local.approve(review, () => this.current(layer) && this.canAdd(review))
+      library.local.approve(review, () => this.current(layer) && this.canAdd(review, original))
       this.cancel()
       library.refresh(live?.revision)
       menu.shelf(review.id)
@@ -119,6 +122,7 @@ class GameManager {
         if (found.direct) return this.review(locate(found.choices[0]), found.choices[0].id, found.choices[0])
         menu.show('foundGames', found)
       } else if (effect === 'selectFound' && layer.key === 'foundGames' && layer.focus.startsWith('found-')) {
+        if (layer.personal) check(layer.choices === menu.home.pendingGames)
         const choice = layer.choices[Number(layer.focus.slice(6))]
         this.review(locate(choice), choice.id, choice)
       } else if (effect === 'revealGame' && layer.key === 'details' && this.reveal) {

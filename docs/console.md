@@ -55,7 +55,15 @@ From a development checkout, [build and verify the channel helper](updates.md#sh
 
 Home shows unplayed titles first, followed by recent games. All Games has a separate order. Click the order at the top, use the arrows next to it or press Left, Right or the bracket keys. Changing the order returns to the first row. The eight choices are Home order, Alphabetical, First played, Last played, Play time, Days played, Last updated and Players.
 
-Select a title for Play, Go To, its developer log or its own play history. Go To moves the selection on Home. Refresh Library checks the included game, reviewed local folders and the console's own `MyCartridges` directory. Unrecognized or altered games stay on disk and are reported on refresh.
+Select a title for Play, Go To, its developer log or its own play history. Go To moves the selection on Home. Refresh Library checks the included game, reviewed local folders and the console's own `MyCartridges` directory.
+
+### New games in MyCartridges
+
+After the console creates its library, you can put an offline project in its own visible folder under `.local/console-v1/MyCartridges/`. Keep checkouts and source projects elsewhere. Leave the library's `owner` file and any installed games in place. Use **All Games → Refresh Library → Review New Games…** or find the review list under **Add Manually**. Review one game at a time in a normal window. A new title can only run after approval. Removing it from Home leaves the files available for review.
+
+Personal copies come first in folder order, then the included game and remembered external projects. Recent play also affects Home order. A direct `MyCartridges/cartridge.xml` takes priority over the children and blocks new package installs. Keep this layout for a single standalone game only. The host refuses to use that directory as one game if another package is alongside it. Resolve duplicate IDs before approving a new game. A missing or damaged installation record can block approval. Keep a private backup of your settings and files.
+
+Universal never searches a home directory, nearby projects or another edition’s library. For a collection elsewhere, use **Find Games in a Folder…**.
 
 Only one document can be suspended. Its badge stays on its cover when you select another game. Press Home or Escape on the shelf to resume. Starting a different title requires Close & Play. Cancel keeps the running document and returns to the original panel. The host checks the requested package before closing the first game, then waits for its renderer to retire before launching the second. Unsaved progress can be lost on close. If the suspended game's files disappear, you can still resume the existing session.
 

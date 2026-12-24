@@ -121,7 +121,7 @@ function accepted(line, phase) {
     result.usbReports === !!controllerBuild && typeof result.switchProfiles === 'boolean' &&
     (!result.switchProfiles || controllerBuild) &&
     result.starterRounds === 3 && result.starterReconnect && result.localReview && result.localResume && result.localRemoval &&
-    result.localSearch && result.longShelf && result.guide &&
+    result.localSearch && result.personalGames && result.longShelf && result.guide &&
     result.localShop && result.shopReopen && result.shopRemoval && result.independentCopy && result.localMapping &&
     result.developerLinks === 3 &&
     result.updateCheck && result.updateStop && result.updateReminders && result.channelMarkers === !!channelBuild &&
@@ -200,7 +200,7 @@ function preview() {
     'padGame.png', 'padConfirm.png', 'padSource.png', 'padUpdate.png',
     'mappingUpdate.png', 'gameUpdate.png', 'shopOffer.png', 'updateShelf.png', 'previousCopy.png', 'requiredVersion.png',
     ...(channelBuild ? ['repositoryEntry.png', 'repositoryReview.png', 'repositoryUpdate.png'] : []),
-    'shopSource.png', 'publicShop.png', 'shopAccess.png', 'galleryAccess.png', 'folderPackage.png',
+    'shopSource.png', 'publicShop.png', 'shopAccess.png', 'galleryAccess.png', 'folderPackage.png', 'personalGames.png',
     ...(orbit ? ['orbit.png', 'install.png', 'shelf.png', 'library.png', 'switchGame.png', 'relay.png'] : []),
     ...(controllerBuild ? ['controllers.png', 'order.png', 'tester.png', 'usb.png', 'wireless.png', 'player.png'] : [])]
     : play ? ['game.png', 'log.png', 'race.png'] : ['probe.png']
