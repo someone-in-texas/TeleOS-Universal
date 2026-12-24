@@ -172,7 +172,12 @@ async function homeReceipts(desktop) {
       const i = (Math.floor(height / 2) * width + Math.floor(width / 2)) * 4
       return rgba[i] < 40 && rgba[i + 1] > 220 && rgba[i + 2] < 40
     }
-    assert.ok(await visible(), 'Missing test thumbnail')
+    // Establish that the marker reached the compositor before trying to
+    // suppress it. Both reads during capture must be clean on the first try.
+    for (let tries = 0; !await visible(); tries++) {
+      assert.ok(tries < 8, 'Missing test thumbnail')
+      await read(contents, async function nextFrame() { await new Promise(requestAnimationFrame) })
+    }
     const a = host.captureTarget(), b = host.captureTarget()
     try {
       try {

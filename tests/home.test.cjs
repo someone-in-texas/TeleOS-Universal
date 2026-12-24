@@ -279,8 +279,9 @@ test('Home waits for only its own current paint and always removes pending recei
   assert.equal(await painted(contents, undefined), false)
   assert.equal(await painted({ ...contents, getURL: () => origin + 'notice.html' }, 2), false)
   assert.equal(requests.length, 0)
-  const first = painted(contents, 10), second = painted(contents, 10)
-  const [[channel, a, view], [, b]] = requests
+  const first = painted(contents, 10), second = painted(contents, 10, { hideReceipts: true })
+  const [[channel, a, view, normal], [, b, , reader]] = requests
+  assert.deepEqual([normal, reader], [false, true])
   assert.equal(channel, 'console:paint')
   assert.equal(view, 10)
   assert.notEqual(a, b)
@@ -298,10 +299,68 @@ test('Home waits for only its own current paint and always removes pending recei
   reply(event, a, true)
   assert.equal(await first, true)
   assert.equal(ipc.listenerCount('console:painted'), 0)
-  const stale = painted(contents, 11, 10)
+  const stale = painted(contents, 11, { timeout: 10 })
   frame.detached = true
   reply(event, requests.at(-1)[1], true)
   assert.equal(await stale, false)
   assert.equal(await painted({ ...contents, send() { throw new Error('closed') } }, 11), false)
   assert.equal(ipc.listenerCount('console:painted'), 0)
+})
+
+test('PHOTO-02 Home hides reader notices throughout the capture wait', () => {
+  const fs = require('node:fs')
+  const path = require('node:path')
+  const vm = require('node:vm')
+  const listeners = {}, replies = [], frames = []
+  const ipcRenderer = {
+    on(channel, cb) { listeners[channel] = cb },
+    send(channel, ...args) { if (channel === 'console:painted') replies.push(args) }
+  }
+  let menu, capturing = false
+  const context = {
+    process: { sandboxed: true, contextIsolated: true, isMainFrame: true },
+    location: { href: entry },
+    window: { addEventListener() {} },
+    getComputedStyle: () => ({ opacity: capturing ? '0' : '1' }),
+    document: { getElementById(id) {
+      assert.equal(id, 'receipts')
+      return { classList: { contains(name) { return name === 'capturing' && capturing } } }
+    } },
+    requestAnimationFrame: fn => frames.push(fn),
+    require(id) {
+      assert.equal(id, 'electron')
+      return { ipcRenderer, contextBridge: { exposeInMainWorld(_, api) { menu = api } } }
+    }
+  }
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src/console/preload.cjs'), 'utf8'), context)
+  menu.start(() => {}, () => {})
+  const show = view => listeners['console:view'](null, { foreground: true, phase: 'home' }, undefined, view)
+  const capture = (id, hide = true) => listeners['console:paint'](null, id, 4, hide)
+  const frame = () => frames.splice(0).forEach(fn => fn())
+  show(4)
+  capture(1, false)
+  frame()
+  assert.deepEqual(replies, [])
+  frame()
+  assert.deepEqual(replies, [[1, true]])
+  capturing = true
+  capture(2)
+  frame()
+  frame()
+  assert.equal(replies.length, 1)
+  capture(3)
+  frame()
+  frame()
+  assert.deepEqual(replies, [[1, true], [2, true]])
+  show(5)
+  frame()
+  frame()
+  assert.deepEqual(replies.at(-1), [3, false])
+  show(4)
+  capture(4)
+  frame()
+  capturing = false
+  frame()
+  assert.deepEqual(replies.at(-1), [4, false])
+  assert.equal(frames.length, 0)
 })

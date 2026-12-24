@@ -94,7 +94,7 @@ function address(contents, event, args) {
 // Send only to Home, after its latest console:view. A frame may be shared
 // by several shots but each wait has its own response and deadline.
 let nextPaint = 0
-function painted(contents, view, timeout = 1500) {
+function painted(contents, view, { timeout = 1500, hideReceipts = false } = {}) {
   if (contents.isDestroyed() || contents.getURL() !== entry ||
       !Number.isSafeInteger(view) || view < 1) return Promise.resolve(false)
   const id = ++nextPaint
@@ -112,7 +112,7 @@ function painted(contents, view, timeout = 1500) {
     }
     const alarm = setTimeout(() => finish(false), timeout)
     ipc.on('console:painted', receive)
-    try { contents.send('console:paint', id, view) } catch { finish(false) }
+    try { contents.send('console:paint', id, view, hideReceipts) } catch { finish(false) }
   })
 }
 

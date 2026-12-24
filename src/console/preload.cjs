@@ -48,11 +48,20 @@ if (process.sandboxed && process.contextIsolated && process.isMainFrame && locat
       })
       // Allow the requested menu to paint before the host reads pixels.
       // The page and cartridges never receive this handshake.
-      ipcRenderer.on('console:paint', (_, id, view) => {
+      ipcRenderer.on('console:paint', (_, id, view, hideReceipts) => {
         if (view !== rendered) return ipcRenderer.send('console:painted', id, false)
-        requestAnimationFrame(() => requestAnimationFrame(() => {
-          ipcRenderer.send('console:painted', id, view === rendered)
-        }))
+        // In screen reader mode Home owns the visible notifications. Under
+        // load the compositor can still return their pixels after the first
+        // pair of animation frames, even with the new opacity in effect.
+        const region = hideReceipts && document.getElementById('receipts')
+        let remaining = hideReceipts ? 4 : 2
+        const frame = () => {
+          const ready = view === rendered && (!hideReceipts ||
+            (region?.classList.contains('capturing') && getComputedStyle(region).opacity === '0'))
+          if (ready && --remaining) requestAnimationFrame(frame)
+          else ipcRenderer.send('console:painted', id, !!ready)
+        }
+        requestAnimationFrame(frame)
       })
       ipcRenderer.on('console:tester', (_, state) => report(state))
       ipcRenderer.send('console:action', 'ready')

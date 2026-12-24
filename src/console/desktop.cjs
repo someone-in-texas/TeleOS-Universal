@@ -348,7 +348,7 @@ class Desktop {
       const view = this.lastView
       result.painted = () => {
         if (this.screenReader) contents.send('notice:capturing', true)
-        return protocol.painted(contents, view)
+        return protocol.painted(contents, view, { hideReceipts: this.screenReader })
       }
       if (this.screenReader) result.restoreNotices = () => {
         if (!contents.isDestroyed()) contents.send('notice:capturing', false)
