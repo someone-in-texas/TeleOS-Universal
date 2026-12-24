@@ -39,26 +39,22 @@ function logSource(log) {
   return { html: html(node.attrs.html), assets: assets === undefined ? undefined : mediaPath(assets), imports }
 }
 
-function artwork(icon, files, shop) {
+function cover(icon) {
   if (!icon) return
   check(!icon.children.length && Object.keys(icon.attrs).length === 1)
-  let bytes
   if (icon.attrs.encoding === 'base64') {
     const text = icon.text.replace(/\s+/gu, '')
-    bytes = Buffer.from(text, 'base64')
+    const bytes = Buffer.from(text, 'base64')
     check(bytes.toString('base64') === text, 'Invalid inline cover')
-  } else {
-    check(!icon.text.trim())
-    bytes = files.get(mediaPath(icon.attrs.src), (shop ? 4 : 5) * 1024 ** 2)
+    return { bytes }
   }
-  const { width, height, format } = artInfo(bytes, shop ? icon.attrs.src : undefined, shop)
-  return { width, height, format, bytes, src: icon.attrs.src }
+  check(!icon.text.trim())
+  return { src: mediaPath(icon.attrs.src) }
 }
 
-// Separate reading a declaration from granting execution. The only inputs
-// here are a manifest and a bounded, already captured package file map.
-function readGame(files, { shop = false } = {}) {
-  const bytes = files.get('cartridge.xml')
+// An update check reads the declaration alone. It does not fetch artwork,
+// open the game or confer permission to run it.
+function declaration(bytes) {
   const root = parse(bytes, 8 * 1024 ** 2)
   const { id } = root.attrs
   check(root.tag === 'cartridge' && root.attrs.schema === '1' && gameID(id), 'Invalid cartridge identity')
@@ -73,14 +69,12 @@ function readGame(files, { shop = false } = {}) {
   check(['offline', 'https'].includes(network) && ['managed', 'cooperative'].includes(suspension))
   const prefix = site === '.' ? '' : mediaPath(site) + '/'
   const entry = html(runtime.attrs.entry ?? 'index.html')
-  const page = files.get(prefix + entry)
-  check(page?.length, 'Missing cartridge entry')
   const reader = single(root, 'developerLog')
   let log, source
   if (reader) {
     structure(reader, ['src'], ['source'])
     log = html(reader.attrs.src)
-    check(log !== entry && files.get(prefix + log)?.length, 'Missing or invalid developer log')
+    check(log !== entry, 'Missing or invalid developer log')
     source = logSource(reader)
   }
   const input = single(root, 'input')
@@ -109,7 +103,7 @@ function readGame(files, { shop = false } = {}) {
   const info = Object.freeze({
     id, title, version, minPlayers, maxPlayers, updated, developer: optional(root, 'developer', 100),
     genre: optional(root, 'genre', 40), description: optional(root, 'description', 480),
-    controls: optional(root, 'controls', 360), hasLog: !!log, entryHash: page.length <= 2 * 1024 ** 2 ? digest(page) : null
+    controls: optional(root, 'controls', 360), hasLog: !!log
   })
   const metadata = Object.freeze({
     id, title, version, minPlayers, maxPlayers, managed: suspension === 'managed', rawHoripad: gamepads === 'horipad-native',
@@ -119,7 +113,24 @@ function readGame(files, { shop = false } = {}) {
   return { id, info, metadata, entry, log, source, prefix, network, minimum, playersDeclared: !!players,
     manifest: digest(bytes), repository: repository && githubSource(repository).url,
     policy: updatePolicy(optional(root, 'updatePolicy', 16), version), listing: packageListing(root),
-    icon: artwork(single(root, 'icon'), files, shop) }
+    icon: cover(single(root, 'icon')) }
 }
 
-module.exports = { readGame, gameID }
+function readGame(files, { shop = false } = {}) {
+  const game = declaration(files.get('cartridge.xml'))
+  const { prefix, entry, log, icon } = game
+  const page = files.get(prefix + entry)
+  check(page?.length, 'Missing cartridge entry')
+  if (log) check(files.get(prefix + log)?.length, 'Missing or invalid developer log')
+  const entryHash = page.length <= 2 * 1024 ** 2 ? digest(page) : null
+  game.info = Object.freeze({ ...game.info, entryHash })
+  if (icon) {
+    const { src } = icon
+    const bytes = icon.bytes ?? files.get(src, (shop ? 4 : 5) * 1024 ** 2)
+    const { width, height, format } = artInfo(bytes, shop ? src : undefined, shop)
+    game.icon = { width, height, format, bytes, src }
+  }
+  return game
+}
+
+module.exports = { readGame, gameID, declaration }

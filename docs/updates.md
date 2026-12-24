@@ -14,6 +14,8 @@ For a verified console tip, follow first parents on at most four pages of 30 com
 
 ## Package releases
 
+The [release metadata reader](../src/updates/manifest.cjs) handles `cartridge.xml` and `Controller.xml` without running game code or fetching assets. It uses the same declaration parser as the local library. The manifest digest, ID, version, minimum host version, update policy and requested network mode are independent of the verified repository identity. A declared upstream cannot replace an installed source. A matching manifest by itself never permits a launch.
+
 [Release selection](../src/updates/releases.cjs) reads up to four pages of 30 releases, then tries at most six stable candidate names in descending numeric order. Skip drafts, prereleases and unpublished entries. Match tag and manifest with identical build suffixes even though suffixes do not affect precedence. Follow at most four tag annotations and require the final commit on the selected history. Check an existing approval for tag movement even when a newer tag is available. Check it again before activation. A curated pin can name an older published release on the same history.
 
 A verified release name alone cannot establish repository, owner, branch, package identity, minimum host version or install consent. Keep this policy separate from the console build until those boundaries and native recovery are verified.
