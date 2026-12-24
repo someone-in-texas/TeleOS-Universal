@@ -27,19 +27,22 @@ function validate(row) {
   check(row.xmlOnly === (row.kind === 'controller') && (row.xmlOnly ?
     row.payload === row.digest && row.content === row.digest : row.kind === 'game' && row.folder === row.id))
   if (row.subdirectory !== null) check(mediaPath(row.subdirectory) === row.subdirectory)
-  if (row.policy === 'release') verifiedTag({ name: row.tag, commit: row.commit }, row.commit, row.version)
-  else check(row.tag === null)
+  // A transition away from release policy still requires a published
+  // version and binds its tag for the next source check.
+  if (row.policy === 'release' || row.tag !== null) {
+    verifiedTag({ name: row.tag, commit: row.commit }, row.commit, row.version)
+  }
 }
 
 // Keep verified transport identity, the approved Git tree descriptor,
 // and the digest of the host's visible export separate. A package's XML
 // upstream is never the source of a pinned receipt.
-function exportReceipt(event, content) {
-  const review = reviewPin(event)
+function exportReceipt(event, content, installed) {
+  const review = reviewPin(event, installed)
   const { id, kind, xmlOnly, key: listing, catalog, pin: { shopKey } } = review
   const { source, owner, repository, branch, commit, version, network, digest, title, payload,
     policy, minimum, subdirectory, tag } = event.release
-  const result = { id, kind, folder: xmlOnly ? title : id, source, owner, repository, branch, commit,
+  const result = { id, kind, folder: installed?.folder ?? (xmlOnly ? title : id), source, owner, repository, branch, commit,
     subdirectory: subdirectory ?? null, version, tag: tag?.name ?? null, minimum: minimum ?? null,
     policy: policy ?? null, network, digest, xmlOnly, shopKey, listing, catalog, payload, content }
   validate(result)

@@ -8,6 +8,8 @@ const { personalProfile } = require('../input/manifest.cjs')
 const { compatible } = require('./check.cjs')
 const { manifestFor } = require('./manifest.cjs')
 const { pinnedListing } = require('./listing.cjs')
+const { checkUpdateRoute } = require('./approvals.cjs')
+const { receiptKey } = require('./receipts.cjs')
 const { version } = require('../../package.json')
 
 const plans = new WeakSet()
@@ -48,8 +50,10 @@ function selected(tree, prefix) {
 // object ID of each file. A controller has one XML file and no companions.
 async function inspect(item, options) {
   allowed(options)
-  const { reader, signal, previous } = options
-  const pin = await pinnedListing(item, { reader, signal, previous })
+  const { reader, signal, previous, upgrade } = options
+  const replacing = upgrade && receiptKey(upgrade.installed)
+  if (upgrade) checkUpdateRoute(item, upgrade)
+  const pin = await pinnedListing(item, { reader, signal, previous, installed: upgrade?.installed })
   allowed(options)
   const { snapshot, release, bytes, prefix } = pin
   check(compatible(version, release.minimum) && release.network === 'offline')
@@ -77,7 +81,7 @@ async function inspect(item, options) {
     size = bytes.length
   }
   const tag = release.tag && Object.freeze({ ...release.tag })
-  const plan = Object.freeze({ release: Object.freeze({ ...release, tag, payload }), count, size, mapping })
+  const plan = Object.freeze({ release: Object.freeze({ ...release, tag, payload }), count, size, mapping, replacing })
   return { plan, files, pin, tree, manifest }
 }
 

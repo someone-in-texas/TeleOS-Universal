@@ -1,7 +1,7 @@
 'use strict'
 const { createHash } = require('node:crypto')
 const { catalog } = require('../packages/catalog.cjs')
-const { githubSource, packageVersion } = require('../packages/identity.cjs')
+const { githubSource, packageVersion, compareVersions } = require('../packages/identity.cjs')
 const { verifiedTag } = require('./releases.cjs')
 const { identity, packageInfo, compatible } = require('./check.cjs')
 
@@ -36,10 +36,20 @@ function tagFor(value, policy, version) {
   check(value.tag === undefined)
 }
 
+// Reject a changed channel before contacting the package repository,
+// then repeat the same comparison against the accepted catalog bytes.
+function checkUpdateRoute(item, { installed, revision, listing }) {
+  check(installed.shopKey === shopKey(revision) && installed.listing === itemKey(listing, installed.id) &&
+    installed.kind === item.kind && installed.id === item.expectedID && !item.access &&
+    githubSource(installed.source).identity === githubSource(item.repository).identity &&
+    installed.repository === item.identity?.repository && installed.owner === item.identity?.owner &&
+    installed.commit !== item.commit && installed.subdirectory === (item.subdirectory ?? null))
+}
+
 // Transport evidence and XML come from separate checks. Reconstruct the
 // listing from the accepted bytes. A caller cannot substitute display data,
 // a similarly named listing, or the source and commit of another release.
-function reviewPin({ revision, bytes, listing, release, hostVersion }) {
+function reviewPin({ revision, bytes, listing, release, hostVersion }, installed) {
   const source = shopKey(revision)
   const shop = catalog(bytes)
   check(shop.id === revision.id && shop.version === revision.version &&
@@ -57,18 +67,24 @@ function reviewPin({ revision, bytes, listing, release, hostVersion }) {
     (!item.identity || (item.identity.owner === owner && item.identity.repository === repository)) &&
     digest(payload) && compatible(hostVersion, minimum))
   packageVersion(version)
-  const tag = tagFor(release, policy, version)
+  if (installed) {
+    checkUpdateRoute(item, { installed, revision, listing })
+    check(branch === installed.branch && compareVersions(version, installed.version) > 0)
+  }
+  const tag = tagFor(release, installed?.policy === 'release' ? 'release' : policy, version)
   const key = itemKey(item.id, id)
   const xmlOnly = kind === 'controller'
   const pin = Object.freeze({ shopKey: source, commit, subdirectory })
   const fingerprint = hash(JSON.stringify([
     1, source, revision.commit, shopTag, shop.manifest, key, kind, id,
     release.source, owner, repository, branch, commit, subdirectory, tag,
-    version, policy, minimum, network, manifest, payload, xmlOnly
+    version, policy, minimum, network, manifest, payload, xmlOnly,
+    ...(installed ? [installed.commit, installed.digest, installed.payload, installed.content] : [])
   ]))
   const review = Object.freeze({ source, key, fingerprint, pin, kind, id, version, network, xmlOnly,
     catalog: catalogKey(revision) })
-  reviews.add(review)
+  // Individual approvals can only authorize new installations.
+  if (!installed) reviews.add(review)
   return review
 }
 
@@ -143,4 +159,4 @@ function canConfirm(approvals, original, fresh, installed) {
   } catch { return false }
 }
 
-module.exports = { reviewPin, IndividualApprovals, canConfirm, shopKey, catalogKey }
+module.exports = { reviewPin, checkUpdateRoute, IndividualApprovals, canConfirm, shopKey, catalogKey }

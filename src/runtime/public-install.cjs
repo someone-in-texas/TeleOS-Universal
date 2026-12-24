@@ -43,7 +43,7 @@ async function activateExport(download, event, { library, catalog, signal, activ
   const manifest = manifestFor(kind)
   const mapping = kind === 'controller'
   const live = () => !signal.aborted && active() === true
-  check(live() && event.release === release && hashes[manifest] === digest)
+  check(live() && plan.replacing === undefined && event.release === release && hashes[manifest] === digest)
   const review = reviewPin(event)
   const { root, name } = destination(library, release)
   const origin = directory(root)

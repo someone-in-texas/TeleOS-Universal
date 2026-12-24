@@ -112,6 +112,8 @@ The [installer](../src/runtime/public-install.cjs) accepts one original checked 
 
 The receipt retains the checked numeric owner and repository, branch, commit, subdirectory, version, policy, exact shop and listing, manifest, approved payload and local content digest. The inventory keeps this channel separate even when the package declares a different upstream. A missing receipt prevents automatic fallback while a game can still launch against its intact Home registration and unchanged runtime files.
 
+When reviewing a changed pin, the [source checks](../src/updates/listing.cjs) require a later numeric version in the same shop, listing, repository and folder. The prior commit must be an ancestor of the new one on the same public default branch. Any previously accepted tag must still resolve to its original commit. If either declaration uses release policy, the incoming version needs its own published tag, including when leaving release policy. [Update reviews](../tests/upgrade.test.cjs) cannot issue individual controller grants or authorize a first install.
+
 ```sh
 node --test tests/public-package.test.cjs tests/public-install.test.cjs tests/install.test.cjs tests/channels.test.cjs
 ```
