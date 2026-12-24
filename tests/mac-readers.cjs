@@ -75,4 +75,19 @@ function readers(run) {
   } finally { fs.rmSync(home, { recursive: true, force: true }) }
 }
 
-module.exports = { readers }
+// Feed the same synthetic data to a pure Swift check and its JS peer.
+// Only run this with a checked-in harness and the verified source export.
+function compare(name, data) {
+  return readers(({ home, env, compile }) => {
+    const exe = compile(fs.readFileSync(path.join(__dirname, name + 'Check.swift')))
+    const result = spawnSync(exe, [], {
+      env, cwd: home, input: JSON.stringify(data), encoding: 'utf8',
+      timeout: 30000, killSignal: 'SIGKILL', stdio: ['pipe', 'pipe', 'inherit']
+    })
+    if (result.error) throw result.error
+    assert.equal(result.status, 0)
+    return JSON.parse(result.stdout)
+  })
+}
+
+module.exports = { readers, compare }

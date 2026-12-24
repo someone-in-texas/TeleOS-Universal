@@ -1,9 +1,6 @@
 'use strict'
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
-const path = require('node:path')
-const { spawnSync } = require('node:child_process')
-const { readers } = require('./mac-readers.cjs')
+const { compare } = require('./mac-readers.cjs')
 const { InputGate, beganInput, neutral } = require('../src/input/gate.cjs')
 const { centered, GameInputs } = require('../src/input/frames.cjs')
 const { Seats } = require('../src/input/seats.cjs')
@@ -57,15 +54,7 @@ for (let cycle = 0; cycle < 12; cycle++) {
   }
 }
 
-readers(({ home, env, compile }) => {
-  const exe = compile(fs.readFileSync(path.join(__dirname, 'InputCheck.swift')))
-  const result = spawnSync(exe, [], {
-    env, cwd: home, input: JSON.stringify({ reports, seats }), encoding: 'utf8',
-    timeout: 30000, killSignal: 'SIGKILL', stdio: ['pipe', 'pipe', 'inherit']
-  })
-  if (result.error) throw result.error
-  assert.equal(result.status, 0)
-  const { traces, moves, visible } = JSON.parse(result.stdout)
+function check({ traces, moves, visible }) {
   const slots = new Seats()
   const actual = seats.map(([op, a, b]) => {
     let value = 0
@@ -103,4 +92,6 @@ readers(({ home, env, compile }) => {
   }
   assert.equal(index, traces.length)
   console.log(JSON.stringify({ traces: index, moves: moves.length, masks: masks.length }))
-})
+}
+
+check(compare('Input', { reports, seats }))

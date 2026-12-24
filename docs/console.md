@@ -283,6 +283,8 @@ The interactive host checks [Electron power events](https://www.electronjs.org/d
 
 The indicator turns amber at 15% and red below it while on battery. During a discharge a lower percentage can trigger another warning. Connecting power resets the threshold. When several batteries run low, warnings for controllers appear before the next host warning. A discharging controller at 10% or less gets a single alert until it recovers or charges. Alerts last four seconds, never take focus and recheck queued readings. Smoke tests use synthetic readings and report API presence separately.
 
+On a Mac with the [validation sources](resources.md#compare-the-mac-validators), run `node tests/mac-power.cjs`. The [comparison](../tests/mac-power.cjs) checks 847 readings against Mac, including missing packs, multiple sources, rounding, inactive periods, recharging and 22 warnings. It also compares the bars, charging state and warning decision for all 256 Switch status bytes. The test supplies every reading itself. It needs no access to power services or controllers.
+
 ### Optional native reader
 
 From the checkout, use a native C compiler to build the read-only helper. On Windows use `py -3` from a native Visual Studio tools shell. Replace `POWER_ID` with the full digest printed by the build.
