@@ -183,5 +183,6 @@ try {
   }
   console.log(host().id, 'verified markers, isolation, move, exchange, adoption, rollback and both missing folder names')
 } finally {
-  fs.rmSync(temp, { recursive: true })
+  // Windows can briefly retain a helper's working directory after it exits.
+  fs.rmSync(temp, { recursive: true, maxRetries: 3, retryDelay: 100 })
 }

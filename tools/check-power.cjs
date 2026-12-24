@@ -23,7 +23,7 @@ async function run() {
     const available = [seen, next].every(item => Number.isInteger(item.percent))
     console.log(host().id, 'received two power reports. Internal battery level available:', available)
   } finally {
-    fs.rmSync(temp, { recursive: true, force: true })
+    fs.rmSync(temp, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 })
   }
 }
 

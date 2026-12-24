@@ -25,7 +25,7 @@ const game = version => '<cartridge schema="1" id="example.one"><title>Test</tit
 // on a new, disposable repository with no shared objects or real remote.
 function fixture(t, change, setup, workspace = '') {
   const base = fs.mkdtempSync(path.join(scratch().temp, 'fast-forward-'))
-  t.after(() => fs.rmSync(base, { recursive: true, force: true }))
+  t.after(() => fs.rmSync(base, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }))
   const root = path.join(base, workspace, 'One game Å')
   const empty = path.join(base, 'scratch space')
   fs.mkdirSync(root, { recursive: true })

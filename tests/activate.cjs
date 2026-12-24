@@ -73,7 +73,7 @@ async function exported(t, controller = false, config = {}, base = fs.mkdtempSyn
   reopen()
   t.after(() => {
     storage.close()
-    fs.rmSync(base, { recursive: true, force: true })
+    fs.rmSync(base, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 })
   })
   const api = source({ controller, manifest: controller
     ? Buffer.from(mapping.toString().replace('</controller>', extra + '</controller>'))
