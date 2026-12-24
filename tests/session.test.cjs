@@ -263,3 +263,26 @@ test('WEB-01 a failed or superseded view returns no document options', () => {
     assert.equal(event.returnValue, null)
   }
 })
+
+test('WEB-05 smoke shutdown waits for the renderer after the game replies', async () => {
+  const { retire } = require('../src/checks/renderer.cjs')
+  const contents = Object.assign(new EventEmitter(), { isDestroyed: () => false })
+  let finished = false
+  const waiting = retire(contents, async () => {}).then(() => { finished = true })
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(finished, false)
+  contents.emit('destroyed')
+  await waiting
+  assert.equal(finished, true)
+  assert.equal(contents.listenerCount('destroyed'), 0)
+})
+
+test('WEB-05 handle synchronous destruction, failed cleanup and retired test views', async () => {
+  const { retire } = require('../src/checks/renderer.cjs')
+  const contents = Object.assign(new EventEmitter(), { isDestroyed: () => false })
+  await retire(contents, () => contents.emit('destroyed'))
+  await assert.rejects(retire(contents, () => { throw new Error('Expected failure') }), /Expected failure/)
+  assert.equal(contents.listenerCount('destroyed'), 0)
+  contents.isDestroyed = () => true
+  await retire(contents, () => assert.fail('Already closed'))
+})

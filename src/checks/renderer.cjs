@@ -3,6 +3,20 @@ const assert = require('node:assert/strict')
 const { setTimeout: wait } = require('node:timers/promises')
 const { deadline } = require('../runtime/session.cjs')
 
+// close() starts Chromium teardown. Wait for the renderer to retire before
+// switching profiles or reporting a failed smoke check to the launcher.
+async function retire(contents, close) {
+  if (contents.isDestroyed()) return
+  const { promise, resolve } = Promise.withResolvers()
+  contents.once('destroyed', resolve)
+  try {
+    await close()
+    await deadline(promise, 3000, 'Renderer did not retire')
+  } finally {
+    contents.removeListener('destroyed', resolve)
+  }
+}
+
 // Only the fixed tests below supply these functions. Run in the real game
 // world, observing the API and DOM just as cartridge code does.
 function read(contents, fn, ...args) {
@@ -145,4 +159,4 @@ async function wheel(contents, x, y) {
   }, x, y), false)
 }
 
-module.exports = { read, until, boundaries, display, lifecycle, wheel }
+module.exports = { read, until, retire, boundaries, display, lifecycle, wheel }

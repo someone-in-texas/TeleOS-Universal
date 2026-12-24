@@ -1,11 +1,10 @@
 'use strict'
 const assert = require('node:assert/strict')
-const { once } = require('node:events')
 const { app, BaseWindow } = require('electron')
 const { openCartridge } = require('../runtime/cartridge.cjs')
 const { createView } = require('../runtime/view.cjs')
-const { GameSession, deadline } = require('../runtime/session.cjs')
-const { read } = require('./renderer.cjs')
+const { GameSession } = require('../runtime/session.cjs')
+const { read, retire } = require('./renderer.cjs')
 
 async function checkStorage(target, store, phase) {
   const appDir = app.getAppPath()
@@ -21,11 +20,7 @@ async function checkStorage(target, store, phase) {
   try {
     pilots = await exercise(game, store, phase)
   } finally {
-    if (!contents.isDestroyed()) {
-      const done = once(contents, 'destroyed')
-      await game.close()
-      await deadline(done, 3000, 'Unable to close game storage')
-    }
+    await retire(contents, () => game.close())
   }
   console.log('TELEOS_STORAGE ' + JSON.stringify({ phase, target: target.id, id: cartridge.metadata.id,
     temporaryRoot: true, indexedDB: true, domStorage: true, pilots }))

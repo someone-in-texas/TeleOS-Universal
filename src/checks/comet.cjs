@@ -1,11 +1,9 @@
 'use strict'
 const assert = require('node:assert/strict')
-const { once } = require('node:events')
 const { setTimeout: wait } = require('node:timers/promises')
 const { openCartridge } = require('../runtime/cartridge.cjs')
-const { deadline } = require('../runtime/session.cjs')
 const { pad } = require('./pads.cjs')
-const { read, until } = require('./renderer.cjs')
+const { read, until, retire } = require('./renderer.cjs')
 const { open } = require('./documents.cjs')
 const { completeTour, checkTour } = require('./comet-tour.cjs')
 const { timing } = require('./timing.cjs')
@@ -181,29 +179,29 @@ async function verifyComet(game, { window, view, appDir, target }) {
   await until(game.contents, function restoredViewport() { return innerWidth > 900 })
   const pacing = await race(game)
   const { checkpoint, scores, samples, tourDigest } = await campaign(game)
-  const old = game.contents
-  const done = once(old, 'destroyed')
-  window.contentView.removeChildView(view)
-  await game.close()
-  await deadline(done, 3000, 'Campaign session did not retire')
+  await retire(game.contents, () => {
+    window.contentView.removeChildView(view)
+    return game.close()
+  })
   const cartridge = openCartridge(appDir, target)
   const second = open(window, cartridge)
-  await second.game.load()
-  await checkTour(second.contents, scores)
-  const saved = await read(second.contents, function restored() {
-    const pilot = Circuit.readPilot(localStorage.getItem(Circuit.slotKey(0)))
-    const replay = Circuit.readPilot(localStorage.getItem(Circuit.slotKey(1)))
-    const ghost = Circuit.ghost(Circuit.create('tour', replay, { seed: 15 }), replay)
-    document.getElementById('campaign').click()
-    document.getElementById('file0').click()
-    const launch = document.getElementById('launch')
-    const resume = launch.textContent.includes('Continue flight')
-    launch.click()
-    return [pilot.live.t, resume, document.body.dataset.page, Number.isFinite(ghost?.lane)]
-  })
-  assert.deepEqual(saved, [checkpoint, true, 'flight', true])
-  await until(second.contents, pixels)
-  await second.close()
+  try {
+    await second.game.load()
+    await checkTour(second.contents, scores)
+    const saved = await read(second.contents, function restored() {
+      const pilot = Circuit.readPilot(localStorage.getItem(Circuit.slotKey(0)))
+      const replay = Circuit.readPilot(localStorage.getItem(Circuit.slotKey(1)))
+      const ghost = Circuit.ghost(Circuit.create('tour', replay, { seed: 15 }), replay)
+      document.getElementById('campaign').click()
+      document.getElementById('file0').click()
+      const launch = document.getElementById('launch')
+      const resume = launch.textContent.includes('Continue flight')
+      launch.click()
+      return [pilot.live.t, resume, document.body.dataset.page, Number.isFinite(ghost?.lane)]
+    })
+    assert.deepEqual(saved, [checkpoint, true, 'flight', true])
+    await until(second.contents, pixels)
+  } finally { await second.close() }
   return { canvas: true, resize: true, players: 4, pointer: true, pacing, campaign: true, replay: true,
     courses: scores.length, stars: 42, upgrades: 12, ghosts: scores.length, samples, tourDigest, resourcesIntact: true }
 }

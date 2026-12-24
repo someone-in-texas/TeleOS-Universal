@@ -1,7 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
 const { once } = require('node:events')
-const { read, until } = require('./renderer.cjs')
+const { read, until, retire } = require('./renderer.cjs')
 const { grant } = require('../runtime/assets.cjs')
 const { createView } = require('../runtime/view.cjs')
 const { GameSession, deadline } = require('../runtime/session.cjs')
@@ -41,20 +41,36 @@ function open(window, cartridge, files, permission) {
   const contents = view.webContents
   const requests = []
   const game = new GameSession(contents, cartridge, { home: flag => requests.push(flag), files })
-  async function close() {
-    const done = once(contents, 'destroyed')
-    window.contentView.removeChildView(view)
-    await game.close()
-    await deadline(done, 3000, 'Game did not retire')
+  let closing
+  function close() {
+    return closing ??= retire(contents, () => {
+      window.contentView.removeChildView(view)
+      return game.close()
+    })
   }
   return { game, view, contents, requests, close }
 }
 
 async function documents({ window }) {
-  await firstFrame(window)
+  const active = new Set()
+  function track(...args) {
+    const document = open(...args)
+    active.add(document)
+    document.contents.once('destroyed', () => active.delete(document))
+    return document
+  }
+  try {
+    return await exercise(window, track)
+  } finally {
+    await Promise.all([...active].map(document => document.close()))
+  }
+}
+
+async function exercise(window, open) {
+  await firstFrame(window, open)
   const bridge = await require('./api.cjs').bridge(window, open)
   const scheduling = await require('./scheduling.cjs').scheduling(window, open)
-  const closeFallback = await blockedClose(window)
+  const closeFallback = await blockedClose(window, open)
   const id = 'example.lifecycle'
   const cartridge = fixture(id, '1')
   const first = open(window, cartridge)
@@ -129,7 +145,7 @@ async function documents({ window }) {
 
 // Stop only this synthetic page inside its close handler. A debugger
 // breakpoint holds the reply without spinning a CPU or opening a port.
-async function blockedClose(window) {
+async function blockedClose(window, open) {
   const id = 'example.late-close'
   const first = open(window, fixture(id, '1'))
   const { contents, game } = first
@@ -181,7 +197,7 @@ async function blockedClose(window) {
   }
 }
 
-async function firstFrame(window) {
+async function firstFrame(window, open) {
   const { pad } = require('./pads.cjs')
   const { game, contents, close } = open(window, fixture('example.first-frame', '1'))
   const launch = pad('Launch')

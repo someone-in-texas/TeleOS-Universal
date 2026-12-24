@@ -72,18 +72,30 @@ async function play(target, smoke, fail) {
       if (!log.reader && !sheetOpen) game.resume().catch(fail)
     })
   }
-  await game.load()
   if (!smoke) {
+    await game.load()
     window.show()
     contents.focus()
     return
   }
   const persistent = contents.session.isPersistent()
-  const result = await require('./verify.cjs').verify(game, players, {
-    window, view, cartridge, log, openLog, appDir: app.getAppPath(), target: target.id
-  })
+  const { retire } = require('../checks/renderer.cjs')
+  let result
+  try {
+    await game.load()
+    result = await require('./verify.cjs').verify(game, players, {
+      window, view, cartridge, log, openLog, appDir: app.getAppPath(), target: target.id
+    })
+  } finally {
+    quitting = true
+    try {
+      if (log.reader) await retire(log.reader.contents, () => log.close())
+    } finally {
+      await retire(contents, () => game.close())
+    }
+  }
   console.log('TELEOS_GAME ' + JSON.stringify({ ...result, target: target.id, persistent }))
-  window.close()
+  window.destroy()
 }
 
 module.exports = { play }
