@@ -22,7 +22,7 @@ Run `python3 -I tools/resources.py stage --profile fork --out sample` in a fresh
 
 ## Run both console checks
 
-Use `npm run console:smoke` for the hidden Signal Bench run. [Stage the official selection and optional presentation assets](resources.md) before trying the second variant.
+Use `npm run console:smoke` for the hidden Signal Bench run. Each `Console check` line names the next step and the elapsed time since the first check. If the launcher times out, note the last step and the options you used. Only a complete summary and a successful exit confirm the run. [Stage the official selection and optional presentation assets](resources.md) before trying the second variant.
 
 ```sh
 npm run console:smoke -- --bundle official --theme --snapshot

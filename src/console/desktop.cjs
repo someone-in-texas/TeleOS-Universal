@@ -885,27 +885,35 @@ async function runConsole(target, storage, smoke, fail, login) {
 
 async function checkConsole(desktop, target) {
   const checks = require('../checks/console.cjs')
-  const result = await checks.verifyConsole(desktop)
+  // Emit fixed stage names before starting work so even a killed runtime
+  // leaves a useful last step. Reserve TELEOS_CONSOLE for a complete run.
+  const started = performance.now()
+  const check = (name, run) => {
+    const seconds = ((performance.now() - started) / 1000).toFixed(1)
+    console.log('Console check +' + seconds + 's  ' + name)
+    return run(desktop)
+  }
+  const result = await check('Home, game and Gallery', checks.verifyConsole)
   result.virtualControllers = false
   result.usbReports = false
   result.switchProfiles = false
   if (desktop.controllers.mode === 'virtual') {
     const pads = require('../checks/controllers.cjs')
-    await pads.verifyUSB(desktop)
+    await check('USB input', pads.verifyUSB)
     result.usbReports = true
-    result.switchProfiles = await pads.verifyWireless(desktop)
-    await pads.verifyControllers(desktop)
+    result.switchProfiles = await check('Wireless profiles', pads.verifyWireless)
+    await check('Virtual controllers', pads.verifyControllers)
     result.virtualControllers = true
   }
-  if (result.orbit) Object.assign(result, await checks.verifyInstall(desktop))
-  Object.assign(result, await checks.verifyLocalGames(desktop))
-  Object.assign(result, await checks.verifyStatistics(desktop))
-  Object.assign(result, await checks.verifyManagement(desktop))
-  Object.assign(result, await checks.verifyUpdates(desktop))
-  Object.assign(result, await checks.verifyCatalog(desktop))
-  Object.assign(result, await checks.verifyRepository(desktop))
-  Object.assign(result, await checks.verifyPublicShop(desktop))
-  Object.assign(result, await checks.verifyShutdown(desktop))
+  if (result.orbit) Object.assign(result, await check('Example installs', checks.verifyInstall))
+  Object.assign(result, await check('Local games', checks.verifyLocalGames))
+  Object.assign(result, await check('Play Stats', checks.verifyStatistics))
+  Object.assign(result, await check('Shop management', checks.verifyManagement))
+  Object.assign(result, await check('Update checks', checks.verifyUpdates))
+  Object.assign(result, await check('Catalog', checks.verifyCatalog))
+  Object.assign(result, await check('Repositories', checks.verifyRepository))
+  Object.assign(result, await check('Public shops', checks.verifyPublicShop))
+  Object.assign(result, await check('Shutdown', checks.verifyShutdown))
   console.log('TELEOS_CONSOLE ' + JSON.stringify({ ...result, target: target.id }))
 }
 
