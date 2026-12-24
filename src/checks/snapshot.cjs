@@ -8,7 +8,8 @@ async function snapshot(contents, name, rectangle) {
   const home = process.env.TELEOS_PROBE_HOME
   const allowed = ['game', 'race', 'home', 'log', 'details', 'stats', 'shop', 'paused', 'settings', 'album', 'filter',
     'selector', 'shopPreview', 'shopAbout', 'trust', 'orbit', 'install', 'shelf', 'library', 'switchGame', 'relay',
-    'controllers', 'order', 'tester', 'battery', 'keys', 'reader', 'edge', 'types', 'import', 'localReview', 'longShelf']
+    'controllers', 'order', 'tester', 'battery', 'keys', 'reader', 'edge', 'types', 'import', 'localReview', 'longShelf',
+    'consoleLog', 'help']
   if (app.getPath('temp') !== home || !allowed.includes(name)) {
     throw new Error('Invalid diagnostic preview location')
   }

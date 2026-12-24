@@ -135,7 +135,7 @@ function openHome(appDir, target) {
   const selected = Object.freeze({ id, title, developer, description, controls, updated, genre, version, minPlayers,
     maxPlayers, cover, hasLog: !!game.log, entryHash: game.assets[game.entry] })
   return {
-    media, profiles, inputProfiles: new Profiles(profiles), shops,
+    media, profiles, inputProfiles: new Profiles(profiles), shops, buildID: path.basename(folder).slice(-16),
     game: track(selected, path.join(root, game.directory, 'cartridge.xml'), path.join(root, game.root, game.entry))
   }
 }

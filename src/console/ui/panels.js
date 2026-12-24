@@ -46,9 +46,11 @@ function titleBar(title, withClose = true) {
 function panelRows(panel) {
   const list = element('div', 'choices')
   const icons = new Map(Object.entries({
-    power: 'power', confirmQuit: 'power', library: 'grid', controllers: 'pad', keys: 'gear', test: 'pad',
+    power: 'power', confirmQuit: 'power', library: 'grid', controllers: 'pad', keys: 'keys', test: 'pad',
     types: 'pad', gallery: 'photos', stats: 'bars', gameStats: 'bars', shop: 'compass',
-    settings: 'gear', add: 'plus', music: 'volume', chimes: 'volume', full: 'expand', tvScale: 'expand'
+    settings: 'gear', add: 'plus', music: 'music', chimes: 'volume', full: 'expand', tvScale: 'television',
+    fullAtLaunch: 'expand', reduced: 'motion', haptics: 'haptic', shops: 'store', updates: 'update',
+    help: 'question', consoleLog: 'book', log: 'book'
   }))
   for (const row of panel.rows) {
     const choice = button(row.key, '', 'choice')
@@ -62,7 +64,7 @@ function panelRows(panel) {
     if (row.key.startsWith('confirm')) choice.classList.add('danger')
     choice.append(element('span', 'name', row.label))
     if (row.value) {
-      const value = element('span', 'value', row.value)
+      const value = element('span', 'value', row.key === 'consoleLog' ? row.value.replace('  ·  ', '\n') : row.value)
       if (row.value === 'On' || row.value === 'Off') {
         choice.setAttribute('aria-pressed', row.value === 'On' ? 'true' : 'false')
       }
@@ -111,7 +113,36 @@ function shortcutPanel(panel) {
   return view
 }
 
+function guidePanel(panel) {
+  const view = element('div', 'sheet guide')
+  view.append(titleBar(panel.title))
+  if (panel.releases) {
+    view.append(element('p', 'byline', panel.detail))
+    const table = element('table', 'releases')
+    table.append(element('caption', '', 'TeleOS for Mac release history'))
+    const body = element('tbody')
+    for (const [version, build, summary] of panel.releases) {
+      const row = element('tr')
+      const name = element('th', '', 'Version ' + version)
+      name.scope = 'row'
+      row.append(name, element('td', '', 'Build ' + build), element('td', '', summary))
+      body.append(row)
+    }
+    table.append(body)
+    view.append(table)
+  } else {
+    const list = element('dl')
+    for (const [name, instruction] of panel.guide) {
+      list.append(element('dt', '', name), element('dd', '', instruction))
+    }
+    view.append(list)
+  }
+  view.append(panelRows(panel))
+  return view
+}
+
 function basicPanel(panel) {
+  if (panel.guide || panel.releases) return guidePanel(panel)
   if (panel.key === 'keys') return shortcutPanel(panel)
   const view = element('div', 'sheet')
   view.append(titleBar(panel.title))

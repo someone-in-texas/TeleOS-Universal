@@ -37,7 +37,7 @@ APP_FILES = (
     "src/packages/project.cjs", "src/runtime/local-games.cjs",
     "src/packages/install.cjs", "src/console/shop-manager.cjs", "src/console/shop-trust.cjs",
     "src/input/catalog.cjs", "src/packages/files.cjs", "src/console/profile-manager.cjs", "src/checks/profiles.cjs",
-    "src/console/desktop.cjs", "src/checks/console.cjs", "src/checks/controllers.cjs",
+    "src/console/desktop.cjs", "src/console/guide.cjs", "src/checks/console.cjs", "src/checks/controllers.cjs",
     "src/console/protocol.cjs", "src/console/preload.cjs", "src/console/ui/index.html",
     "src/console/ui/home.js", "src/console/ui/panels.js", "src/console/ui/sound.js",
     "src/console/ui/home.css", "src/console/ui/panels.css",

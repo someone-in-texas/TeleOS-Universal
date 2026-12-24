@@ -22,6 +22,8 @@ From a checkout with the [native dependencies](../README.md), run `npm run conso
 
 On Mac use ⌘ in place of Ctrl for the ordinary shortcuts. Escape stays with the game. On Home, Add Game follows the last cover. Down enters the shortcuts. Down again reaches All Games. Power closes TeleOS alone.
 
+**Settings → TeleOS Developer Log** shows the running Universal package version and its 16-character build ID. The ID comes from the verified build manifest. The table below it summarizes the [Mac release history](../reference/mac/README.md). Those entries describe the official Mac edition. Back and Done return to the same Settings row without resuming a game. The nearby controls guide uses your current shortcuts, with AirPlay guidance on Mac and display help elsewhere.
+
 ### Add a local game
 
 In a normal window, use a keyboard or mouse to open **Add Game → Add Manually → Choose Local…**. Select a trusted project's `cartridge.xml`. On Mac you can also select its folder. For a project from GitHub, use a reviewed local checkout. Remote installation and automatic updates are unavailable. A controller goes directly to Discover.

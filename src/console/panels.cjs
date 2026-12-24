@@ -3,6 +3,7 @@ const { actions, label } = require('./shortcuts.cjs')
 const { duration, summary, orders, calendar, dateKey, noon } = require('./history.cjs')
 const { controllerPanel } = require('./controller-panels.cjs')
 const { shopPanel } = require('./shop-panels.cjs')
+const { releases, buildLabel, guide, helpTitle } = require('./guide.cjs')
 const row = (key, label, value = '', disabled = false) => ({ key, label, value, disabled })
 const onOff = flag => flag ? 'On' : 'Off'
 const periodNames = ['Day', 'Month', 'All time']
@@ -61,7 +62,6 @@ function describe(menu, layer) {
   const choose = row('chooseGame', 'Choose Local…', '', desktopOnly)
   const forget = row('forgetGame', 'Remove from Library…', '', desktopOnly)
   const confirm = paused ? [row('close', 'Close Game…')] : []
-  const modifier = mac ? '⌘' : 'Ctrl+'
   const info = [game.developer, game.genre, game.version && 'v' + game.version].filter(Boolean).join('  ·  ')
   switch (layer.key) {
     case 'welcome':
@@ -132,7 +132,7 @@ function describe(menu, layer) {
         row('fullAtLaunch', 'Start full screen', onOff(settings.fullAtLaunch)),
         row('reduced', 'Reduce motion', onOff(settings.reduced)),
         row('keys', 'Keyboard & Mouse'), row('shops', 'Manage Shops'), row('updates', 'Updates'),
-        row('help', 'Controls & Display'), row('about', 'TeleOS Developer Log')
+        row('help', helpTitle(mac)), row('consoleLog', 'TeleOS Developer Log', buildLabel(menu))
       ] }
     case 'keys': {
       const { shortcuts, recording } = menu
@@ -152,13 +152,15 @@ function describe(menu, layer) {
       return { title: 'Keyboard & Mouse', detail: recording ? record : hint, error: layer.error, recording, rows }
     }
     case 'help':
-      return { title: 'Controls & Display', text: 'Use the arrows and Enter, or select with a mouse. Press ' +
-        modifier + 'Return to go Home from a game. Escape stays with the game. Use a window when choosing desktop options.',
-      rows: [row('controllers', 'Controllers'), row('keys', 'Keyboard & Mouse'), done] }
+      return { title: helpTitle(mac), guide: guide(menu), rows: [done] }
+    case 'consoleLog':
+      return { title: 'TeleOS Developer Log', detail: 'Universal development  ·  ' + buildLabel(menu),
+        releases, rows: [done] }
     case 'about':
-      return { title: 'TeleOS Universal', detail: 'Development build  ·  ' + menu.target,
+      return { title: 'TeleOS Universal', detail: buildLabel(menu) + '  ·  ' + menu.target,
         text: 'Play an offline cartridge, open its developer log, or return Home and resume. TeleOS for Mac remains the recommended edition on macOS.',
-        rows: [...(mac ? [row('getMac', 'Get TeleOS for Mac', '↗', menu.pad || menu.full)] : []), done] }
+        rows: [row('consoleLog', 'TeleOS Developer Log'),
+          ...(mac ? [row('getMac', 'Get TeleOS for Mac', '↗', menu.pad || menu.full)] : []), done] }
     case 'updates':
       return { title: 'Updates', detail: 'Offline development build',
         text: 'This checkout uses a pinned runtime and a reviewed catalog. Automatic updates are off.',

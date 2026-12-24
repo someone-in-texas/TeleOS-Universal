@@ -128,6 +128,49 @@ async function verifyShortcuts(desktop, command) {
   await desktop.dispatch('back')
 }
 
+async function guide(desktop) {
+  const { contents, menu, live } = desktop
+  const before = structuredClone(menu.history.records)
+  assert.ok(live.game.suspended && !desktop.log)
+  await desktop.display(true)
+  await desktop.dispatch('settings')
+  const row = menu.view().panel.rows.at(-1)
+  assert.equal(row.key, 'consoleLog')
+  assert.equal(row.value, 'Version ' + require('../../package.json').version + '  ·  Build ' +
+    path.basename(path.dirname(desktop.root)).slice(-16))
+  await desktop.dispatch('click-consoleLog')
+  await until(contents, function history() {
+    return document.querySelectorAll('.releases tr').length === 20 && document.activeElement.dataset.id === 'back'
+  })
+  assert.deepEqual(await read(contents, function table() {
+    const sheet = document.querySelector('.guide')
+    const table = sheet.querySelector('.releases').getBoundingClientRect()
+    const button = sheet.querySelector('.choice').getBoundingClientRect()
+    return [sheet.scrollHeight <= sheet.clientHeight + 1, table.bottom <= button.top,
+      button.bottom < innerHeight, sheet.scrollWidth <= sheet.clientWidth]
+  }), [true, true, true, true])
+  await paint(contents, 'consoleLog')
+  await desktop.dispatch('back', true)
+  assert.equal(menu.layer.focus, 'consoleLog')
+  await desktop.dispatch('select')
+  await desktop.dispatch('select')
+  assert.equal(menu.layer.key, 'settings')
+  assert.equal(menu.layer.focus, 'consoleLog')
+  await desktop.dispatch('back')
+  await desktop.dispatch('help', false, true)
+  await until(contents, function instructions() {
+    return document.querySelectorAll('.guide dt').length === 6 && document.activeElement.dataset.id === 'back'
+  })
+  await paint(contents, 'help')
+  await desktop.dispatch('select')
+  assert.equal(menu.layer.key, 'settings')
+  assert.equal(menu.layer.focus, 'help')
+  await desktop.dispatch('back')
+  await desktop.display(false)
+  assert.ok(!desktop.log && desktop.live === live && live.game.suspended)
+  assert.deepEqual(menu.history.records, before)
+}
+
 async function homeAtSizes(desktop) {
   const { window, contents } = desktop
   for (const [width, height] of [[850, 510], [910, 940], [1530, 590], [1152, 648]]) {
@@ -355,6 +398,11 @@ async function verifyConsole(desktop) {
   await until(contents, function dismissed() { return document.querySelector('#layer').hidden })
   await desktop.dispatch('settings')
   await until(contents, function settings() { return document.activeElement.dataset.id === 'music' })
+  assert.equal(await read(contents, function settingsRows() {
+    return Array.from(document.querySelectorAll('.choice')).every(node =>
+      node.querySelector('svg') && node.querySelector('.name').scrollWidth <= node.querySelector('.name').clientWidth &&
+      node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight + 1)
+  }), true)
   await paint(contents, 'settings')
   keys(contents, 'Left')
   await changed(function volume() { return storage.values.settings?.music === 1 })
@@ -483,6 +531,7 @@ async function verifyConsole(desktop) {
   assert.equal(time(), elapsed)
   await desktop.dispatch('home')
   await verifyGallery(desktop, gameShot)
+  await guide(desktop)
   assert.equal(time(), elapsed)
   await desktop.dispatch('log')
   await until(desktop.toolbar.contents, function canPlay() {
@@ -520,7 +569,7 @@ async function verifyConsole(desktop) {
   assert.equal(menu.phase, 'home')
   assert.equal(desktop.live, null)
   await require('./profiles.cjs').verifyProfiles(desktop)
-  return { temporaryRoot: true, isolated: true, home: true, layout: true, navigation: true, resume: true, profiles: true,
+  return { temporaryRoot: true, isolated: true, home: true, layout: true, guide: true, navigation: true, resume: true, profiles: true,
     confirm: true, reader: true, toolbar: true, stats: true, theme: themed, ...shops, edition: storage.values.edition || 'native',
     id: menu.home.game.id, images, music, liveFlight: comet, photos: true, syntheticPower: true, powerAPI }
 }

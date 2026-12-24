@@ -33,6 +33,43 @@ test('the Mac recommendation is optional, shown once and scoped to this console'
   assert.equal(build('windows-arm64').view().panel, null)
 })
 
+test('MENU-02 separate the current build from the Mac release log and preserve parent focus', () => {
+  for (const target of ['macos-x64', 'windows-arm64', 'linux-x64']) {
+    const menu = build(target, { edition: 'universal' })
+    menu.home.buildID = '1'.repeat(16)
+    menu.suspended = true
+    go(menu, 'settings')
+    const rows = menu.view().panel.rows
+    assert.deepEqual(rows.slice(-5).map(item => item.key), ['keys', 'shops', 'updates', 'help', 'consoleLog'])
+    assert.equal(rows.at(-1).value, 'Version ' + require('../package.json').version + '  ·  Build ' + menu.home.buildID)
+    go(menu, 'click-consoleLog')
+    const log = menu.view().panel
+    assert.equal(log.title, 'TeleOS Developer Log')
+    assert.ok(log.detail.includes(rows.at(-1).value))
+    assert.equal(log.releases.length, 20)
+    assert.deepEqual(log.releases.map(row => row[1]), Array.from({ length: 20 }, (_, i) => 20 - i))
+    assert.equal(log.releases[0][0], '2.1.0')
+    assert.equal(log.releases.at(-1)[0], '1.0.0')
+    assert.equal(menu.layer.focus, 'back')
+    go(menu, 'back', 'select', 'select')
+    assert.equal(menu.layer.key, 'settings')
+    assert.equal(menu.layer.focus, 'consoleLog')
+    menu.shortcuts.assign('home', { key: 'j', modifiers: 3 })
+    menu.shortcuts.assign('fullScreen', null)
+    go(menu, 'click-help')
+    const help = menu.view().panel
+    assert.equal(help.title, menu.mac ? 'Controls & AirPlay' : 'Controls & Display')
+    const tips = help.guide.flat().join(' ')
+    assert.ok(tips.includes(menu.shortcuts.hint('home')))
+    assert.ok(!tips.includes('F11'))
+    assert.equal(tips.includes('AirPlay'), menu.mac)
+    go(menu, 'select')
+    assert.equal(menu.layer.focus, 'help')
+    assert.ok(menu.suspended)
+    assert.deepEqual(menu.history.records, {})
+  }
+})
+
 test('MENU-06 edit, cancel, clear and reset shortcuts without losing settings position', () => {
   const values = {}
   const menu = build('windows-x64', values)

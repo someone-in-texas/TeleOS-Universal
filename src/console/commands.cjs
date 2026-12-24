@@ -1,6 +1,7 @@
 'use strict'
 const { actions } = require('./shortcuts.cjs')
 const { orders } = require('./history.cjs')
+const { helpTitle } = require('./guide.cjs')
 
 function controlsAvailable(host) {
   const { menu } = host
@@ -80,7 +81,7 @@ function templates(host) {
       edit('paste'), edit('selectAll')] },
     { label: 'Window', submenu: [binding('fullScreen', 'full'), item('minimize', 'Minimize', command + 'M'),
       item('closeWindow', 'Close Window', command + 'W')] },
-    { label: 'Help', submenu: [item('help', 'Controls & Display', shifted + '/')] }
+    { label: 'Help', submenu: [item('help', helpTitle(menu.mac), shifted + '/')] }
   ]
   if (!menu.mac) main.splice(2, 0, { label: 'Launch', submenu: launch })
   return { main, launch }

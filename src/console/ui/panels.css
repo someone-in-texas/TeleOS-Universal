@@ -43,8 +43,21 @@ h2 { flex: 1; font-size: 3.4rem; font-weight: 700; line-height: 1.16; letter-spa
 .current :is(svg,.value), .choice[aria-pressed="true"] .value { color: var(--ice) }
 [data-panel="settings"] .choice { min-height: 4.9rem }
 [data-panel="settings"] .choices { gap: .5rem; max-height: 60rem }
+[data-id="consoleLog"] .name { flex: none }
+[data-id="consoleLog"] .value {
+  max-width: 27rem; font-size: 1.62rem; line-height: 1.16; text-align: right; white-space: pre-line;
+}
 [data-panel="controllers"] .choice { min-height: 4.2rem }
 [data-panel="details"] .choice { min-height: 5.3rem }
+
+.guide { width: 103.2rem; gap: 1.25rem }
+.guide dl { display: grid; grid-template-columns: 19rem 1fr; gap: 2.3rem 2.7rem; line-height: 1.36 }
+.guide dt, .releases th { color: var(--ice); font-weight: 630 }
+.releases { text-align: left; border-collapse: collapse; font-size: 1.75rem; line-height: 1.31 }
+.releases caption { margin: .4rem 0 1.2rem; text-align: left; font-size: 2.1rem; font-weight: 680 }
+.releases th, .releases td:first-of-type { width: 15.6rem; font-variant-numeric: tabular-nums; white-space: nowrap }
+.releases td:first-of-type { width: 9.6rem; color: var(--mist) }
+.releases tr:nth-child(odd) { background: #ffffff05 }
 
 .shortcuts { width: 83rem }
 .shortcuts p { min-height: 2.6rem }

@@ -37,6 +37,7 @@ test('build all six payloads offline, check every selected byte and preserve alt
     assert.equal(fs.existsSync(path.join(dir, 'app/node_modules')), false)
     const app = path.join(dir, 'app')
     const home = openHome(app, target.id)
+    assert.equal(home.buildID, match.slice(-16))
     assert.equal(home.game.id, 'example.bench')
     assert.equal(home.game.hasLog, true)
     assert.equal(home.game.cover, null)

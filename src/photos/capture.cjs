@@ -5,7 +5,8 @@ const labels = new Map(Object.entries({
   library: 'All Games', libraryGame: 'Game Actions', add: 'Add Game', manual: 'Add Game',
   gameStats: 'Game Stats', details: 'Game Details', controllers: 'Controllers', types: 'Controller Types',
   profile: 'Controller Profile', settings: 'Settings', keys: 'Keyboard & Mouse', updates: 'Updates',
-  help: 'Controls & Display', about: 'TeleOS Developer Log', stats: 'Play Stats', gallery: 'Gallery',
+  help: 'Controls & Display', about: 'About TeleOS Universal', consoleLog: 'TeleOS Developer Log',
+  stats: 'Play Stats', gallery: 'Gallery',
   power: 'Power Off', confirmClose: 'Close Game', confirmSwitch: 'Close Game', quit: 'Quit', problem: 'Message', welcome: 'Welcome'
 }))
 
@@ -15,7 +16,8 @@ function origin(menu, version, log, game) {
       ...(game.version ? { version: game.version } : {}) }
   }
   if (menu.phase !== 'home') return
-  const screen = log ? 'Developer Log' : menu.layer ? labels.get(menu.layer.key) : 'Home'
+  const screen = log ? 'Developer Log' : menu.layer?.key === 'help' && menu.mac ? 'Controls & AirPlay' :
+    menu.layer ? labels.get(menu.layer.key) : 'Home'
   if (screen) return { source: 'TeleOS', title: 'TeleOS', version, screen }
 }
 
