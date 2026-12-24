@@ -6,6 +6,7 @@ const { installGame } = require('../packages/install.cjs')
 const { check } = require('../packages/xml.cjs')
 const { orbitRoot, orbitSource, presentShop, localOffer, gallerySeed } = require('../runtime/shops.cjs')
 const { unused, gameLock, relayID, relayPrefix } = require('../runtime/library.cjs')
+const { PersonalInstall } = require('./personal-install.cjs')
 
 // A selection identifies a candidate. Only an in-memory review in the
 // same foreground window can authorize that exact candidate once.
@@ -14,11 +15,22 @@ class ShopManager {
   #trust
   #sequence = 0
 
-  constructor(host) { this.host = host }
+  constructor(host) {
+    this.host = host
+    this.personal = new PersonalInstall(this)
+  }
+
+  nextKey() { return 'installShop-' + (++this.#sequence) }
+
+  close() {
+    this.#pending = null
+    this.#trust = null
+    return this.personal.close()
+  }
 
   available(layer) {
     const { menu, profiles, live, capture, gallery } = this.host
-    return profiles.available(layer) && !live && !menu.suspended && !profiles.busy &&
+    return profiles.available(layer) && !this.host.sheetOpen && !live && !menu.suspended && !profiles.busy &&
       !capture.pending.size && !gallery.saving
   }
 
@@ -36,7 +48,8 @@ class ShopManager {
       this.#trust = null
       menu.back()
     }
-    if (menu.layer?.key !== 'shopReview') this.#pending = null
+    const personal = this.personal.sync()
+    if (menu.layer?.key !== 'shopReview' || personal) this.#pending = null
     else if (!this.current(this.#pending)) {
       this.#pending = null
       menu.back()
@@ -110,7 +123,7 @@ class ShopManager {
       this.host.profiles.catalog.cancel()
     } else check(!info(path.join(root, relayID)))
     const review = Object.freeze({ label: item.label, id: item.id, mapping, version: item.details.version,
-      publisher: shop.publisher, shop: shop.name, cover: item.cover, key: 'installShop-' + (++this.#sequence) })
+      publisher: shop.publisher, shop: shop.name, cover: item.cover, key: this.nextKey() })
     menu.show('shopReview', { review })
     this.#pending = { ...request, layer: menu.layer, review }
   }
@@ -143,6 +156,9 @@ class ShopManager {
 
   action(effect) {
     const { menu, profiles } = this.host
+    if (['reviewShop', 'installShop'].includes(effect) && menu.shops.current?.channel === 'local') {
+      return this.personal.action(effect)
+    }
     try {
       if (effect === 'reviewShop') this.review()
       if (effect === 'installShop') this.install()

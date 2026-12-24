@@ -609,7 +609,7 @@ class Desktop {
       case 'gameTrust':
       case 'confirmTrust':
       case 'installShop':
-        this.shopManager.action(effect)
+        await this.shopManager.action(effect)
         break
       case 'addLocalShop':
       case 'refreshLocalShop':
@@ -684,9 +684,11 @@ class Desktop {
     if (this.ending) return
     this.ending = true
     this.management.close()
+    const copy = this.shopManager.close()
     this.toolbar.close()
     this.power.close()
     await this.controllers.close()
+    await copy
     this.notice.close()
     this.gallery.close()
     await this.capture.drain()

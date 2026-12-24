@@ -62,13 +62,15 @@ The console remembers the folder in `.local/console-v1/MyShops/Subscriptions/` a
 
 On a local catalog, Refresh checks for changes. Choose that project in **Manage Shops** and use **Review Local Files…** to accept an eligible update. The [registration](resources.md#local-shop-records) keeps the last approved XML if the file is being edited. If required media or packages are missing, repair the files and review again. **Remove Shop…** forgets this subscription, including its notification history. It preserves bookmarks, project files, installed packages and saves.
 
-### Installing the offline examples
+### Installing a local package
 
-In a normal window with no game open, choose Orbit Arcade and open Orbit Relay or the Orbit Pad listing on the Controllers shelf. Choose **Review Installation…** with the keyboard or mouse. Check the title, publisher, version and ID. Cancel has focus first. Losing focus, changing display mode or using a pad ends that review.
+In a normal window with no game open, choose a compatible offline game or controller in a local shop. Choose **Review Installation…** with the keyboard or mouse. Check the title, publisher, version and ID. Cancel has focus first. Losing focus, changing display mode or using a pad ends that review. A new local copy always requires confirmation. Refresh the shop first if you see a saved catalog or if files changed during review.
+
+Check the project before approving it. Games copy the whole visible package, including notices and files outside the playable site. Keep private files out of package folders. Only the reviewed runtime receives a game session. A profile review also checks the whole folder, then installs just the validated XML. A changed source, another package with the same ID, an unsupported minimum version or a missing expected game manifest can block an install. Repository and gated listings cannot be installed here.
 
 Orbit Relay gets its own copy under `.local/console-v1/MyCartridges/`, with its notices. Orbit Pad copies only the validated `Controller.xml` under `MyControllers/`. It describes a fictional example device. Restart the optional controller service by reopening the console after adding a mapping. Both packages remain available when you omit `--orbit` on a later run. These operations never modify the shop, replace an existing game or profile, or modify another console.
 
-Only the two exact offline example packages have this option. Installing through a filesystem without hard links is unsupported. A failed copy or interruption can leave an inactive folder. Preserve any files in it and inspect a private backup before attempting recovery. Refresh reports unrecognized or incomplete game folders. Controller Types lists skipped mappings.
+The library remembers each approved local game independently of its shop. A changed runtime needs a separate review before a fresh launch. Existing suspended sessions keep their original files. This build has no replacement or repair flow for installed copies. Installing through a filesystem without hard links is unsupported. A failed copy or interruption can leave an inactive folder. Preserve any files in it and inspect a private backup before attempting recovery. Refresh reports unrecognized or incomplete game folders. Controller Types lists skipped mappings.
 
 ### Play Stats
 
@@ -152,6 +154,6 @@ The hidden console test checks the live renderer, Home frame boundary, keyboard 
 
 With `--orbit` the same test installs both examples in the disposable library, checks the independent files, cancels stale approvals, handles a folder conflict and backs out of a switch from Discover. It also rejects a changed game while the previous one stays suspended. It solves Orbit Relay in six turns using keyboard events, opens the other game's log and switches back to check storage isolation.
 
-Each console check also adds six disposable local projects with simulated dialog answers. It tests a change during review, a suspended update, the next fresh launch, removal, retained game storage and both ends of a scrolling shelf. Real file-manager launches and picker dialogs still require separate desktop checks.
+Each console check also adds six disposable local projects with simulated dialog answers. It tests a change during review, a suspended update, the next fresh launch, removal, retained game storage and both ends of a scrolling shelf. A synthetic shop tests local registration, refresh, cancellation, edited package rejection and XML-only import. The test removes the shop, moves the source and plays the independent game copy. Real file-manager launches and picker dialogs still require separate desktop checks.
 
 Inspect optional previews in a new ignored `.local/preview-*/` directory. Keep them private. The smoke checks never open an external link. They simulate background and display changes in a hidden window. Also verify visible window behavior, high DPI, audio, keyboard layouts, accessibility, sleep, display transitions and controller hardware before making a target claim. No native results transfer across targets.

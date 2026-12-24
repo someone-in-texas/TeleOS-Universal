@@ -10,7 +10,14 @@ const { LocalShops } = require('../runtime/local-shops.cjs')
 function project(folder) {
   const manifest = path.join(folder, 'TeleOS-Shop.xml')
   const game = path.join(folder, 'Planets')
+  const mapping = path.join(folder, 'Guide')
+  fs.mkdirSync(mapping)
+  fs.writeFileSync(path.join(mapping, 'Controller.xml'),
+    '<controller schema="1" id="sample.guide" name="Guide Pad" version="2.1" driver="gamecontroller" ' +
+    'layout="standard"><match vendor="Guide Field Pad"/><axes leftY="-leftY"/></controller>')
+  fs.writeFileSync(path.join(mapping, 'README'), 'Original companion')
   fs.mkdirSync(game)
+  fs.writeFileSync(path.join(game, 'NOTICE'), 'Keep the credit line.')
   fs.writeFileSync(path.join(game, 'cartridge.xml'),
     '<cartridge schema="1" id="sample.planets"><title>Planet Chart</title>' +
     '<developer>Lantern Press</developer><version>1</version><runtime type="web"/></cartridge>')
@@ -29,9 +36,56 @@ function project(folder) {
   const write = version => fs.writeFileSync(manifest, '<shop format="1"><id>sample.lantern</id>' +
     '<name>Lantern Press</name><publisher>Lantern Studio</publisher><description>Offline field guides</description>' +
     '<version>' + version + '</version><theme><logo>Cover.png</logo><music>Theme.wav</music></theme>' +
-    '<collection name="Field guides"><cartridge><folder>Planets</folder></cartridge></collection></shop>')
+    '<collection name="Field guides"><cartridge><folder>Planets</folder></cartridge>' +
+    '<controller><folder>Guide</folder></controller></collection></shop>')
   write(1)
   return { manifest, write }
+}
+
+async function install(desktop, folder, paint) {
+  const { menu, contents, storage } = desktop
+  const press = key => desktop.dispatch(key)
+  const game = path.join(storage.cartridgeFolder(), 'sample.planets')
+  const mapping = path.join(storage.controllerFolder(), 'Guide Pad')
+  await press('select')
+  await press('click-item-0')
+  const before = press('click-reviewShop')
+  await desktop.display(false, true)
+  await before
+  await desktop.display(false)
+  assert.equal(menu.layer.key, 'listing')
+  await press('click-reviewShop')
+  assert.equal(menu.layer.key, 'shopReview')
+  assert.ok(!JSON.stringify(menu.view()).includes(folder))
+  await until(contents, function reviewCopy() {
+    return document.querySelector('#panelTitle')?.textContent === 'Install Planet Chart?' &&
+      document.activeElement.dataset.id === 'back'
+  })
+  await paint(contents, 'copy')
+  const notice = path.join(folder, 'Planets/NOTICE')
+  fs.appendFileSync(notice, ' Edited')
+  await press('click-' + menu.layer.review.key)
+  assert.equal(menu.layer.key, 'problem')
+  assert.ok(!fs.existsSync(game))
+  await press('back')
+  await press('click-reviewShop')
+  await press('down')
+  await press('select')
+  assert.equal(menu.layer.focus, 'play')
+  assert.deepEqual(fs.readFileSync(path.join(game, 'NOTICE')), fs.readFileSync(notice))
+  assert.equal(desktop.library.copies.records().get('sample.planets').shop, menu.shop.key)
+  await press('back')
+  await press('click-item-1')
+  await press('click-reviewShop')
+  assert.equal(menu.layer.review.id, 'sample.guide')
+  await press('click-' + menu.layer.review.key)
+  assert.equal(menu.layer.focus, 'shopAbout')
+  assert.deepEqual(fs.readdirSync(mapping), ['Controller.xml'])
+  assert.deepEqual(fs.readFileSync(path.join(folder, 'Guide/Controller.xml')),
+    fs.readFileSync(path.join(mapping, 'Controller.xml')))
+  assert.ok(menu.home.profiles.some(item => item.id === 'sample.guide'))
+  await press('back')
+  await press('back')
 }
 
 async function verifyManagement(desktop, paint) {
@@ -109,6 +163,7 @@ async function verifyManagement(desktop, paint) {
   worker.close()
   await press('click-refreshLocalShop')
   assert.equal(menu.shop.version, '3')
+  await install(desktop, folder, paint)
   await press('click-shops')
   await press('click-manageLocal-0')
   await press('click-removeLocalShop')
@@ -120,7 +175,16 @@ async function verifyManagement(desktop, paint) {
   management.choose = null
   management.confirm = null
   await press('home')
-  return { localShop: true, shopReopen: true, shopRemoval: true }
+  fs.renameSync(folder, folder + '-offline')
+  desktop.library.refresh()
+  menu.shelf('sample.planets')
+  await press('select')
+  assert.equal(menu.phase, 'playing')
+  assert.equal(await read(desktop.live.game.contents, function independent() {
+    return document.body.textContent
+  }), 'sample.planets')
+  await desktop.stop()
+  return { localShop: true, shopReopen: true, shopRemoval: true, independentCopy: true, localMapping: true }
 }
 
 module.exports = { verifyManagement }
