@@ -21,7 +21,11 @@ const { verifiedCopy } = require('../src/runtime/verified-copy.cjs')
 async function restart(t, build, kind, point) {
   const base = fs.mkdtempSync(path.join(scratch().temp, 'received-'))
   t.after(() => fs.rmSync(base, { recursive: true, maxRetries: 4 }))
-  const env = { HOME: base, USERPROFILE: base, TMP: base, TMPDIR: base, TEMP: base }
+  // A runtime can create its own cache before the first script runs.
+  // Keep the console fixture empty until the child validates it.
+  const home = fs.mkdtempSync(path.join(scratch().temp, 'process-'))
+  t.after(() => fs.rmSync(home, { recursive: true, maxRetries: 4 }))
+  const env = { HOME: home, USERPROFILE: home, TMP: home, TMPDIR: home, TEMP: home }
   if (process.platform === 'win32') env.SystemRoot = process.env.SystemRoot
   const child = spawnSync(process.execPath, [path.join(__dirname, 'exchange-child.cjs'), build, kind, point], {
     cwd: base, env, encoding: 'utf8', timeout: 30000, windowsHide: true

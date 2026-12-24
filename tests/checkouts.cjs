@@ -88,6 +88,7 @@ test('UPD-11 check an exact SHA pair, tracking branch and SSH origin without cha
   const index = fs.readFileSync(h.file('.git/index'))
   const review = h.review()
   assert.ok(Object.isFrozen(review))
+  assert.deepEqual(fs.readdirSync(h.options.scratch), [])
   assert.equal(review.fromTree, h.git('rev-parse', 'HEAD^{tree}'))
   assert.equal(review.toTree, h.git('rev-parse', 'candidate^{tree}'))
   assert.equal(review.source, source)
@@ -95,6 +96,13 @@ test('UPD-11 check an exact SHA pair, tracking branch and SSH origin without cha
   assert.equal(h.git('remote', 'get-url', 'origin'), remote)
   assert.deepEqual(fs.readFileSync(h.file('.git/index')), index)
   assert.equal(fs.readFileSync(h.file('private/Progress'), 'utf8'), 'unrelated')
+  const folder = path.join(h.options.scratch, '.cache', 'rosetta')
+  fs.mkdirSync(folder, { recursive: true })
+  assert.throws(h.review)
+  const file = path.join(folder, 'keep')
+  fs.writeFileSync(file, 'unrelated')
+  assert.throws(h.review)
+  assert.equal(fs.readFileSync(file, 'utf8'), 'unrelated')
 })
 
 test('UPD-11 a different branch, fork, upstream, push URL or checkout cannot inherit a review', t => {

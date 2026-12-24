@@ -77,7 +77,7 @@ function client({ binary, root, scratch }) {
   separateProject(scratch, root)
   separateProject(binary, root)
   const env = {
-    HOME: scratch, TMPDIR: scratch, TEMP: scratch, TMP: scratch, XDG_CONFIG_HOME: scratch,
+    TMPDIR: scratch, TEMP: scratch, TMP: scratch, XDG_CONFIG_HOME: scratch,
     PATH: path.dirname(binary), LC_ALL: 'C', GIT_CONFIG_GLOBAL: path.join(scratch, 'empty'),
     GIT_CONFIG_NOSYSTEM: '1', GIT_ATTR_NOSYSTEM: '1', GIT_ALLOW_PROTOCOL: '',
     GIT_TERMINAL_PROMPT: '0', GIT_LFS_SKIP_SMUDGE: '1', GIT_OPTIONAL_LOCKS: '0',
@@ -94,9 +94,32 @@ function client({ binary, root, scratch }) {
     directory(root, origin)
     directory(scratch, isolated)
     check(!fs.readdirSync(scratch).length && identity(local(binary)) === tool)
-    env.GIT_CEILING_DIRECTORIES = path.dirname(cwd)
-    const result = spawnSync(binary, [...options, ...args], { cwd, env, input, windowsHide: true,
-      stdio: [input ? 'pipe' : 'ignore', 'pipe', 'pipe'], timeout: 45000, maxBuffer })
+    // A translator such as Rosetta for Linux can create empty cache
+    // directories before Git starts. A fresh HOME per call keeps those
+    // separate from the empty hooks and configuration directory.
+    const home = fs.mkdtempSync(path.join(scratch, 'git-home-'))
+    const created = directory(home)
+    let result
+    try {
+      result = spawnSync(binary, [...options, ...args], { cwd,
+        env: { ...env, HOME: home, GIT_CEILING_DIRECTORIES: path.dirname(cwd) }, input, windowsHide: true,
+        stdio: [input ? 'pipe' : 'ignore', 'pipe', 'pipe'], timeout: 45000, maxBuffer })
+    } finally {
+      directory(scratch, isolated)
+      directory(home, created)
+      const cache = path.join(home, '.cache')
+      if (info(cache)) {
+        directory(cache)
+        const translator = path.join(cache, 'rosetta')
+        if (info(translator)) {
+          directory(translator)
+          fs.rmdirSync(translator)
+        }
+        fs.rmdirSync(cache)
+      }
+      fs.rmdirSync(home)
+      check(!fs.readdirSync(scratch).length)
+    }
     check(result.status === 0 && !result.signal && !result.error && result.stderr.length === 0,
       'Git could not verify this checkout. Keep all files and review it manually.')
     return result.stdout

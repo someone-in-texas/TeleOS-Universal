@@ -203,6 +203,8 @@ node --test tests/upgrade.test.cjs tests/verified-copy.test.cjs tests/replace-ex
 
 The [checkout reader](../src/updates/checkout.cjs) is a separate developer component. The desktop still directs checkout owners to **Managed Locally**. An approved caller must already know the GitHub source, branch, installed commit and target commit. These checks cannot establish the authenticity of a remote or authorize any activation.
 
+Each Git process gets its own temporary home beneath an empty scratch directory. Rosetta for Linux can create empty cache directories there even for a version check. Cleanup removes only the expected empty directories. Files, links, other entries or a changed scratch folder interrupt the check and require manual review.
+
 The reader starts with isolated [Git configuration](https://git-scm.com/docs/git-config) and examines metadata before entering the repository. It checks the exact root, SSH or HTTPS origin and push URL, branch, tracking tip, clean status, [index flags and stages](https://git-scm.com/docs/git-ls-files), forward ancestry and actual file bytes. The [tree checks](../src/updates/checkout-tree.cjs) require regular files and portable names. They reject submodules, custom conversion rules and case or Unicode aliases. Local edits, conflicting ignored directories, sparse or linked storage, unfinished operations, unreviewed forks and custom Git settings need manual review.
 
 Use a full clone and a recent Git supporting `--no-lazy-fetch`. Other tools can change a checkout during inspection. Keep the checkout under one trusted owner's control and close concurrent editors and Git clients before any update. Never use this check to grant a web game or listing access to Git.
