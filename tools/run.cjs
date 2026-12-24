@@ -127,6 +127,7 @@ function accepted(line, phase) {
     result.repositoryGame === !!channelBuild && result.repositoryController === !!channelBuild &&
     result.repositoryUpdate === !!channelBuild &&
     result.publicShop && result.publicRemoval && result.freshTrust && result.publicRefresh && result.publicPreview &&
+    result.publicInstall === !!channelBuild && result.publicUpdate === !!channelBuild &&
     result.rankedStats && result.sortOrders === 8 &&
     result.shutdown && result.manualControllers === (controllerBuild ? 5 : 0) &&
     result.orbit === orbit && (!result.catalog || result.shopPreviews) &&

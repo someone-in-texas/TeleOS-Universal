@@ -1,6 +1,6 @@
 'use strict'
 const { SoftwareUpdates } = require('../updates/software.cjs')
-const { gallerySeed, galleryEntry } = require('../runtime/shops.cjs')
+const { shopRevision, shopEntry } = require('../runtime/shops.cjs')
 const { previousCopy } = require('../runtime/recovery.cjs')
 const { version } = require('../../package.json')
 
@@ -14,20 +14,23 @@ class UpdateManager {
     const { menu, library } = host
     this.games = menu.home.games
     this.profiles = menu.home.profiles
-    this.shop = this.gallery
+    this.catalogs = this.#catalogs()
     const catalog = {
-      lookup: id => {
-        const shop = this.gallery
+      lookup: (id, key) => {
+        const shop = menu.shops.source(key)
+        const store = this.#store(shop)
+        if (!store) return
         const item = shop?.items[id]
-        const spec = galleryEntry(shop, item)
-        if (spec) return { spec, revision: gallerySeed(shop), listing: item.entryID }
+        const spec = shopEntry(shop, item)
+        if (spec) return { spec, revision: shopRevision(shop), listing: item.entryID, instance: store.instance }
       },
-      reader: () => this.gallery && !menu.catalogChecks.busy && !menu.packages?.busy ?
+      reader: () => menu.catalogChecks && !menu.catalogChecks.busy && !menu.packages?.busy ?
         menu.catalogChecks.reader : undefined,
       verify: (item, options) => {
-        const shop = this.gallery
-        if (!shop || gallerySeed(shop).source !== item.pin.source) throw new Error('Check the catalog again')
-        return menu.catalogChecks.included.verify(shop, options)
+        const shop = menu.shops.source(item.pin.shopKey)
+        const store = this.#store(shop)
+        if (!store || shopRevision(shop).source !== item.pin.source) throw new Error('Check the catalog again')
+        return store.verify(shop, options)
       }
     }
     this.software = menu.software = new SoftwareUpdates(library, {
@@ -35,10 +38,14 @@ class UpdateManager {
     })
   }
 
-  get gallery() {
-    const { shops, catalogChecks, home } = this.host.menu
-    if (!catalogChecks || catalogChecks.unavailable(catalogChecks.included) || home.localShops?.blocked) return
-    if (shops.gallery === catalogChecks.included.shop) return shops.gallery
+  #store(shop) {
+    const { catalogChecks, home } = this.host.menu
+    const store = catalogChecks?.forShop(shop)
+    if (store && !catalogChecks.unavailable(store) && !home.localShops?.blocked) return store
+  }
+
+  #catalogs() {
+    return this.host.menu.home.shops.filter(shop => this.#store(shop))
   }
 
   allowed() {
@@ -50,13 +57,14 @@ class UpdateManager {
   sync() {
     const { menu } = this.host
     const { games, profiles } = menu.home
-    const shop = this.gallery
-    const changed = this.games !== games || this.profiles !== profiles || this.shop !== shop
+    const catalogs = this.#catalogs()
+    const changed = this.games !== games || this.profiles !== profiles || this.catalogs.length !== catalogs.length ||
+      catalogs.some((shop, index) => this.catalogs[index] !== shop)
     const software = this.software
     if (changed) {
       this.games = games
       this.profiles = profiles
-      this.shop = shop
+      this.catalogs = catalogs
       software.refresh()
     }
     if (menu.layer?.key === 'updateReview') {
@@ -128,12 +136,12 @@ class UpdateManager {
     }
     if (!listing && key === 'updInstall' && item.direct) return menu.repositories?.update(item)
     if (!listing && key === 'updInstall' && item.pin) {
-      const shop = this.gallery, card = shop?.items[item.id]
+      const shop = menu.shops.source(item.pin.shopKey), card = shop?.items[item.id]
       const { pending, requires } = software.detail(item)
       if (!card || requires || !pending || pending.commit !== card.commit ||
-          menu.packages?.status(card).reason || !menu.packages?.update(card)) return
+          menu.packages?.status(card, shop).reason || !menu.packages?.update(card, shop)) return
       try {
-        if (software.scan.route(item) !== galleryEntry(shop, card)) return this.unavailable()
+        if (software.scan.route(item) !== shopEntry(shop, card)) return this.unavailable()
       } catch { return this.unavailable() }
       menu.shops.openUpdate(shop, card)
       if (menu.point('pkgUpdate')) menu.packages.action('pkgUpdate')

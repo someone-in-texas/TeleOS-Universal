@@ -1,5 +1,5 @@
 'use strict'
-const { createHash } = require('node:crypto')
+const { createHash, randomBytes } = require('node:crypto')
 const { isDeepStrictEqual } = require('node:util')
 const { limit } = require('../packages/subscription.cjs')
 const { shopKey } = require('../updates/approvals.cjs')
@@ -23,14 +23,16 @@ function records(raw) {
     checksum === hash(JSON.stringify(entries)))
   const sources = new Set(), repos = new Set()
   return entries.map(record => {
-    const { history, checked } = record
+    const { history, checked, instance } = record
     const revision = checkedRevision(record.revision)
     const source = independent(revision.source).identity
-    check(Object.keys(record).length === 3 && time(checked) && typeof history === 'string' &&
+    check(Object.keys(record).length === (instance === undefined ? 3 : 4) && time(checked) &&
+      (instance === undefined || (typeof instance === 'string' && /^[a-f0-9]{64}$/.test(instance))) &&
+      typeof history === 'string' &&
       /^[a-f0-9]{64}$/.test(history) && !sources.has(source) && !repos.has(revision.repository))
     sources.add(source)
     repos.add(revision.repository)
-    return Object.freeze({ revision, history, checked })
+    return Object.freeze({ revision, history, checked, ...(instance && { instance }) })
   })
 }
 
@@ -109,6 +111,7 @@ class PublicShops {
       key,
       get shop() { return current()?.view?.shop },
       get revision() { return current()?.record.revision },
+      get instance() { return current()?.record.instance },
       get checked() { return current()?.record.checked ?? 0 },
       get blocked() { return !this.shop },
       get repairable() { return !!current()?.history },
@@ -237,7 +240,8 @@ class PublicShops {
         staged.push(this.#cache.stage(next.cache))
       }
       this.#live(options)
-      const record = Object.freeze({ revision, history: digest, checked })
+      const instance = before?.record.instance ?? randomBytes(32).toString('hex')
+      const record = Object.freeze({ revision, history: digest, checked, instance })
       const row = { record, view, store, history: next?.history ?? before.history }
       this.#save(key, before, row)
       staged.length = 0

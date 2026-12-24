@@ -72,11 +72,12 @@ function updatePanel(menu, layer, row) {
   }
   const rows = []
   if (pending) {
-    const card = item.pin && menu.shops.gallery?.items[item.id]
+    const shop = item.pin && menu.shops.source(item.pin.shopKey)
+    const card = shop?.items[item.id]
     const reason = requires ? 'Unavailable' : blocked ? 'Windowed desktop only' :
       pending.network !== 'offline' ? 'Requires network access' :
         item.direct ? menu.repositories?.reason ?? 'Unavailable' :
-          !card || card.commit !== pending.commit || !menu.packages ? 'Unavailable' : menu.packages.status(card).reason
+          !card || card.commit !== pending.commit || !menu.packages ? 'Unavailable' : menu.packages.status(card, shop).reason
     rows.push(row('updInstall', requires ? 'Requires TeleOS ' + requires : 'Review & Install', reason, !!reason),
       row('updHide', hidden ? 'Show This Version on Home' : 'Hide This Version on Home', '', busy))
   }

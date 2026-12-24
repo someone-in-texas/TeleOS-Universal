@@ -1,6 +1,6 @@
 'use strict'
 const { installed } = require('./discovery.cjs')
-const { localOffer, personalOffer, galleryEntry, shopEntry } = require('../runtime/shops.cjs')
+const { localOffer, personalOffer, shopEntry } = require('../runtime/shops.cjs')
 const { developerSite } = require('./developer-site.cjs')
 
 const row = (key, label, value = '', disabled = false) => ({ key, label, value, disabled })
@@ -124,7 +124,7 @@ function listing(menu, layer) {
   const online = shopEntry(current, selected) && checks
   const state = local ? 'In your library' : item.preview ? 'v' + item.details.version + '  ·  Saved preview'
     : item.repository ? 'Unchecked repository' : current.channel === 'public' ? 'Shop folder' : 'Local package'
-  const status = online && galleryEntry(current, selected) && menu.packages?.status(selected)
+  const status = online && menu.packages?.status(selected)
   const limit = status?.limit && local ? 'The update ' + status.limit.replace(/^Requires /, 'requires ') +
     '. Version ' + local.version + ' is installed.' : status?.limit
   const site = !local && developerSite(item)
@@ -272,6 +272,7 @@ function shopPanel(menu, layer) {
             { ...row('gameTrust', trusted ? 'Turn Off Game Trust' : 'Trust for Games…',
               reason || (trusted ? 'Trusted' : 'Review each game'), !!reason), checked: trusted }] : []),
           ...(menu.catalogChecks && entry.repairable ? [row('catalogChecks', 'Shop Checks…', menu.catalogChecks.status)] : []),
+          ...(shop ? permissions(menu) : []),
           row('removePublicShop', 'Remove Shop…', '', menu.desktopBlocked), done] }
     }
     case 'localShop': {

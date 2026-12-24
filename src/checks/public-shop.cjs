@@ -1,9 +1,11 @@
 'use strict'
 const assert = require('node:assert/strict')
-const { until } = require('./renderer.cjs')
+const { until, read } = require('./renderer.cjs')
 const { games, picture, transport } = require('./listing.cjs')
 const { publicTree } = require('./public-source.cjs')
 const { gallerySeed, shopRevision } = require('../runtime/shops.cjs')
+const { receipts } = require('../updates/receipts.cjs')
+const { publicSlots } = require('../runtime/shop-permissions.cjs')
 
 const address = 'https://github.com/example/coastline'
 const id = 'example.coastline'
@@ -37,6 +39,16 @@ async function verifyPublicShop(desktop, { paint, keys, changed }) {
   assert.ok(desktop.smoke && !library.reader && !library.size && !desktop.live)
   const send = key => desktop.dispatch(key)
   const click = key => send('click-' + key)
+  const installable = !!desktop.library.channels.mark
+  const game = games[4], { software } = menu
+  const record = () => receipts(desktop.storage).get(game.id)
+  const inventory = () => software.items.find(item => item.id === game.id)
+  const choose = async () => {
+    assert.equal(menu.layer.key, 'packageReview', menu.toast)
+    assert.ok(!desktop.capture.permitted())
+    await click(menu.layer.action)
+    await menu.packages.finished
+  }
   const add = async () => {
     const count = api.requests.length
     await click('githubShop')
@@ -127,6 +139,14 @@ async function verifyPublicShop(desktop, { paint, keys, changed }) {
   await click('catalogDaily')
   assert.equal(checks.status, 'Off')
   await send('back')
+  if (installable) {
+    assert.equal(menu.packages.status().enabled, false)
+    await click('pkgEnable')
+    assert.equal(menu.layer.model.fields[0].source, address)
+    await choose()
+    await choose()
+    assert.equal(menu.packages.status().enabled, true)
+  }
   await click('openStore-' + shops.index)
   await click('item-0')
   assert.equal(shops.selected.id, games[4].id)
@@ -137,6 +157,27 @@ async function verifyPublicShop(desktop, { paint, keys, changed }) {
   assert.equal(shops.card.preview?.log, 'A longer evening')
   assert.deepEqual(packages.downloads, [])
   assert.equal(packages.requests.length, 1)
+  if (installable) {
+    await click('pkgApprove')
+    await choose()
+    assert.equal(menu.layer.checked, false)
+    await click(menu.layer.toggle)
+    await choose()
+    assert.equal(menu.packages.status(shops.selected).saved, true)
+    assert.deepEqual(packages.downloads, [])
+    await click('pkgInstall')
+    assert.equal(menu.layer.model.fields[0].source, address)
+    await choose()
+    assert.equal(menu.layer.checked, false)
+    assert.equal(menu.layer.focus, 'back')
+    assert.ok(menu.layer.model.fields.some(row => row.source === address))
+    await click(menu.layer.toggle)
+    await choose()
+    assert.equal(menu.layer.key, 'listing', menu.toast)
+    assert.equal(record().shopKey, menu.shop.key)
+    assert.equal(inventory().pin.source, address)
+    assert.ok(menu.items.some(row => row.key === 'play'))
+  }
   checks.reader = null
   await send('back')
   await send('back')
@@ -146,16 +187,90 @@ async function verifyPublicShop(desktop, { paint, keys, changed }) {
   await click(menu.layer.action)
   assert.ok(shops.trust.trusted(menu.shop))
   const original = menu.shop
+  const slots = publicSlots(shopRevision(original))
   await remove()
   assert.ok(!shops.trust.trusted(original))
+  for (const key of Object.values(slots)) assert.equal(desktop.storage.values[key], undefined)
+  if (installable) {
+    assert.equal(inventory(), undefined)
+    assert.equal(record().shopKey, original.key)
+    if (shops.gallery) {
+      const duplicate = shops.gallery.items[game.id]
+      assert.equal(duplicate.repository, game.source)
+      assert.equal(duplicate.commit, game.commit)
+      assert.equal(menu.packages.update(duplicate, shops.gallery), undefined)
+    }
+    assert.ok(software.issues.some(row => row.includes(game.title)))
+    menu.shelf(game.id)
+    await send('select')
+    await until(desktop.live.game.contents, function standalone() {
+      return TeleOS.id === 'example.painter' && document.body.textContent.includes('Installation test 1.1')
+    })
+    await read(desktop.live.game.contents, function save() { localStorage.setItem('canvas', '7') })
+    await desktop.stop()
+    menu.shelf()
+    await send('shop')
+  }
   library.reader = api.reader
   await click('shops')
   await add()
   assert.notEqual(menu.shop, original)
   await manage()
+  if (installable) {
+    assert.equal(menu.packages.status().enabled, false)
+    assert.equal(inventory().pin.source, address)
+    const update = { commit: 'a'.repeat(40), version: '2.0' }
+    const api = transport(menu.shop, new Map([[game.id, update]]))
+    const latest = catalog(game.xml.replace(game.commit, update.commit), '2.0')
+    library.reader = latest.reader
+    checks.reader = api.reader
+    await click('catalogChecks')
+    await click('catalogOnce')
+    await click(menu.layer.action)
+    await checks.finished
+    assert.equal(inventory().pin.offered, update.commit, checks.message)
+    assert.equal(api.requests[0].previous, game.commit)
+    await send('home')
+    await send('settings')
+    await click('updates')
+    await click('updItem-' + software.items.indexOf(inventory()))
+    await click('updCheck')
+    assert.deepEqual(menu.view().panel.sources.map(row => row.source), [address, game.source])
+    await click(menu.layer.action)
+    await changed(() => !software.busy)
+    assert.equal(software.detail(inventory()).pending?.version, '2.0')
+    assert.deepEqual(api.downloads, [])
+    await click('updInstall')
+    assert.equal(menu.shop.key, original.key)
+    assert.equal(menu.layer.model.fields[0].source, address)
+    await choose()
+    assert.equal(menu.layer.checked, false)
+    await click(menu.layer.toggle)
+    await choose()
+    assert.equal(record().version, '2.0', menu.toast)
+    assert.equal(record().shopKey, original.key)
+    if (shops.gallery) assert.equal(menu.packages.update(shops.gallery.items[game.id], shops.gallery), undefined)
+    assert.equal(inventory().previous, '1.1')
+    checks.reader = null
+    await send('home')
+    await send('shop')
+    await manage()
+  }
   await remove()
   await send('home')
-  return { publicShop: true, publicRemoval: true, freshTrust: true, publicRefresh: true, publicPreview: true }
+  if (installable) {
+    assert.equal(inventory(), undefined)
+    menu.shelf(game.id)
+    await send('select')
+    await until(desktop.live.game.contents, function standaloneAgain() {
+      return TeleOS.id === 'example.painter' && localStorage.getItem('canvas') === '7' &&
+        document.body.textContent.includes('Installation test 2.0')
+    })
+    await desktop.stop()
+    menu.shelf()
+  }
+  return { publicShop: true, publicRemoval: true, freshTrust: true, publicRefresh: true, publicPreview: true,
+    publicInstall: installable, publicUpdate: installable }
 }
 
 module.exports = { verifyPublicShop }

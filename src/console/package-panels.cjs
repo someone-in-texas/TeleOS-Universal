@@ -1,5 +1,5 @@
 'use strict'
-const { gallerySeed, galleryEntry } = require('../runtime/shops.cjs')
+const { shopRevision, shopEntry } = require('../runtime/shops.cjs')
 const { policyLabel } = require('../updates/manifest.cjs')
 
 const field = (title, source) => ({ title, source })
@@ -10,15 +10,16 @@ const change = (from, to) => from === to ? to : from + ' → ' + to
 // Only text and action IDs go to Home. No preferences, transport records,
 // file handles or paths are part of a rendered approval.
 function sources(shop, item, installed) {
-  const seed = gallerySeed(shop)
+  const seed = shopRevision(shop)
   const rows = [field(shop.name, seed.source), field(identity(seed), seed.branch + '  ·  ' + seed.commit)]
   if (item) {
-    const spec = galleryEntry(shop, item)
+    const spec = shopEntry(shop, item)
     rows.push(field(spec.expectedID, spec.repository), field(identity(spec.identity), spec.commit))
     if (spec.subdirectory) rows.push(field('Package folder', spec.subdirectory))
   }
   if (installed) rows.push(field('Installed v' + installed.version, installed.commit))
-  return { title: installed ? 'Check for an update?' : item ? 'Check this package?' : 'Check the Game Gallery?',
+  return { title: installed ? 'Check for an update?' : item ? 'Check this package?' :
+    shop.channel === 'public' ? 'Check this shop?' : 'Check the Game Gallery?',
     detail: 'One source check', text: 'GitHub receives these public repository names. ' +
       'Universal checks the catalog' + (item ? ', package declaration and file list' : '') +
       ' without signing in or installing anything.',
@@ -26,7 +27,7 @@ function sources(shop, item, installed) {
 }
 
 function enable(shop) {
-  const seed = gallerySeed(shop)
+  const seed = shopRevision(shop)
   return { title: 'Allow controller installs?', detail: shop.name,
     text: 'Anyone with a controller could install versions you approve, including in full screen. ' +
       'Games run code. Mappings can change your controls.',
@@ -38,7 +39,7 @@ function enable(shop) {
 function packageDetails(shop, plan, approving, trusted, installed, view) {
   const pkg = plan.release
   const game = pkg.kind === 'game'
-  const seed = gallerySeed(shop)
+  const seed = shopRevision(shop)
   const files = plan.count.toLocaleString('en-US') + (plan.count === 1 ? ' file' : ' files') +
     '  ·  ' + plan.size.toLocaleString('en-US') + ' bytes'
   const version = pkg.title + '  ·  v' + pkg.version

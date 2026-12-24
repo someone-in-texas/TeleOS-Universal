@@ -324,7 +324,7 @@ class ConsoleMenu {
         (layer?.key === 'shops' && key === 'githubShop') ||
         (layer?.key === 'profileSource' && key === 'githubProfile') ||
         (layer?.key === 'repositoryReview' && key.startsWith('repo'))) return { type: 'repository', key }
-    if (['shops', 'packageReview', 'listing'].includes(layer?.key) && key.startsWith('pkg')) {
+    if (['shops', 'publicShop', 'packageReview', 'listing'].includes(layer?.key) && key.startsWith('pkg')) {
       return { type: 'package', key }
     }
     if (['updates', 'updateItem', 'updateReview'].includes(layer?.key) && key.startsWith('upd')) {

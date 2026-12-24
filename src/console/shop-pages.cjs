@@ -1,7 +1,8 @@
 'use strict'
 const { Discovery } = require('./discovery.cjs')
 const { ShopTrust } = require('./shop-trust.cjs')
-const { gallerySeed, galleryEntry, shopRevision } = require('../runtime/shops.cjs')
+const { gallerySeed, shopEntry, shopRevision } = require('../runtime/shops.cjs')
+const { shopKey } = require('../updates/approvals.cjs')
 
 const clamp = (i, length) => Math.max(0, Math.min(i, length - 1))
 const browsing = new Set(['shop', 'browseShop', 'shopWishes', 'shops', 'listing'])
@@ -19,6 +20,12 @@ class ShopPages {
 
   get stores() { return this.menu.home.shops }
   get gallery() { return this.stores.find(gallerySeed) }
+  source(key) {
+    return this.stores.find(shop => {
+      const revision = shopRevision(shop)
+      return revision && shopKey(revision) === key
+    })
+  }
   get managed() {
     const layer = this.menu.layers.findLast(l => l.key === 'publicShop' || l.key === 'shops')
     return layer?.key === 'publicShop' ? this.stores.find(shop =>
@@ -30,7 +37,7 @@ class ShopPages {
   get selected() { return this.current?.items[this.detail?.id] }
   get card() { return this.display(this.current, this.selected) }
   display(shop, item) { return this.menu.catalogChecks?.previews.display(shop, item) ?? item }
-  offer(shop, item) { return this.menu.software?.shopOffer(galleryEntry(shop, item)) }
+  offer(shop, item) { return this.menu.software?.shopOffer(shopEntry(shop, item)) }
   get shelves() {
     const shop = this.current
     if (!shop) return []

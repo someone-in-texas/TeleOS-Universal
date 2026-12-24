@@ -70,3 +70,27 @@ test('UPD-08 package XML without any repository can still follow its receipt', a
   assert.equal(found.items[0].upstream, undefined)
   assert.ok(found.current(found.items[0]))
 })
+
+test('UPD-08 re-adding a public source can find the receipt without inheriting its automated check', async t => {
+  const h = await exported(t)
+  const saved = await h.install()
+  h.reopen()
+  let instance = 'a'.repeat(64)
+  const { revision, listing } = h.event
+  const scan = () => inventory(h.library, (id, key) => {
+    assert.equal(id, saved.id)
+    assert.equal(key, saved.shopKey)
+    if (instance) return { revision, listing, spec: h.api.spec, instance }
+  })
+  const first = scan(), [item] = first.items
+  assert.equal(first.current(item), true)
+  instance = undefined
+  assert.equal(first.current(item), false)
+  assert.equal(scan().items.length, 0)
+  instance = 'b'.repeat(64)
+  assert.equal(first.current(item), false)
+  const [fresh] = scan().items
+  assert.equal(item.key, fresh.key)
+  assert.notEqual(item.binding, fresh.binding)
+  assert.equal(fresh.pin.source, item.pin.source)
+})

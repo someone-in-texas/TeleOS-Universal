@@ -51,7 +51,7 @@ function inventory(library, lookup) {
       const receipt = book.get(id)
       const channel = receipt ? channelOf(receipt) : 'direct'
       const managed = channel === 'repository'
-      const route = channel === 'pinned' ? lookup?.(id) : undefined
+      const route = channel === 'pinned' ? lookup?.(id, receipt.shopKey) : undefined
       if (copies.get(id)?.direct && !managed) {
         issues.push(name + ' · Check the original repository receipt.')
         return
@@ -92,8 +92,9 @@ function inventory(library, lookup) {
           if (current) {
             check(receiptKey(receipts(storage).get(id)) === saved)
             if (route) {
-              const active = lookup(id)
-              check(catalogKey(active.revision) === pin.catalog && active.spec === route.spec && active.listing === route.listing)
+              const active = lookup(id, receipt.shopKey)
+              check(catalogKey(active.revision) === pin.catalog && active.spec === route.spec &&
+                active.listing === route.listing && active.instance === route.instance)
             }
           }
           check(game ? matchesReceipt(copy, receipt) : !copy)
@@ -127,6 +128,9 @@ function inventory(library, lookup) {
       const fields = [scope, key, folder, token, manifest]
       if (managed) fields.push(saved)
       if (pin) fields.push(saved, pin.catalog, pin.offered)
+      // Re-adding the same shop can resume its original receipt, but a
+      // previous automatic check cannot opt the new subscription in.
+      if (route?.instance) fields.push(route.instance)
       const previous = recovery.get(id)?.version
       const origin = managed ? { ...fromReceipt(receipt), direct: saved, previous,
         xmlOnly: receipt.xmlOnly, installedDigest: manifest } : receipt && {

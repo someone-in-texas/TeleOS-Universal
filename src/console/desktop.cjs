@@ -97,7 +97,7 @@ class Desktop {
     subscriptions.public.reader = smoke ? null : shopSnapshot
     this.menu.catalogChecks = new CatalogChecks(this, this.catalog, smoke ? null : publicSnapshot,
       Date.now, subscriptions.public)
-    if (this.catalog) this.menu.packages = new PublicManager(this, this.menu.catalogChecks)
+    this.menu.packages = new PublicManager(this, this.menu.catalogChecks)
     this.menu.repositories = new RepositoryManager(this, smoke ? null : repositorySnapshot, subscriptions.public)
     this.shopManager = new ShopManager(this)
     this.management = new ShopManagement(this, subscriptions, choose,
