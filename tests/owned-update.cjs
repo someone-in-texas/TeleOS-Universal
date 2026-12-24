@@ -10,6 +10,7 @@ const { ProfileCatalog } = require('../src/input/catalog.cjs')
 const { verifiedCopy } = require('../src/runtime/verified-copy.cjs')
 const { replaceExport } = require('../src/runtime/replace-export.cjs')
 const { previousCopy } = require('../src/runtime/recovery.cjs')
+const { reviewExchange, restoreExchange } = require('../src/runtime/restore-export.cjs')
 const { receipts, receiptKey, localKey } = require('../src/updates/receipts.cjs')
 const { inventory } = require('../src/updates/inventory.cjs')
 const { reviewRepository } = require('../src/updates/repository.cjs')
@@ -103,6 +104,34 @@ function exerciseAdoption(build) {
         fs.writeFileSync(metadata, data)
         fs.appendFileSync(path.join(backup, path.basename(file)), ' ')
         assert.throws(() => previousCopy(again, current))
+      })
+    })
+
+    test('UPD-08 restore a shared ' + kind + ' after an interrupted switch to repository updates', async t => {
+      const h = await ready(t, controller, build)
+      const { library, catalog, folder, storage, file } = h
+      const { channels } = library
+      const { adopt, undoAdoption } = channels
+      channels.adopt = (...args) => {
+        adopt(...args)
+        throw new Error('Lost adoption reply')
+      }
+      channels.undoAdoption = () => { throw new Error('Rollback unavailable') }
+      await assert.rejects(h.update(), /Update interrupted/)
+      assert.equal(channels.read(folder), 'repository')
+      assert.ok(storage.values.pendingExchange)
+      Object.assign(channels, { adopt, undoAdoption })
+      const review = reviewExchange(library, catalog)
+      assert.equal(review.moved, true)
+      assert.equal(review.version, h.original.version ?? null)
+      assert.ok(restoreExchange(review, library, catalog, () => true))
+      assert.equal(channels.read(folder), 'direct')
+      assert.deepEqual(fs.readFileSync(file), h.old)
+      assert.deepEqual(storage.values, h.before)
+      await reopened(h, (again, current, scan) => {
+        assert.ok(scan.owned(current))
+        assert.equal(receipts(again.storage).size, 0)
+        if (!controller) assert.equal(again.open(current.id).metadata.id, current.id)
       })
     })
 

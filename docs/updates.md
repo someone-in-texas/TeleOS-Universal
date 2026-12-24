@@ -180,6 +180,8 @@ The [first repository update](../tests/owned-update.cjs) can start from a regist
 
 Before exchanging folders, the host saves an [interruption record](../src/updates/exchange-journal.cjs) with the library identity, directory identities, relative recovery name and digest of the recovery note. A successful update clears it in the same settings write as the new receipt. A failed update clears it after verifying the original folder was restored. If either operation stops, the next launch withholds that game or mapping and blocks further package replacements. This record applies only to new Universal exchanges. Earlier settings without a pending exchange remain readable.
 
+The [restoration check](../src/runtime/restore-export.cjs) only offers the version that owns the original receipt or local registration. It verifies the saved note, both directories, their contents and markers, the current registration and any conflicting IDs. A review is single-use. It cannot activate the candidate, grant access or change the update source. A lost response or failed settings write requires another check of the actual folder positions. Both versions stay available on disk.
+
 A process crash, hardware failure or concurrent edit can leave the folders and settings out of sync. Keep the entire recovery directory, the active package and a private copy of the settings. Compare the manifests and receipts before making any repair. Never discard a recovery copy just because the package appears on Home.
 
 ```sh

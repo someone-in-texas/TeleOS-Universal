@@ -8,6 +8,7 @@ const { updateSource } = require('./upgrade.cjs')
 const { verifiedCopy } = require('../src/runtime/verified-copy.cjs')
 const { replaceExport } = require('../src/runtime/replace-export.cjs')
 const { previousCopy } = require('../src/runtime/recovery.cjs')
+const { reviewExchange, restoreExchange } = require('../src/runtime/restore-export.cjs')
 const { receipts, receiptKey } = require('../src/updates/receipts.cjs')
 const { pendingExchange, requireIdle } = require('../src/updates/exchange-journal.cjs')
 const { reviewPin } = require('../src/updates/approvals.cjs')
@@ -117,6 +118,84 @@ for (const controller of [false, true]) {
       h.storage.values.pendingExchange = note
       assert.deepEqual(pendingExchange(h.storage), pending)
     }
+  })
+
+  test('UPD-08 review only the recorded ' + kind + ' and restore without activating its candidate', async t => {
+    for (const moved of [false, true]) {
+      const { h, before, installed, pending, backup, original, preserved } = await interrupted(t, controller, moved)
+      const next = fs.readFileSync(moved ? h.file : path.join(backup, path.basename(h.file)))
+      const review = () => reviewExchange(h.library, h.profiles)
+      const commit = (item, answer) => restoreExchange(item, h.library, h.profiles, answer)
+      const first = review()
+      assert.equal(first.moved, moved)
+      assert.equal(first.version, installed.version)
+      assert.equal(first.source, installed.source)
+      assert.equal(JSON.stringify(first).includes(h.base), false)
+      assert.equal(JSON.stringify(first).includes(pending.name), false)
+      assert.throws(() => commit({ ...first }, assert.fail))
+      assert.equal(commit(first, () => false), false)
+      assert.throws(() => commit(first, assert.fail))
+      const stale = review()
+      h.reopen()
+      assert.throws(() => commit(stale, assert.fail))
+      const item = review()
+      let calls = 0
+      const { exchange } = h.channels
+      h.channels.exchange = (...args) => {
+        calls++
+        exchange(...args)
+        throw new Error('Lost reply after restore')
+      }
+      assert.equal(commit(item, candidate => candidate === item), true)
+      assert.throws(() => commit(item, assert.fail))
+      assert.throws(review)
+      assert.equal(calls, Number(moved))
+      assert.deepEqual(h.storage.values, before)
+      assert.deepEqual(fs.readFileSync(h.file), original)
+      assert.deepEqual(fs.readFileSync(path.join(backup, path.basename(h.file))), next)
+      preserved()
+    }
+  })
+
+  test('UPD-08 preserve a changed ' + kind + ' or failed recovery and require a fresh review', async t => {
+    const { h, original, preserved, pending, backup } = await interrupted(t, controller)
+    const review = () => reviewExchange(h.library, h.profiles)
+    const commit = (item, activate = () => true) => restoreExchange(item, h.library, h.profiles, activate)
+    const note = path.join(h.root, pending.name, '.receipts.json')
+    const file = path.join(backup, path.basename(h.file))
+    const addition = path.join(backup, 'extra')
+    const reserved = path.join(h.root, pending.name, '.previous')
+    const next = fs.readFileSync(h.file)
+    for (const edit of [note, file, h.file, addition, reserved]) {
+      const bytes = fs.existsSync(edit) && fs.readFileSync(edit)
+      const item = review()
+      fs.appendFileSync(edit, 'local edit')
+      assert.throws(() => commit(item))
+      assert.throws(review)
+      assert.ok(fs.readFileSync(edit, 'utf8').endsWith('local edit'))
+      if (bytes) fs.writeFileSync(edit, bytes)
+      else fs.unlinkSync(edit)
+      assert.deepEqual(pendingExchange(h.storage), pending)
+      assert.deepEqual(fs.readFileSync(h.file), next)
+    }
+    const { exchange, read } = h.channels
+    const item = review()
+    h.channels.read = () => 'repository'
+    assert.throws(() => commit(item))
+    h.channels.read = read
+    h.channels.exchange = () => { throw new Error('unavailable') }
+    assert.throws(() => commit(review()))
+    assert.deepEqual(fs.readFileSync(h.file), next)
+    h.channels.exchange = exchange
+    h.library.storage = { ...h.storage, write() { throw new Error('Full') } }
+    assert.throws(() => commit(review()), /Full/)
+    assert.deepEqual(fs.readFileSync(h.file), original)
+    h.reopen()
+    assert.deepEqual(pendingExchange(h.storage), pending)
+    const retry = review()
+    assert.equal(retry.moved, false)
+    assert.ok(commit(retry))
+    preserved()
   })
 
   test('UPD-08 exchange the verified ' + kind + ' once and reopen with an intact independent backup', async t => {
