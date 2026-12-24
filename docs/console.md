@@ -20,7 +20,7 @@ From a checkout with the [native dependencies](../README.md), run `npm run conso
 | Refresh All Games | Ctrl+R on Home |
 | Power menu | P on bare, windowed Home |
 
-On Mac use ⌘ in place of Ctrl for the ordinary shortcuts. Escape stays with the game. On Home, Add Game follows the last cover. Down enters the shortcuts. Down again reaches All Games.
+On Mac use ⌘ in place of Ctrl for the ordinary shortcuts. Escape stays with the game. On Home, Add Game follows the last cover. With a controller that tile opens Discover. With the keyboard or mouse it also offers manual imports. The bottom legends follow the current input. Down enters the shortcuts. Down again reaches All Games.
 
 **Power Off TeleOS** closes the console and leaves the computer on. From windowed Home, press P or click the power icon. Cancel has focus first. A controller cannot operate this confirmation. After confirmation TeleOS stops routing input, shows the shutdown status and closes a suspended game through its normal save handlers. Save your progress before quitting. The current [controller service](controllers.md) cannot power down hardware, so turn off connected controllers manually. Ordinary Quit skips the power screen.
 

@@ -145,37 +145,51 @@ h1 { font-size: 3.9rem; letter-spacing: -.075rem; font-weight: 650; overflow: hi
   background: linear-gradient(137deg, #ffffff24, #ffffff0b), #060a2533;
   flex-direction: column; gap: 1.8rem; color: #ffffffe3; font-size: 2.2rem; font-weight: 630;
 }
-.add svg { width: 5.7rem; height: 5.7rem; stroke-width: 1.8 }
+.add svg { width: 5rem; height: 5rem; stroke-width: 2.1 }
 .cover.new::after { border: .25rem solid var(--amber); box-shadow: 0 0 .6rem #ff9019, 0 0 1.2rem #ffc761a6; opacity: .76 }
 body:not(.paused) .visible.new::after { animation: arrival 1.7s infinite alternate ease-in-out }
 @keyframes arrival { from { opacity: .54 } to { opacity: .96 } }
-.cover.current { transform: scale(1.04); box-shadow: 0 0 3.8rem #336bffbd, 0 0 1.8rem #73faff8a }
-.cover.current::before {
-  inset: -1.02rem; border: .44rem solid var(--ice); border-radius: 3.7rem;
-  box-shadow: 0 0 1rem #73faffb0, inset 0 0 .75rem #73faff85;
+.cover.current, .all.current {
+  transform: scale(1.04); box-shadow: 0 0 2rem 1rem #126aff80, 0 0 1rem .8rem #73faff57;
+}
+.cover.current::before, .all.current::before {
+  content: ""; position: absolute; inset: -1.02rem; padding: .44rem; border-radius: 3.92rem;
+  background: linear-gradient(135deg, white, var(--ice), #30c9f6, var(--ice), white);
+  mask: linear-gradient(black,black) content-box, linear-gradient(black,black);
+  mask-composite: exclude; pointer-events: none;
 }
 .suspended, .unread { position: absolute; top: 1.4rem; z-index: 2; border-radius: 4rem }
 .suspended { left: 1.4rem; padding: .7rem 1.3rem; background: #060a25ef; font-size: 1.6rem; font-weight: 700 }
 .unread { right: 1.4rem; width: 1.7rem; height: 1.7rem; background: linear-gradient(#73deff,#1276ff); border: .14rem solid white; box-shadow: 0 0 .7rem #0070ff }
 .tools { top: 76.2%; justify-content: center; gap: 1.8rem }
-.tools button { flex-direction: column; gap: 1.1rem; width: 14.3rem; font-weight: 630; transition: transform .16s }
+.tools button {
+  flex-direction: column; gap: 1.1rem; width: 14.3rem; font-weight: 660; text-shadow: 0 0 .5rem black;
+}
 .tools span {
   display: grid; place-items: center; width: 7.9rem; height: 7.9rem; border-radius: 50%; color: var(--tint);
   background: linear-gradient(#fff3, #ffffff08), #0f1952cc; border: .14rem solid #ffffff4a;
-  box-shadow: 0 .35rem 1rem #0003;
+  box-shadow: 0 .3rem .9rem #060a258c; transition: transform .16s ease-out;
 }
-.tools svg { width: 3.85rem; height: 3.85rem }
-.tools .current span, .all.current {
-  outline: .32rem solid var(--ice); outline-offset: .4rem; box-shadow: 0 0 1.5rem #00d9ff9c; background-color: #344c92;
+.tools svg { width: 3.55rem; height: 3.55rem }
+.tools :is([data-id="controllers"],[data-id="gallery"]) svg { width: 4.45rem; height: 4.45rem }
+.tools [data-id="stats"] svg { width: 4.15rem; height: 4.15rem }
+.tools .current:enabled span {
+  outline: .3rem solid var(--ice); outline-offset: .35rem; box-shadow: 0 0 1.5rem #00d9ff9c;
+  background: linear-gradient(#ffffff61, #ffffff08), #0f1952cc; transform: scale(1.06);
 }
-.tools .current { transform: scale(1.06) }
+.tools button:disabled { opacity: .42; filter: grayscale(1) }
 footer { top: 93.2%; border-top: max(1px,.1rem) solid #ffffff47; padding-top: 1.8rem; gap: 3.3rem }
 footer button { gap: 1rem; font-size: 2rem; font-weight: 640; text-shadow: inherit }
 footer button:hover { color: var(--ice) }
-.all { margin-right: auto; border-radius: .9rem }
+.all { position: relative; margin-right: auto; border-radius: .9rem; transition: transform .16s ease-out }
+.all.current { background: #73faff24 }
+.all.current::before { border-radius: 1.72rem }
 .all svg { width: 2.3rem; height: 2.3rem }
-.all b { padding: .15rem .9rem; border-radius: 2rem; background: #ffffff38; font-size: 1.6rem }
+.all b { padding: .15rem .9rem; border-radius: 2rem; background: #ffffff29; font-size: 1.6rem }
 kbd { font: 750 1.8rem/1.1 system-ui; color: var(--night); background: #fffffff2; border-radius: .7rem; padding: .45rem .8rem; min-width: 3.6rem; text-align: center; text-shadow: none }
+footer kbd { display: grid; place-items: center; width: 3.6rem; height: 2.9rem; padding: 0 }
+footer:not(.pad) [data-action=details] kbd { font-family: ui-monospace, monospace }
+footer.pad kbd { width: 2.9rem; min-width: 0; border-radius: 50% }
 #message { position: absolute; top: 9.3%; left: 48%; transform: translate(-50%,-50%); z-index: 10; font-size: 1.8rem; font-weight: 600; background: #060a25e6; border-radius: 10rem; border: 1px solid #fff4; padding: 1.1rem 2rem; pointer-events: none }
 #loading { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 2.4rem; background: #060a2588 }
 #loading span { width: 6rem; height: 6rem; border-radius: 50%; border: .5rem solid #fff3; border-top-color: var(--ice); animation: progress 1s linear infinite }

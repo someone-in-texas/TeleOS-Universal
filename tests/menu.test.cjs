@@ -156,6 +156,18 @@ test('HOME-02 stop at shelf edges and restore shortcut when leaving All Games', 
   assert.equal(menu.focus, 'settings')
 })
 
+test('HOME-03 Add Game follows the active input and goes straight to Discover from a controller', () => {
+  const menu = build()
+  go(menu, 'right')
+  menu.action('select', true)
+  assert.equal(menu.layer.key, 'shop')
+  menu.action('back', true)
+  assert.equal(menu.focus, 'add')
+  menu.action('select', false)
+  assert.equal(menu.layer.key, 'add')
+  assert.equal(menu.layer.focus, 'shop')
+})
+
 test('HOME-08 and HOME-12 retain parent selection and require a deliberate confirmation', () => {
   const menu = build()
   menu.suspended = true

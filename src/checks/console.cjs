@@ -213,13 +213,47 @@ async function homeAtSizes(desktop) {
       const footer = bounds('footer')
       const buttons = Array.from(document.querySelectorAll('main button:enabled')).map(node => node.getBoundingClientRect())
       const scale = Math.min(innerWidth / 1440, innerHeight / 810)
+      const ring = getComputedStyle(document.querySelector('.game.current'), '::before')
+      const outset = -parseFloat(ring.left) * 1.04
       return [innerWidth, innerHeight, Math.round(card.width / scale), card.top > title.bottom,
         card.bottom < tools.top, tools.bottom < footer.top, footer.bottom < innerHeight,
+        outset > 9 * scale && parseFloat(ring.paddingLeft) > 4 * scale && card.left > outset &&
+          card.top - outset > title.bottom && card.bottom + outset < tools.top,
         buttons.every(rect => rect.left >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight)]
     })
     assert.ok(layout[0] >= 800 && layout[1] >= 440, JSON.stringify(layout))
-    assert.deepEqual(layout.slice(2), [275, true, true, true, true, true], JSON.stringify(layout))
+    assert.deepEqual(layout.slice(2), [275, true, true, true, true, true, true], JSON.stringify(layout))
+    if (width === 850) await paint(contents, 'smallHome')
   }
+}
+
+async function homeLegends(desktop) {
+  const { contents } = desktop
+  await desktop.dispatch('down', true)
+  await desktop.dispatch('down', true)
+  await until(contents, function padLibrary() {
+    const key = document.querySelector('[data-action="select"] kbd')
+    return document.activeElement.dataset.id === 'library' && document.querySelector('.tools [data-id="full"]').disabled &&
+      document.querySelector('#primary').textContent === 'Select' && key.textContent === 'A' &&
+      Math.abs(key.clientWidth - key.clientHeight) < 2
+  })
+  await paint(contents, 'allGames')
+  await desktop.dispatch('up', true)
+  await desktop.dispatch('up', true)
+  for (let i = 0; i < desktop.menu.games.length; i++) await desktop.dispatch('right', true)
+  await until(contents, function padDiscover() {
+    return document.activeElement.dataset.id === 'add' && document.querySelector('#primary').textContent === 'Discover' &&
+      document.activeElement.getAttribute('aria-label').includes('Discover') && document.querySelector('[data-action=details]').hidden
+  })
+  await desktop.dispatch('motion')
+  await until(contents, function desktopAdd() {
+    const key = document.querySelector('[data-action="select"] kbd')
+    return document.activeElement.dataset.id === 'add' && document.querySelector('#primary').textContent === 'Add' &&
+      document.activeElement.getAttribute('aria-label') === 'Add Game' &&
+      key.textContent === '↵' && key.clientWidth > key.clientHeight
+  })
+  await desktop.dispatch('back')
+  await until(contents, function gameAgain() { return document.activeElement.dataset.id === 'game' })
 }
 
 async function verifyGallery(desktop, gameShot) {
@@ -387,6 +421,7 @@ async function verifyConsole(desktop) {
   desktop.toast('')
   await desktop.dispatch('back')
   await paint(contents, 'home')
+  await homeLegends(desktop)
   await verifyPower(desktop)
   const powerAPI = await read(contents, function powerSupport() {
     return typeof navigator.getBattery === 'function'

@@ -10,14 +10,15 @@ const updatePointer = pointerNavigation(press)
 let state
 
 for (const [id, name, glyph, tint] of [
-  ['controllers', 'Controllers', 'pad', '#61ecff'], ['gallery', 'Gallery', 'photos', '#b8a1ff'],
-  ['stats', 'Play Stats', 'bars', '#64ebd0'], ['shop', 'Discover', 'compass', '#ffd16d'],
-  ['settings', 'Settings', 'gear', '#c9d7ff'], ['full', 'Full Screen', 'expand', '#79bcff']
+  ['controllers', 'Controllers', 'pad', 'var(--ice)'], ['gallery', 'Gallery', 'photos', '#f5c9ff'],
+  ['stats', 'Play Stats', 'bars', '#ffcf78'], ['shop', 'Discover', 'compass', '#7dffde'],
+  ['settings', 'Settings', 'gear', '#bfd4ff'], ['full', 'Full Screen', 'expand', '#adffd9']
 ]) {
   const tool = button(id, '')
   const disk = element('span')
   disk.append(icon(glyph))
   disk.style.setProperty('--tint', tint)
+  tool.title = id === 'gallery' ? 'View screenshots and try filters (V)' : name
   tool.append(disk, document.createTextNode(name))
   $('.tools').append(tool)
 }
@@ -97,6 +98,7 @@ function renderCovers(cards) {
       add.before(node)
     }
     node.dataset.id = card.key
+    node.title = card.title
     node.setAttribute('aria-label', [card.title, playerCount(card), card.suspended && 'Suspended',
       card.unplayed && 'New', card.unread && 'Updated'].filter(Boolean).join(', '))
     node.classList.toggle('new', card.unplayed)
@@ -134,7 +136,9 @@ function renderShelf(view) {
   renderCovers(cards)
   showArt($('#mark'), view.theme && 'Mark.png')
   $('#volumeButton use').setAttribute('href', settings.music ? '#volume' : '#muted')
-  $('#volumeButton').setAttribute('aria-label', (settings.music ? 'Mute' : 'Unmute') + ' Home music')
+  const music = $('#volumeButton')
+  music.title = (settings.music ? 'Mute' : 'Play') + ' Home music'
+  music.setAttribute('aria-label', music.title)
   const power = $('.power')
   power.disabled = full || view.changing
   power.classList.toggle('dim', pad)
@@ -156,13 +160,17 @@ function renderShelf(view) {
     if (node === shop && view.shopNotice) node.title += '  ·  ' + view.shopNotice
     if (node === gear && view.updateNotice) node.title += '  ·  ' + view.updateNotice
   }
+  $('.players').title = $('[data-id=controllers]').title
+  $('footer').classList.toggle('pad', pad)
   $('[data-action=details]').hidden = adding
   $('[data-action=details] kbd').textContent = pad ? 'X' : 'I'
   $('[data-action=close]').hidden = !suspended
   $('[data-action=close] kbd').textContent = pad ? 'Y' : '⌫'
   $('[data-action=select] kbd').textContent = pad ? 'A' : '↵'
   const selected = cards.find(item => item.key === focus)
-  $('#primary').textContent = selected ? selected.suspended ? 'Resume' : 'Play' : focus === 'add' ? 'Add' : 'Select'
+  const addLabel = pad ? 'Discover' : 'Add'
+  $('.cover.add').setAttribute('aria-label', pad ? 'Add Game, open Discover' : 'Add Game')
+  $('#primary').textContent = selected ? selected.suspended ? 'Resume' : 'Play' : focus === 'add' ? addLabel : 'Select'
   return markSelection(home, focus)
 }
 
