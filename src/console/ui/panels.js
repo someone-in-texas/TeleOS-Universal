@@ -53,6 +53,7 @@ function panelRows(panel) {
     help: 'question', consoleLog: 'book', log: 'book', updCheck: 'update', updHelp: 'question',
     updDaily: 'calendar', updLogin: 'keys', updCopy: 'copy', updStop: 'stop', updInstall: 'update',
     updPrevious: 'folder', updHide: 'visibility', updMute: 'bell',
+    paired: 'pad', bluetooth: 'gear', search: 'pad', refreshPairs: 'cycle',
     gameCalendar: 'calendar', refresh: 'cycle', catalogChecks: 'update', catalogDaily: 'calendar',
     catalogOnce: 'cycle', catalogPreview: 'cycle', catalogStop: 'stop', pkgUpdate: 'update', pkgInstall: 'plus'
   }))
@@ -71,7 +72,8 @@ function panelRows(panel) {
     } else if (Number.isInteger(row.seat)) {
       choice.dataset.seat = row.seat
       choice.append(icon('pad'))
-    } else if (row.cover) choice.append(picture(row.cover))
+    } else if (row.key.startsWith('pair-')) choice.append(icon('pad'))
+    else if (row.cover) choice.append(picture(row.cover))
     else if (row.key.startsWith('confirmPower-')) choice.append(icon('power'))
     else if (icons.has(row.key)) choice.append(icon(icons.get(row.key)))
     else choice.append(element('i', 'bullet'))
@@ -202,7 +204,11 @@ function basicPanel(panel) {
     const head = element('div', 'description')
     if (panel.cover) head.append(picture(panel.cover))
     const body = element('div')
-    if (panel.detail) body.append(element('p', 'byline', panel.detail))
+    if (panel.detail) {
+      const detail = element('p', 'byline', panel.detail)
+      if (panel.key === 'paired' || panel.key === 'controllers') detail.setAttribute('role', 'status')
+      body.append(detail)
+    }
     if (panel.address) {
       const address = element('p', 'developerAddress', panel.address)
       address.dir = 'ltr'

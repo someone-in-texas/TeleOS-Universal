@@ -1,0 +1,122 @@
+'use strict'
+const assert = require('node:assert/strict')
+const { Wireless, waiting } = require('../console/wireless.cjs')
+const { read, until } = require('./renderer.cjs')
+
+async function verifyPaired(desktop, { paint, changed }) {
+  const { menu, contents } = desktop
+  const original = menu.wireless, mode = menu.controllerMode
+  assert.ok(desktop.smoke && !desktop.live && !menu.layer && !original.available && !original.settings)
+  const send = (key, pad) => desktop.dispatch(key, pad)
+  const devices = [
+    { key: 'private-a', paired: true, connected: true, name: 'Arcade Stick', classOfDevice: 0x2504 },
+    { key: 'private-b', paired: true, connected: false, name: 'Cloud Pad', classOfDevice: 0x0508 },
+    { key: 'private-c', paired: true, connected: false, name: 'Keyboard', classOfDevice: 0x0544 }
+  ]
+  let pending, searches = 0, changes = 0, settings = 0, lists = 0
+  const adapter = {
+    list() { lists++; return devices },
+    search(signal) { searches++; pending = signal; return waiting(signal) },
+    seat: key => key === devices[0].key ? 1 : undefined,
+    settings() { settings++; return true },
+    change({ key, connected }) {
+      const pad = devices.find(item => item.key === key)
+      assert.equal(pad.connected, connected)
+      pad.connected = !connected
+      changes++
+      return true
+    }
+  }
+  const wireless = new Wireless(desktop, adapter)
+  menu.wireless = wireless
+  menu.controllerMode = 'virtual'
+  try {
+    await send('controllers')
+    await send('click-player-0')
+    assert.equal(wireless.scanning, true)
+    await until(contents, function finding() {
+      return document.activeElement.dataset.id === 'search' &&
+        document.activeElement.textContent.includes('Stop searching')
+    })
+    await paint(contents, 'search')
+    await send('click-search')
+    assert.ok(pending.aborted)
+    await send('click-search')
+    await desktop.display(false, true)
+    assert.ok(pending.aborted)
+    await desktop.display(true)
+    for (const action of ['search', 'paired', 'bluetooth']) await send('click-' + action)
+    assert.equal(searches, 2)
+    assert.equal(menu.layer.key, 'controllers')
+    assert.equal(settings, 0)
+    await desktop.display(false)
+    await send('click-search')
+    await desktop.background()
+    assert.ok(pending.aborted)
+    desktop.active = true
+    desktop.present()
+    await send('click-paired')
+    await changed(function loaded() { return !wireless.busy && wireless.rows().length === 2 })
+    await until(contents, function paired() {
+      const labels = [...document.querySelectorAll('[data-id^="pair-"] .name')].map(el => el.textContent)
+      return labels.join(',') === 'Player 2 · Arcade Stick,Cloud Pad'
+    })
+    assert.equal(lists, 1)
+    assert.equal(desktop.captureTarget(), undefined)
+    assert.equal(desktop.capture.blocked, true)
+    assert.equal(await send('capture'), undefined)
+    assert.doesNotMatch(JSON.stringify(menu.view().panel), /private-|Keyboard/)
+    const stale = wireless.rows()[0].key
+    await send('hover-' + stale)
+    await paint(contents, 'paired')
+    assert.ok(desktop.menus.main.getMenuItemById('refresh').label.startsWith('Refresh Paired Controllers'))
+    await desktop.dispatch('refresh', false, true)
+    await changed(function refreshed() { return !wireless.busy && lists === 2 })
+    await send('click-' + stale)
+    assert.equal(changes, 0)
+    assert.equal(lists, 2)
+    await until(contents, function changedRow() {
+      return document.querySelectorAll('[data-id^="pair-"]:enabled').length === 2
+    })
+    const current = wireless.rows()[1].key
+    await read(contents, function connect(key) {
+      const button = document.querySelector('[data-id="' + key + '"]')
+      button.click()
+      button.click()
+    }, current)
+    await changed(function connected() { return changes === 1 && !wireless.busy })
+    assert.equal(wireless.rows()[1].value, 'Disconnect')
+    assert.match(wireless.message, /link connected/)
+    await send('click-' + wireless.rows()[0].key)
+    await changed(function disconnected() { return changes === 2 && !wireless.busy })
+    assert.equal(wireless.rows()[0].value, 'Connect')
+    assert.match(wireless.message, /Disconnected/)
+    await send('click-bluetooth')
+    await changed(function opened() { return settings === 1 && !wireless.busy })
+    const old = wireless.rows()[0].key
+    await send('click-bluetooth', true)
+    assert.equal(settings, 1)
+    assert.deepEqual(wireless.rows(), [])
+    await send('click-' + old)
+    assert.equal(changes, 2)
+    await send('click-refreshPairs')
+    await changed(function populated() { return !wireless.busy && wireless.rows().length === 2 })
+    await desktop.withSheet(async () => {
+      assert.deepEqual(wireless.rows(), [])
+      await send('click-bluetooth')
+    })
+    assert.equal(settings, 1)
+    await send('back')
+    assert.equal(desktop.capture.permitted(), undefined)
+    await send('back')
+    assert.equal(menu.layer, undefined)
+    return true
+  } finally {
+    wireless.close()
+    menu.wireless = original
+    menu.controllerMode = mode
+    desktop.present()
+  }
+}
+
+module.exports = { verifyPaired }

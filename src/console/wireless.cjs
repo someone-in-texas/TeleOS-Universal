@@ -1,0 +1,48 @@
+'use strict'
+const { PairedControllers } = require('../input/paired.cjs')
+
+// SDL still owns ordinary controller arrivals while the OS owns pairing.
+// A wake search observes those arrivals without operating a radio.
+function waiting(signal) {
+  return new Promise(resolve => {
+    if (signal.aborted) return resolve()
+    signal.addEventListener('abort', resolve, { once: true })
+  })
+}
+
+class Wireless extends PairedControllers {
+  constructor(host, adapter, clock) {
+    super(adapter, () => host.run(() => host.present()), clock)
+    this.host = host
+  }
+
+  syncDesktop() {
+    const { ready, active, ending, log, sheetOpen, transitioning, window, menu } = this.host
+    const allowed = ready && active && !ending && !log && !sheetOpen && !transitioning &&
+      !menu.desktopBlocked && menu.phase === 'home' && !window.isDestroyed() &&
+      !window.isFullScreen() && !window.isMinimized()
+    const layer = menu.layer
+    this.sync(allowed ? layer : undefined)
+    if (layer?.key === 'paired' && !menu.items.some(item => item.key === layer.focus)) {
+      menu.point('back')
+    }
+    return allowed
+  }
+
+  action(key) {
+    if (!this.syncDesktop()) return
+    if (key === 'bluetooth') {
+      if (this.scanning) this.discover().catch(this.host.fail)
+      return this.openSettings().catch(this.host.fail)
+    }
+    if (key === 'search' || key === 'join') {
+      if (key === 'join') this.host.menu.point('search')
+      return this.discover(key === 'join').catch(this.host.fail)
+    }
+    if (key === 'refreshPairs' || key.startsWith('pair-')) {
+      return this.refresh(key === 'refreshPairs' ? undefined : key).catch(this.host.fail)
+    }
+  }
+}
+
+module.exports = { waiting, Wireless }

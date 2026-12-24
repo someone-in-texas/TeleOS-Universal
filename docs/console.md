@@ -184,7 +184,9 @@ The [PNG reader](../src/photos/png.cjs) accepts non-interlaced 8-bit RGB and RGB
 
 The [optional SDL helper](controllers.md) adds four player seats, Change Order, button and stick testing, reserved actions and ordinary dual rumble. The console works without it. Controller input is off by default. See the separate virtual test and explicit device opt-in before trying hardware.
 
-**Controllers → Controller Types** lists the bundled and personal mappings. Use a keyboard or mouse in a normal window to import a local Controller.xml. The [profile review](controllers.md#personal-profiles) defaults to Cancel. Refresh repeats the scan and lists skipped profiles. Restart with the helper to apply changed aliases.
+**Controllers → Controller Types** lists the bundled and personal mappings. Use **Import Controller…** here or directly from **Controllers** with a keyboard or mouse in a normal window. The [profile review](controllers.md#personal-profiles) defaults to Cancel. Refresh repeats the scan and lists skipped profiles. Restart with the helper to apply changed aliases.
+
+**Controllers → Paired Controllers** shows how to manage connections in Bluetooth Settings. An [optional local helper](controllers.md#paired-controllers) can list paired Classic controllers here. Find Controllers waits up to 25 seconds for a device to join. A keyboard or mouse in a normal window is required to start a search or change a connection.
 
 ## Power indicators
 

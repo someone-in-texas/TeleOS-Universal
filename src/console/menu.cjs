@@ -349,7 +349,17 @@ class ConsoleMenu {
       return 'settings'
     }
     if (key.startsWith('profile-')) return this.show('profile', { index: Number(key.slice(8)) })
-    if (key.startsWith('player-')) return this.show('player', { index: Number(key.slice(7)) })
+    if (key.startsWith('player-')) {
+      const index = Number(key.slice(7))
+      return this.players[index] ? this.show('player', { index }) : { type: 'wireless', key: 'join' }
+    }
+    if (key === 'paired') {
+      this.show('paired')
+      return { type: 'wireless', key: 'refreshPairs' }
+    }
+    if (['search', 'refreshPairs', 'bluetooth'].includes(key) || key.startsWith('pair-')) {
+      return { type: 'wireless', key }
+    }
     if (key.startsWith('seat-')) {
       const index = Number(key.slice(5))
       if (Number.isInteger(layer.source)) return { type: 'reorder', from: layer.source, to: index }

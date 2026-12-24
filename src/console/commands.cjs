@@ -28,7 +28,8 @@ function enabled(host, key) {
     case 'capture': return !!host.capture.permitted()
     case 'close': return !!live && !live.game.closing
     case 'log': return !!log || !!menu.contextGame?.hasLog
-    case 'refresh': return menu.phase === 'home'
+    case 'refresh': return menu.phase === 'home' && (menu.layer?.key !== 'paired' ||
+      !menu.desktopBlocked && menu.wireless?.available && !menu.wireless.busy)
     case 'edit': return !!log || menu.phase === 'playing'
     default: return ['controllers', 'settings', 'shop', 'home', 'hide', 'help', 'gallery', 'stats', 'full'].includes(key)
   }
@@ -39,6 +40,7 @@ function refreshLabel(host) {
   if (host.menu.browsing) return host.menu.shops.localSelection ? 'Check Local Catalog' : 'Check Included Catalogs'
   if (host.menu.layer?.key === 'gallery') return 'Refresh Gallery'
   if (host.menu.layer?.key === 'types') return 'Refresh Controller Types'
+  if (host.menu.layer?.key === 'paired') return 'Refresh Paired Controllers'
   return 'Refresh Library'
 }
 

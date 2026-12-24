@@ -112,6 +112,7 @@ class Controllers {
     const { desktop, hub } = this
     if (desktop.ending || desktop.menu.phase === 'shutdown') return
     desktop.menu.controllersChanged(hub.describe(), this.mode, kind === 'drop' ? index : undefined)
+    if (kind === 'add') desktop.menu.wireless?.connected()
     if (kind === 'add' || kind === 'drop') {
       if (index >= 0) {
         const status = hub.players[index] ? ' connected' : ' disconnected'

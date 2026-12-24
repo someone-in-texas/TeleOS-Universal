@@ -213,6 +213,7 @@ function describe(menu, layer) {
     case 'trustReview':
     case 'shopAbout': return shopPanel(menu, layer)
     case 'controllers':
+    case 'paired':
     case 'player':
     case 'test':
     case 'order': return controllerPanel(menu, layer, row)

@@ -77,6 +77,8 @@ async function verifyProfiles(desktop) {
   assert.equal(menu.home.profiles.length, count + 1)
   await dispatch('back')
   fs.writeFileSync(choice.filePaths[0], usbXml)
+  await dispatch('back')
+  assert.equal(menu.layer.key, 'controllers')
   await dispatch('click-importProfile')
   assert.equal(menu.layer.key, 'importReview')
   assert.match(menu.view().panel.text, /Direct input stays off/)
@@ -88,6 +90,9 @@ async function verifyProfiles(desktop) {
   assert.equal(menu.layer.key, 'profile')
   assert.match(menu.view().panel.controls, /USB input is off/)
   assert.equal(fs.readFileSync(path.join(root, 'Survey Pad', 'Controller.xml'), 'utf8'), usbXml)
+  await dispatch('back')
+  await dispatch('back')
+  assert.equal(menu.layer.key, 'controllers')
   profiles.choose = null
   await dispatch('home')
   await until(contents, function atHome() { return document.activeElement.dataset.id === 'game' })

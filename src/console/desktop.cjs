@@ -23,6 +23,8 @@ const { Gallery } = require('../photos/gallery.cjs')
 const { Capture, origin } = require('../photos/capture.cjs')
 const { Notice } = require('./notice.cjs')
 const { Controllers } = require('./controllers.cjs')
+const { waiting, Wireless } = require('./wireless.cjs')
+const { bluetoothSettings, nativeBluetooth } = require('../host/bluetooth.cjs')
 const { ProfileManager } = require('./profile-manager.cjs')
 const { GameManager } = require('./game-manager.cjs')
 const { ShopManager } = require('./shop-manager.cjs')
@@ -207,6 +209,17 @@ class Desktop {
     })
     await deadline(Promise.all([contents.loadURL(protocol.entry), this.toolbar.open(), ready]), 15000, 'Home did not start')
     await Promise.all([this.controllers.open(), this.power.start()])
+    const bluetooth = process.argv.find(value => value.startsWith('--bluetooth='))
+    if (bluetooth && (this.smoke || !process.argv.some(value => value.startsWith('--controllers=')))) {
+      throw new Error('Bluetooth needs interactive controller mode')
+    }
+    const input = this.controllers.mode === 'devices'
+    menu.wireless = new Wireless(this, this.smoke ? {} : {
+      settings: bluetoothSettings(process.platform, url => shell.openExternal(url)),
+      ...(input ? { search: waiting } : {}),
+      ...(input && bluetooth ? nativeBluetooth(path.resolve(this.root, '../../..'),
+        bluetooth.slice('--bluetooth='.length), app.getPath('temp')) : {})
+    })
     this.checkpoint = setInterval(() => this.run(() => {
       menu.history.checkpoint()
       return this.updates.daily()
@@ -256,8 +269,9 @@ class Desktop {
     menu.packages?.sync()
     menu.shops.sync()
     this.controllers.sync()
+    menu.wireless?.syncDesktop()
     const protectedScreen = !!menu.browsing || ['updateReview', 'updateItem', 'importReview', 'localReview',
-      'forgetGame'].includes(menu.layer?.key)
+      'forgetGame', 'paired'].includes(menu.layer?.key)
     const leavingProtectedScreen = this.capture.blocked && !protectedScreen
     this.capture.protect(protectedScreen)
     if (leavingProtectedScreen) {
@@ -643,6 +657,7 @@ class Desktop {
     const effect = command && key === 'refresh' ? 'refresh' : menu.action(key, pad)
     if (menu.toast && previousToast !== menu.toast) this.toast(menu.toast)
     if (effect?.type === 'reorder') this.controllers.reorder(effect.from, effect.to)
+    if (effect?.type === 'wireless') menu.wireless.action(effect.key)
     if (effect?.type === 'update') this.updates.action(effect.key)
     if (effect?.type === 'catalog') menu.catalogChecks?.action(effect.key)
     if (effect?.type === 'package') menu.packages?.action(effect.key, pad && player)
@@ -684,6 +699,10 @@ class Desktop {
         await this.profiles.action(effect)
         break
       case 'refresh':
+        if (menu.layer?.key === 'paired') {
+          menu.wireless.action('refreshPairs')
+          break
+        }
         if (menu.layer?.key === 'types') {
           await this.profiles.action('refreshTypes')
           break
@@ -776,6 +795,7 @@ class Desktop {
     this.management.close()
     const copy = this.shopManager.close()
     this.toolbar.close()
+    this.menu.wireless?.close()
     this.power.close()
     await this.controllers.close()
     await Promise.all([copy, packages])

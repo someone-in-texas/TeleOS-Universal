@@ -114,7 +114,8 @@ function accepted(line, phase) {
   if (storage) return result.phase === phase && result.temporaryRoot && result.indexedDB && result.domStorage
   if (consoleMode) return result.temporaryRoot && result.isolated && result.home && result.navigation &&
     result.resume && result.confirm && result.reader && result.stats && result.theme === theme && result.layout && result.photos &&
-    result.syntheticPower && result.toolbar && result.profiles && result.virtualControllers === !!controllerBuild &&
+    result.syntheticPower && result.toolbar && result.profiles && result.simulatedPairing &&
+    result.virtualControllers === !!controllerBuild &&
     (powerBuild ? ['available', 'hidden'].includes(result.nativePower) : result.nativePower === 'off') &&
     ['repositioned', 'compositor'].includes(result.displayRecovery) && result.tvScaling &&
     result.usbReports === !!controllerBuild && typeof result.switchProfiles === 'boolean' &&
@@ -188,7 +189,7 @@ function preview() {
     'selector.png', 'shopPreview.png', 'shopAbout.png', 'trust.png', 'localReview.png', 'longShelf.png', 'starter.png', 'beacon.png',
     'consoleLog.png', 'help.png', 'localShop.png', 'manageShop.png', 'copy.png', 'developer.png', 'power.png', 'shutdown.png',
     'updates.png', 'updateItem.png', 'updateReview.png', 'updateBadge.png', 'rankings.png', 'record.png',
-    'catalogReview.png', 'catalogChecks.png', 'checkedListing.png',
+    'catalogReview.png', 'catalogChecks.png', 'checkedListing.png', 'search.png', 'paired.png',
     'packageSource.png', 'padAccess.png', 'packageReview.png', 'packageChecked.png', 'trustedGame.png',
     'padGame.png', 'padConfirm.png', 'padSource.png', 'padUpdate.png',
     'mappingUpdate.png', 'gameUpdate.png', 'shopOffer.png', 'updateShelf.png', 'previousCopy.png', 'requiredVersion.png',

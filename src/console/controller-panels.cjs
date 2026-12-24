@@ -14,29 +14,46 @@ function playerRow(key, index, label, value, disabled = false) {
 }
 
 function controllerPanel(menu, layer, row) {
-  const { players, controllerMode, settings, home } = menu
+  const { players, controllerMode, settings, home, wireless, desktopBlocked } = menu
   const count = players.filter(Boolean).length
   const done = row('back', 'Done')
   const player = players[layer.index]
   const title = 'Player ' + (layer.index + 1)
+  const paired = wireless ? [row('paired', 'Paired Controllers', '', desktopBlocked)] : []
+  const bluetooth = wireless?.settings ? [row('bluetooth', 'Bluetooth Settings', '↗',
+    desktopBlocked || wireless.busy && !wireless.scanning)] : []
   switch (layer.key) {
     case 'controllers': {
       const detail = controllerMode === 'virtual' ? 'Virtual controller test' :
         controllerMode === 'devices' ? 'Wake a paired controller or connect one by USB.' :
           'Controller input is off. Use the optional SDL helper to connect a gamepad.'
+      const join = controllerMode && !desktopBlocked && wireless?.searchable && !wireless.busy
       const rows = players.map((p, i) => playerRow('player', i, p ? '  ·  ' + p.name : '',
-        p ? powerLabel(p.power) || 'Connected' : controllerMode ? 'Wake to join' : 'Open', !p))
-      return { title: 'Controllers', detail, controls: 'Player lights require a supported driver.',
+        p ? powerLabel(p.power) || 'Connected' : join ? 'Join' : controllerMode ? 'Wake to join' : 'Open', !p && !join))
+      const search = wireless?.searchable ? [row('search', wireless.scanning ? 'Stop searching' : 'Find Controllers',
+        '', desktopBlocked || !controllerMode || wireless.busy && !wireless.scanning)] : []
+      return { title: 'Controllers', detail: wireless?.message || detail, controls: 'Player lights require a supported driver.',
         rows: [row('order', 'Change Order', count + ' of 4', !count), ...rows,
+          ...search, ...paired,
           row('types', 'Controller Types', home.profiles.length + ' installed'),
-          row('lights', 'Restore player lights', settings.lights ? 'On' : 'Off'), done] }
+          row('importProfile', 'Import Controller…', '', desktopBlocked),
+          row('lights', 'Restore lights on connect', settings.lights ? 'On' : 'Off'), ...bluetooth, done] }
+    }
+    case 'paired': {
+      const prompt = desktopBlocked ? 'Use a mouse or keyboard in a window to manage connections.' :
+        wireless.available ? 'Refresh to see paired Classic Bluetooth controllers.' :
+          'Use Bluetooth Settings to manage controllers. The optional Bluetooth helper is off.'
+      return { title: 'Paired Controllers', detail: wireless.message || prompt,
+        rows: [...(desktopBlocked ? [] : wireless.rows()),
+          row('refreshPairs', 'Refresh', '', desktopBlocked || wireless.busy || !wireless.available),
+          ...bluetooth, done] }
     }
     case 'player':
       if (!player) return { title, detail: 'Disconnected', rows: [row('back', 'Back to Controllers')] }
-      return { title, detail: player.name,
+      return { title, detail: wireless?.message || player.name,
         text: [powerLabel(player.power), player.rumble ? 'Dual rumble' : 'Input only',
           player.switchLayout ? 'A on the right' : 'A at the bottom'].filter(Boolean).join('  ·  '),
-        rows: [row('test', 'Test Buttons & Sticks'), done] }
+        rows: [row('test', 'Test Buttons & Sticks'), ...paired, ...bluetooth, done] }
     case 'test':
       return { title: 'Test Buttons & Sticks', detail: title, index: layer.index,
         tester: player ? { name: player.name, switchLayout: player.switchLayout } : null, rows: [done] }
@@ -48,7 +65,8 @@ function controllerPanel(menu, layer, row) {
         return [playerRow('seat', i, '  ·  ' + (p?.name || 'Open seat'), verb)]
       })
       return { title: 'Change Order',
-        detail: moving ? 'Choose a seat for Player ' + (layer.source + 1) : layer.feedback || 'Choose a controller to move.',
+        detail: moving ? 'Choose a seat for Player ' + (layer.source + 1) :
+          !count ? 'Press a button to wake a paired controller.' : layer.feedback || 'Choose a controller to move.',
         controls: 'Press X on a controller to make it Player 1.',
         rows: [...rows, moving ? row('back', 'Cancel') : done] }
     }

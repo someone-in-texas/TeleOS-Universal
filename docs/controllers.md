@@ -37,6 +37,29 @@ Only a match number, positional values, power indicators, process-local connecti
 
 The [shutdown routine](../src/input/shutdown.cjs) stops input and motor effects. It tracks original connections, including waiting controllers, and counts only actual removals. With the current SDL service all connected devices need manual attention. [Simulated backend tests](../tests/shutdown.test.cjs) exercise sleep, a connection-specific disconnect fallback after four seconds and a six-second deadline. Neither a recognized label nor a personal mapping authorizes those commands.
 
+## Paired controllers
+
+With the ordinary devices build running, **Find Controllers** or **Join** waits up to 25 seconds for a controller to wake. Stop the search with **Stop searching**. Leaving the panel, switching to controller input, losing focus or changing display mode ends the search. Use **Bluetooth Settings** to pair a new device. This opens the system panel only when selected in a normal window. On Linux the launcher checks fixed locations for GNOME Settings, KDE System Settings or Blueman. Open your desktop settings manually if the panel is unavailable.
+
+For development, a second, optional [native helper](../native/bluetooth.c) adds **Paired Controllers** listing and, where supported, connection controls. It is off by default. Build it with the local C toolchain and select the printed ID alongside the SDL devices build ID. The second command enables real controller access. Use only with permission to operate the devices on that desktop.
+
+```sh
+python3 -I tools/bluetooth.py
+npm run console -- --controllers DEVICE_ID --bluetooth BLUETOOTH_ID
+```
+
+| Desktop | Service and limits |
+| --- | --- |
+| Windows | [Classic device enumeration](https://learn.microsoft.com/en-us/windows/win32/api/bluetoothapis/nf-bluetoothapis-bluetoothfindfirstdevice) uses cached authenticated devices, without radio inquiry. Manage connections through [Bluetooth Settings](https://learn.microsoft.com/en-us/windows/apps/develop/launch/launch-settings). |
+| Linux | Requires libsystemd.so.0 with the sd-bus property APIs and permission to access [BlueZ Device1](https://bluez.readthedocs.io/en/latest/device-api/) on the system bus. Select a paired gamepad to request Connect or Disconnect. |
+| Mac development | Uses [IOBluetoothDevice](https://developer.apple.com/documentation/iobluetooth/iobluetoothdevice) to check and change paired connections. Find Controllers also asks GameController for wireless discovery. macOS may require Bluetooth permission. Use Bluetooth Settings if the development host is denied. |
+
+The list is limited to 32 paired Classic joysticks or gamepads. A missing class, a low-energy-only device or a composite keyboard may be absent. A Bluetooth connection alone does not ensure SDL input. Select **Refresh** after using system settings. TeleOS never removes a pairing or changes the radio. It stops issuing commands when the panel loses access. A request already sent to the OS can still complete.
+
+The [host adapter](../src/host/bluetooth.cjs) keeps identifiers in memory and on its private pipe. It sends sanitized display names and temporary button IDs only to Home. Each refresh retires the old IDs. TeleOS disables photo capture here. A player label requires a connection-specific match. The ordinary SDL helper cannot provide that match yet. A shared name alone never identifies a player or authorizes a change.
+
+Run `node --test tests/paired.test.cjs tests/bluetooth.test.cjs`. On a POSIX development host, `python3 -I tests/bluez.py` exercises the C reader and change checks against a simulated bus. The hidden console test uses synthetic devices and a stand-in settings action. It rejects the hardware option. On a dedicated test desktop check OS authorization, hotplug, idle reconnection after 16 minutes, error recovery, discovery cancellation and settings handoff separately. No native Bluetooth behavior is certified.
+
 ## Bluetooth report checks
 
 The [Switch decoder](../src/input/switch.cjs) compares all 170 bytes of the Bluetooth descriptor by digest and requires the reviewed bundled profile, USB vendor and product IDs, product name and gamepad usage. A matching SDL alias alone cannot open it. The [synthetic reports](../tests/switch.test.cjs) cover the 12-byte simple and 49-byte full formats, battery bands, subcommand replies and separate factory and user calibration for each Pro stick. Addresses and serial numbers are unnecessary.

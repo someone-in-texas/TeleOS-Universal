@@ -86,6 +86,8 @@ h2 { flex: 1; font-size: 3.4rem; font-weight: 700; line-height: 1.16; letter-spa
 [data-id="consoleLog"] .value {
   max-width: 27rem; font-size: 1.62rem; line-height: 1.16; text-align: right; white-space: pre-line;
 }
+[data-panel="controllers"] .sheet { padding: 2.8rem }
+[data-panel="controllers"] .choices { gap: .4rem; max-height: 70vh }
 [data-panel="controllers"] .choice { min-height: 4.2rem }
 [data-panel="details"] .choice { min-height: 5.3rem }
 
