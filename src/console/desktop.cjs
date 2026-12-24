@@ -763,6 +763,7 @@ async function checkConsole(desktop, target) {
   }
   if (result.orbit) Object.assign(result, await checks.verifyInstall(desktop))
   Object.assign(result, await checks.verifyLocalGames(desktop))
+  Object.assign(result, await checks.verifyStatistics(desktop))
   Object.assign(result, await checks.verifyManagement(desktop))
   Object.assign(result, await checks.verifyUpdates(desktop))
   Object.assign(result, await checks.verifyShutdown(desktop))

@@ -413,7 +413,6 @@ class ConsoleMenu {
         return 'marked'
       case 'music': return this.volume((this.settings.music + 1) % 6)
       case 'shopMute': return this.toggleShopMusic()
-      case 'sort': return this.sort(1)
       case 'gameCalendar':
         return this.show('stats', { filter: this.contextGame.id,
           cursor: summary(this.history.entry(this.contextGame)).peak })

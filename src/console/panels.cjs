@@ -98,10 +98,10 @@ function describe(menu, layer) {
           ...(game.external && !paused ? [forget] : [])] }
     case 'library': {
       const titles = menu.libraryRows
-      return { title: 'All Games', detail: titles.length + (titles.length === 1 ? ' game' : ' games'), rows: [
-        row('sort', 'Sort by', orders[menu.order]),
+      return { title: 'All Games', detail: titles.length + (titles.length === 1 ? ' game' : ' games'),
+        order: orders[menu.order], rows: [
         ...titles.map(({ game, key }) => ({ ...row(key, game.title, libraryValue(menu, game)), cover: game.cover })),
-        row('add', 'Add Game'), row('refresh', 'Refresh')
+        row('add', 'Add Game'), row('refresh', 'Refresh Library')
       ] }
     }
     case 'libraryGame':
@@ -238,10 +238,10 @@ function describe(menu, layer) {
       const record = history.entry(game)
       const result = summary(record)
       const last = result.last ?? (record.lastPlayed == null ? null : dateKey(new Date(record.lastPlayed)))
-      return { title: game.title, detail: 'Play Stats', cover: game.cover,
-        text: duration(result.total) + ' across ' + result.activeDays + (result.activeDays === 1 ? ' day' : ' days') +
-          '\nFirst played  ' + fullDate(result.first) + '\nLast played  ' + fullDate(last) +
-          '\nMost played  ' + fullDate(result.peak) + (result.peak ? '  ·  ' + duration(result.peakTime) : ''),
+      return { title: game.title, cover: game.cover,
+        record: { total: duration(result.total), days: String(result.activeDays),
+          first: fullDate(result.first), last: fullDate(last),
+          peak: fullDate(result.peak) + (result.peak ? '  ·  ' + duration(result.peakTime) : '') },
         controls: result.activeDays ? undefined : 'No play time recorded yet. Time starts when the game opens.',
         rows: [row('gameCalendar', 'View Calendar', result.peak ? '' : 'No history', !result.peak), row('back', 'Back')] }
     }

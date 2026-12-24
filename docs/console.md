@@ -40,7 +40,9 @@ From Game Details in a normal window, reveal the selected manifest in your file 
 
 ### Library
 
-Home shows unplayed titles first, followed by recent games. All Games has a separate order. Press Left or Right or use brackets to cycle through the eight orders. Select a title for Play, Go To, its developer log or its own play history. Go To moves the selection on Home. Refresh checks the included game, reviewed local folders and the console's own `MyCartridges` directory. Unrecognized or altered games stay on disk and are reported on refresh.
+Home shows unplayed titles first, followed by recent games. All Games has a separate order. Click the order at the top, use the arrows next to it or press Left, Right or the bracket keys. Changing the order returns to the first row. The eight choices are Home order, Alphabetical, First played, Last played, Play time, Days played, Last updated and Players.
+
+Select a title for Play, Go To, its developer log or its own play history. Go To moves the selection on Home. Refresh Library checks the included game, reviewed local folders and the console's own `MyCartridges` directory. Unrecognized or altered games stay on disk and are reported on refresh.
 
 Only one document can be suspended. Its badge stays on its cover when you select another game. Press Home or Escape on the shelf to resume. Starting a different title requires Close & Play. Cancel keeps the running document and returns to the original panel. The host checks the requested package before closing the first game, then waits for its renderer to retire before launching the second. Unsaved progress can be lost on close. If the suspended game's files disappear, you can still resume the existing session.
 
@@ -76,7 +78,11 @@ The library remembers each approved local game independently of its shop. A chan
 
 ### Play Stats
 
-Use arrows for days and weeks, brackets for months, T for today, Enter to cycle periods and I to change the filter. The calendar uses local days. Time includes a foreground game’s menus and excludes loading, Home, logs, inactive windows, native file dialogs and suspension. Time checkpoints run about every 20 seconds and on transitions.
+Play Stats opens to today if you have played, or to this month otherwise. Use arrows for days and weeks, brackets for months, T for today, Enter to cycle periods and I to change the game. Click a ranked game to focus on it, then click it again to show all games. Bars show each game's share of the selected period. The list includes played games you have removed. A renamed game keeps its history under its existing ID.
+
+From a game's details or All Games, open Play Stats for the total, number of days and first, last and most played dates. **View Calendar** opens the busiest day, choosing the later date in a tie. Back returns to the record.
+
+The calendar splits sessions at local midnight. Recorded days stay fixed through time zone changes. Time includes a foreground game’s menus and excludes loading, Home, logs, inactive windows, native file dialogs and suspension. Time checkpoints run about every 20 seconds and on transitions.
 
 ### Update checks
 
@@ -158,7 +164,9 @@ npm run storage:smoke -- --bundle official TARGET
 npm run console:smoke -- --bundle official --theme --orbit --snapshot TARGET
 ```
 
-The hidden console test checks the live renderer, Home frame boundary, keyboard and pointer navigation, modal focus, four window shapes, menu state, first launch on Mac, cancellation, background loading, controller requests, statistics, a separate developer log, suspend, resume and confirmation before close or quit. It captures six test frames, checks origin labels, verifies preview isolation, compares an effect and saves a copy. With the official selection the game enters a real flight, writes a checkpoint on suspension and returns to the existing document after Home. The theme check decodes the Home track with Electron output muted. The storage test reopens a synthetic record after a process restart.
+The hidden console test checks the live renderer, Home frame boundary, keyboard and pointer navigation, modal focus, four window shapes, menu state, first launch on Mac, cancellation, background loading, controller requests, statistics, a separate developer log, suspend, resume and confirmation before close or quit. A separate synthetic history exercises all eight library orders, rankings, a removed title and a session crossing into leap day.
+
+The check captures six test frames, checks origin labels, verifies preview isolation, compares an effect and saves a copy. With the official selection the game enters a real flight, writes a checkpoint on suspension and returns to the existing document after Home. The theme check decodes the Home track with Electron output muted. The storage test reopens a synthetic record after a process restart.
 
 With `--orbit` the same test installs both examples in the disposable library, checks the independent files, cancels stale approvals, handles a folder conflict and backs out of a switch from Discover. It also rejects a changed game while the previous one stays suspended. It solves Orbit Relay in six turns using keyboard events, opens the other game's log and switches back to check storage isolation.
 

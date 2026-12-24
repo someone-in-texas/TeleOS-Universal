@@ -33,8 +33,8 @@ function keys(contents, keyCode, modifiers = []) {
   for (const type of ['keyDown', 'keyUp']) contents.sendInputEvent({ type, keyCode, modifiers })
 }
 
-async function pointer(contents, selector) {
-  const point = await read(contents, selector)
+async function pointer(contents, selector, ...args) {
+  const point = await read(contents, selector, ...args)
   for (const type of ['mouseDown', 'mouseUp']) contents.sendInputEvent({ ...point, type, button: 'left', clickCount: 1 })
 }
 
@@ -598,6 +598,10 @@ function verifyLocalGames(desktop) {
   return require('./local-games.cjs').verifyLocalGames(desktop, paint)
 }
 
+function verifyStatistics(desktop) {
+  return require('./statistics.cjs').verifyStatistics(desktop, { keys, paint, pointer, changed })
+}
+
 function verifyManagement(desktop) {
   return require('./shop-management.cjs').verifyManagement(desktop, paint)
 }
@@ -694,4 +698,4 @@ async function verifyShutdown(desktop) {
   return { shutdown: true, manualControllers: count }
 }
 
-module.exports = { verifyConsole, verifyInstall, verifyLocalGames, verifyManagement, verifyUpdates, verifyShutdown }
+module.exports = { verifyConsole, verifyInstall, verifyLocalGames, verifyStatistics, verifyManagement, verifyUpdates, verifyShutdown }

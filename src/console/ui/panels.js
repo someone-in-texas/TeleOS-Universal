@@ -51,7 +51,8 @@ function panelRows(panel) {
     settings: 'gear', add: 'plus', music: 'music', chimes: 'volume', full: 'expand', tvScale: 'television',
     fullAtLaunch: 'expand', reduced: 'motion', haptics: 'haptic', shops: 'store', updates: 'update',
     help: 'question', consoleLog: 'book', log: 'book', updCheck: 'update', updHelp: 'question',
-    updDaily: 'calendar', updLogin: 'keys', updCopy: 'copy', updStop: 'stop', updInstall: 'update'
+    updDaily: 'calendar', updLogin: 'keys', updCopy: 'copy', updStop: 'stop', updInstall: 'update',
+    gameCalendar: 'calendar', refresh: 'cycle'
   }))
   for (const row of panel.rows) {
     const choice = button(row.key, '', 'choice')
@@ -73,7 +74,7 @@ function panelRows(panel) {
       if (row.value === 'On' || row.value === 'Off') {
         choice.setAttribute('aria-pressed', row.value === 'On' ? 'true' : 'false')
       }
-      if (['music', 'sort'].includes(row.key)) value.classList.add('adjust')
+      if (row.key === 'music') value.classList.add('adjust')
       choice.append(value)
     } else if (!row.disabled) {
       const tail = element('span', 'arrow', '›')
@@ -146,11 +147,49 @@ function guidePanel(panel) {
   return view
 }
 
+function recordPanel(panel) {
+  const { record } = panel
+  const view = element('div', 'sheet record')
+  const bar = titleBar(panel.title)
+  bar.querySelector('h2').title = panel.title
+  const summary = element('div', 'recordSummary')
+  if (panel.cover) summary.append(picture(panel.cover))
+  const totals = element('dl')
+  for (const [value, label] of [[record.total, 'Total play time'], [record.days, 'Days played']]) {
+    const metric = element('div')
+    metric.append(element('dt', '', label), element('dd', '', value))
+    totals.append(metric)
+  }
+  const dates = element('dl')
+  for (const [label, value] of [['First played', record.first], ['Last played', record.last], ['Most played', record.peak]]) {
+    dates.append(element('dt', '', label), element('dd', '', value))
+  }
+  summary.append(totals)
+  view.append(bar, summary, dates)
+  if (panel.controls) view.append(element('p', 'instructions', panel.controls))
+  view.append(panelRows(panel))
+  return view
+}
+
+function orderControl(label) {
+  const order = element('div', 'orderControl')
+  for (const [key, name, title] of [['previous', '‹', 'Previous order'], ['next', label, 'Sort by ' + label],
+    ['next', '›', 'Next order']]) {
+    const choice = button(key, name, '', true)
+    choice.setAttribute('aria-label', title)
+    order.append(choice)
+  }
+  return order
+}
+
 function basicPanel(panel) {
   if (panel.guide || panel.releases) return guidePanel(panel)
+  if (panel.record) return recordPanel(panel)
   if (panel.key === 'keys') return shortcutPanel(panel)
   const view = element('div', 'sheet')
-  view.append(titleBar(panel.title))
+  const bar = titleBar(panel.title)
+  if (panel.order) bar.querySelector('.dismiss').before(orderControl(panel.order))
+  view.append(bar)
   if (panel.detail || panel.text || panel.controls || panel.cover) {
     const head = element('div', 'description')
     if (panel.cover) head.append(picture(panel.cover))
@@ -174,11 +213,7 @@ function basicPanel(panel) {
   return view
 }
 
-function statPanel(panel) {
-  const { calendar } = panel
-  const view = element('div', 'sheet stats')
-  view.append(titleBar(panel.title))
-  const layout = element('div', 'statBody')
+function monthGrid(calendar) {
   const calendarView = element('div', 'calendar')
   const month = element('div', 'month')
   for (const cmd of ['previous', 'next']) {
@@ -194,28 +229,79 @@ function statPanel(panel) {
   for (const [i, day] of calendar.data.entries()) {
     const tile = button('day-' + i, String(day.day), 'date', true)
     tile.dataset.date = day.key
-    tile.setAttribute('aria-label', day.key + ', ' + day.time)
+    tile.disabled = day.disabled
+    tile.setAttribute('aria-label', day.label)
+    tile.setAttribute('aria-pressed', String(day.key === calendar.cursor))
+    if (day.today) tile.setAttribute('aria-current', 'date')
     tile.classList.toggle('adjacent', !day.inMonth)
     tile.classList.toggle('today', day.today)
-    if (day.active) tile.append(element('span', '', day.time))
-    if (day.key === calendar.cursor) {
-      tile.classList.add('current')
-      tile.setAttribute('aria-current', 'date')
+    tile.classList.toggle('current', day.key === calendar.cursor)
+    if (day.active) {
+      tile.style.setProperty('--strength', day.strength)
+      tile.append(element('span', '', day.time))
     }
     days.append(tile)
   }
   calendarView.append(days)
-  const info = element('div', 'totals')
-  info.setAttribute('aria-live', 'polite')
-  info.append(element('p', 'byline', panel.detail), element('h3', '', calendar.selected),
-    element('strong', '', calendar.total), element('p', 'sub',
-      calendar.activeDays === 1 ? '1 active day' : calendar.activeDays + ' active days'))
-  for (const row of panel.rows) info.append(button(row.key, row.label, 'statControl'))
-  layout.append(calendarView, info)
-  view.append(layout)
-  return view
+  return calendarView
 }
 
+function playTotals(calendar) {
+  const info = element('div', 'totals')
+  const periods = element('div', 'periods')
+  for (const [i, period] of calendar.periods.entries()) {
+    const option = button('period-' + i, period, '', true)
+    option.setAttribute('aria-pressed', String(period === calendar.period))
+    periods.append(option)
+  }
+  const summary = element('div', 'playTotal')
+  summary.setAttribute('aria-live', 'polite')
+  summary.append(element('h3', '', calendar.selected), element('strong', '', calendar.total))
+  const byGame = calendar.period === 'Day'
+  const count = byGame ? calendar.ranking.length : calendar.activeDays
+  if (count) summary.append(element('span', 'sub', count + (byGame ? ' game' : ' day') + (count === 1 ? '' : 's')))
+  const rankings = element('div', 'rankings')
+  if (!count) rankings.append(element('p', 'sub', calendar.empty))
+  for (const entry of calendar.ranking) {
+    const row = button('rank-' + entry.index, '', 'rank', true)
+    row.setAttribute('aria-pressed', String(calendar.filtered))
+    row.title = calendar.filtered ? 'Show all games' : 'Show only ' + entry.title
+    const track = element('span', 'track')
+    const bar = element('span')
+    bar.dataset.color = entry.index % 5
+    bar.style.width = entry.share * 100 + '%'
+    track.append(bar)
+    row.append(entry.cover ? picture(entry.cover) : icon('pad'), element('span', 'name', entry.title),
+      element('span', 'time', entry.time), track)
+    rankings.append(row)
+  }
+  info.append(periods, summary, rankings)
+  return info
+}
+
+function statPanel(panel) {
+  const { calendar } = panel
+  const view = element('div', 'stats')
+  const header = titleBar(panel.title, false)
+  header.prepend(icon('bars'))
+  const filter = button('filter', '', 'statFilter')
+  filter.title = 'Cycle through games'
+  filter.append(calendar.cover ? picture(calendar.cover) : icon(calendar.filtered ? 'pad' : 'grid'),
+    element('span', '', panel.detail), icon('cycle'))
+  header.append(filter, button('today', 'Today'), button('back', calendar.returnTo, '', true))
+  const layout = element('div', 'statBody')
+  layout.append(monthGrid(calendar), playTotals(calendar))
+  const legend = element('div', 'statLegend')
+  const pad = calendar.pad
+  for (const [keys, action] of [['← ↑ ↓ →', 'Day'], [pad ? 'L / R' : '[  ]', 'Month'], [pad ? 'X' : 'I', 'Game'],
+    [pad ? 'A' : '↵', 'Period'], [pad ? 'B' : 'Esc', 'Back']]) {
+    const hint = element('span')
+    hint.append(element('kbd', '', keys), action)
+    legend.append(hint)
+  }
+  view.append(header, layout, legend)
+  return view
+}
 
 // Keep the underlying nodes for ordinary movement. Replacing a hovered button
 // during a click can discard its mouseup or reset the scroll position.
