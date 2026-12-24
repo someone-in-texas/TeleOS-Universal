@@ -256,7 +256,7 @@ async function guide(desktop) {
 
 async function homeAtSizes(desktop) {
   const { window, contents } = desktop
-  for (const [width, height] of [[850, 510], [910, 940], [1530, 590], [1152, 648]]) {
+  for (const [width, height] of [[850, 510], [860, 708], [910, 940], [1530, 590], [1152, 648]]) {
     window.setContentSize(width, height)
     desktop.resize()
     await read(contents, async function settledCover() {
@@ -287,6 +287,34 @@ async function homeAtSizes(desktop) {
       'Home viewport ' + layout.slice(0, 2) + ' differs from window contents ' + size)
     assert.ok(layout[0] >= 800 && layout[1] >= 440, JSON.stringify(layout))
     assert.deepEqual(layout.slice(2), [275, true, true, true, true, true, true], JSON.stringify(layout))
+    const heading = await read(contents, function titleWidths() {
+      const label = document.getElementById('title')
+      const genre = document.getElementById('genre')
+      const count = document.getElementById('count')
+      const sample = title => {
+        renderShelf({ ...state, game: { ...state.game, title, genre: 'Arcade', minPlayers: 1, maxPlayers: 4 } })
+        return { size: parseFloat(getComputedStyle(label).fontSize), width: label.clientWidth,
+          overflow: label.scrollWidth > label.clientWidth, fullText: label.textContent === title,
+          separate: label.getBoundingClientRect().right < genre.getBoundingClientRect().left &&
+            count.getBoundingClientRect().right < innerWidth }
+      }
+      try {
+        const regular = sample('Peak')
+        const longest = sample('W'.repeat(80))
+        // Choose a slightly overwide name for the actual local typeface.
+        const letters = Math.min(80, Math.ceil(longest.width * 1.25 * 4 / sample('WWWW').width))
+        const fit = sample('W'.repeat(letters))
+        const mixed = sample('A Very Long Title Only a Few Characters Too Wide for the Home Screen')
+        return { regular, longest, fit, mixed, restored: sample('Peak') }
+      } finally { renderShelf(state) }
+    })
+    const { regular, longest, fit, mixed, restored } = heading
+    assert.ok(Object.values(heading).every(row => row.separate && row.fullText && row.width > 0), JSON.stringify(heading))
+    assert.deepEqual(regular, restored)
+    assert.ok(!regular.overflow && !fit.overflow && fit.size < regular.size, JSON.stringify(heading))
+    for (const row of [longest, mixed]) {
+      if (row.overflow) assert.ok(Math.abs(row.size / regular.size - .59) < .002, JSON.stringify(heading))
+    }
     if (width === 850) await paint(contents, 'smallHome')
   }
 }

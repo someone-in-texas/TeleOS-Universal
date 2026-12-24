@@ -93,8 +93,27 @@ new ResizeObserver(positionShelf).observe(shelfRow)
 // Power, controller and clock updates should not repeat an unchanged
 // live title, toast or description in assistive software.
 function setText(node, value) {
-  if (node.textContent !== value) node.textContent = value
+  if (node.textContent === value) return false
+  node.textContent = value
+  return true
 }
+
+// Reserve room for genre and player count. Scale the complete name as
+// the Mac shelf does, leaving ellipsis to CSS at the minimum size.
+function fitTitle() {
+  const title = $('#title')
+  title.style.removeProperty('--fit')
+  const width = title.clientWidth
+  let scale = 1
+  // Font hinting can round the first estimate back over the limit.
+  for (let pass = 0; pass < 3 && width && scale > .59; pass++) {
+    const needed = title.scrollWidth
+    if (needed <= width) break
+    scale = Math.max(.59, Math.min(scale - .01, scale * (width - 1) / needed))
+    title.style.setProperty('--fit', String(scale))
+  }
+}
+new ResizeObserver(fitTitle).observe(home)
 
 function renderCovers(cards) {
   const nodes = Array.from(home.querySelectorAll('.game'))
@@ -139,10 +158,14 @@ function renderShelf(view) {
   battery.setAttribute('aria-label', status + (percent == null ? '' : ', ' + percent + '%'))
   const adding = card === 'add'
   const title = adding ? 'Add Game' : game.title
-  setText($('#title'), title)
-  $('.meta').hidden = adding
-  setText($('#genre'), game.genre || '')
-  setText($('#count'), playerCount(game))
+  const meta = $('.meta')
+  const renamed = setText($('#title'), title)
+  const genre = setText($('#genre'), game.genre || '')
+  const players = setText($('#count'), playerCount(game))
+  if (meta.hidden !== adding || renamed || genre || players) {
+    meta.hidden = adding
+    fitTitle()
+  }
   renderCovers(cards)
   showArt($('#mark'), view.theme && 'Mark.png')
   $('#volumeButton use').setAttribute('href', settings.music ? '#volume' : '#muted')
