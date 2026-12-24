@@ -1,5 +1,36 @@
 'use strict'
 const { dimensions } = require('./format.cjs')
+const { inspect } = require('./png.cjs')
+const { decode } = require('./pixels.cjs')
+
+// Build the receipt from the same owned frames after the write succeeds.
+// Decode only the small, resized PNG. The receipt gets no file or game URL.
+function thumbnail(image, header) {
+  try {
+    const { width, height } = image.getSize()
+    const bar = header?.getSize()
+    if (bar && bar.width !== width) return
+    const total = height + (bar?.height || 0)
+    dimensions(width, total)
+    const scale = Math.min(1, 174 / width, 104 / total)
+    const w = Math.max(1, Math.round(width * scale))
+    const h = Math.max(bar ? 2 : 1, Math.round(total * scale))
+    const top = bar ? Math.max(1, Math.min(h - 1, Math.round(bar.height * scale))) : 0
+    const rgba = new Uint8Array(w * h * 4)
+    const copy = (source, rows, offset) => {
+      const small = source.resize({ width: w, height: rows, quality: 'good' })
+      const frame = inspect(small.toPNG(), false)
+      if (frame.width !== w || frame.height !== rows) throw new Error('Unexpected thumbnail dimensions')
+      rgba.set(decode(frame).rgba, 4 * w * offset)
+    }
+    if (header) copy(header, top, 0)
+    copy(image, h - top, top)
+    return { width: w, height: h, rgba }
+  } catch {
+    // An unavailable thumbnail must not turn a successful save into an error.
+    return undefined
+  }
+}
 
 const labels = new Map(Object.entries({
   library: 'All Games', libraryGame: 'Game Actions', add: 'Add Game', manual: 'Add Game',
@@ -55,8 +86,12 @@ class Capture {
     const frame = this.snapshot(source, at)
     this.pending.add(frame)
     try {
-      const record = await frame
-      if (record) this.notify(this.pending.size === 1 ? 'Screenshot saved' : '', true, record)
+      const { record, image, bar } = await frame || {}
+      if (record) {
+        const last = this.pending.size === 1
+        const preview = last && thumbnail(image, bar)
+        this.notify(last ? 'Screenshot saved' : '', true, record, ...(preview ? [preview] : []))
+      }
       return record
     } catch {
       this.notify('Couldn’t save screenshot', false)
@@ -73,8 +108,9 @@ class Capture {
     if (image.isEmpty() || bar?.isEmpty()) throw new Error('Empty capture')
     const { width, height } = image.getSize()
     dimensions(width, height + (bar?.getSize().height || 0))
-    return this.photos.request('capture', { bytes: image.toPNG(), header: bar?.toPNG(),
+    const record = await this.photos.request('capture', { bytes: image.toPNG(), header: bar?.toPNG(),
       at, offset, origin, version: this.version })
+    return { record, image, bar }
   }
 
   async drain() {

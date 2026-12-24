@@ -137,9 +137,9 @@ async function verifyPower({ contents, power }) {
   host(14)
   await changed(function batteryNotice() { return power.notice.visible })
   assert.equal(power.notice.window.isVisible(), false)
-  assert.equal(await read(power.notice.window.webContents, function chargeNow() {
-    return document.querySelector('p[role="status"]').textContent
-  }), '14% battery  ·  Connect to power')
+  await until(power.notice.window.webContents, function chargeNow() {
+    return document.querySelector('p[role="status"]').textContent === '14% battery  ·  Connect to power'
+  })
   await until(contents, function warning() {
     const cell = document.querySelector('.charge')
     return cell.dataset.level === 'red' && cell.getAttribute('aria-label') === 'Battery low, 14%'
@@ -586,9 +586,25 @@ async function verifyConsole(desktop) {
   const { photos: [homeShot] } = await desktop.photos.request('index')
   assert.equal(homeShot?.origin.screen, 'Home', 'No Home capture')
   assert.equal(desktop.notice.window.isVisible(), false)
-  assert.equal(await read(desktop.notice.window.webContents, function receiptText() {
-    return document.querySelector('p').textContent
-  }), 'Screenshot saved')
+  await until(desktop.notice.window.webContents, function receiptText() {
+    const canvas = document.querySelector('canvas:not([hidden])')
+    if (!canvas || !canvas.width || !canvas.height || canvas.width > 174 || canvas.height > 104) return false
+    const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data
+    return document.querySelector('p').textContent === 'Screenshot saved' && data.some(n => n !== 0) &&
+      !('consoleMenu' in window) && !('showNotice' in window)
+  })
+  const card = desktop.notice.window.getBounds()
+  const frame = desktop.window.getContentBounds()
+  const scale = Math.min(frame.width / 1440, frame.height / 810)
+  assert.equal(card.width, Math.round(350 * scale))
+  assert.equal(card.height, Math.round(78 * scale))
+  assert.ok(Math.abs(card.x - frame.x - 28 * scale) <= 1 && Math.abs(card.y - frame.y - 26 * scale) <= 1)
+  await snapshot(desktop.notice.window.webContents, 'captureNotice')
+  await changed(function receiptCleared() { return !desktop.notice.visible })
+  await until(desktop.notice.window.webContents, function emptyReceipt() {
+    const canvas = document.querySelector('canvas')
+    return canvas.hidden && !canvas.width && !canvas.height && !document.querySelector('p').textContent
+  })
   let music = null
   if (themed) {
     music = await read(contents, async function testMusic() {

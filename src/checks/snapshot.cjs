@@ -7,7 +7,7 @@ async function snapshot(contents, name, rectangle) {
   if (!process.argv.includes('--snapshot') || !process.argv.includes('--smoke')) return
   const home = process.env.TELEOS_PROBE_HOME
   const allowed = ['game', 'race', 'home', 'log', 'details', 'stats', 'shop', 'paused', 'settings', 'album', 'filter',
-    'emptyGallery', 'photo', 'filterPad', 'albumPad', 'selector', 'shopPreview', 'shopAbout', 'trust', 'orbit',
+    'captureNotice', 'emptyGallery', 'photo', 'filterPad', 'albumPad', 'selector', 'shopPreview', 'shopAbout', 'trust', 'orbit',
     'install', 'shelf', 'library', 'switchGame', 'relay',
     'controllers', 'order', 'tester', 'battery', 'keys', 'reader', 'edge', 'types', 'import', 'localReview', 'longShelf',
     'consoleLog', 'help', 'localShop', 'manageShop', 'copy', 'power', 'shutdown', 'catalogReview', 'catalogChecks',

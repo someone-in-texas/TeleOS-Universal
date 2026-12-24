@@ -92,3 +92,69 @@ test('PHOTO-02 three outstanding writes, receipt after completion, no new captur
   assert.equal(finish.length, 3)
   assert.deepEqual(feedback.at(-1), ['Screenshot saved', true, { id: 3 }])
 })
+
+test('PHOTO-02 attach only a bounded receipt after storage, including the reader toolbar', async () => {
+  const { encode } = require('../src/photos/pixels.cjs')
+  const calls = [], notices = []
+  function frame(width, height, color) {
+    return {
+      ...image, getSize: () => ({ width, height }),
+      resize({ width, height }) {
+        calls.push('resize')
+        const rgba = Buffer.alloc(width * height * 4, color)
+        return { toPNG: () => encode({ rgba, width, height }) }
+      }
+    }
+  }
+  const content = frame(1440, 740, 16), bar = frame(1440, 70, 240)
+  const contents = { capturePage: async () => content }
+  const header = { contents: { capturePage: async () => bar }, generation: 1 }
+  const photos = { request: async () => {
+    calls.push('saved')
+    return { id: 'record' }
+  } }
+  const gate = new Capture(photos, '0', () => ({ contents, header, serial: 0 }), (...args) => notices.push(args))
+  const record = await gate.take()
+  assert.deepEqual(calls, ['saved', 'resize', 'resize'])
+  assert.deepEqual(record, { id: 'record' })
+  const [text, success, metadata, preview] = notices[0]
+  assert.equal(text, 'Screenshot saved')
+  assert.equal(success, true)
+  assert.equal(metadata, record)
+  assert.equal(preview.width, 174)
+  assert.equal(preview.height, 98)
+  assert.equal(preview.rgba.byteLength, 174 * 98 * 4)
+  assert.ok(preview.rgba.subarray(0, 174 * 8 * 4).every(value => value === 240))
+  assert.ok(preview.rgba.subarray(174 * 8 * 4).every(value => value === 16))
+  content.resize = () => { throw new Error('unavailable') }
+  await gate.take()
+  assert.deepEqual(notices[1], ['Screenshot saved', true, { id: 'record' }])
+})
+
+test('PHOTO-02 a burst produces one preview and never exposes a failed write', async () => {
+  const { encode } = require('../src/photos/pixels.cjs')
+  const notices = [], complete = []
+  let resized = 0
+  const portrait = { ...image, getSize: () => ({ width: 600, height: 960 }),
+    resize({ width, height }) {
+      resized++
+      return { toPNG: () => encode({ width, height, rgba: Buffer.alloc(width * height * 4, 63) }) }
+    }
+  }
+  const contents = { capturePage: async () => portrait }
+  const photos = { request: () => new Promise((resolve, reject) => complete.push({ resolve, reject })) }
+  const gate = new Capture(photos, '0', () => ({ contents, serial: 1 }), (...args) => notices.push(args))
+  const shots = [gate.take(), gate.take(), gate.take()]
+  await Promise.resolve()
+  complete[1].resolve({ id: 2 })
+  await shots[1]
+  complete[0].reject(new Error('full'))
+  await shots[0]
+  assert.deepEqual(notices, [['', true, { id: 2 }], ['Couldn’t save screenshot', false]])
+  assert.equal(resized, 0)
+  complete[2].resolve({ id: 3 })
+  await shots[2]
+  assert.equal(resized, 1)
+  assert.equal(notices[2][3].width, 65)
+  assert.equal(notices[2][3].height, 104)
+})

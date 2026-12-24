@@ -1,8 +1,16 @@
 body { margin: 0; color: white; font: 600 17px ui-rounded, system-ui, sans-serif }
-p {
-  margin: 2px; height: 52px; border: 1px solid #ffffff53; border-radius: 24px;
+[hidden] { display: none }
+div {
+  box-sizing: border-box; margin: 2px; height: 54px; border: 1px solid #ffffff53; border-radius: 24px;
   background: #0c1238f5; display: flex; align-items: center; justify-content: center; gap: 12px;
 }
-p::before { content: "✓"; font-size: 22px; color: #73faff }
-p.error::before { content: "!"; color: #ffc761 }
-p.hint::before { content: "⌂"; color: #73faff }
+p { margin: 0; white-space: nowrap; text-overflow: ellipsis; overflow: hidden }
+div:has(canvas[hidden])::before { content: "✓"; font-size: 1.3em; color: #73faff; flex: none }
+div.error:has(canvas[hidden])::before { content: "!"; color: #ffc761 }
+div.player:has(canvas[hidden])::before { content: "⌂"; color: #73faff }
+.capture {
+  margin: 0; width: 100vw; height: 100vh; padding: 0 4.28vw; gap: 4.28vw;
+  background: #060a25f5; border: max(1px, .34vw) solid #73faff85; border-radius: 5.14vw; font-size: 6vw;
+}
+.capture canvas { width: 24.86vw; height: 14.86vw; object-fit: contain; border-radius: 1.72vw; flex: none }
+.capture.error { font-size: 5.25vw }

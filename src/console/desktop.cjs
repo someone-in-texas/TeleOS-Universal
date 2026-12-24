@@ -330,12 +330,12 @@ class Desktop {
     return result
   }
 
-  photoNotice(text, success, record) {
+  photoNotice(text, success, record, preview) {
     if (this.ending || this.menu.phase === 'shutdown') return
     if (record) this.gallery.include(record)
     if (!this.active || this.sheetOpen) return
     const sound = !!record && this.menu.settings.chimes && this.menu.home.media.has('Audio/capture.m4a')
-    this.notice.show(text, success, sound).catch(() => {
+    this.notice.show(text, success, sound, preview).catch(() => {
       if (this.smoke) this.fail(new Error('Photo receipt unavailable'))
       else if (!this.ending) {
         this.toast(text)
