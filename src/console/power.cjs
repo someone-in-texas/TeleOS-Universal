@@ -19,7 +19,7 @@ class Power {
     this.readings = new PowerReadings()
     this.warnings = new Warnings()
     this.host = { kind: 'unknown' }
-    this.notice = new Notice(desktop.window, desktop.contents.session, desktop.smoke, 'power')
+    this.notice = new Notice(desktop, 'power')
   }
 
   async start() {

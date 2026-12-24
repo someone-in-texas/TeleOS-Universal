@@ -1,6 +1,6 @@
 'use strict'
 const { setTimeout: wait } = require('node:timers/promises')
-const { activeX11 } = require('../host/linux-desktop.cjs')
+const { activeX11, wayland } = require('../host/linux-desktop.cjs')
 
 // Use Electron's desktop-independent units throughout. Keep monitor IDs,
 // names, physical pixels and scale factors out of saved preferences.
@@ -44,7 +44,7 @@ function constrain(saved, workAreas) {
 }
 
 function movable(platform = process.platform, env = process.env) {
-  return platform !== 'linux' || (!env.WAYLAND_DISPLAY && env.XDG_SESSION_TYPE !== 'wayland')
+  return !wayland(platform, env)
 }
 
 function place(window, screen, saved) {

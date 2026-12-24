@@ -81,7 +81,7 @@ class Desktop {
     this.screen = homeView(this.menu.home, smoke, this.gallery.media)
     this.window.contentView.addChildView(this.screen)
     this.contents = this.screen.webContents
-    this.notice = new Notice(this.window, this.contents.session, smoke)
+    this.notice = new Notice(this)
     const choose = smoke ? null : options => this.withSheet(() => dialog.showOpenDialog(this.window, options))
     this.profiles = new ProfileManager(this, choose,
       smoke ? null : folder => shell.openPath(folder))

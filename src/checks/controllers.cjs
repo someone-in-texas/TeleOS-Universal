@@ -337,6 +337,16 @@ async function verifyControllers(desktop) {
   }), [null, null, null])
   tap(1, 1)
   await changed(() => hub.hintSeat === 1 && controllers.overlay.visible, 'guest hint')
+  await until(controllers.overlay.contents, function playerHint() {
+    return document.querySelector('p[role="status"]').textContent === 'Player 2  ·  Press Home to change order'
+  })
+  if (controllers.overlay.inline) {
+    const hint = controllers.overlay.surface.getBounds()
+    assert.ok(hint.y > desktop.window.getContentSize()[1] / 2)
+    controllers.overlay.avoid({ type: 'mouseMove' })
+    assert.ok(controllers.overlay.surface.getBounds().y < hint.y)
+    assert.equal(game.suspended, false)
+  }
   tap(1, 5)
   await panel('order')
   assert.equal(menu.layer.focus, 'seat-1')

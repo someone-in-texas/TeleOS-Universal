@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { initialSize, layout, toolbarCommand, barURL, DisplayRequests } = require('../src/console/window.cjs')
+const { initialSize, layout, noticeFrame, toolbarCommand, barURL, DisplayRequests } = require('../src/console/window.cjs')
 
 test('HOST-02 settle delayed, refused, interrupted and superseded display requests from actual window state', async () => {
   const calls = [], timers = []
@@ -94,4 +94,22 @@ test('an action belongs to one current toolbar generation, frame and mode', () =
   frame.detached = false
   frame.url = 'teleos://example.test/game.html'
   assert.equal(call([5, 'home']), undefined)
+})
+
+test('PHOTO-02 keep receipts, player hints and power warnings in separate views inside the window', () => {
+  const frame = { x: -500, y: 240, width: 1440, height: 810 }
+  assert.deepEqual(noticeFrame(frame, 'capture'), { x: -472, y: 266, width: 350, height: 78 })
+  assert.deepEqual(noticeFrame(frame, 'player'), { x: 8, y: 952, width: 425, height: 58 })
+  assert.deepEqual(noticeFrame(frame, 'power', true), { x: 576, y: 362, width: 340, height: 58 })
+  for (const [width, height] of [[850, 510], [1152, 648], [1536, 864], [2160, 3840], [3840, 2160]]) {
+    for (const kind of ['capture', 'player', 'power']) for (const below of [false, true]) {
+      const [first, other] = [false, true].map(side => noticeFrame({ x: 0, y: 0, width, height }, kind, below, side))
+      assert.deepEqual(other, { ...first, y: height - first.y - first.height })
+      assert.ok(Math.abs(first.y - other.y) > first.height)
+      for (const view of [first, other]) {
+        assert.ok(view.x >= 0 && view.x + view.width <= width)
+        assert.ok(view.y >= 0 && view.y + view.height <= height)
+      }
+    }
+  }
 })

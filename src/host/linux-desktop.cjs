@@ -13,6 +13,10 @@ function systemTool(file) {
   } catch { return false }
 }
 
+function wayland(platform = process.platform, env = process.env) {
+  return platform === 'linux' && (!!env.WAYLAND_DISPLAY || env.XDG_SESSION_TYPE === 'wayland')
+}
+
 function localX11(platform = process.platform, env = process.env) {
   return platform === 'linux' && !env.WAYLAND_DISPLAY && (!env.XDG_SESSION_TYPE || env.XDG_SESSION_TYPE === 'x11') &&
     /^(?:unix)?:[0-9]{1,5}(?:\.[0-9]{1,3})?$/.test(env.DISPLAY || '')
@@ -38,4 +42,4 @@ async function activeX11(handle, { env = process.env, available = systemTool, qu
   }).catch(() => false)
 }
 
-module.exports = { systemTool, localX11, activeX11 }
+module.exports = { systemTool, localX11, activeX11, wayland }

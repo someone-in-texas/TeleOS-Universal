@@ -17,6 +17,23 @@ function layout([width, height], mac, full, tvScale, viewport, hint = '') {
   return { game, zoom, edge, reader: { x: 0, y: 0, width, height: bar } }
 }
 
+function noticeFrame({ x, y, width, height }, kind, belowHeader, opposite) {
+  const scale = Math.min(width / 1440, height / 810)
+  const player = kind === 'player'
+  const size = player ? 425 : 340
+  let box
+  if (kind === 'capture') {
+    box = { x: Math.round(28 * scale), y: Math.round(26 * scale),
+      width: Math.max(1, Math.round(350 * scale)), height: Math.max(1, Math.round(78 * scale)) }
+  } else if (kind === 'power') {
+    box = { x: width - size - 24, y: belowHeader ? Math.round(height * .15) : 24, width: size, height: 58 }
+  } else {
+    box = { x: Math.round((width - size) / 2), y: player ? height - 98 : 32, width: size, height: 58 }
+  }
+  if (opposite) box.y = height - box.y - box.height
+  return { ...box, x: box.x + x, y: box.y + y }
+}
+
 const barURL = 'teleos-lab://home/toolbar.html'
 
 function toolbarCommand(contents, event, args, generation, mode) {
@@ -64,4 +81,4 @@ class DisplayRequests {
   }
 }
 
-module.exports = { initialSize, layout, toolbarCommand, barURL, DisplayRequests }
+module.exports = { initialSize, layout, noticeFrame, toolbarCommand, barURL, DisplayRequests }

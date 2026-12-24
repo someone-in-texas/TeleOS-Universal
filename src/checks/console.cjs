@@ -136,8 +136,8 @@ async function verifyPower({ contents, power }) {
   assert.ok(!power.notice.visible)
   host(14)
   await changed(function batteryNotice() { return power.notice.visible })
-  assert.equal(power.notice.window.isVisible(), false)
-  await until(power.notice.window.webContents, function chargeNow() {
+  assert.equal(power.notice.inline ? power.notice.parent.isVisible() : power.notice.surface.isVisible(), false)
+  await until(power.notice.contents, function chargeNow() {
     return document.querySelector('p[role="status"]').textContent === '14% battery  ·  Connect to power'
   })
   await until(contents, function warning() {
@@ -433,7 +433,7 @@ async function verifyGallery(desktop, gameShot) {
   assert.equal(gallery.selected.originalID, gameShot.id)
   assert.equal(gallery.selected.effect, 'Twilight')
   await changed(function copyReceipt() { return desktop.notice.visible })
-  await until(desktop.notice.window.webContents, function copySaved() {
+  await until(desktop.notice.contents, function copySaved() {
     return document.querySelector('p')?.textContent === 'Copy saved'
   })
   await until(contents, function saved() {
@@ -595,23 +595,33 @@ async function verifyConsole(desktop) {
   const { photos: [homeShot] } = await desktop.photos.request('index')
   assert.equal(homeShot?.origin.screen, 'Home', 'No Home capture')
   assert.equal(contents.ipc.listenerCount('console:painted'), 0)
-  assert.equal(desktop.notice.window.isVisible(), false)
-  await until(desktop.notice.window.webContents, function receiptText() {
+  const { notice } = desktop
+  assert.equal(notice.inline ? notice.parent.isVisible() : notice.surface.isVisible(), false)
+  await until(desktop.notice.contents, function receiptText() {
     const canvas = document.querySelector('canvas:not([hidden])')
     if (!canvas || !canvas.width || !canvas.height || canvas.width > 174 || canvas.height > 104) return false
     const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data
     return document.querySelector('p').textContent === 'Screenshot saved' && data.some(n => n !== 0) &&
       !('consoleMenu' in window) && !('showNotice' in window)
   })
-  const card = desktop.notice.window.getBounds()
+  const card = desktop.notice.surface.getBounds()
   const frame = desktop.window.getContentBounds()
+  if (notice.inline) frame.x = frame.y = 0
   const scale = Math.min(frame.width / 1440, frame.height / 810)
   assert.equal(card.width, Math.round(350 * scale))
   assert.equal(card.height, Math.round(78 * scale))
   assert.ok(Math.abs(card.x - frame.x - 28 * scale) <= 1 && Math.abs(card.y - frame.y - 26 * scale) <= 1)
-  await snapshot(desktop.notice.window.webContents, 'captureNotice')
+  await snapshot(desktop.notice.contents, 'captureNotice')
+  if (notice.inline) {
+    assert.equal(notice.surface.getVisible(), true)
+    assert.ok(desktop.window.contentView.children.includes(notice.surface))
+    notice.avoid({ type: 'mouseMove' })
+    notice.avoid({ type: 'mouseMove' })
+    assert.equal(notice.surface.getBounds().y, frame.height - card.y - card.height)
+  }
   await changed(function receiptCleared() { return !desktop.notice.visible })
-  await until(desktop.notice.window.webContents, function emptyReceipt() {
+  if (notice.inline) assert.equal(notice.surface.getVisible(), false)
+  await until(desktop.notice.contents, function emptyReceipt() {
     const canvas = document.querySelector('canvas')
     return canvas.hidden && !canvas.width && !canvas.height && !document.querySelector('p').textContent
   })

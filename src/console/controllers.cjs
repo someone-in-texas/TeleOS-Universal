@@ -33,7 +33,7 @@ class Controllers {
     const config = prepare(this.mode, value.slice(flag.length), app.getPath('temp'),
       path.resolve(desktop.root, '../../..'))
     this.config = config
-    this.overlay = new Notice(desktop.window, desktop.contents.session, desktop.smoke, 'player')
+    this.overlay = new Notice(desktop, 'player')
     config.profiles = desktop.menu.home.inputProfiles
     const selection = process.argv.find(arg => arg.startsWith('--usb-profile='))
     if (selection) {
