@@ -1,0 +1,73 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { catalog } = require('../src/packages/catalog.cjs')
+const { seed, edition, freeCatalog, reconcile } = require('../src/packages/gallery.cjs')
+
+const pin = '1'.repeat(40)
+const next = '2'.repeat(40)
+const repo = '<repository>https://github.com/example/one</repository>'
+const identity = '<identity owner="123" repository="456"/>'
+const listing = '<cartridge id="example.one">' + repo + identity + '<commit>' + pin + '</commit></cartridge>'
+function example(item = listing) {
+  return catalog(Buffer.from('<shop format="1"><id>' + seed.id + '</id><name>Gallery</name>' +
+    '<publisher>TeleOS</publisher><version>1.3</version><description>Test</description>' +
+    (item ? '<collection name="First">' + item + '</collection>' : '') + '</shop>'))
+}
+
+test('SHOP-04 restore only the two known prior seeds and exact included identity', () => {
+  const current = { ...seed, policy: 'version' }
+  assert.equal(edition(current), 'included')
+  for (const [version, commit, manifest] of [
+    ['1.0.0', '8fc13f4f562d5efe2e1ae9e27205c29733e0fff3',
+      'd2bf3b8644411cae91eb0fe1abe5a0ab747e095c093adb5e01844bfbe0d026f8'],
+    ['1.1.0', '68b0440d763733f66d3e31f004d6ea4168243fb9',
+      '85b35475c021d7ad96bdcddb387c5af02f51aa1ac8dff93d5c31a6c077f58ef1']
+  ]) {
+    const previous = { ...current, version, commit, manifest }
+    assert.equal(edition(previous), 'previous')
+    for (const record of [current, previous]) {
+      for (const patch of [{ version: '1.2.1' }, { manifest: '1'.repeat(64) }, { commit: pin },
+        { branch: 'other' }, { policy: 'commit' }, { tag: { commit } }, { id: 'other.gallery' },
+        { owner: '123' }, { repository: '456' }, { source: 'https://github.com/example/one' }]) {
+        assert.throws(() => edition({ ...record, ...patch }))
+      }
+    }
+  }
+  assert.equal(edition({ ...current, version: '1.3.0', commit: next }), 'newer')
+})
+
+test('SHOP-04 future Gallery editions still require free, identified, pinned repositories', () => {
+  assert.doesNotThrow(() => freeCatalog(example()))
+  for (const change of [listing.replace(identity, ''), listing.replace(' id="example.one"', ''),
+    listing.replace('<commit>' + pin + '</commit>', ''), '<cartridge><folder>One</folder></cartridge>',
+    listing.replace('</cartridge>', '<access type="account" url="https://example.org/"/></cartridge>')]) {
+    assert.throws(() => freeCatalog(example(change)))
+  }
+  for (const patch of [{ publisher: 'Another' }, { policy: 'release' }, { id: 'other.gallery' }]) {
+    assert.throws(() => freeCatalog({ ...example(), ...patch }))
+  }
+})
+
+test('SHOP-04 retained sources survive removal and reappearance, pin changes require new review', () => {
+  const original = reconcile(example())
+  assert.deepEqual(original.changed, [])
+  const removed = reconcile(example(''), original.history)
+  assert.deepEqual(removed, original)
+  const fresh = example(listing.replace(pin, next))
+  assert.throws(() => reconcile(fresh, removed.history, true))
+  const result = reconcile(fresh, removed.history)
+  assert.equal(result.changed.length, 1)
+  assert.equal(result.changed[0].previous, pin)
+  assert.equal(result.changed[0].item.commit, next)
+  assert.equal(result.history[0][3], next)
+  assert.equal(original.history[0][3], pin)
+  assert.deepEqual(reconcile(fresh, result.history, true).changed, [])
+  for (const change of [listing.replace('example.one', 'example.other'), listing.replace('example/one', 'other/one'),
+    listing.replace('123', '321'), listing.replace('456', '654'), listing.replaceAll('cartridge', 'controller')]) {
+    assert.throws(() => reconcile(example(change), removed.history))
+  }
+  assert.throws(() => reconcile(example(), [...original.history, ...original.history]))
+  assert.throws(() => reconcile(example(), [original.history[0].slice(0, 4)]))
+  assert.throws(() => reconcile(example(), Array(4097).fill(null)))
+})
