@@ -8,7 +8,9 @@ const mappingName = profile => (profile.driver === 'hid' ? 'HID reports' : 'Syst
 const change = (from, to) => from === to ? to : from + ' → ' + to
 
 function versionChange(current, next) {
-  const label = item => item.version ? 'v' + item.version : item.commit.slice(0, 7)
+  const label = item => item.version ? 'v' + item.version : item.commit?.slice(0, 7) || 'Local copy'
+  if (!current.commit) return label(current) + ' → ' + (current.version === next.version ?
+    next.commit.slice(0, 7) : label(next))
   if (current.version !== next.version) return label(current) + ' → ' + label(next)
   return (next.version ? label(next) + '  ·  ' : '') + current.commit.slice(0, 7) + ' → ' + next.commit.slice(0, 7)
 }
@@ -120,13 +122,17 @@ function shopDetails({ revision, publisher, listings }, shops) {
     fields, button: 'Add Shop' }
 }
 
-function repositorySource(item, installed) {
+function repositorySource(item, installed, shared) {
   const name = item.kind === 'game' ? 'cartridge.xml' : 'Controller.xml'
   const fields = [field('Public GitHub repository', item.source)]
   if (installed) {
     fields.push(field(identity(installed), installed.branch + '  ·  ' + installed.commit))
   }
-  return { title: 'Check this repository?', detail: installed ? 'Update  ·  ' + installed.id : 'One source check',
+  if (shared) {
+    fields.push(field(identity(shared.current), shared.current.branch + '  ·  ' + shared.expected.commit))
+  }
+  const original = installed ?? shared?.current
+  return { title: 'Check this repository?', detail: original ? 'Update  ·  ' + original.id : 'One source check',
     text: 'GitHub receives this repository name. Universal checks the file list and reads ' + name +
       ' at the root without signing in or installing anything.', fields, button: 'Check Source' }
 }
@@ -134,9 +140,10 @@ function repositorySource(item, installed) {
 function repositoryDetails(plan, installed, view) {
   const pkg = plan.release
   const game = pkg.kind === 'game'
-  const version = installed ? versionChange(installed, pkg) : pkg.version ? 'v' + pkg.version : pkg.commit.slice(0, 7)
+  const current = installed ?? plan.shared?.current
+  const version = current ? versionChange(current, pkg) : pkg.version ? 'v' + pkg.version : pkg.commit.slice(0, 7)
   const detail = pkg.title + '  ·  ' + version
-  const before = installed && policyLabel({ ...installed, policy: installed.policy ?? undefined })
+  const before = current && policyLabel({ ...current, policy: current.policy ?? undefined })
   const policy = policyLabel(pkg)
   const files = plan.count.toLocaleString('en-US') + (plan.count === 1 ? ' file' : ' files') +
     '  ·  ' + plan.size.toLocaleString('en-US') + ' bytes'
@@ -145,7 +152,7 @@ function repositoryDetails(plan, installed, view) {
   if (plan.mapping) rows.push(field('Mapping', view ? change(mappingName(view), mappingName(plan.mapping)) :
     mappingName(plan.mapping)))
   if (installed) rows.push(field('Installed revision', installed.commit))
-  rows.push(field('Update policy', installed ? change(before, policy) : policy), field('Download', files))
+  rows.push(field('Update policy', current ? change(before, policy) : policy), field('Download', files))
   if (pkg.tag) rows.push(field('Published release', pkg.tag.name))
   if (pkg.minimum) rows.push(field('Requires TeleOS', pkg.minimum))
   if (pkg.upstream && pkg.upstream.toLowerCase() !== pkg.source.toLowerCase()) {
@@ -153,11 +160,13 @@ function repositoryDetails(plan, installed, view) {
   }
   const risk = game ? 'This offline game runs the author’s code and can change its saved data.' :
     'Only Controller.xml will be copied. A mapping can change your controls. Device access stays off.'
-  return { title: installed ? game ? 'Update this game?' : 'Update this mapping?' :
+  const copy = plan.shared ? ' Install a new copy in MyCartridges. Your progress stays with the game. ' +
+    'The original folder stays in place.' : installed ? ' The previous files stay in a recovery folder.' : ''
+  return { title: current ? game ? 'Update this game?' : 'Update this mapping?' :
     game ? 'Add this game?' : 'Import this controller?', detail,
-    text: risk + (installed ? ' The previous files stay in a recovery folder.' : ''), fields: rows,
+    text: risk + copy, fields: rows,
     check: 'I reviewed and trust this GitHub repository URL',
-    button: installed ? game ? 'Update Game' : 'Update Controller' : game ? 'Install Game' : 'Import Controller' }
+    button: current ? game ? 'Update Game' : 'Update Controller' : game ? 'Install Game' : 'Import Controller' }
 }
 
 function working(title, item) {

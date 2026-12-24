@@ -52,7 +52,7 @@ function panelRows(panel) {
     fullAtLaunch: 'expand', reduced: 'motion', haptics: 'haptic', shops: 'store', updates: 'update',
     help: 'question', consoleLog: 'book', log: 'book', updCheck: 'update', updHelp: 'question',
     updDaily: 'calendar', updLogin: 'keys', updCopy: 'copy', updStop: 'stop', updInstall: 'update',
-    updPrevious: 'folder', updHide: 'visibility', updMute: 'bell',
+    updPrevious: 'folder', updOriginal: 'folder', updHide: 'visibility', updMute: 'bell',
     paired: 'pair', bluetooth: 'bluetooth', search: 'antenna', refreshPairs: 'cycle', order: 'swap',
     refreshTypes: 'cycle', openProfiles: 'folder', importProfile: 'update', lights: 'light',
     gameCalendar: 'calendar', refresh: 'cycle', catalogChecks: 'update', catalogDaily: 'calendar',

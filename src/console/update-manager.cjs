@@ -2,6 +2,7 @@
 const { SoftwareUpdates } = require('../updates/software.cjs')
 const { shopRevision, shopEntry } = require('../runtime/shops.cjs')
 const { previousCopy } = require('../runtime/recovery.cjs')
+const { originalFolder } = require('../runtime/shared-project.cjs')
 const { version } = require('../../package.json')
 
 class UpdateManager {
@@ -76,8 +77,10 @@ class UpdateManager {
     if (software.busy && !this.allowed()) software.stop()
     const layer = menu.layer
     if (layer?.key === 'updateItem' && !software.items.includes(layer.item)) {
-      const replacement = software.items.find(item => item.key === layer.item.key)
+      const replacement = software.items.find(item => layer.replacement ?
+        item.direct === layer.replacement && item.id === layer.item.id : item.key === layer.item.key)
       if (replacement) {
+        delete layer.replacement
         layer.item = replacement
         layer.focus = 'back'
       }
@@ -134,7 +137,16 @@ class UpdateManager {
       }
       return
     }
-    if (!listing && key === 'updInstall' && item.direct) return menu.repositories?.update(item)
+    if (key === 'updOriginal' && !listing && software.scan.original(item)) {
+      if (software.busy || !this.reveal || !software.scan.current(item)) return this.unavailable()
+      try { this.reveal(originalFolder(this.host.library, item)) } catch {
+        this.host.toast('Couldn’t verify the original game folder. Check the project and its location.')
+      }
+      return
+    }
+    if (!listing && key === 'updInstall' && (item.direct || software.scan.project(item))) {
+      return menu.repositories?.update(item)
+    }
     if (!listing && key === 'updInstall' && item.pin) {
       const shop = menu.shops.source(item.pin.shopKey), card = shop?.items[item.id]
       const { pending, requires } = software.detail(item)

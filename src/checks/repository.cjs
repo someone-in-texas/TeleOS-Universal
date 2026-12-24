@@ -48,7 +48,7 @@ async function verifyRepository(desktop, { paint, changed, pointer, keys }) {
     await click('githubGame')
     assert.equal(menu.layer.key, 'manual')
     await send('home')
-    return { repositoryGame: false, repositoryController: false, repositoryUpdate: false }
+    return { repositoryGame: false, repositoryController: false, repositoryUpdate: false, externalUpdate: false }
   }
   manager.reader = async ({ source, kind, current }, signal) => {
     requests.push({ source, kind, current })
@@ -207,7 +207,8 @@ async function verifyRepository(desktop, { paint, changed, pointer, keys }) {
   })
   await desktop.stop()
   menu.shelf()
-  return { repositoryGame: true, repositoryController: true, repositoryUpdate: true }
+  await require('./shared-project.cjs').verifySharedProject(desktop, { paint, changed })
+  return { repositoryGame: true, repositoryController: true, repositoryUpdate: true, externalUpdate: true }
 }
 
 module.exports = { verifyRepository }

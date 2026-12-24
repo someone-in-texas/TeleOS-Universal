@@ -5,7 +5,7 @@ const { directory, info, readDirect } = require('../packages/files.cjs')
 const { githubSource } = require('../packages/identity.cjs')
 const { location } = require('../packages/installed.cjs')
 const { matchesReceipt } = require('../runtime/game-copies.cjs')
-const { relative } = require('../runtime/game-grants.cjs')
+const { relative, originals } = require('../runtime/game-grants.cjs')
 const { receipts, receiptBook, receiptKey, channelOf } = require('./receipts.cjs')
 const { fromReceipt, linkedRepository } = require('./repository.cjs')
 const { checkRoute, catalogKey } = require('./approvals.cjs')
@@ -37,6 +37,10 @@ function inventory(library, lookup) {
   const listings = new WeakMap()
   const direct = new WeakMap()
   const projects = new WeakSet()
+  const archived = new Set()
+  try {
+    for (const record of originals(storage)) archived.add(record.id)
+  } catch { issues.push('Check the saved locations of original game folders.') }
   let remaining = 32 * 1024 ** 2
 
   function include(view, kind) {
@@ -140,10 +144,10 @@ function inventory(library, lookup) {
         pin, owner: receipt.owner, repository: receipt.repository,
         branch: receipt.branch, commit: receipt.commit, tag: receipt.tag, previous }
       const value = Object.freeze({ ...item, source, key, binding: hash(fields), ...origin })
+      if (!receipt && game && view.external && relative(scope, folder) === undefined) projects.add(value)
       items.push(value)
       if (route) listings.set(value, route.spec)
       if (managed) direct.set(value, receipt)
-      if (!receipt && game && view.external && relative(scope, folder) === undefined) projects.add(value)
       checks.set(value, () => {
         registered(true)
         return folderReady(folder) && library.channels?.read(folder) === channel &&
@@ -163,6 +167,8 @@ function inventory(library, lookup) {
     try { return checks.get(item)?.() === true } catch { return false }
   }, project(item) {
     return projects.has(item)
+  }, original(item) {
+    return direct.has(item) && item.kind === 'game' && archived.has(item.id)
   }, lists(item, spec) {
     return !!spec && listings.get(item) === spec
   }, recommended(item, spec, details) {

@@ -126,7 +126,7 @@ function accepted(line, phase) {
     result.developerLinks === 3 &&
     result.updateCheck && result.updateStop && result.updateReminders && result.channelMarkers === !!channelBuild &&
     result.repositoryGame === !!channelBuild && result.repositoryController === !!channelBuild &&
-    result.repositoryUpdate === !!channelBuild &&
+    result.repositoryUpdate === !!channelBuild && result.externalUpdate === !!channelBuild &&
     result.galleryMembership && result.publicShop && result.publicRemoval && result.freshTrust && result.publicRefresh && result.publicPreview &&
     result.publicInstall === !!channelBuild && result.publicUpdate === !!channelBuild &&
     result.identityPreview && result.linkedUpdate === !!channelBuild &&
@@ -202,7 +202,7 @@ function preview() {
     'mappingUpdate.png', 'gameUpdate.png', 'shopOffer.png', 'updateShelf.png', 'previousCopy.png', 'requiredVersion.png',
     ...(channelBuild ? ['repositoryEntry.png', 'repositoryReview.png', 'repositoryUpdate.png'] : []),
     'shopSource.png', 'publicShop.png', 'shopAccess.png', 'galleryAccess.png', 'folderPackage.png', 'personalGames.png',
-    'identityPreview.png', ...(channelBuild ? ['linkedReview.png', 'linkedUpdate.png'] : []),
+    'identityPreview.png', ...(channelBuild ? ['linkedReview.png', 'linkedUpdate.png', 'externalUpdate.png'] : []),
     ...(orbit ? ['orbit.png', 'install.png', 'shelf.png', 'library.png', 'switchGame.png', 'relay.png'] : []),
     ...(controllerBuild ? ['controllers.png', 'order.png', 'tester.png', 'usb.png', 'wireless.png', 'player.png'] : [])]
     : play ? ['game.png', 'log.png', 'race.png'] : ['probe.png']
