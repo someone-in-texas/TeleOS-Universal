@@ -366,8 +366,15 @@ test('SHOP-05 repeated listings, local wishes, empty states and no unbundled lau
   next.home.shops = []
   next.shelf()
   go(next, 'shop')
-  assert.equal(next.layer.focus, 'back')
+  assert.equal(next.layer.focus, 'openManager')
+  go(next, 'select')
+  assert.equal(next.layer.key, 'shops')
+  go(next, 'back', 'up')
+  assert.equal(next.layer.focus, 'wishlist')
+  go(next, 'down')
+  assert.equal(next.layer.focus, 'openManager')
   assert.equal(next.action('details'), undefined)
+  assert.equal(next.layer.key, 'shopWishes')
 })
 
 test('HOST-08 preserve four charge bands, separate critical and charging status and round the battery glyph', () => {

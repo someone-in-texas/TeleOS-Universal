@@ -110,6 +110,24 @@ test('SHOP-05 selector uses shoulders independently of the controls and skips ab
   assert.equal(menu.browsing, false)
 })
 
+test('SHOP-05 the three visible shops keep their original indices as the selector scrolls', () => {
+  const shops = [first, second, third, shop('fourth', 4), shop('fifth', 2)]
+  const menu = make(shops)
+  const firstPage = step(menu, 'shop').selector
+  assert.equal(firstPage.total, 5)
+  assert.equal(firstPage.start, 0)
+  assert.equal(firstPage.stores.length, 3)
+  const middle = step(menu, 'next', 'next', 'up').selector
+  assert.equal(middle.start, 1)
+  assert.equal(middle.stores[1].name, third.name)
+  const end = step(menu, 'next', 'next', 'next').selector
+  assert.equal(end.start, 2)
+  assert.equal(end.index, 4)
+  assert.equal(end.stores[2].name, 'fifth')
+  assert.equal(step(menu, 'click-store-3').title, 'fourth')
+  assert.equal(step(menu, 'back').focus, 'store-3')
+})
+
 test('SHOP-05 shelf choices persist when moving, switching shops and reopening Discover, with five visible cards', () => {
   const menu = make()
   const start = step(menu, 'shop', 'select')

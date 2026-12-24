@@ -97,7 +97,7 @@ Only one document can be suspended. Its badge stays on its cover when you select
 
 After [preparing the optional Orbit Arcade export](resources.md#optional-offline-shop-example), use `npm run console -- --orbit` with the fixture or `npm run console -- --bundle official --theme --orbit` for both shops. The included Game Gallery lists five games. Browsing uses local images and tracks checked before playback. Public listing previews need a separate review or daily permission.
 
-- Move left and right to choose a shop. Up moves through notification, reminder, music, Wishlist and management controls. Press Return to enter. Brackets or shoulder buttons always switch shops on the selector.
+- Move left and right to choose a shop. Press Return or A to enter. With no shops, this opens **Manage Shops**. Up moves through notification, reminder, music, Wishlist and management controls. Brackets or shoulder buttons switch shops even while a control is selected.
 - Move left and right through listings. Up, Down and the shoulder buttons change collections. Click the **Collection** count to open a list. The checkmark shows the current collection. Press Return to switch or Escape to keep your place. Each collection remembers its selection.
 - On the shelf, click the refresh icon or press Backspace or Y to see the checks for that shop. A public shop shows its source review options. A local project offers **Review Local Files…**. Opening these controls leaves the saved catalog alone. Use a normal desktop window for approval. The offline example has no refresh control.
 - Categories follow the curated collections. New arrivals are listings from newly added sources. Changing the order or a pin leaves arrival status alone.

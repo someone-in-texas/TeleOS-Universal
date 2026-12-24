@@ -358,16 +358,16 @@ class ShopPages {
     const shoulder = ['previous', 'next'].includes(action)
     switch (layer.key) {
       case 'shop': {
-        if (!this.current) return false
         const controls = this.menu.items.map(item => item.key).filter(key => !key.startsWith('store-') &&
-          key !== 'enterShop' && key !== 'back')
+          key !== 'enterShop' && key !== 'openManager')
         const position = controls.indexOf(layer.focus)
         if (shoulder) this.choose(clamp(this.index + delta, this.stores.length))
         else if (position >= 0) {
           const next = position + (['right', 'up'].includes(action) ? 1 : -1)
-          if (next < 0) this.choose(this.index)
+          if (next < 0 && !this.current) this.menu.point('openManager')
+          else if (next < 0) this.choose(this.index)
           else if (next < controls.length) this.menu.point(controls[next])
-        } else if (action === 'up' || (action === 'right' && this.index + 1 === this.stores.length)) {
+        } else if (action === 'up' || (action === 'right' && this.index + 1 >= this.stores.length)) {
           this.menu.point(controls[0])
         } else if (horizontal) this.choose(this.index + delta)
         return true

@@ -12,7 +12,8 @@
   }
   .tools .current:enabled span { outline: var(--ring) solid var(--selection) }
   .collectionDialog, .shopCover.placeholder, .listingAction, .visitWish, .shopStory .circle, .shopStory .pill, .shopReader { border: max(1px, .16rem) solid currentColor }
-  .shopCard.current .shopCover, .listingAction.current, .visitWish.current, .thumbnail[aria-pressed=true] {
+  .selectorButton { border: max(1px, .16rem) solid currentColor }
+  .shopCard.current .shopCover, .listingAction.current, .visitWish.current, .selectorButton.current, .thumbnail[aria-pressed=true] {
     outline: var(--ring) solid var(--selection); outline-offset: .4rem;
   }
   .listingAction:disabled { opacity: 1; border-style: dashed }

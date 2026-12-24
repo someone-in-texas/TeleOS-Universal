@@ -230,9 +230,21 @@ function render(view, cue) {
   $('#loading').hidden = !busy
   $('#loading button').hidden = view.phase !== 'loading'
   $('#loading h2').textContent = (view.phase === 'loading' ? 'Starting ' : 'Closing ') + view.game.title + '…'
-  setText($('#message'), view.toast || '')
   const shelf = renderShelf(view)
   const modal = showPanel(view.phase === 'home' && view.panel)
+  const banner = $('#message')
+  const footer = layer.querySelector('.shopStory .shopHints')
+  banner.hidden = !!footer
+  setText(banner, footer ? '' : view.toast || '')
+  if (footer) {
+    let notice = footer.querySelector('.shopToast')
+    if (!notice) {
+      notice = element('span', 'shopToast')
+      notice.setAttribute('role', 'status')
+      footer.prepend(notice)
+    }
+    setText(notice, view.toast || '')
+  }
   const selected = busy ? $('#loading button') : modal || shelf
   if (view.foreground && selected && document.activeElement !== selected) {
     selected.focus({ preventScroll: true })

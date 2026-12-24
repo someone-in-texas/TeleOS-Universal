@@ -46,8 +46,11 @@ async function contrast(contents, screen) {
           if (!matchMedia('(' + name + ': ' + value + ')').matches || document.querySelector('.sky').clientHeight) return false
           const node = document.activeElement
           if (!node.matches('.current')) return false
-          if (node.matches('.listingAction')) {
-            const labels = document.querySelectorAll('.listingAction span')
+          if (node.matches('.listingAction, .selectorButton')) {
+            if (getComputedStyle(node.querySelector('svg')).color !== getComputedStyle(node).color) {
+              throw new Error('Check the active shop icon under ' + name + ' on ' + screen)
+            }
+            const labels = document.querySelectorAll('.listingAction span, .selectorButton span')
             for (const label of labels) {
               if (!label.clientWidth || label.scrollWidth > label.clientWidth) {
                 throw new Error('Clipped shop action under ' + name + ': ' + label.parentElement.dataset.id +

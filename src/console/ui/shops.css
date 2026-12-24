@@ -1,54 +1,77 @@
 .shop, .skyArt, .shop::after { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover }
-.shop { background: var(--night); color: var(--shopText) }
-.shop::after { content: ""; background: linear-gradient(165deg, #060a25b8 15%, #060a2570 60%, #060a25d9) }
-.market {
-  position: absolute; inset: 0 max(6.4vw, (100vw - 126rem) / 2); z-index: 1; display: flex; flex-direction: column;
-  justify-content: center; text-shadow: 0 .25rem .5rem #0006;
-}
-.market .titleBar { margin-bottom: 3.5rem }
-.market .titleBar img { width: 6.5rem; height: 6.5rem; object-fit: contain }
-.pill { padding: 1.1rem 2.2rem; background: #ffffff20; border-radius: 4rem; font-weight: 620 }
+.shop { color: var(--shopText) }
+.shop::after { content: "" }
+.market { position: absolute; z-index: 1; display: flex; flex-direction: column; justify-content: center }
+.market .titleBar img { object-fit: contain }
 .pill svg { width: 2.45rem; height: 2.45rem }
-.pill:hover { color: var(--ice) }
 .pill.current, .storeCard.current {
-  outline: .36rem solid var(--ice); outline-offset: .52rem; box-shadow: 0 0 1.6rem #5acbff66
+  outline: .35rem solid var(--ice); outline-offset: .4rem; box-shadow: 0 0 1.6rem #5acbff66;
 }
-.storeControls, .storeHeader, .publisher, .storeList { display: flex; align-items: center; gap: 1.9rem }
-.storeControls .count, .storeHeader h3 { margin-right: auto }
-.storefront::after { background: linear-gradient(92deg, #060a25de, #060a2588 60%, #060a2530), linear-gradient(0deg, #060a25cd, transparent 55%) }
-.storefront .titleBar > svg { color: var(--ice); width: 4rem; height: 4rem }
-.storefront .titleBar { margin-bottom: 5rem }
-body:has(.storefront) #message { top: auto; bottom: .9rem; left: 50%; transform: translateX(-50%); max-width: 92vw; width: max-content }
-.introduction { width: min(75%,82rem) }
-.publisher { height: 6rem; font-size: 2.25rem; font-weight: 650; color: var(--mist) }
+.shopDirectory { position: absolute; inset: 13.75rem 0 auto; height: 54.5rem; display: flex; flex-direction: column }
+.storeControls, .storeHeader, .publisher, .storeList, .storefront .titleBar h2, .shopReminder, .storeCard p {
+  display: flex; align-items: center;
+}
+.shopStory.storefront .titleBar h2 { font-size: 2.9rem; gap: 1.2rem; margin-right: auto }
+.storefront .titleBar h2 svg { color: var(--ice); width: 3.1rem; height: 3.1rem }
+.storefront .titleBar .selectorButton svg, .storeControls svg { width: 2.3rem; height: 2.3rem }
+.selectorButton {
+  padding: 0 2rem; gap: 1.3rem; background: #061024c2; border: max(1px, .16rem) solid #ffffff54;
+  height: 4.8rem; border-radius: 3rem; font-weight: 700; flex: none;
+}
+.selectorButton:hover:enabled { color: var(--ice) }
+.storefront .selectorButton.current, .storefront:has(.storeCard.current) [data-id=enterShop] {
+  color: var(--ink); background: var(--ice); border-color: transparent;
+}
+.selectorButton.current svg { color: inherit }
+.selectorButton span { font-size: calc(2rem * var(--fit, 1)) }
+.selectorButton small {
+  display: grid; place-items: center; min-width: 3.2rem; padding-inline: .5rem; height: 3.2rem;
+  border-radius: 2rem; font-size: 1.7rem; font-weight: 800; background: #ffffff26;
+}
+.selectorButton[aria-pressed=true] small { background: var(--ice); color: var(--ink) }
+.selectorButton.current small { background: var(--ink); color: var(--shopText) }
+.introduction { display: grid; grid-template-rows: 6rem 9.7rem 9.9rem; text-shadow: 0 .2rem .7rem #0009 }
+.publisher { gap: 1.4rem; width: 73rem; font-size: 2.4rem; font-weight: 600; color: var(--soft) }
 .publisher img { width: 6rem; height: 6rem; object-fit: contain; flex: none }
-.publisher .byline { flex: none }
-.publisher span, .introduction h3, .storeCard p {
+.publisher svg { width: 4.1rem; height: 4.1rem; margin-inline: .95rem; color: var(--ice) }
+.publisher .shopBadge + span { font-size: 2.2rem }
+.publisher span, .storeCard p span, .selectorButton span {
   min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.introduction h3 { font-size: 6rem; font-weight: 740; margin-block: .6rem 1.1rem; letter-spacing: -.14rem }
-.introduction p, .storeCard b {
+.introduction p, .introduction h3, .storeCard b {
   display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; -webkit-line-clamp: 2;
 }
-.introduction p { line-height: 1.42; font-size: 2.45rem; min-height: 9.6rem; -webkit-line-clamp: 3 }
-.storeControls { font-size: 1.95rem }
-.storeControls .count { color: var(--mist) }
-.storeControls [data-id="enterShop"] { font-size: 2.3rem; padding: 1.6rem 3rem; color: var(--night); background-color: var(--ice) }
-.storeHeader { margin-block: 5.6rem 2.2rem }
-.storeHeader h3 { font-size: 2.7rem; letter-spacing: -.05rem }
+.introduction h3 {
+  font-size: calc(6.6rem * var(--fit, 1)); width: 83rem; align-self: center; max-height: 9.7rem;
+  line-height: 1.14; letter-spacing: -.17rem;
+}
+.introduction p { width: 76rem; line-height: 1.31; font-size: calc(2.5rem * var(--fit, 1)); -webkit-line-clamp: 3 }
+.storeControls { gap: 1.8rem }
+.storeControls .count { font-size: 2.1rem; color: var(--soft) }
+.shopReminder { gap: .8rem; color: var(--ice); font-size: 2rem }
+.storeControls [data-id=notifications] { margin-left: auto; width: 38.4rem; padding-right: .8rem; gap: 1rem }
+.storeControls [data-id=notifications] small { margin-left: auto; width: 5.4rem; flex: none }
+.storeControls [data-id=markShop] { width: 22.8rem }
+.storeHeader { margin-top: auto; gap: 1.5rem; padding-bottom: 2.3rem }
+.storeHeader h3 { font-size: 2.8rem; margin-right: auto }
 .storeList { gap: 2.8rem }
 .storeCard {
   isolation: isolate; overflow: hidden; border-radius: 2.4rem; position: relative; width: calc((100% - 5.6rem) / 3);
-  height: 14rem; gap: 1.8rem; padding: 2.3rem; text-align: left; justify-content: start;
-  background: var(--night); border: .15rem solid #ffffff42;
+  height: 14.2rem; gap: 1.8rem; padding: 0 2.3rem; justify-content: start;
+  background: var(--ink); box-shadow: inset 0 0 0 .13rem #ffffff40;
 }
-.storeCard > div { min-width: 0 }
-.tileLogo { width: 6.8rem; height: 6.8rem; object-fit: contain; flex: none }
-.tileBackdrop { inset: 0; position: absolute; width: 100%; height: 100%; object-fit: cover; opacity: .24; z-index: -1 }
-.storeCard.current .tileBackdrop { opacity: .44 }
-.storeCard b { font-size: 2.35rem; line-height: 1.14; letter-spacing: -.045rem }
-.storeCard p { margin-top: .9rem; font-size: 1.7rem; color: var(--mist) }
-.storeCard span { margin-left: auto }
+.storeCard > div { min-width: 0; flex: 1 }
+.tileLogo { width: 7.2rem; height: 7.2rem; object-fit: contain; flex: none; color: var(--ice) }
+svg.tileLogo { padding: 1.1rem }
+.tileBackdrop, .storeCard::before { inset: 0; position: absolute; width: 100%; height: 100%; z-index: -1 }
+.tileBackdrop { object-fit: cover; opacity: .24; z-index: -2 }
+.storeCard::before { content: ""; background: linear-gradient(90deg, #06102440, #061024bf) }
+.storeCard.current .tileBackdrop { opacity: .4 }
+.storeCard b { font-size: calc(2.5rem * var(--fit, 1)); line-height: 1.15 }
+.storeCard p { gap: .8rem; margin-top: .8rem; font-size: 1.7rem; font-weight: 600; color: var(--soft) }
+.storeCard .verified { color: var(--ice); font-size: 1.8rem; font-weight: 700 }
+.storeCard p svg { width: 2rem; height: 2rem; color: var(--ice) }
+.storeCard p svg:last-child { margin-left: auto }
 .tools .hasNotice span { position: relative }
 .tools .hasNotice span::after {
   content: ""; position: absolute; right: .1rem; top: .1rem; width: 1.6rem; height: 1.6rem;
@@ -91,14 +114,16 @@ body:has(.storefront) #message { top: auto; bottom: .9rem; left: 50%; transform:
   position: absolute; inset: auto 0 2.9rem; border-top: .15rem solid #ffffff38;
   padding-top: 1.4rem; display: flex; gap: 2.8rem; align-items: center; font-size: 1.9rem; color: var(--soft);
 }
-.shopMessage { margin-right: auto; max-height: 4.8rem; overflow: hidden; overflow-wrap: anywhere }
+.shopToast:empty, .shopToast:not(:empty) + .shopMessage { display: none }
+.shopToast, .shopMessage { margin-right: auto; max-height: 4.8rem; overflow: hidden; overflow-wrap: anywhere }
 .shopHints button { gap: .9rem; height: 4.2rem; font-weight: 600; flex: none; color: var(--shopText) }
 .shopHints kbd { color: var(--ink); background: var(--shopText); font-size: 1.7rem; min-height: 2.9rem }
 .shopHints.pad kbd { border-radius: 3rem; min-width: 2.9rem }
 
-.browsePage::after {
+.customArt { --protection: linear-gradient(90deg, #061024a6, #061024a8 50%, #06102438) }
+.browsePage::after, .storefront::after {
   background: linear-gradient(#0610246b, #06102408 23%, #061024c7 67%, #061024fa 99%),
-    linear-gradient(90deg, #061024db, #0610241a);
+    linear-gradient(90deg, #061024db, #0610241a), var(--protection, none);
 }
 .browseShelf { position: absolute; inset: 11.65rem 0 auto; text-shadow: 0 .2rem .7rem #0009 }
 .shopCopy { width: 79rem; height: 22.3rem; display: flex; flex-direction: column; gap: .8rem }
@@ -149,9 +174,10 @@ body:has(.storefront) #message { top: auto; bottom: .9rem; left: 50%; transform:
 }
 .shopCard:is(.current, .featured) b { color: var(--ice) }
 .emptyShelves { display: flex; flex-direction: column; align-items: center; gap: 2.4rem }
-.emptyShelves svg { width: 5.2rem; height: 5.2rem; color: var(--ice) }
+.emptyShelves > svg { width: 5.2rem; height: 5.2rem; color: var(--ice) }
 .emptyShelves h3 { font-size: 4.2rem }
 .emptyShelves p { color: var(--soft); font-size: 2.4rem }
+.emptyShelves button svg { width: 2.3rem; height: 2.3rem }
 .emptyShelves > div { display: flex; gap: 2rem }
 .collectionShade { position: absolute; inset: 0; background: #02071575; z-index: 2; display: grid; place-items: center }
 .cancelCollection { position: absolute; inset: 0; width: 100%; height: 100% }

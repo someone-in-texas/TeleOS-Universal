@@ -461,7 +461,7 @@ function panelRenderer(layer) {
           : panel.listing ? shopListing(panel) : panel.frame || panel.page ? shopMedia(panel) : basicPanel(panel)
       layer.dataset.panel = panel.key
       layer.replaceChildren(view)
-      if (panel.store || panel.shop) fitShopText(layer)
+      if (panel.store || panel.shop || panel.selector) fitShopText(layer)
       if (top) layer.querySelector('.choices').scrollTop = top
       if (rankingTop) view.querySelector('.rankings').scrollTop = rankingTop
       if (position && check === view.querySelector('[role=checkbox]')?.dataset.id) {
@@ -481,6 +481,7 @@ function panelRenderer(layer) {
     if (panel.editor) return layer.contains(document.activeElement) ? document.activeElement : layer.querySelector('input')
     if (panel.gallery) return layer.querySelector('.album .current') || layer.querySelector('.album button:enabled')
     if (panel.calendar) return layer.querySelector('.date.current')
+    if (panel.selector) selectorHelp(layer, panel)
     if (panel.shop?.wishlist) {
       const count = layer.querySelector('.wishTitle .byline')
       if (count) setText(count, (panel.shop.selected + 1) + ' / ' + panel.shop.total)

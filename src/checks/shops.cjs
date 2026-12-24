@@ -152,17 +152,44 @@ async function verifyShops(desktop, { keys, paint, changed, pointer }) {
   await dispatch('shop')
   assert.equal(await dispatch('capture'), undefined)
   if (!catalog) {
-    await until(contents, function emptyShop() { return document.querySelector('#panelTitle')?.textContent === 'Discover' })
+    await until(contents, function emptyShop() {
+      return document.querySelector('#panelTitle')?.textContent === 'Discover' &&
+        document.activeElement?.dataset.id === 'openManager' &&
+        document.querySelector('.emptyShelves h3')?.textContent === 'No shops yet' &&
+        getComputedStyle(document.activeElement.querySelector('svg')).color === getComputedStyle(document.activeElement).color
+    })
     await paint(contents, 'shop')
+    await contrast(contents, 'Selector')
+    keys(contents, 'Return')
+    await changed(function manageEmpty() { return menu.layer.key === 'shops' })
     await dispatch('home')
     return { catalog, orbit, shopPreviews: false }
   }
   await until(contents, function selector() { return document.activeElement.dataset.id === 'store-0' })
   assert.equal(await read(contents, function choices() { return document.querySelectorAll('.storeCard').length }), stores.length)
   await paint(contents, 'selector')
-  await dispatch('click-notifications')
+  assert.deepEqual(await read(contents, function shopOptions() {
+    const box = selector => document.querySelector(selector).getBoundingClientRect()
+    const intro = box('.introduction'), bar = box('.titleBar'), controls = box('.storeControls')
+    const row = box('.storeList'), hints = box('.shopHints'), card = box('.storeCard')
+    return [bar.bottom < intro.top && intro.bottom <= controls.top + 1, controls.bottom < row.top && row.bottom < hints.top,
+      row.left === intro.left && card.width < row.width / 3, !!document.querySelector('.publisher .shopBadge'),
+      document.querySelector('.shopHints [data-action=up]')?.hidden]
+  }), [true, true, true, !!gallerySeed(stores[0]), false])
+  await click('[data-id="notifications"]')
+  await until(contents, function notifications() {
+    return document.activeElement?.dataset.id === 'notifications' &&
+      document.activeElement.getAttribute('aria-pressed') === 'false' &&
+      document.querySelector('.shopMessage').textContent.includes('Show new arrivals') &&
+      document.querySelector('.shopHints [data-action=up]').hidden
+  })
+  await contrast(contents, 'Selector')
   await dispatch('click-markShop')
   assert.equal(menu.view().shopNotice, 'Shop marked as unread')
+  await until(contents, function remind() {
+    return document.querySelector('.shopReminder')?.textContent === 'Unread' &&
+      document.querySelector('.shopMessage').textContent.includes('Clear this shop')
+  })
   await dispatch('click-shops')
   assert.equal(menu.view().shopMusic, null)
   const galleryTrust = await verifyTrust(desktop, paint)

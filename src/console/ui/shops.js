@@ -34,59 +34,115 @@ function musicControl(playing, direct = false) {
   return music
 }
 
+function selectorButton(key, label, symbol) {
+  const control = button(key, '', 'selectorButton')
+  control.append(icon(symbol), element('span', '', label))
+  return control
+}
+
+function shopTile(item, index) {
+  const tile = button('store-' + index, '', 'storeCard')
+  if (item.background) tile.append(picture(item.background, 'tileBackdrop'))
+  const logo = item.logo ? picture(item.logo) : icon('store')
+  logo.classList.add('tileLogo')
+  const body = element('div')
+  const origin = item.official ? 'Verified Gallery' : shopOrigin(item)
+  const source = element('p', item.official ? 'verified' : '')
+  if (item.official) source.append(icon('installedGame'))
+  source.append(element('span', '', origin))
+  if (item.unread) source.append(icon('arrival'))
+  body.append(element('b', '', item.name), source)
+  tile.append(logo, body)
+  tile.setAttribute('aria-label', [item.name, origin, item.unread && 'Unread'].filter(Boolean).join(', '))
+  return tile
+}
+
 function shopSelector(panel) {
   const { selector } = panel
-  const { art, index, count, stores, unread, readOnly } = selector
-  const { page, view, bar } = market(art, 'Discover')
-  page.classList.add('storefront')
+  const { art, index, count, stores, unread, readOnly, start, total, pad } = selector
+  const { page, view, bar } = market(art || {}, 'Discover')
+  page.classList.add('shopStory', 'storefront')
   const row = key => panel.rows.find(item => item.key === key)
-  bar.prepend(icon('compass'))
+  bar.firstChild.prepend(icon('compass'))
   if (row('shopMute')) bar.append(musicControl(row('shopMute').value === 'On'))
-  bar.append(button('wishlist', '♡  Wishlist  ' + row('wishlist').value, 'pill'),
-    button('shops', 'Manage Shops', 'pill'), button('back', 'Back', 'pill'))
+  const wishlist = selectorButton('wishlist', 'Wishlist', 'heart')
+  if (row('wishlist').value !== '0') wishlist.append(element('small', '', row('wishlist').value))
+  bar.append(wishlist, selectorButton('shops', 'Manage Shops', 'adjust'))
 
+  const hints = element('div', 'shopHints')
+  hints.classList.toggle('pad', pad)
+  const help = element('span', 'shopMessage')
+  help.setAttribute('role', 'status')
+  hints.append(help)
+  if (total) hints.append(shopHint('up', '↑', 'Shop options'))
+  if (row('shopMute')) hints.append(shopHint('close', pad ? 'Y' : 'M', 'Music'))
+  hints.append(shopHint('details', pad ? 'X' : 'I', 'Wishlist'),
+    shopHint('back', pad ? 'B' : 'Esc', 'Home'), shopHint('select', pad ? 'A' : '↵', 'Open'))
+  view.append(hints)
+  if (!total) {
+    const empty = element('div', 'emptyShelves')
+    empty.append(icon('store'), element('h3', '', panel.detail), element('p', '', panel.text),
+      selectorButton('openManager', 'Manage Shops', 'adjust'))
+    view.append(empty)
+    return page
+  }
+
+  const current = stores[index - start]
+  page.classList.toggle('customArt', !current.official && current.channel !== 'example')
+  const body = element('div', 'shopDirectory')
   const intro = element('div', 'introduction')
   intro.setAttribute('aria-live', 'polite')
   const label = element('div', 'publisher')
-  if (art.logo) label.append(picture(art.logo))
-  label.append(element('span', '', panel.detail))
-  if (unread) label.append(element('b', 'byline', selector.reminders ? '✦  New arrivals' : '✦  Unread'))
+  label.append(art.logo ? picture(art.logo) : icon('store'))
+  if (current.official) label.append(element('b', 'shopBadge', '✓  Official'))
+  label.append(element('span', '', current.official ? 'Free to play' : panel.detail))
   intro.append(label, element('h3', '', panel.title), element('p', '', panel.text))
   const controls = element('div', 'storeControls')
+  const enter = selectorButton('enterShop', 'Enter shop', 'goRight')
   const notify = row('notifications')
-  const alerts = button('notifications', notify.label + '  ·  ' + notify.value, 'pill')
-  alerts.setAttribute('aria-pressed', notify.value === 'On')
-  const mark = button('markShop', row('markShop').label, 'pill')
+  const on = notify.value === 'On'
+  const alerts = selectorButton('notifications', notify.label, on ? 'bell' : 'quiet')
+  alerts.setAttribute('aria-label', notify.label)
+  alerts.setAttribute('aria-description', 'Show new arrivals from this shop on Home.')
+  alerts.setAttribute('aria-pressed', on)
+  alerts.append(element('small', '', notify.value))
+  const mark = selectorButton('markShop', row('markShop').label, unread ? 'readMail' : 'envelope')
   alerts.disabled = mark.disabled = readOnly
-  controls.append(button('enterShop', 'Enter shop  →', 'pill'),
-    element('span', 'count', count + (count === 1 ? ' listing' : ' listings')), alerts, mark)
+  controls.append(enter, element('span', 'count', count + (count === 1 ? ' listing' : ' listings')))
+  if (unread) {
+    const reminder = element('b', 'shopReminder', selector.reminders ? 'New arrivals' : 'Unread')
+    reminder.prepend(icon('arrival'))
+    controls.append(reminder)
+  }
+  controls.append(alerts, mark)
   const group = element('div', 'storeHeader')
   group.append(element('h3', '', 'My shops'))
-  if (readOnly) group.append(element('span', '', 'Saved shop preferences unavailable'))
-  if (stores.length > 3) group.append(element('span', '', (index + 1) + ' / ' + stores.length),
-    arrowButton('previous', 'Previous shop', 'pill'), arrowButton('next', 'Next shop', 'pill'))
+  if (total > 3) group.append(shopCount(index, total), arrowButton('previous', 'Previous shop', 'circle', index === 0),
+    arrowButton('next', 'Next shop', 'circle', index === total - 1))
   const list = element('div', 'storeList')
-  const start = Math.max(0, Math.min(index - 1, stores.length - 3))
-  for (let i = start; i < Math.min(stores.length, start + 3); i++) {
-    const item = stores[i]
-    const tile = button('store-' + i, '', 'storeCard')
-    if (item.background) tile.append(picture(item.background, 'tileBackdrop'))
-    if (item.logo) tile.append(picture(item.logo, 'tileLogo'))
-    const body = element('div')
-    const origin = item.verified ? 'Verified Gallery' : item.channel === 'example' ? 'Local example' :
-      item.channel === 'public' ? 'Public GitHub shop' :
-        item.channel === 'local' ? item.saved ? 'Saved catalog' : 'Local project' : 'Included catalog'
-    body.append(element('b', '', item.name), element('p', '', origin + '  ·  v' + item.version))
-    tile.append(body)
-    if (item.unread) {
-      const badge = element('span', 'byline', '✦')
-      badge.setAttribute('aria-label', 'Unread')
-      tile.append(badge)
-    }
-    list.append(tile)
-  }
-  view.append(intro, controls, group, list)
+  for (const [i, item] of stores.entries()) list.append(shopTile(item, start + i))
+  body.append(intro, controls, group, list)
+  view.append(body)
   return page
+}
+
+function selectorHelp(layer, { focus, selector, rows }) {
+  const { readOnly, suspended, unread, reminders, total } = selector
+  const on = rows.find(row => row.key === 'notifications')?.value === 'On'
+  const hint = layer.querySelector('.shopHints')
+  const options = hint.querySelector('[data-action=up]')
+  if (options) options.hidden = !focus.startsWith('store-') && focus !== 'enterShop'
+  const choices = {
+    notifications: on ? 'Turn off' : 'Turn on', markShop: 'Select', shopMute: 'Toggle music',
+    wishlist: 'Open', shops: 'Manage', openManager: 'Manage'
+  }
+  const message = readOnly ? 'Saved shop preferences unavailable' :
+    focus === 'notifications' ? 'Show new arrivals from this shop on Home.' :
+      focus === 'markShop' ? reminders ? 'Mark this shop’s new arrivals as seen.' :
+        unread ? 'Clear this shop’s reminder.' : 'Remind me on Home until I visit.' :
+        suspended ? 'Game suspended' : 'TeleOS'
+  setText(hint.querySelector('.shopMessage'), message)
+  setText(hint.querySelector('[data-action=select] span'), choices[focus] || (total ? 'Open' : 'Manage'))
 }
 
 function shelfCard(item) {
@@ -145,6 +201,7 @@ function shopPanel(panel) {
   const { total, shelves, shelf, pad, readOnly } = shop
   const { page, view, bar } = market(shop.art, panel.title)
   page.classList.add('shopStory', 'browsePage')
+  page.classList.toggle('customArt', !shop.official && shop.channel !== 'example')
   const heading = bar.firstChild
   bar.prepend(discoverLink())
   if (shop.art.logo) heading.prepend(picture(shop.art.logo))
@@ -202,7 +259,7 @@ function shopPanel(panel) {
   if (shop.refresh) {
     const refresh = button('click-checkShop', '', 'pill', true)
     const label = shop.refresh === 'localShop' ? 'Review local shop files' : 'Check for catalog updates'
-    refresh.append(icon('refreshShop'))
+    refresh.append(icon('refresh'))
     refresh.title = label + '  ·  ' + (pad ? 'Y' : '⌫')
     refresh.setAttribute('aria-label', label)
     bar.append(refresh)
@@ -255,6 +312,10 @@ function showFeatured(layer, shop) {
 function fitShopText(layer) {
   const story = layer.querySelector('.shopStory')
   if (!story) return
+  for (const node of story.querySelectorAll('.introduction h3')) fitLabel(node, 58, true)
+  for (const node of story.querySelectorAll('.introduction p')) fitLabel(node, 83, true)
+  for (const node of story.querySelectorAll('.storeCard b')) fitLabel(node, 72, true)
+  for (const node of story.querySelectorAll('.selectorButton span')) fitLabel(node, 80)
   for (const node of story.querySelectorAll('.shelfFacts span')) fitLabel(node, 75)
   for (const node of story.querySelectorAll('.shopCopy h3, .shelfNavigation h3')) fitLabel(node, 60)
   for (const node of story.querySelectorAll('.shopCaption b')) fitLabel(node, 78)

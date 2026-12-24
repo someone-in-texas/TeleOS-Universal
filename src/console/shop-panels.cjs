@@ -16,20 +16,24 @@ function selector(menu) {
   const { data, index, stores } = pages
   const wishlist = row('wishlist', 'Wishlist', String(data.wishlist.size))
   const manage = row('shops', 'Manage Shops')
+  const selector = { pad: menu.pad, suspended: menu.suspended, readOnly: data.readOnly, total: stores.length }
   if (!store) return { title: 'Discover', detail: 'No shops yet',
-    text: 'Use Manage Shops to add a public GitHub shop or a local project.',
-    rows: [done, wishlist, manage] }
+    text: 'Add a GitHub shop or a local folder in a normal window.', selector,
+    rows: [row('openManager', manage.label), wishlist, manage] }
   const count = Object.keys(store.items).length
+  const start = Math.max(0, Math.min(index - 1, stores.length - 3))
+  const reminders = data.arrivals(store).length
+  const unread = !!reminders || data.state(store).reminder
   return { title: store.name, detail: store.publisher, text: store.description, selector: {
-    index, count, unread: data.unread(store), art: store.art, reminders: data.arrivals(store).length,
-    readOnly: data.readOnly, stores: stores.map(s => ({ name: s.name, version: s.version,
-      channel: s.channel, saved: s.saved, verified: s === pages.gallery, unread: data.unread(s),
+    ...selector, start, index, count, unread, art: store.art, reminders,
+    stores: stores.slice(start, start + 3).map(s => ({ name: s.name, version: s.version,
+      channel: s.channel, saved: s.saved, official: s === pages.gallery, unread: s === store ? unread : data.unread(s),
       logo: s.art.logo, background: s.art.background }))
   }, rows: [...stores.map((shop, i) => row('store-' + i, shop.name)), row('enterShop', 'Enter shop'),
     row('notifications', 'Get notified about updates', onOff(!data.state(store).quiet), data.readOnly),
-    row('markShop', data.unread(store) ? 'Mark as read' : 'Mark as unread', '', data.readOnly),
+    row('markShop', unread ? 'Mark as read' : 'Mark as unread', '', data.readOnly),
     ...(menu.shopTrack ? [row('shopMute', 'Shop music', onOff(!menu.shopMuted))] : []),
-    wishlist, manage, done] }
+    wishlist, manage] }
 }
 
 function card(menu, store, item, index, arrivals) {

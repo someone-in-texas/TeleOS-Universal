@@ -76,8 +76,8 @@ function shopChecks(home, add, official) {
 
   add('SHOP-04', 'A simulated preview changed its branch. The console rejected it and kept the accepted shop and listing. A separate mapping preview retained the expected numeric repository ID. No live host was contacted.')
   add('SHOP-05', official
-    ? 'The Gallery showed five cards below the selected title and description. Wheel input changed shelves and restored the second card. Canceling the collection chooser kept it selected. The final collection scrolled into view and opened with a click.'
-    : 'The starter opened Discover without a bundled shop. The empty selector displayed its heading. Check multi-shop navigation with the optional example.')
+    ? 'The Gallery showed five cards below the selected title and description. The notification button kept its label and icon under simulated high contrast and forced colors. Wheel input changed shelves and restored the second card. Canceling the collection chooser kept it selected. The final collection scrolled into view and opened with a click.'
+    : 'The empty selector focused Manage Shops. Return opened its controls. The active label and icon remained visible under simulated high contrast and forced colors.')
   add('SHOP-06', 'A simulated catalog refresh added one arrival. Looking up the identity of an existing source in another shop added none. Check alerts and manual reminders on a visible desktop.')
   if (official) {
     add('SHOP-07', 'About showed a repository for the fifth game. Previews wrapped to the fourth picture and back to the first. Leaving Wishlist restored the original shop.')
