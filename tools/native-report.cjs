@@ -76,7 +76,7 @@ function shopChecks(home, add, official) {
 
   add('SHOP-04', 'A simulated preview changed its branch. The console rejected it and kept the accepted shop and listing. A separate mapping preview retained the expected numeric repository ID. No live host was contacted.')
   add('SHOP-05', official
-    ? 'The Gallery showed five cards. Synthetic wheel input selected the second card and moved to another shelf. Returning restored the second card. The final shelf scrolled into view.'
+    ? 'The Gallery showed five cards below the selected title and description. Wheel input changed shelves and restored the second card. Canceling the collection chooser kept it selected. The final collection scrolled into view and opened with a click.'
     : 'The starter opened Discover without a bundled shop. The empty selector displayed its heading. Check multi-shop navigation with the optional example.')
   add('SHOP-06', 'A simulated catalog refresh added one arrival. Looking up the identity of an existing source in another shop added none. Check alerts and manual reminders on a visible desktop.')
   if (official) {

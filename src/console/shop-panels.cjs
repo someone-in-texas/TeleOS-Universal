@@ -32,29 +32,36 @@ function selector(menu) {
     wishlist, manage, done] }
 }
 
-function card(menu, store, item, index) {
-  const { id, kind, label, description, genre, cover } = menu.shops.display(store, item)
+function card(menu, store, item, index, arrivals) {
+  const display = menu.shops.display(store, item)
+  const { id, kind, label, description, cover, details } = display
   const saved = menu.shops.data.wishlist.contains(store, item)
   const local = installed(menu.home, item)
+  const base = { key: 'item-' + index, id, kind, label, saved, installed: !!local, cover: cover || local?.cover }
+  if (!arrivals) return base
   const offer = local && menu.shops.offer(store, item)
-  // A checked offer belongs to this installation. Keep its familiar
-  // artwork until the new preview arrives, without requesting any files.
-  const image = cover || (offer && local.cover)
   const revision = offer?.direct && (!offer.version || offer.version === local.version)
   const update = revision ? offer.commit.slice(0, 7) : offer?.version
-  const info = !offer || description ? description : revision ?
+  const info = !offer || description ? description || (details ? kind === 'controller' ? 'Controller' : 'Game' :
+    'Open for package details.') : revision ?
     'Installed revision ' + offer.installed.slice(0, 7) + '. Open the listing to review revision ' + update + '.' :
     (local.version ? 'Installed version ' + local.version + '. ' : '') + 'Open the listing to review version ' + update + '.'
-  return { key: 'item-' + index, id, label, description: info, genre: genre || (kind === 'controller' ? 'Controller' : ''),
-    saved, installed: !!local, update, cover: image }
+  const minimum = details?.minimum
+  const suspended = local && kind === 'game' && menu.suspendedID === id
+  const state = !compatible(version, minimum) ? ['lock', local ? 'Installed · Needs ' + minimum : 'TeleOS ' + minimum + '+']
+    : update ? ['update', 'Update to ' + update] : suspended ? ['pausedGame', 'Suspended']
+      : local ? ['installedGame', 'Installed'] : item.access ? ['compass', 'Developer site']
+        : arrivals.has(id) ? ['arrival', 'New'] : []
+  return { ...base, description: info, facts: summary(display), symbol: state[0], status: state[1] }
 }
 
-function browse(menu, layer) {
+function browse(menu, layer, choosing = false) {
   const { current, data, shelves, wishCursor } = menu.shops
   const wishlist = layer.key === 'shopWishes'
   const shelf = layer.shelf ?? 0
   const selected = wishlist ? wishCursor : layer.selection ?? 0
   const matches = wishlist ? menu.shops.matches : null
+  const arrivals = !wishlist && new Set(data.arrivals(current).map(item => item.id))
   const ids = shelves[shelf]?.ids ?? []
   const total = wishlist ? matches.length : ids.length
   const start = Math.max(0, Math.min(total - 5, selected - 2))
@@ -62,19 +69,16 @@ function browse(menu, layer) {
   for (let i = start; i < Math.min(total, start + 5); i++) {
     if (wishlist) {
       const { shop, listing, item } = matches[i]
-      cards.push(listing ? { ...card(menu, shop, listing, i), source: shop.name, kind: listing.kind } :
+      cards.push(listing ? { ...card(menu, shop, listing, i), source: shop.name } :
         { key: 'item-' + i, label: item.title, kind: item.kind, saved: true, missing: true })
-    } else cards.push(card(menu, current, current.items[ids[i]], i))
+    } else cards.push(card(menu, current, current.items[ids[i]], i, arrivals))
   }
-  const music = menu.shopTrack ? !menu.shopMuted : null
   return { title: wishlist ? 'Wishlist' : current.name, detail: wishlist ? 'Saved in this library' : current.publisher,
-    shop: { art: wishlist ? {} : current.art, cards, music, total, selected, start, shelf, pad: menu.pad,
-      readOnly: data.readOnly,
-      shelves: wishlist ? [] : shelves.map(item => item.name), wishlist, wishCount: data.wishlist.size,
-      version: wishlist ? null : current.version },
-    rows: [...Array.from({ length: total }, (_, i) => row('item-' + i, 'Listing ' + (i + 1))),
-      ...(music !== null ? [row('shopMute', 'Shop music')] : []),
-      ...(!wishlist ? [row('wishlist', 'Wishlist')] : []), row('back', 'Back')] }
+    shop: { cards, total, selected, start, shelf, pad: menu.pad, readOnly: data.readOnly, wishlist, choosing,
+      ...(!wishlist && { ...shopHeader(menu), shelves: shelves.map(item => item.name),
+        version: current.version, channel: current.channel, saved: current.saved }) },
+    rows: choosing ? shelves.map(({ name }, i) => row('collection-' + i, name)) :
+      [...Array.from({ length: total }, (_, i) => row('item-' + i, 'Listing ' + (i + 1))), row('back', 'Back')] }
 }
 
 function summary(item) {
@@ -266,6 +270,7 @@ function shopPanel(menu, layer) {
   const pages = menu.shops
   switch (layer.key) {
     case 'shop': return selector(menu)
+    case 'shopCollections': return browse(menu, menu.layers.at(-2), true)
     case 'shopWishes':
     case 'browseShop': return browse(menu, layer)
     case 'listing': return listing(menu, layer)

@@ -89,54 +89,164 @@ function shopSelector(panel) {
   return page
 }
 
+function shelfCard(item) {
+  const card = button(item.key, '', 'shopCard')
+  if (item.cover) card.append(picture(item.cover, 'shopCover'))
+  else {
+    const placeholder = element('span', 'shopCover placeholder')
+    placeholder.append(icon(item.kind === 'controller' ? 'pad' : 'television'), element('span', '', item.label))
+    card.append(placeholder)
+  }
+  const line = element('span', 'shopCaption')
+  if (item.saved) {
+    const heart = icon('heart')
+    heart.classList.add('saved')
+    line.append(heart)
+  }
+  if (item.status) line.append(icon(item.symbol))
+  line.classList.toggle('upgrade', ['update', 'lock'].includes(item.symbol))
+  line.append(element('b', '', item.label))
+  card.append(line)
+  card.setAttribute('aria-label', [item.label, item.status, item.saved && 'In Wishlist'].filter(Boolean).join(', '))
+  return card
+}
+
+function collectionList({ shelves, shelf }) {
+  const shade = element('div', 'collectionShade')
+  const cancel = button('back', '', 'cancelCollection', true)
+  cancel.setAttribute('aria-label', 'Cancel')
+  cancel.tabIndex = -1
+  const dialog = element('div', 'collectionDialog')
+  const label = element('h2', '', 'Choose a collection')
+  label.id = 'panelTitle'
+  const list = element('div', 'collectionList')
+  for (const [i, name] of shelves.entries()) {
+    const choice = button('collection-' + i, '', 'collection')
+    choice.setAttribute('aria-pressed', i === shelf)
+    choice.append(element('span', '', i === shelf ? '✓' : ''), element('b', '', name))
+    list.append(choice)
+  }
+  dialog.append(label, list)
+  shade.append(cancel, dialog)
+  return shade
+}
+
+function shopOrigin(shop) {
+  if (shop.official) return 'Official Gallery'
+  if (shop.channel === 'example') return 'Offline example'
+  if (shop.channel === 'public') return 'Public GitHub shop'
+  if (shop.channel === 'local') return shop.saved ? 'Saved catalog' : 'Local project'
+  return 'Included catalog'
+}
+
 function shopPanel(panel) {
   const { shop } = panel
   if (shop.wishlist) return wishPanel(panel)
+  const { total, shelves, shelf, pad, readOnly } = shop
   const { page, view, bar } = market(shop.art, panel.title)
-  if (shop.art.logo) bar.prepend(picture(shop.art.logo))
-  if (shop.music !== null) bar.append(musicControl(shop.music))
-  bar.append(button('wishlist', '♡  Wishlist  ' + shop.wishCount, 'pill'))
-  bar.append(button('back', 'Back', 'pill'))
-  const shelves = element('div', 'shelves')
-  for (const [i, label] of shop.shelves.entries()) {
-    const shelf = button('shelf-' + i, label, '', true)
-    if (shop.shelf === i) shelf.setAttribute('aria-current', 'true')
-    shelves.append(shelf)
+  page.classList.add('shopStory', 'browsePage')
+  const heading = bar.firstChild
+  bar.prepend(discoverLink())
+  if (shop.art.logo) heading.prepend(picture(shop.art.logo))
+  if (shop.official) bar.append(element('span', 'shopBadge', '✓  Official'))
+  if (shop.music !== null) bar.append(musicControl(shop.music, true))
+  const hints = element('div', 'shopHints')
+  hints.classList.toggle('pad', pad)
+  hints.append(element('span', 'shopMessage', readOnly ? 'Saved shop preferences unavailable' :
+    [shopOrigin(shop), shop.version && 'v' + shop.version].filter(Boolean).join('  ·  ')))
+  if (total) {
+    const wish = button('details', '', 'wish pill', true)
+    wish.append(icon('heart'))
+    wish.disabled = readOnly
+    bar.append(wish)
+    const copy = element('div', 'shopCopy')
+    copy.setAttribute('aria-live', 'polite')
+    copy.setAttribute('aria-atomic', 'true')
+    const metadata = element('div', 'shelfFacts')
+    metadata.append(element('b'), element('span'))
+    copy.append(metadata, element('h3'), element('p'))
+
+    const navigation = element('div', 'shelfNavigation')
+    navigation.append(element('h3', '', shelves[shelf]))
+    if (total > 1) navigation.append(shopCount(shop.selected, total))
+    navigation.append(element('span', 'shelfSpace'))
+    if (total > 5) navigation.append(arrowButton('left', 'Previous listing', 'circle'),
+      arrowButton('right', 'Next listing', 'circle'))
+    if (shelves.length > 1) {
+      const chooser = button('click-collections', 'Collection ' + (shelf + 1) + ' of ' + shelves.length, 'pill', true)
+      chooser.setAttribute('aria-haspopup', 'dialog')
+      chooser.setAttribute('aria-expanded', shop.choosing)
+      chooser.append(icon('chevronLeft'))
+      navigation.append(chooser, verticalArrow('up', 'Previous collection', shelf === 0),
+        verticalArrow('down', 'Next collection', shelf + 1 === shelves.length))
+    }
+    const cards = element('div', 'shopRow')
+    for (const item of shop.cards) cards.append(shelfCard(item))
+    const body = element('div', 'browseShelf')
+    body.append(copy, navigation, cards)
+    view.append(body)
+    const save = shopHint('details', pad ? 'X' : 'I', 'Save')
+    save.disabled = readOnly
+    hints.append(save)
+    if (shelves.length > 1) hints.append(shopHint('down', '↑↓', 'Collection'))
+    if (total > 1) hints.append(shopHint('right', '←→', 'Listing'))
+  } else {
+    const empty = element('div', 'emptyShelves')
+    empty.append(icon('store'), element('h3', '', 'Nothing on the shelves yet'),
+      element('p', '', 'Check back for new arrivals or try another shop.'), button('back', 'Switch shop', 'pill'))
+    view.append(empty)
   }
-  const navigation = element('div', 'shelfNavigation')
-  navigation.append(shelves)
-  if (shop.shelves.length > 5) {
-    navigation.append(arrowButton('previous', 'Previous shelf', 'pill', shop.shelf === 0),
-      arrowButton('next', 'Next shelf', 'pill', shop.shelf === shop.shelves.length - 1))
-    shelves.classList.add('paged')
+  const back = shopBack(true)
+  back.lastChild.textContent = 'Switch shop'
+  bar.append(back)
+  hints.append(shopHint('back', pad ? 'B' : 'Esc', 'Back'))
+  if (total) hints.append(shopHint('select', pad ? 'A' : '↵', 'Details'))
+  view.append(hints)
+  if (shop.choosing) {
+    view.inert = true
+    heading.removeAttribute('id')
+    view.querySelectorAll('.shopCard')[shop.selected - shop.start]?.classList.add('featured')
+    page.append(collectionList(shop))
   }
-  const cards = element('div', 'shopRow')
-  for (const item of shop.cards) {
-    const card = button(item.key, '', 'shopCard')
-    if (item.cover) card.append(picture(item.cover))
-    else card.append(element('span', 'missingCover', item.label))
-    if (item.saved) card.append(element('span', 'heart', '♥'))
-    card.append(element('b', '', item.label || item.id))
-    if (item.installed) card.append(item.update ? element('span', 'installed available', 'Update to ' + item.update) :
-      element('span', 'installed', 'In your library'))
-    cards.append(card)
-  }
-  if (!shop.cards.length) cards.append(element('h3', 'empty', 'No listings yet.'))
-  const copy = element('div', 'shopCopy')
-  copy.append(element('b', 'byline'), element('p'))
-  copy.setAttribute('aria-live', 'polite')
-  const tail = element('div', 'shopMeta')
-  tail.append(element('span', 'source', 'Offline catalog  ·  ' + panel.detail + '  ·  v' + shop.version))
-  if (shop.total > 5) tail.append(arrowButton('left', 'Previous listing', 'pill'),
-    element('span', 'source', (shop.selected + 1) + ' / ' + shop.total), arrowButton('right', 'Next listing', 'pill'))
-  if (shop.total) tail.append(button('details', '♡  Save or remove', 'pill', true))
-  view.append(navigation, cards, copy, tail)
   return page
+}
+
+// Pointer movement across a row changes the featured copy without
+// replacing the cards under the pointer or resetting keyboard focus.
+function showFeatured(layer, shop) {
+  const item = shop.cards[shop.selected - shop.start]
+  if (!item) return
+  const title = layer.querySelector('.shopCopy h3')
+  const facts = layer.querySelector('.shelfFacts span')
+  const status = layer.querySelector('.shelfFacts b')
+  const state = item.status || ''
+  const changed = status.textContent !== state
+  if (changed) {
+    status.replaceChildren()
+    if (state) status.append(icon(item.symbol), state)
+    status.classList.toggle('upgrade', ['update', 'lock'].includes(item.symbol))
+  }
+  if (setText(facts, item.facts) || changed) fitLabel(facts, 75)
+  if (setText(title, item.label)) fitLabel(title, 60)
+  setText(layer.querySelector('.shopCopy p'), item.description)
+  const counter = layer.querySelector('.shelfNavigation .byline')
+  if (counter) setText(counter, (shop.selected + 1) + ' / ' + shop.total)
+  const wish = layer.querySelector('.titleBar .wish')
+  wish.setAttribute('aria-label', item.saved ? 'Remove from Wishlist' : 'Add to Wishlist')
+  wish.setAttribute('aria-pressed', item.saved)
+  setText(layer.querySelector('.shopHints [data-action=details] span'), item.saved ? 'Remove from Wishlist' : 'Save')
+  if (shop.total > 5) {
+    layer.querySelector('.shelfNavigation [data-action=left]').disabled = !shop.selected
+    layer.querySelector('.shelfNavigation [data-action=right]').disabled = shop.selected + 1 === shop.total
+  }
 }
 
 function fitShopText(layer) {
   const story = layer.querySelector('.shopStory')
   if (!story) return
+  for (const node of story.querySelectorAll('.shelfFacts span')) fitLabel(node, 75)
+  for (const node of story.querySelectorAll('.shopCopy h3, .shelfNavigation h3')) fitLabel(node, 60)
+  for (const node of story.querySelectorAll('.shopCaption b')) fitLabel(node, 78)
   for (const node of story.querySelectorAll('.listingAction span')) fitLabel(node, 76)
   for (const node of story.querySelectorAll('.listingTitle h3')) fitLabel(node, 66, true)
   for (const node of story.querySelectorAll('.readerHead h3')) fitLabel(node, 62)

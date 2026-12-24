@@ -132,6 +132,54 @@ test('SHOP-05 shelf choices persist when moving, switching shops and reopening D
   assert.equal(step(menu, 'click-item-999').focus, 'item-8')
 })
 
+test('SHOP-05 collection chooser keeps the listing on cancel, bounds jumps and restores each cursor', () => {
+  const menu = make()
+  assert.equal(step(menu, 'shop', 'click-collections').key, 'shop')
+  const first = step(menu, 'select', 'right', 'right', 'click-collections')
+  assert.equal(first.focus, 'collection-0')
+  assert.equal(first.shop.selected, 2)
+  assert.ok(first.shop.choosing)
+  const last = first.shop.shelves.length - 1
+  const end = step(menu, 'next', 'down', 'click-collection-999', 'click-item-0', 'details')
+  assert.equal(end.focus, 'collection-' + last)
+  assert.equal(menu.shops.data.wishlist.size, 0)
+  assert.equal(step(menu, 'back').focus, 'item-2')
+  assert.equal(step(menu, 'click-collections', 'right', 'select').shop.shelf, 1)
+  assert.equal(step(menu, 'right', 'click-collections').focus, 'collection-1')
+  assert.equal(step(menu, 'previous', 'left', 'select').focus, 'item-2')
+  assert.equal(step(menu, 'click-collections', 'click-collection-1').focus, 'item-1')
+  assert.equal(step(menu, 'click-collection-0').shop.shelf, 1)
+  const empty = make([shop('empty', 0)])
+  assert.equal(step(empty, 'shop', 'select', 'click-collections', 'down', 'details').focus, 'back')
+  assert.equal(step(empty, 'select').key, 'shop')
+})
+
+test('SHOP-07 shelf status favors requirements, offers, play and access over new arrivals', () => {
+  const sample = shop('first', 5)
+  const [local, gated, fresh, old, pad] = Object.values(sample.items)
+  Object.assign(local.details, { minPlayers: 1, maxPlayers: 3, age: 8 })
+  local.genre = 'Arcade'
+  gated.access = { type: 'account' }
+  pad.kind = 'controller'
+  old.details.minimum = '99.0.0'
+  const menu = make([sample])
+  menu.shops.data.update(sample, { visited: [] })
+  const cards = () => menu.view().panel.shop.cards
+  step(menu, 'shop', 'select')
+  assert.deepEqual(cards().map(c => c.status), ['Installed', 'Developer site', 'New', 'TeleOS 99.0.0+', 'New'])
+  assert.equal(cards()[0].facts, 'Arcade  ·  1–3 players  ·  Ages 8+')
+  assert.equal(cards()[4].facts, 'Controller profile')
+  assert.equal(cards()[2].id, fresh.id)
+  menu.suspended = true
+  assert.equal(cards()[0].status, 'Suspended')
+  menu.shops.offer = () => ({ version: '2.0' })
+  assert.equal(cards()[0].status, 'Update to 2.0')
+  local.details.minimum = '99.0.0'
+  assert.equal(cards()[0].status, 'Installed · Needs 99.0.0')
+  step(menu, 'back', 'select')
+  assert.equal(cards()[2].status, undefined)
+})
+
 test('SHOP-06 reminders outlive the selector but visiting the shop clears the Home notice', () => {
   const menu = make()
   step(menu, 'shop', 'click-notifications', 'click-markShop', 'back')

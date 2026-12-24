@@ -461,7 +461,7 @@ function panelRenderer(layer) {
           : panel.listing ? shopListing(panel) : panel.frame || panel.page ? shopMedia(panel) : basicPanel(panel)
       layer.dataset.panel = panel.key
       layer.replaceChildren(view)
-      if (panel.store || panel.shop?.wishlist) fitShopText(layer)
+      if (panel.store || panel.shop) fitShopText(layer)
       if (top) layer.querySelector('.choices').scrollTop = top
       if (rankingTop) view.querySelector('.rankings').scrollTop = rankingTop
       if (position && check === view.querySelector('[role=checkbox]')?.dataset.id) {
@@ -476,7 +476,6 @@ function panelRenderer(layer) {
         area.addEventListener('scroll', edges)
         edges()
       }
-      if (panel.shop) layer.querySelector('.shelves [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
       previous = signature
     }
     if (panel.editor) return layer.contains(document.activeElement) ? document.activeElement : layer.querySelector('input')
@@ -485,15 +484,7 @@ function panelRenderer(layer) {
     if (panel.shop?.wishlist) {
       const count = layer.querySelector('.wishTitle .byline')
       if (count) setText(count, (panel.shop.selected + 1) + ' / ' + panel.shop.total)
-    } else if (panel.shop) {
-      const item = panel.shop.cards.find(item => item.key === 'item-' + panel.shop.selected)
-      setText(layer.querySelector('.shopCopy p'), item?.description || '')
-      setText(layer.querySelector('.shopCopy b'), item?.genre || panel.shop.shelves[panel.shop.shelf] || '')
-      const counter = layer.querySelector('.shopMeta span:nth-child(3)')
-      if (counter) counter.textContent = (panel.shop.selected + 1) + ' / ' + panel.shop.total
-      const action = layer.querySelector('.shopMeta [data-action="details"]')
-      if (action) action.textContent = item?.saved ? '♥  Remove from Wishlist' : '♡  Add to Wishlist'
-    }
+    } else if (panel.shop) showFeatured(layer, panel.shop)
     return markSelection(layer, focus)
   }
 }

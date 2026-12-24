@@ -99,6 +99,49 @@ async function verifyDetail(desktop, { click, changed, paint }, index, expected,
   assert.equal(menu.layer.photo, 0)
 }
 
+async function verifyCollections(desktop, { keys, click, paint, changed }) {
+  const { menu, contents } = desktop
+  const shelves = menu.shops.shelves
+  const last = shelves.length - 1
+  const final = 'collection-' + last
+  await until(contents, function restoredListing() {
+    return document.activeElement?.dataset.id === 'item-1'
+  })
+  const title = menu.view().panel.shop.cards[1].label
+  assert.equal(await read(contents, function featured() { return document.querySelector('.shopCopy h3').textContent }), title)
+  await click('[data-action="click-collections"]')
+  await until(contents, function currentCollection() {
+    return document.activeElement?.matches('.collection[aria-pressed=true]') &&
+      document.querySelector('.market').inert && document.querySelectorAll('#panelTitle').length === 1
+  })
+  keys(contents, 'Down')
+  await changed(function nextCollection() { return menu.layer.focus === 'collection-1' })
+  keys(contents, 'Escape')
+  await until(contents, function canceled() { return document.activeElement?.dataset.id === 'item-1' })
+  assert.equal(menu.layer.shelf, 0)
+  await click('[data-action="click-collections"]')
+  await changed(function chooser() { return menu.layer.key === 'shopCollections' })
+  for (let i = 0; i < last; i += 5) await desktop.dispatch('next')
+  assert.equal(menu.layer.focus, final)
+  await until(contents, function finalCollectionInView() {
+    const list = document.querySelector('.collectionList')
+    const last = list.lastElementChild
+    const box = last.getBoundingClientRect(), bounds = list.getBoundingClientRect()
+    return document.activeElement === last && box.top >= bounds.top - 1 && box.bottom <= bounds.bottom + 1
+  })
+  await paint(contents, 'collections')
+  await click('.collection:last-child')
+  await until(contents, function lastSelected() {
+    return document.activeElement?.matches('.shopCard') &&
+      document.querySelector('.shelfNavigation [data-action=down]')?.disabled
+  })
+  assert.equal(menu.layer.shelf, last)
+  assert.equal(await read(contents, function name() { return document.querySelector('.shelfNavigation h3').textContent }),
+    shelves[last].name)
+  await desktop.dispatch('shelf-0')
+  assert.equal(menu.layer.focus, 'item-1')
+}
+
 async function verifyShops(desktop, { keys, paint, changed, pointer }) {
   const { menu, contents, storage } = desktop
   const click = pointerClick(contents, pointer)
@@ -151,7 +194,14 @@ async function verifyShops(desktop, { keys, paint, changed, pointer }) {
     await dispatch('select')
     const example = shop.id === orbitID
     await until(contents, function shelfLoaded() { return document.activeElement.dataset.id === 'item-0' })
-    assert.equal(await read(contents, function listings() { return document.querySelectorAll('.shopCard').length }), example ? 1 : 5)
+    assert.deepEqual(await read(contents, function listings() {
+      const box = selector => document.querySelector(selector).getBoundingClientRect()
+      const copy = box('.shopCopy p'), nav = box('.shelfNavigation'), card = box('.shopCover')
+      const end = box('.shopCard:last-child .shopCaption'), footer = box('.shopHints')
+      return [document.querySelectorAll('.shopCard').length, !!document.querySelector('.shopBadge'),
+        copy.bottom <= nav.top && nav.bottom < card.top && Math.abs(card.height - card.width) < 1,
+        end.right <= footer.right + 1 && end.bottom < footer.top, document.activeElement.matches('.shopCard.current')]
+    }), [example ? 1 : 5, !!gallerySeed(shop), true, true, true])
     if (!i) await paint(contents, 'shop')
     if (example) await paint(contents, 'orbit')
     if (!example) {
@@ -161,14 +211,7 @@ async function verifyShops(desktop, { keys, paint, changed, pointer }) {
       await changed(function secondShelf() { return menu.layer.shelf === 1 })
       await wheel(contents, 0, -50)
       await changed(function rememberItem() { return menu.layer.shelf === 0 && menu.layer.focus === 'item-1' })
-      await dispatch('shelf-' + (menu.shops.shelves.length - 1))
-      await until(contents, function finalShelfInView() {
-        const shelves = document.querySelector('.shelves')
-        const last = shelves.lastElementChild
-        const box = last.getBoundingClientRect(), bounds = shelves.getBoundingClientRect()
-        return last.hasAttribute('aria-current') && box.left >= bounds.left - 1 && box.right <= bounds.right + 1
-      })
-      await dispatch('shelf-0')
+      await verifyCollections(desktop, { keys, click, paint, changed })
     }
     await dispatch('click-item-' + (example ? 0 : 4))
     const expected = example ? 'Orbit Relay' : 'Sustain'

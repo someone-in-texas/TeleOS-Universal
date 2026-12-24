@@ -375,6 +375,10 @@ class ConsoleMenu {
       this.point('seat-' + (index === 0 ? 1 : 0))
       return
     }
+    if (layer?.key === 'shopCollections' && key.startsWith('collection-')) {
+      this.back()
+      return this.shops.shelf(Number(key.slice(11)))
+    }
     if (key.startsWith('item-')) return this.shops.open(Number(key.slice(5)))
     if (key.startsWith('store-')) return this.shops.browse(Number(key.slice(6)))
     if (key.startsWith('openStore-')) return this.shops.browse(Number(key.slice(10)))
@@ -540,7 +544,7 @@ class ConsoleMenu {
     }
     if (command.startsWith('click-')) {
       const key = command.slice(6)
-      if (key === 'shopMute' && !pad && ['listing', 'shopPreview', 'shopAbout'].includes(layer?.key)) {
+      if (key === 'shopMute' && !pad && ['browseShop', 'listing', 'shopPreview', 'shopAbout'].includes(layer?.key)) {
         return this.toggleShopMusic()
       }
       if (!pad && this.shops.shopClick(key)) return

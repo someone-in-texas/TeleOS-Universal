@@ -67,7 +67,7 @@ class ShopPages {
   get localSelection() {
     const layer = this.menu.layer
     if (layer?.key === 'localShop') return this.stores.find(shop => shop.key === layer.source)
-    if (['shop', 'browseShop', 'listing', 'shopAbout', 'shopPreview'].includes(layer?.key) &&
+    if (['shop', 'browseShop', 'shopCollections', 'listing', 'shopAbout', 'shopPreview'].includes(layer?.key) &&
         this.current?.channel === 'local') return this.current
   }
 
@@ -278,6 +278,12 @@ class ShopPages {
     if (key === 'discover') {
       while (['shopAbout', 'shopPreview', 'listing', 'browseShop', 'shopWishes'].includes(menu.layer?.key)) menu.back()
       if (menu.layer?.key !== 'shop') menu.show('shop')
+    } else if (page === 'browseShop' && key === 'collections') {
+      if (this.shelves.length > 1) {
+        const { shelf } = menu.layer
+        menu.show('shopCollections')
+        menu.point('collection-' + shelf)
+      }
     } else if (page === 'shopWishes' && /^unwish-(0|[1-9]\d{0,3})$/.test(key)) {
       const { start, cards } = shopPanel(menu, menu.layer).shop
       const index = cursor(key)
@@ -322,6 +328,11 @@ class ShopPages {
           const index = (layer.selection ?? 0) + delta
           if (length) this.menu.point('item-' + clamp(index, length))
         }
+        return true
+      }
+      case 'shopCollections': {
+        const index = cursor(layer.focus) + delta * (shoulder ? 5 : 1)
+        this.menu.point('collection-' + clamp(index, this.shelves.length))
         return true
       }
       case 'shopWishes': {

@@ -11,8 +11,8 @@
     background: none; mask: none; border: max(3px, .44rem) solid var(--selection);
   }
   .tools .current:enabled span { outline: var(--ring) solid var(--selection) }
-  .listingAction, .visitWish, .shopStory .circle, .shopStory .pill, .shopReader { border: max(1px, .16rem) solid currentColor }
-  .listingAction.current, .visitWish.current, .thumbnail[aria-pressed=true] {
+  .collectionDialog, .shopCover.placeholder, .listingAction, .visitWish, .shopStory .circle, .shopStory .pill, .shopReader { border: max(1px, .16rem) solid currentColor }
+  .shopCard.current .shopCover, .listingAction.current, .visitWish.current, .thumbnail[aria-pressed=true] {
     outline: var(--ring) solid var(--selection); outline-offset: .4rem;
   }
   .listingAction:disabled { opacity: 1; border-style: dashed }
@@ -30,7 +30,7 @@
 
 @media (forced-colors: active) {
   :root { --selection: Highlight }
-  .tools .current:enabled span, .shopCard.current img, .shopCard.current .missingCover, .pill.current, .storeCard.current,
+  .tools .current:enabled span, .shopCard.current .shopCover, .collection.current, .pill.current, .storeCard.current,
   .filter.current .filterThumb { outline-color: Highlight }
   .photoTile.current::after { border-color: Highlight; forced-color-adjust: none }
   .date.today::after { background: ButtonText; forced-color-adjust: none }
@@ -42,6 +42,6 @@
   .unread { background: Highlight; border-color: Canvas; forced-color-adjust: none }
   .cover.new::after { border-style: dashed }
   .cover .suspended { border: 1px solid ButtonText }
-  .shelves [aria-current] { text-decoration: underline }
+  .collection[aria-pressed=true] { text-decoration: underline }
   .cover.add, .tools span, .pill, .choice, .albumActions button, .photoAction { border: 1px solid ButtonText }
 }
