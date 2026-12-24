@@ -109,6 +109,18 @@ test('reconstruct all five PNG row filters and bound thumbnails', () => {
   assert.deepEqual(preview, { width: 32, height: 4, rgba: Buffer.alloc(32 * 4 * 4, 48) })
 })
 
+test('PHOTO-05 thumbnails weight colors by coverage and discard invisible color', () => {
+  const rgba = Buffer.alloc(64 * 4)
+  rgba.set([255, 0, 0, 255, 0, 0, 255, 0, 255, 255, 0, 0, 0, 255, 255, 0])
+  rgba.set([255, 0, 0, 60, 0, 0, 255, 120], 16)
+  const before = Buffer.from(rgba)
+  const result = fit({ rgba, width: 64, height: 1 }, 32)
+  assert.deepEqual([...result.rgba.subarray(0, 12)], [
+    255, 0, 0, 128, 0, 0, 0, 0, 85, 0, 170, 90
+  ])
+  assert.deepEqual(rgba, before)
+})
+
 test('PHOTO-04 all orders use stored local capture time, stable UUIDs and save times', () => {
   const a = testPhoto()
   const b = original(home, '0.0.0', 2, 1, time + 60000, 7200)

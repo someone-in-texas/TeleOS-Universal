@@ -70,7 +70,8 @@ function fit(image, bound) {
   const w = Math.max(1, Math.round(width / ratio))
   const h = Math.max(1, Math.round(height / ratio))
   const out = Buffer.alloc(w * h * 4)
-  // Average each source rectangle to retain fine text and one-pixel lines.
+  // Average premultiplied colors so a transparent neighbor cannot tint
+  // a fine line or text. Convert back to straight RGBA for the PNG.
   for (let y = 0; y < h; y++) {
     const top = Math.round(y * height / h)
     const bottom = Math.round((y + 1) * height / h)
@@ -81,18 +82,21 @@ function fit(image, bound) {
       for (let j = top; j < bottom; j++) {
         for (let i = left; i < right; i++) {
           const k = (j * width + i) * 4
-          r += rgba[k]
-          g += rgba[k + 1]
-          b += rgba[k + 2]
-          a += rgba[k + 3]
+          const alpha = rgba[k + 3]
+          r += rgba[k] * alpha
+          g += rgba[k + 1] * alpha
+          b += rgba[k + 2] * alpha
+          a += alpha
         }
       }
       const count = (right - left) * (bottom - top)
       const k = (y * w + x) * 4
-      out[k] = Math.round(r / count)
-      out[k + 1] = Math.round(g / count)
-      out[k + 2] = Math.round(b / count)
       out[k + 3] = Math.round(a / count)
+      if (out[k + 3]) {
+        out[k] = Math.round(r / a)
+        out[k + 1] = Math.round(g / a)
+        out[k + 2] = Math.round(b / a)
+      }
     }
   }
   return { width: w, height: h, rgba: out }
