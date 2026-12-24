@@ -2,27 +2,47 @@
 
 const field = (object, key) => Object.hasOwn(object, key) ? object[key] : undefined
 const pair = n => String(n).padStart(2, '0')
-const dateKey = date => date.getFullYear() + '-' + pair(date.getMonth() + 1) + '-' + pair(date.getDate())
+const keyFor = (year, month, day) => String(year).padStart(4, '0') + '-' + pair(month + 1) + '-' + pair(day)
+const dateKey = date => keyFor(date.getFullYear(), date.getMonth(), date.getDate())
+const civilKey = date => keyFor(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
+const validDay = key => /^\d{4}-\d{2}-\d{2}$/.test(key) && !key.startsWith('0000-') && civilKey(civilDay(key)) === key
+
+// Dates already recorded in a local time zone are calendar labels. Keep
+// them stable, even for a day skipped entirely in a later time zone.
+function civilDay(key) {
+  const [year, month, day] = key.split('-').map(Number)
+  const date = new Date(0)
+  date.setUTCFullYear(year, month - 1, day)
+  return date
+}
+
+function localDate(year, month, day, hour = 12) {
+  // Date's multi-argument constructor adds 1900 to two-digit years.
+  const date = new Date(2000, 0, 1, hour)
+  date.setFullYear(year, month, day)
+  return date
+}
 const noon = key => {
   const [year, month, day] = key.split('-').map(Number)
-  return new Date(year, month - 1, day, 12)
+  return localDate(year, month - 1, day)
 }
 
 function shift(key, days, months = 0) {
-  const date = noon(key)
+  const date = civilDay(key)
   if (months) {
-    const last = new Date(date.getFullYear(), date.getMonth() + months + 1, 0, 12).getDate()
-    date.setMonth(date.getMonth() + months, Math.min(date.getDate(), last))
+    const last = new Date(date)
+    last.setUTCMonth(date.getUTCMonth() + months + 1, 0)
+    date.setUTCMonth(date.getUTCMonth() + months, Math.min(date.getUTCDate(), last.getUTCDate()))
   }
-  date.setDate(date.getDate() + days)
-  return dateKey(date)
+  date.setUTCDate(date.getUTCDate() + days)
+  return civilKey(date)
 }
 
 function calendar(key, firstWeekday) {
-  const date = noon(key)
-  date.setDate(1)
-  const offset = (date.getDay() - firstWeekday + 7) % 7
-  return Array.from({ length: 42 }, (_, i) => shift(dateKey(date), i - offset))
+  const date = civilDay(key)
+  date.setUTCDate(1)
+  const offset = (date.getUTCDay() - firstWeekday + 7) % 7
+  return Array.from({ length: 42 }, (_, i) => shift(civilKey(date), i - offset))
 }
 
 function duration(ms, compact = false) {
@@ -47,7 +67,7 @@ function recordDay(entry, elapsed, end) {
   while (cursor < end) {
     const date = new Date(cursor)
     const key = dateKey(date)
-    const next = Math.min(end, new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1).getTime())
+    const next = Math.min(end, localDate(date.getFullYear(), date.getMonth(), date.getDate() + 1, 0).getTime())
     if (!(next > cursor)) break
     entry.days[key] = (entry.days[key] || 0) + (next - cursor)
     cursor = next
@@ -83,7 +103,7 @@ class History {
     for (const item of Object.values(this.records)) {
       if (typeof item?.title !== 'string' || !item.days || typeof item.days !== 'object' || Array.isArray(item.days) ||
           Object.entries(item.days).some(([key, value]) =>
-            !/^\d{4}-\d{2}-\d{2}$/.test(key) || dateKey(noon(key)) !== key || !Number.isFinite(value) || value <= 0)) {
+            !validDay(key) || !Number.isFinite(value) || value <= 0)) {
         throw new Error('Invalid day in play history')
       }
     }
@@ -95,7 +115,7 @@ class History {
 
   status(game) {
     const item = this.entry(game)
-    return { unplayed: item.lastPlayed === null,
+    return { unplayed: item.lastPlayed == null,
       unread: item.unread || (item.revision !== null && item.revision !== revision(game)) }
   }
 
@@ -149,6 +169,28 @@ class History {
     return days
   }
 
+  // Keep the live shelf order, then append removed titles with recorded
+  // play time in ID order. A bookmark alone has no calendar entry.
+  filters(games) {
+    const result = games.map(({ id, title, cover }) => ({ id, title, cover }))
+    const installed = new Set(result.map(item => item.id))
+    for (const id of Object.keys(this.records).sort()) {
+      const item = this.records[id]
+      if (!installed.has(id) && Object.keys(item.days).length) result.push({ id, title: item.title })
+    }
+    return result
+  }
+
+  ranking(games, prefix, filter) {
+    const result = []
+    for (const [index, game] of this.filters(games).entries()) {
+      if (filter && game.id !== filter) continue
+      const { total } = summary(this.entry(game), prefix)
+      if (total) result.push({ ...game, total, index })
+    }
+    return result.sort((a, b) => b.total - a.total || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  }
+
   shelf(games) {
     return [...games].sort((a, b) => {
       const left = this.entry(a).lastPlayed
@@ -180,4 +222,4 @@ class History {
   }
 }
 
-module.exports = { History, orders, summary, dateKey, shift, calendar, duration, noon, recordDay }
+module.exports = { History, orders, summary, dateKey, validDay, shift, calendar, duration, civilDay, recordDay }

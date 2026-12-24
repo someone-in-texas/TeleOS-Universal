@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { History, dateKey, calendar, summary, duration, recordDay, shift } = require('../src/console/history.cjs')
+const { History, dateKey, calendar, summary, duration, recordDay, validDay, shift } = require('../src/console/history.cjs')
 
 const game = { id: 'example.flight', title: 'Flight 2', updated: '2025-04-02', version: '2', entryHash: 'v2', maxPlayers: 2 }
 const other = { id: 'example.train', title: 'Flight 10', updated: '', version: '1', maxPlayers: 4 }
@@ -89,6 +89,45 @@ test('STAT-02 local day boundaries stay fixed after a zone or title change', () 
   assert.deepEqual(history.timeline(), { '2026-12-31': 5000, '2027-01-01': 7100 })
 })
 
+test('STAT-02 preserve a skipped local date and split both sides of a 25-hour day', () => {
+  const before = process.env.TZ
+  try {
+    process.env.TZ = 'America/Chicago'
+    const entry = { title: 'Changes', days: { '2011-12-30': 3000 } }
+    const start = new Date(2026, 9, 31, 23, 59, 59).getTime()
+    const end = new Date(2026, 10, 2, 0, 0, 1).getTime()
+    recordDay(entry, end - start, end)
+    assert.equal(entry.days['2026-11-01'], 25 * 3600000)
+    assert.equal(entry.days['2026-11-02'], 1000)
+    process.env.TZ = 'Pacific/Apia'
+    const history = new History({ values: { records: { changes: entry } } })
+    assert.equal(history.timeline()['2011-12-30'], 3000)
+    assert.equal(shift('2011-12-29', 1), '2011-12-30')
+    assert.equal(new Set(calendar('2011-12-30', 0)).size, 42)
+  } finally {
+    if (before === undefined) delete process.env.TZ
+    else process.env.TZ = before
+  }
+})
+
+test('STAT-02 rank by time then ID, with shelf and archived filters in a separate stable order', () => {
+  const records = {
+    'example.train': { title: 'Earlier', days: { '2026-09-03': 5000 } },
+    'example.old': { title: 'Archived', days: { '2026-09-01': 3000, '2026-09-03': 2000 } },
+    'example.flight': { title: 'Flight 1', days: { '2026-09-03': 4000, '2026-08-05': 3000 } },
+    'example.archived': { title: 'One more', days: { '2026-09-01': 3200 } },
+    'example.new': { title: 'Unplayed', days: {} }
+  }
+  const history = new History({ values: { records } })
+  const shelf = [other, game]
+  assert.deepEqual(history.filters(shelf).map(g => g.title), [other.title, game.title, 'One more', 'Archived'])
+  assert.deepEqual(history.ranking(shelf, '2026-09').map(g => [g.title, g.index, g.total]),
+    [['Archived', 3, 5000], [other.title, 0, 5000], [game.title, 1, 4000], ['One more', 2, 3200]])
+  assert.deepEqual(history.ranking(shelf, '').map(g => g.title), [game.title, 'Archived', other.title, 'One more'])
+  assert.deepEqual(history.ranking(shelf, '2026-09-03', 'example.old').map(g => g.total), [2000])
+  assert.equal(history.entry(game).title, 'Flight 1')
+})
+
 test('STAT-03 calendar respects week starts, leap days and adjacent months', () => {
   assert.equal(calendar('2026-12-23', 1).length, 42)
   assert.equal(calendar('2026-12-23', 1)[0], '2026-11-30')
@@ -96,6 +135,9 @@ test('STAT-03 calendar respects week starts, leap days and adjacent months', () 
   assert.equal(shift('2024-03-31', 0, -1), '2024-02-29')
   assert.equal(shift('2024-02-29', 1), '2024-03-01')
   assert.equal(shift('2024-02-29', 0, 12), '2025-02-28')
+  assert.equal(shift('0100-01-31', 0, -1), '0099-12-31')
+  assert.ok(validDay('0001-01-01') && validDay('9999-12-31'))
+  for (const key of ['0000-05-31', '2026-02-29', '10000-02-01']) assert.ok(!validDay(key))
   assert.equal(dateKey(new Date(2026, 0, 2, 12)), '2026-01-02')
   assert.deepEqual([0, 1, 30000, 77000, 3600000, 3660000].map(ms => duration(ms)),
     ['0m', '1s', '30s', '1m', '1h', '1h 1m'])

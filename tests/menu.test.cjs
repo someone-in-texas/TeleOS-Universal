@@ -246,16 +246,53 @@ test('STAT-03 navigate days, periods and filters without moving the shelf', () =
   const menu = build()
   menu.show('stats', { cursor: '2024-02-29' })
   assert.equal(menu.view().panel.calendar.data.length, 42)
-  go(menu, 'next', 'left', 'up')
+  go(menu, 'next')
+  assert.equal(menu.view().panel.calendar.period, 'Month')
+  go(menu, 'left', 'up')
   assert.equal(menu.layer.cursor, '2024-03-21')
-  go(menu, 'select', 'details')
+  assert.equal(menu.view().panel.calendar.period, 'Day')
+  go(menu, 'select', 'select', 'details')
   assert.equal(menu.view().panel.calendar.period, 'All time')
   assert.equal(menu.layer.filter, game.id)
   const date = menu.view().panel.calendar.data[5].key
   go(menu, 'day-5', 'day-99')
   assert.equal(menu.layer.cursor, date)
+  assert.equal(menu.view().panel.calendar.period, 'Day')
   go(menu, 'back')
   assert.equal(menu.focus, 'game')
+})
+
+test('STAT-03 select periods, focus a ranked title, clear a filter and return to Today', () => {
+  const menu = build()
+  menu.history.records = {
+    [game.id]: { title: 'Previous title', days: { '2026-03-04': 90000 } },
+    retired: { title: 'Archived', days: { '2026-03-04': 30000, '2026-03-05': 120000 } }
+  }
+  menu.show('stats', { cursor: '2026-03-04' })
+  const calendar = () => menu.view().panel.calendar
+  assert.equal(calendar().total, '2m')
+  assert.deepEqual(calendar().ranking.map(item => item.share), [.75, .25])
+  go(menu, 'rank-1')
+  assert.equal(menu.view().panel.detail, 'Archived')
+  assert.equal(calendar().total, '30s')
+  go(menu, 'rank-0', 'rank-9999', 'period-1')
+  assert.equal(menu.layer.filter, 'retired')
+  assert.equal(calendar().activeDays, 2)
+  go(menu, 'rank-1', 'period-2')
+  assert.equal(menu.layer.filter, null)
+  assert.equal(calendar().selected, 'Since your first game')
+  assert.deepEqual(calendar().ranking.map(item => item.title), ['Archived', game.title])
+  go(menu, 'details', 'details', 'details')
+  assert.equal(menu.layer.filter, null)
+  menu.action('close', true)
+  assert.ok(calendar().data.find(day => day.today && day.key === calendar().cursor))
+  assert.equal(calendar().period, 'Day')
+  menu.show('stats', { cursor: '0001-01-01' })
+  go(menu, 'previous', 'left')
+  assert.equal(menu.layer.cursor, '0001-01-01')
+  menu.show('stats', { cursor: '9999-12-31' })
+  go(menu, 'next', 'right')
+  assert.equal(menu.layer.cursor, '9999-12-31')
 })
 
 test('MENU-04 M toggles only the selected shop, never overrides a global mute or plays on Wishlist', () => {

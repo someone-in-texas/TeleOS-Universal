@@ -1,6 +1,6 @@
 'use strict'
 const { actions, label } = require('./shortcuts.cjs')
-const { duration, summary, orders, calendar, dateKey, noon } = require('./history.cjs')
+const { duration, summary, orders, calendar, dateKey, validDay, civilDay } = require('./history.cjs')
 const { controllerPanel } = require('./controller-panels.cjs')
 const { shopPanel } = require('./shop-panels.cjs')
 const { updatePanel } = require('./update-panels.cjs')
@@ -8,28 +8,50 @@ const { releases, buildLabel, guide, helpTitle } = require('./guide.cjs')
 const row = (key, label, value = '', disabled = false) => ({ key, label, value, disabled })
 const onOff = flag => flag ? 'On' : 'Off'
 const periodNames = ['Day', 'Month', 'All time']
-const fullDate = key => key ? noon(key).toLocaleDateString(undefined, { dateStyle: 'medium' }) : '—'
+const format = fields => new Intl.DateTimeFormat(undefined, { calendar: 'gregory', timeZone: 'UTC', ...fields })
+const medium = format({ dateStyle: 'medium' })
+const fullDate = key => key ? medium.format(civilDay(key)) : '—'
+const dayLabel = format({ dateStyle: 'full' })
+const weekday = format({ weekday: 'short' })
+const monthLabel = format({ month: 'long', year: 'numeric' })
+const selectedDay = format({ month: 'short', weekday: 'long', day: 'numeric' })
+const locale = new Intl.Locale(medium.resolvedOptions().locale)
+const week = (locale.getWeekInfo?.().firstDay ?? locale.weekInfo?.firstDay ?? 7) % 7
+
+function statControls(layer) {
+  return [row('period', periodNames[layer.period]), row('filter', 'Filter'), row('today', 'Today')]
+}
 
 function stats(menu, layer) {
   const { cursor, period, filter } = layer
   const days = menu.history.timeline(filter)
-  const locale = new Intl.Locale(Intl.DateTimeFormat().resolvedOptions().locale)
-  const week = (locale.getWeekInfo?.().firstDay ?? locale.weekInfo?.firstDay ?? 7) % 7
   const dates = calendar(cursor, week)
+  const peak = Math.max(60000, ...dates.map(key => days[key] || 0))
+  const today = dateKey(new Date())
   const data = dates.map(key => ({
-    key, day: noon(key).getDate(), active: !!days[key], time: duration(days[key], true),
-    inMonth: key.slice(0, 7) === cursor.slice(0, 7), today: key === dateKey(new Date())
+    key, day: civilDay(key).getUTCDate(), active: !!days[key], time: duration(days[key], true), disabled: !validDay(key),
+    label: dayLabel.format(civilDay(key)) + ', ' + duration(days[key]), strength: Math.sqrt((days[key] || 0) / peak),
+    inMonth: key.slice(0, 7) === cursor.slice(0, 7), today: key === today
   }))
   const prefix = [cursor, cursor.slice(0, 7), ''][period]
   const totals = summary({ days }, prefix)
+  const games = menu.games
+  const ranking = menu.history.ranking(games, prefix, filter).map(({ index, title, total, cover }) =>
+    ({ index, title, cover, time: duration(total), share: total / totals.total }))
+  const current = civilDay(cursor)
+  const month = monthLabel.format(current)
+  const selected = [selectedDay.format(current), month, 'Since your first game'][period]
   return {
-    title: 'Play Stats', detail: filter ? menu.games.find(game => game.id === filter)?.title ||
-      menu.history.records[filter]?.title || filter : 'All games',
-    calendar: { data, cursor, period: periodNames[period], total: duration(totals.total),
-      activeDays: totals.activeDays, selected: fullDate(cursor),
-      weekdays: dates.slice(0, 7).map(key => noon(key).toLocaleDateString(undefined, { weekday: 'short' })),
-      month: noon(cursor).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) },
-    rows: [row('period', periodNames[period]), row('filter', 'Filter'), row('today', 'Today')]
+    title: 'Play Stats', detail: filter ? games.find(game => game.id === filter)?.title ||
+      menu.history.records[filter]?.title || filter : 'All Games',
+    calendar: { data, cursor, period: periodNames[period], periods: periodNames, total: duration(totals.total),
+      activeDays: totals.activeDays, selected, month, ranking, filtered: !!filter, pad: menu.pad,
+      cover: filter ? games.find(game => game.id === filter)?.cover : undefined,
+      returnTo: menu.layers.length > 1 ? 'Back' : 'Home',
+      empty: Object.values(menu.history.records).some(record => Object.keys(record.days).length)
+        ? 'No play time recorded for this period.' : 'Play a game to start your calendar.',
+      weekdays: dates.slice(0, 7).map(key => weekday.format(civilDay(key))) },
+    rows: statControls(layer)
   }
 }
 
@@ -213,11 +235,15 @@ function describe(menu, layer) {
     }
     case 'stats': return stats(menu, layer)
     case 'gameStats': {
-      const result = summary(history.entry(game))
-      return { title: game.title, detail: 'Play Stats', text: duration(result.total) + ' across ' +
-        result.activeDays + (result.activeDays === 1 ? ' day' : ' days') + '\nFirst played  ' +
-        fullDate(result.first) + '\nLast played  ' + fullDate(result.last),
-      rows: [row('peak', 'Most played', fullDate(result.peak), !result.peak), row('gameCalendar', 'Calendar'), done] }
+      const record = history.entry(game)
+      const result = summary(record)
+      const last = result.last ?? (record.lastPlayed == null ? null : dateKey(new Date(record.lastPlayed)))
+      return { title: game.title, detail: 'Play Stats', cover: game.cover,
+        text: duration(result.total) + ' across ' + result.activeDays + (result.activeDays === 1 ? ' day' : ' days') +
+          '\nFirst played  ' + fullDate(result.first) + '\nLast played  ' + fullDate(last) +
+          '\nMost played  ' + fullDate(result.peak) + (result.peak ? '  ·  ' + duration(result.peakTime) : ''),
+        controls: result.activeDays ? undefined : 'No play time recorded yet. Time starts when the game opens.',
+        rows: [row('gameCalendar', 'View Calendar', result.peak ? '' : 'No history', !result.peak), row('back', 'Back')] }
     }
 
     case 'gallery':
@@ -228,4 +254,4 @@ function describe(menu, layer) {
   }
 }
 
-module.exports = { describe, periodNames }
+module.exports = { describe, periodNames, statControls }

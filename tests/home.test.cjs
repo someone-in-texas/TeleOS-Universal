@@ -49,11 +49,12 @@ test('only the live main Home frame can issue pointer commands', () => {
   const contents = { isDestroyed: () => false, mainFrame: frame, getURL: () => entry }
   const event = { sender: contents, senderFrame: frame }
   for (const key of ['ready', 'hover-game', 'click-game', 'gameDetails-1', 'click-item-11', 'day-42', 'shelf-3', 'close',
-    'wheelNext', 'wheelPrevious']) {
+    'wheelNext', 'wheelPrevious', 'rank-0', 'rank-465', 'period-2']) {
     assert.equal(action(contents, event, [key]), key)
   }
   for (const args of [[], ['ready', true], [''], ['quit'], ['click-'], ['getMac'], ['gameDetails-0'], ['gameDetails-1000'],
-    ['hide'], ['click-' + 'a'.repeat(45)], ['day-222'], [{ key: 'ready' }], ['click-../']]) {
+    ['hide'], ['click-' + 'a'.repeat(45)], ['day-222'], ['rank--1'], ['period-3'], ['rank-1123456'],
+    [{ key: 'ready' }], ['click-../']]) {
     assert.equal(action(contents, event, args), null)
   }
   assert.equal(action(contents, { ...event, sender: {} }, ['ready']), null)

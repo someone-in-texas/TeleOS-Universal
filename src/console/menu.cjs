@@ -1,6 +1,6 @@
 'use strict'
-const { History, dateKey, summary, orders, shift } = require('./history.cjs')
-const { describe, periodNames } = require('./panels.cjs')
+const { History, dateKey, summary, orders, validDay, shift } = require('./history.cjs')
+const { describe, periodNames, statControls } = require('./panels.cjs')
 const { Shortcuts, chordFor } = require('./shortcuts.cjs')
 const { ShopPages } = require('./shop-pages.cjs')
 const { about } = require('./shop-panels.cjs')
@@ -89,7 +89,10 @@ class ConsoleMenu {
       (this.shop.channel !== 'local' && this.mutedShops.has(this.shop.id))
   }
   get recording() { return this.layer?.key === 'keys' && this.layer.recording }
-  get items() { return this.layer ? describe(this, this.layer).rows.filter(row => !row.disabled) : [] }
+  get items() {
+    if (this.layer?.key === 'stats') return statControls(this.layer)
+    return this.layer ? describe(this, this.layer).rows.filter(row => !row.disabled) : []
+  }
 
   view() {
     const { entryHash, ...game } = this.home.game
@@ -244,7 +247,7 @@ class ConsoleMenu {
       return
     }
     if (layer.key === 'stats') {
-      layer.cursor = shift(layer.cursor, delta * (horizontal ? 1 : 7))
+      this.selectDate(shift(layer.cursor, delta * (horizontal ? 1 : 7)))
       return
     }
     if (this.browsing && this.shops.move(action)) return
@@ -255,6 +258,10 @@ class ConsoleMenu {
     if (horizontal && layer.key === 'library') return this.sort(delta)
     const keys = this.items.map(item => item.key)
     layer.focus = keys[clamp(keys.indexOf(layer.focus) + delta, keys.length - 1)]
+  }
+
+  selectDate(cursor, period = 0) {
+    if (this.layer?.key === 'stats' && validDay(cursor)) Object.assign(this.layer, { cursor, period })
   }
 
   sort(delta) {
@@ -408,20 +415,17 @@ class ConsoleMenu {
       case 'shopMute': return this.toggleShopMusic()
       case 'sort': return this.sort(1)
       case 'gameCalendar':
-      case 'peak':
         return this.show('stats', { filter: this.contextGame.id,
-          cursor: key === 'peak' ? summary(this.history.entry(this.contextGame)).peak : null })
+          cursor: summary(this.history.entry(this.contextGame)).peak })
       case 'period':
         layer.period = cycle(layer.period, 1, periodNames.length)
         return
       case 'filter': {
-        const keys = [null, ...new Set([...this.games.map(game => game.id), ...Object.keys(this.history.records)])]
+        const keys = [null, ...this.history.filters(this.games).map(item => item.id)]
         layer.filter = keys[cycle(keys.indexOf(layer.filter), 1, keys.length)]
         return
       }
-      case 'today':
-        layer.cursor = dateKey(new Date())
-        return
+      case 'today': return this.selectDate(dateKey(new Date()))
       case 'enterShop': return this.shops.browse(this.shops.index)
       case 'notifications':
         this.shops.save(() => this.shops.data.notifications(this.shop))
@@ -466,8 +470,19 @@ class ConsoleMenu {
     if (layer && !this.items.some(item => item.key === layer.focus)) layer.focus = this.items[0]?.key
     if (layer?.key === 'stats' && /^day-\d{1,2}$/.test(command)) {
       const dates = describe(this, layer).calendar.data
-      const day = dates[Number(command.slice(4))]
-      if (day) layer.cursor = day.key
+      this.selectDate(dates[Number(command.slice(4))]?.key)
+      return
+    }
+    if (layer?.key === 'stats' && /^period-[012]$/.test(command)) {
+      layer.period = Number(command.at(-1))
+      return
+    }
+    if (layer?.key === 'stats' && /^rank-\d{1,6}$/.test(command)) {
+      const index = Number(command.slice(5))
+      if (describe(this, layer).calendar.ranking.some(entry => entry.index === index)) {
+        const item = this.history.filters(this.games)[index]
+        layer.filter = layer.filter === item.id ? null : item.id
+      }
       return
     }
     if (layer?.key === 'browseShop' && /^shelf-\d{1,3}$/.test(command)) {
@@ -507,10 +522,10 @@ class ConsoleMenu {
       return this.shelf()
     }
     if (layer?.key === 'stats') {
-      if (command === 'today') return this.activate('today')
+      if (command === 'today' || command === 'close') return this.activate('today')
       if (command === 'details') return this.activate('filter')
       if (['previous', 'next'].includes(command)) {
-        layer.cursor = shift(layer.cursor, 0, command === 'next' ? 1 : -1)
+        this.selectDate(shift(layer.cursor, 0, command === 'next' ? 1 : -1), 1)
       }
       return
     }
