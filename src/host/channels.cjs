@@ -55,9 +55,9 @@ function channels(root, id, scratch) {
     return value
   }
 
-  // Both directories must carry the native marker and share the same
-  // basename. A generated recovery folder stays outside normal discovery.
-  function exchange(live, backup, current, prepared) {
+  // The helper checks the exact combination of markers for each action.
+  // Both names must match and recovery stays outside normal discovery.
+  function exchange(action, live, backup, current, prepared) {
     const root = path.dirname(live), recovery = path.dirname(backup)
     const name = path.basename(live), shelf = path.basename(recovery)
     check(current && prepared && portable(name) && path.basename(backup) === name &&
@@ -66,7 +66,7 @@ function channels(root, id, scratch) {
     const before = directory(live, current), next = directory(backup, prepared)
     check(before.dev === next.dev && before.dev === parent.dev && before.ino !== next.ino &&
       !info(path.join(live, '.git')) && !info(path.join(backup, '.git')) && !info(path.join(recovery, '.previous')))
-    const value = invoke(['exchange', name, shelf], [[root, parent], [recovery, hidden],
+    const value = invoke([action, name, shelf], [[root, parent], [recovery, hidden],
       [live, before], [backup, next]])
     check(!value)
     directory(root, parent)
@@ -89,7 +89,9 @@ function channels(root, id, scratch) {
       check(readDirect(marker, 0, true).length === 0)
       return 'pinned'
     },
-    exchange
+    exchange: exchange.bind(null, 'exchange'),
+    adopt: exchange.bind(null, 'adopt'),
+    undoAdoption: exchange.bind(null, 'undo-adoption')
   })
 }
 

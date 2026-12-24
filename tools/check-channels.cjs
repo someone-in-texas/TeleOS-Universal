@@ -113,7 +113,44 @@ try {
   exchange()
   assert.equal(body(folder), 'initial')
   assert.equal(body(next), 'replacement')
-  console.log(host().id, 'verified shop and repository markers, isolation, move, exchange and rollback')
+  const labels = ['direct', 'pinned', 'repository']
+  for (const live of labels) for (const staged of labels) {
+    const name = live + '-' + staged
+    const a = path.join(temp, name), b = path.join(recovery, name)
+    for (const [dir, label] of [[a, live], [b, staged]]) {
+      fs.mkdirSync(dir)
+      if (label !== 'direct') service.mark(dir, label)
+      fs.writeFileSync(path.join(dir, 'Controller.xml'), dir === a ? 'original' : 'new')
+    }
+    const first = stat(a), second = stat(b)
+    const actions = [
+      ['exchange', live !== 'direct' && staged === live, 'exchange'],
+      ['adopt', live === 'direct' && staged === 'repository', 'undoAdoption'],
+      ['undoAdoption', live === 'repository' && staged === 'direct', 'adopt']
+    ]
+    for (const [action, allowed, reverse] of actions) {
+      const change = () => service[action](a, b, first, second)
+      if (!allowed) assert.throws(change)
+      else {
+        for (const dir of [a, b]) {
+          fs.writeFileSync(path.join(dir, '.git'), 'worktree')
+          assert.throws(change)
+          fs.unlinkSync(path.join(dir, '.git'))
+        }
+        change()
+        assert.equal(body(a), 'new')
+        assert.equal(service.read(a), staged)
+        assert.equal(service.read(b), live)
+        assert.throws(change)
+        service[reverse](a, b, second, first)
+      }
+      assert.equal(body(a), 'original')
+      assert.equal(body(b), 'new')
+      assert.equal(service.read(a), live)
+      assert.equal(service.read(b), staged)
+    }
+  }
+  console.log(host().id, 'verified shop and repository markers, isolation, move, exchange, adoption and rollback')
 } finally {
   fs.rmSync(temp, { recursive: true })
 }

@@ -1,5 +1,6 @@
-// Preserve each managed update channel outside the package. Only swap a
-// marked installation with a recovery folder from the same channel.
+// Preserve each managed update channel outside the package. A normal
+// exchange never changes channels. Adopting a local copy into a direct
+// repository, and reversing that operation on failure, are separate.
 #ifdef __linux__
 #define _GNU_SOURCE
 #endif
@@ -7,6 +8,7 @@
 #include <string.h>
 
 enum status { UNKNOWN, DIRECT, PINNED, REPOSITORY };
+enum operation { SWAP_MARKED, ADOPT_LOCAL, UNDO_ADOPTION };
 
 // DIRECT means neither marker is present. A conflicting or unreadable
 // pair may never fall back to an upstream suggested by the package.
@@ -17,8 +19,10 @@ static enum status classify(enum status shop, enum status repository)
     return UNKNOWN;
 }
 
-static int compatible(enum status live, enum status staged)
+static int compatible(enum operation mode, enum status live, enum status staged)
 {
+    if (mode == ADOPT_LOCAL) return live == DIRECT && staged == REPOSITORY;
+    if (mode == UNDO_ADOPTION) return live == REPOSITORY && staged == DIRECT;
     return (live == PINNED || live == REPOSITORY) && live == staged;
 }
 
@@ -93,9 +97,16 @@ static int direct(const wchar_t *path)
         !(attrs & FILE_ATTRIBUTE_REPARSE_POINT);
 }
 
+static int no_checkout(const wchar_t *folder)
+{
+    wchar_t git[4096];
+    return swprintf(git, 4096, L"\\\\?\\%ls\\.git", folder) > 0 &&
+        GetFileAttributesW(git) == INVALID_FILE_ATTRIBUTES && GetLastError() == ERROR_FILE_NOT_FOUND;
+}
+
 // NTFS has no directory exchange primitive. Never replace an existing
 // target. Preserve a stranded previous folder on a conflicting rename.
-static int exchange(const wchar_t *root, const wchar_t *name, const wchar_t *shelf)
+static int exchange(enum operation mode, const wchar_t *root, const wchar_t *name, const wchar_t *shelf)
 {
     wchar_t live[4096], backup[4096], held[4096], parent[4096];
     if (!name[0] || name[0] == L'.' || wcspbrk(name, L"/\\:") ||
@@ -106,7 +117,8 @@ static int exchange(const wchar_t *root, const wchar_t *name, const wchar_t *she
         swprintf(parent, 4096, L"%ls\\%ls", root, shelf) < 0 ||
         swprintf(backup, 4096, L"%ls\\%ls", parent, name) < 0 ||
         swprintf(held, 4096, L"%ls\\.previous", parent) < 0 ||
-        !direct(parent) || !compatible(inspect(live, UNKNOWN), inspect(backup, UNKNOWN))) return 1;
+        !direct(parent) || !compatible(mode, inspect(live, UNKNOWN), inspect(backup, UNKNOWN)) ||
+        !no_checkout(live) || !no_checkout(backup)) return 1;
     if (!MoveFileExW(live, held, 0)) return 1;
     if (!MoveFileExW(backup, live, 0)) {
         MoveFileExW(held, live, 0);
@@ -119,7 +131,11 @@ static int exchange(const wchar_t *root, const wchar_t *name, const wchar_t *she
 
 int wmain(int argc, wchar_t *argv[])
 {
-    if (argc == 5 && !wcscmp(argv[1], L"exchange")) return exchange(argv[4], argv[2], argv[3]);
+    if (argc == 5) {
+        if (!wcscmp(argv[1], L"exchange")) return exchange(SWAP_MARKED, argv[4], argv[2], argv[3]);
+        if (!wcscmp(argv[1], L"adopt")) return exchange(ADOPT_LOCAL, argv[4], argv[2], argv[3]);
+        if (!wcscmp(argv[1], L"undo-adoption")) return exchange(UNDO_ADOPTION, argv[4], argv[2], argv[3]);
+    }
     if (argc != 3) return 64;
     enum status create = !wcscmp(argv[1], L"mark") ? PINNED :
         !wcscmp(argv[1], L"repository") ? REPOSITORY : UNKNOWN;
@@ -181,15 +197,22 @@ static int matches(int parent, const char *name, int fd)
         child.st_ino == opened.st_ino && child.st_dev == opened.st_dev;
 }
 
+static int no_checkout(int fd)
+{
+    struct stat st;
+    return fstatat(fd, ".git", &st, AT_SYMLINK_NOFOLLOW) != 0 && errno == ENOENT;
+}
+
 // Directory descriptors 3 and 4 anchor the two parents. Descriptors 5
 // and 6 identify the exact folders that the host has just verified.
-static int exchange(const char *name, const char *shelf)
+static int exchange(enum operation mode, const char *name, const char *shelf)
 {
     if (!name[0] || name[0] == '.' || strchr(name, '/') ||
         strncmp(shelf, ".teleos-recovery-", 17) || strlen(shelf) != 53 ||
         strspn(shelf + 17, "0123456789abcdef-") != 36 ||
         !matches(3, shelf, 4) || !matches(3, name, 5) || !matches(4, name, 6) ||
-        !compatible(inspect(5, UNKNOWN), inspect(6, UNKNOWN))) return 1;
+        !compatible(mode, inspect(5, UNKNOWN), inspect(6, UNKNOWN)) ||
+        !no_checkout(5) || !no_checkout(6)) return 1;
 #ifdef __APPLE__
     return renameatx_np(3, name, 4, name, RENAME_SWAP) != 0;
 #elif defined(__linux__)
@@ -199,7 +222,11 @@ static int exchange(const char *name, const char *shelf)
 
 int main(int argc, char *argv[])
 {
-    if (argc == 4 && !strcmp(argv[1], "exchange")) return exchange(argv[2], argv[3]);
+    if (argc == 4) {
+        if (!strcmp(argv[1], "exchange")) return exchange(SWAP_MARKED, argv[2], argv[3]);
+        if (!strcmp(argv[1], "adopt")) return exchange(ADOPT_LOCAL, argv[2], argv[3]);
+        if (!strcmp(argv[1], "undo-adoption")) return exchange(UNDO_ADOPTION, argv[2], argv[3]);
+    }
     if (argc != 2) return 64;
     enum status create = !strcmp(argv[1], "mark") ? PINNED :
         !strcmp(argv[1], "repository") ? REPOSITORY : UNKNOWN;
