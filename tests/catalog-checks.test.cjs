@@ -73,6 +73,67 @@ function setup(t) {
   return { menu, storage, store, calls, host, checks, send, tick(n) { now += n; t.mock.timers.tick(n) } }
 }
 
+test('SHOP-04 opening checks from a shelf cannot grant consent and publication reconciles the cursor', async t => {
+  const { menu, store, calls, checks, send } = setup(t)
+  const other = { ...item, id: 'example.other', label: 'Other', packageID: 'example.other' }
+  const entries = [item, other]
+  let number = 0
+  const edition = ids => ({ ...shop, art: {}, items: Object.fromEntries(ids.map(i => [i.id, i])),
+    shelves: [{ name: 'Featured ' + ++number, ids: ids.map(i => i.id) }] })
+  function publish(ids) {
+    store.shop = edition(ids)
+    menu.home.shops = [store.shop]
+  }
+  publish(entries)
+  send('shop')
+  send('select')
+  send('right')
+  assert.equal(menu.layer.focus, 'item-1')
+  send('close', true)
+  assert.equal(menu.layer.key, 'catalogChecks')
+  assert.equal(menu.layer.focus, 'back')
+  send('click-catalogOnce', true)
+  assert.equal(menu.layer.key, 'catalogChecks')
+  send('back')
+  send('click-checkShop')
+  assert.equal(menu.layer.focus, 'catalogOnce')
+  send('select')
+  assert.equal(menu.layer.key, 'catalogReview')
+  assert.equal(menu.layer.focus, 'back')
+  send('back')
+  assert.equal(calls.length, 0)
+  const update = async ids => {
+    const previous = store.shop
+    store.refresh = async options => {
+      assert.ok(options.active())
+      calls.push(options)
+      publish(ids)
+      return true
+    }
+    send('click-catalogOnce')
+    send('click-' + menu.layer.action)
+    await checks.finished
+    send('back')
+    assert.equal(menu.layer.key, 'browseShop')
+    assert.ok(!menu.shops.positions.has(previous))
+  }
+  await update([other, item])
+  assert.equal(menu.layer.focus, 'item-0')
+  assert.equal(menu.view().panel.shop.cards[0].label, 'Other')
+  send('right')
+  send('close')
+  await update([])
+  assert.equal(menu.layer.focus, 'checkShop')
+  send('right')
+  assert.equal(menu.layer.focus, 'back')
+  send('left')
+  send('select')
+  await update([item])
+  assert.equal(menu.layer.focus, 'item-0')
+  assert.equal(calls.length, 3)
+  assert.equal(checks.status, 'Off')
+})
+
 test('SHOP-04 a stale review, pad, new source or lost focus cannot authorize a transfer', async t => {
   const { checks, menu, calls, send, host, store } = setup(t)
   menu.show('catalogChecks')

@@ -152,6 +152,7 @@ body:has(.storefront) #message { top: auto; bottom: .9rem; left: 50%; transform:
 .emptyShelves svg { width: 5.2rem; height: 5.2rem; color: var(--ice) }
 .emptyShelves h3 { font-size: 4.2rem }
 .emptyShelves p { color: var(--soft); font-size: 2.4rem }
+.emptyShelves > div { display: flex; gap: 2rem }
 .collectionShade { position: absolute; inset: 0; background: #02071575; z-index: 2; display: grid; place-items: center }
 .cancelCollection { position: absolute; inset: 0; width: 100%; height: 100% }
 .collectionDialog {

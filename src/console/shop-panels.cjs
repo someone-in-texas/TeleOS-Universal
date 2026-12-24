@@ -64,6 +64,7 @@ function browse(menu, layer, choosing = false) {
   const arrivals = !wishlist && new Set(data.arrivals(current).map(item => item.id))
   const ids = shelves[shelf]?.ids ?? []
   const total = wishlist ? matches.length : ids.length
+  const refresh = !wishlist && menu.shops.refreshPage
   const start = Math.max(0, Math.min(total - 5, selected - 2))
   const cards = []
   for (let i = start; i < Math.min(total, start + 5); i++) {
@@ -76,9 +77,10 @@ function browse(menu, layer, choosing = false) {
   return { title: wishlist ? 'Wishlist' : current.name, detail: wishlist ? 'Saved in this library' : current.publisher,
     shop: { cards, total, selected, start, shelf, pad: menu.pad, readOnly: data.readOnly, wishlist, choosing,
       ...(!wishlist && { ...shopHeader(menu), shelves: shelves.map(item => item.name),
-        version: current.version, channel: current.channel, saved: current.saved }) },
+        version: current.version, channel: current.channel, saved: current.saved, refresh }) },
     rows: choosing ? shelves.map(({ name }, i) => row('collection-' + i, name)) :
-      [...Array.from({ length: total }, (_, i) => row('item-' + i, 'Listing ' + (i + 1))), row('back', 'Back')] }
+      [...Array.from({ length: total }, (_, i) => row('item-' + i, 'Listing ' + (i + 1))),
+        ...(!total && refresh ? [row('checkShop', 'Refresh…')] : []), row('back', 'Back')] }
 }
 
 function summary(item) {
@@ -363,11 +365,14 @@ function shopPanel(menu, layer) {
       const status = !entry.available ? 'Check the project folder and review it again.' :
         entry.saved ? 'Showing the last approved catalog. Review the project to accept changes.' :
           'This catalog uses a local folder. Repository listings are offline.'
+      const refresh = row('refreshLocalShop', 'Review Local Files…', '', disabled)
+      if (layer.fromShelf) return { title: entry.name, detail: 'Local project  ·  v' + entry.version,
+        text: disabled ? 'Use a windowed desktop to review changes to this project.' : status,
+        controls: entry.id, rows: [refresh, done] }
       return { title: entry.name, detail: 'Local project  ·  v' + entry.version,
         text: status, controls: entry.id, rows: [
           ...(index >= 0 ? [row('openStore-' + index, 'Browse Shop')] : []),
-          row('refreshLocalShop', 'Review Local Files…', '', disabled),
-          row('removeLocalShop', 'Remove Shop…', '', disabled), done] }
+          refresh, row('removeLocalShop', 'Remove Shop…', '', disabled), done] }
     }
     case 'shops': {
       const { gallery, trust } = pages

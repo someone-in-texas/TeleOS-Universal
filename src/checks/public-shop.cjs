@@ -125,7 +125,12 @@ async function verifyPublicShop(desktop, { paint, keys, changed }) {
   assert.ok(!checks.reader && !checks.schedule.enabled)
   checks.reader = packages.reader
   library.reader = refreshed.reader
-  await click('catalogChecks')
+  await click('openStore-' + shops.index)
+  const before = menu.shop
+  await send('close')
+  assert.equal(menu.layer.key, 'catalogChecks')
+  assert.equal(checks.store.shop, before)
+  assert.deepEqual(refreshed.requests, [])
   await click('catalogDaily')
   assert.equal(menu.layer.focus, 'back')
   assert.deepEqual(menu.layer.sources.map(row => row.source), [address, games[4].source])
@@ -139,6 +144,15 @@ async function verifyPublicShop(desktop, { paint, keys, changed }) {
   await click('catalogDaily')
   assert.equal(checks.status, 'Off')
   await send('back')
+  assert.equal(menu.layer.key, 'browseShop')
+  assert.equal(menu.layer.focus, 'item-0')
+  assert.equal(menu.view().panel.shop.cards[1].status, 'New')
+  assert.ok(!shops.positions.has(before))
+  await send('right')
+  assert.equal(menu.layer.focus, 'item-1')
+  await send('left')
+  await send('back')
+  assert.equal(menu.layer.key, 'publicShop')
   if (installable) {
     assert.equal(menu.packages.status().enabled, false)
     await click('pkgEnable')

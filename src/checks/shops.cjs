@@ -204,7 +204,18 @@ async function verifyShops(desktop, { keys, paint, changed, pointer }) {
     }), [example ? 1 : 5, !!gallerySeed(shop), true, true, true])
     if (!i) await paint(contents, 'shop')
     if (example) await paint(contents, 'orbit')
+    assert.equal(await read(contents, function canCheck() {
+      return !!document.querySelector('[data-action="click-checkShop"]')
+    }), !example)
     if (!example) {
+      await click('[data-action="click-checkShop"]')
+      await until(contents, function galleryChecks() {
+        return document.querySelector('#panelTitle')?.textContent === 'Gallery Checks'
+      })
+      assert.equal(menu.catalogChecks.store, menu.catalogChecks.included)
+      assert.ok(!menu.catalogChecks.busy)
+      keys(contents, 'Escape')
+      await until(contents, function shelfAgain() { return document.activeElement?.dataset.id === 'item-0' })
       await wheel(contents, 60, 20)
       await changed(function secondItem() { return menu.layer.focus === 'item-1' })
       await wheel(contents, -12, 50)

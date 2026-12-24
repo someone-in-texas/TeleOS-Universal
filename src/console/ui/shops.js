@@ -192,9 +192,20 @@ function shopPanel(panel) {
     if (total > 1) hints.append(shopHint('right', '←→', 'Listing'))
   } else {
     const empty = element('div', 'emptyShelves')
+    const actions = element('div')
+    if (shop.refresh) actions.append(button('checkShop', 'Refresh…', 'pill'))
+    actions.append(button('back', 'Switch shop', 'pill'))
     empty.append(icon('store'), element('h3', '', 'Nothing on the shelves yet'),
-      element('p', '', 'Check back for new arrivals or try another shop.'), button('back', 'Switch shop', 'pill'))
+      element('p', '', 'Check back for new arrivals or try another shop.'), actions)
     view.append(empty)
+  }
+  if (shop.refresh) {
+    const refresh = button('click-checkShop', '', 'pill', true)
+    const label = shop.refresh === 'localShop' ? 'Review local shop files' : 'Check for catalog updates'
+    refresh.append(icon('refreshShop'))
+    refresh.title = label + '  ·  ' + (pad ? 'Y' : '⌫')
+    refresh.setAttribute('aria-label', label)
+    bar.append(refresh)
   }
   const back = shopBack(true)
   back.lastChild.textContent = 'Switch shop'

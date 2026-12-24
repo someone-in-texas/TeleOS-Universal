@@ -64,6 +64,45 @@ class ShopPages {
     return this.data.shelves(shop, updates, item => this.display(shop, item))
   }
   get matches() { return this.data.wishlist.matches(this.stores) }
+  get refreshPage() {
+    const { current, menu } = this
+    const local = menu.home.localShops
+    if (menu.catalogChecks?.forShop(current)) return 'catalogChecks'
+    if (current?.channel === 'local' && !local?.blocked &&
+        local?.descriptors.some(entry => entry.key === current.key)) return 'localShop'
+  }
+
+  // Opening a shelf control never starts a transfer or reads a project.
+  // The regular source review and windowed desktop checks still apply.
+  refresh() {
+    const { menu } = this
+    if (menu.layer?.key !== 'browseShop') return
+    const page = this.refreshPage
+    if (page === 'catalogChecks') menu.show(page)
+    if (page === 'localShop') {
+      const source = this.current.key
+      const parent = menu.layers.at(-2)
+      if (parent?.key === page && parent.source === source) menu.back()
+      else menu.show(page, { source, fromShelf: true })
+      menu.point(menu.desktopBlocked ? 'back' : 'refreshLocalShop')
+    }
+  }
+
+  replaceCatalog(previous, next) {
+    const memory = this.positions.get(previous)
+    this.positions.delete(previous)
+    if (!memory || !next) return
+    // Only transfer cursor positions, never permissions. Drop removed
+    // entries so a changing catalog cannot grow this map indefinitely.
+    const keys = new Set(this.data.shelves(next).map(s => s.key))
+    keys.add('filter/updates')
+    keys.add(memory.key) // sync can find this item in another collection.
+    for (const [key, id] of memory.choices) {
+      if (!keys.has(key) || !Object.hasOwn(next.items, id)) memory.choices.delete(key)
+    }
+    this.positions.set(next, memory)
+  }
+
   get localSelection() {
     const layer = this.menu.layer
     if (layer?.key === 'localShop') return this.stores.find(shop => shop.key === layer.source)
@@ -80,10 +119,16 @@ class ShopPages {
   }
 
   changed(kind, key) {
+    const { menu } = this
+    if (kind === 'refresh' && menu.layer?.fromShelf && this.current?.key === key) {
+      const previous = [...this.positions.keys()].find(store => store.key === key)
+      this.replaceCatalog(previous, this.current)
+      menu.back()
+      return true
+    }
     for (const store of this.positions.keys()) {
       if (!this.stores.includes(store)) this.positions.delete(store)
     }
-    const { menu } = this
     while (['localShop', 'publicShop', 'shops'].includes(menu.layer?.key)) menu.back()
     this.index = Math.max(0, this.stores.findIndex(shop => shop.key === key))
     menu.show('shop')
@@ -149,20 +194,24 @@ class ShopPages {
     const layer = this.menu.layer
     if (layer?.key !== 'browseShop') return
     const memory = this.positions.get(this.current)
-    if (!memory?.key) return
+    if (!memory?.key) return this.start(layer)
     const shelves = this.shelves
     const id = memory.choices.get(memory.key)
     let index = shelves.findIndex(s => s.key === memory.key)
     if (index < 0) index = shelves.findIndex(s => s.key === 'filter/installed' && s.ids.includes(id))
     if (index < 0) index = shelves.findIndex(s => s.ids.includes(id))
     const shelf = shelves[Math.max(0, index)]
-    if (!shelf) return
+    if (!shelf) {
+      layer.shelf = layer.selection = 0
+      layer.focus = this.refreshPage ? 'checkShop' : 'back'
+      return
+    }
     const previous = shelf.ids.indexOf(id)
     layer.shelf = Math.max(0, index)
     layer.selection = previous < 0 ? clamp(layer.selection ?? 0, shelf.ids.length) : previous
     memory.key = shelf.key
     memory.choices.set(shelf.key, shelf.ids[layer.selection])
-    if (layer.focus?.startsWith('item-')) layer.focus = 'item-' + layer.selection
+    layer.focus = 'item-' + layer.selection
   }
 
   visit() {
@@ -278,6 +327,8 @@ class ShopPages {
     if (key === 'discover') {
       while (['shopAbout', 'shopPreview', 'listing', 'browseShop', 'shopWishes'].includes(menu.layer?.key)) menu.back()
       if (menu.layer?.key !== 'shop') menu.show('shop')
+    } else if (page === 'browseShop' && key === 'checkShop') {
+      this.refresh()
     } else if (page === 'browseShop' && key === 'collections') {
       if (this.shelves.length > 1) {
         const { shelf } = menu.layer
@@ -322,6 +373,10 @@ class ShopPages {
         return true
       }
       case 'browseShop': {
+        if (!this.shelves.length) {
+          this.menu.point(forward || !this.refreshPage ? 'back' : 'checkShop')
+          return true
+        }
         if (!horizontal) this.shelf(layer.shelf + delta)
         else {
           const length = this.shelves[layer.shelf]?.ids.length || 0
@@ -356,6 +411,10 @@ class ShopPages {
 
   shortcut(command) {
     const { layer } = this.menu
+    if (command === 'close' && layer.key === 'browseShop') {
+      this.refresh()
+      return true
+    }
     if (command === 'previous' || command === 'next') return this.move(command)
     if (command === 'details') {
       if (layer.key === 'shop') this.wishes()

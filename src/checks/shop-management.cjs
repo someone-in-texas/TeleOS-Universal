@@ -200,6 +200,12 @@ async function verifyManagement(desktop, paint) {
   desktop.present()
   await paint(contents, 'localShop')
   await press('select')
+  await press('close')
+  assert.equal(menu.layer.focus, 'refreshLocalShop')
+  assert.equal(menu.layer.source, menu.shop.key)
+  assert.ok(!menu.items.some(row => row.key === 'removeLocalShop'))
+  await press('back')
+  assert.equal(menu.layer.key, 'browseShop')
   await verifySites(desktop, paint)
   await press('details')
   const id = menu.shop.key

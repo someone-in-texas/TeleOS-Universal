@@ -475,6 +475,7 @@ class ConsoleMenu {
       }
       case 'today': return this.selectDate(dateKey(new Date()))
       case 'enterShop': return this.shops.browse(this.shops.index)
+      case 'checkShop': return this.shops.refresh()
       case 'notifications':
         this.shops.save(() => this.shops.data.notifications(this.shop))
         return

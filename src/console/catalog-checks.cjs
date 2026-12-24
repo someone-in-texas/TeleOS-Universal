@@ -36,8 +36,8 @@ class CatalogChecks {
 
   get store() {
     const { menu } = this.host
-    const panel = menu.layers.findLast(layer => ['listing', 'publicShop', 'shops'].includes(layer.key))
-    if (panel?.key === 'listing') return this.forShop(menu.shops.current)
+    const panel = menu.layers.findLast(layer => ['listing', 'browseShop', 'publicShop', 'shops'].includes(layer.key))
+    if (panel?.key === 'listing' || panel?.key === 'browseShop') return this.forShop(menu.shops.current)
     if (panel?.key === 'publicShop') return this.subscriptions?.store(panel.source)
     return this.included
   }
@@ -265,7 +265,7 @@ class CatalogChecks {
       return
     }
     if (changed) {
-      this.host.menu.shops.positions.delete(old)
+      this.host.menu.shops.replaceCatalog(old, store.shop)
       this.previews.clear()
     }
     if (!options.active()) return

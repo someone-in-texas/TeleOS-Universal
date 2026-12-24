@@ -185,6 +185,33 @@ test('SHOP-10 require an explicit, single windowed selection and a fresh confirm
   assert.deepEqual(home.shops, [])
 })
 
+test('SHOP-10 reviewing a local project from its shelf still requires a windowed desktop and acceptance', async t => {
+  const { menu, file, folder, click, dialogs } = await setup(t)
+  await click('addLocalShop')
+  await click('store-0')
+  const original = menu.shop
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('1.0.0', '2.0.0'))
+  menu.action('close', true)
+  assert.equal(menu.layer.key, 'localShop')
+  assert.equal(menu.layer.focus, 'back')
+  assert.ok(!JSON.stringify(menu.view()).includes(folder))
+  menu.action('back')
+  await click('checkShop')
+  assert.equal(menu.layer.focus, 'refreshLocalShop')
+  assert.deepEqual(menu.items.map(r => r.key), ['refreshLocalShop', 'back'])
+  await click('removeLocalShop')
+  assert.equal(dialogs.length, 1)
+  assert.equal(menu.shop, original)
+  await click('refreshLocalShop')
+  assert.equal(dialogs.at(-1).defaultId, 0)
+  assert.equal(dialogs.at(-1).buttons[1], 'Use Reviewed Files')
+  assert.equal(menu.layer.key, 'browseShop')
+  assert.equal(menu.layer.focus, 'item-0')
+  assert.equal(menu.shop.version, '2.0.0')
+  assert.ok(!menu.shops.positions.has(original))
+  assert.equal(menu.shops.trust.trusted(menu.shop), false)
+})
+
 test('SHOP-10 maintain shelf selection and bookmarks while replacing only the personal catalog', async t => {
   const { menu, home, file, folder, storage, click, dialogs } = await setup(t)
   await click('addLocalShop')
