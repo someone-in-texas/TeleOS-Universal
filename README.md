@@ -54,6 +54,8 @@ Use `npm run build -- all` for the six deterministic application payloads and `n
 
 To bundle a runtime for a clean desktop, see [standalone development previews](docs/previews.md). For example, `python3 -I tools/portable.py windows-arm64 --download` fetches the pinned Windows ARM64 runtime and builds an unsigned test ZIP. Check the original build hashes before running a preview. These copies keep data separate from the checkout.
 
+For local development on a Mac, the [Mac app check](docs/previews.md#local-mac-app) builds a separate Universal preview, verifies the ad hoc signature and can exercise the console in a disposable home. The preview has no distribution identity.
+
 Run `node --test "tests/system-*.test.cjs"` to exercise the [installation and recovery checks](docs/installation.md) with disposable releases. These checks leave production signing and native installer integration open.
 
 ## Create or review a project

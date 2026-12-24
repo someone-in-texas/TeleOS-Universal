@@ -1,6 +1,6 @@
 # Standalone development previews
 
-These unsigned previews let a developer test the packaged console on a clean desktop. Use a trusted checkout and keep the results private. The website and production installation path stay unchanged. On macOS, [TeleOS for Mac](https://github.com/someone-in-texas/TeleOS-for-Mac) remains the recommended edition.
+Use a trusted checkout and keep these developer previews private. The six portable archives are unsigned. A separate [local Mac app](#local-mac-app) supports a strict signature check on development builds. The website and production installation path stay unchanged. On macOS, [TeleOS for Mac](https://github.com/someone-in-texas/TeleOS-for-Mac) remains the recommended edition.
 
 ## Build
 
@@ -47,6 +47,22 @@ The [layout builder](../tools/preview_layout.py) verifies the upstream archive h
 The builder fixes entry order, timestamps and file modes. It reopens the finished archive and compares it to the working inventory before publishing a new content-addressed file. A conflicting destination stops the build. Compare repeat builds with the same Python and compression toolchain. Different compressors can produce different archive hashes for identical unpacked content.
 
 The [startup check](../src/host/portable.cjs) reads a full payload digest, checks its target and verifies the application files before opening persistent state. It cannot authenticate itself or a replaced runtime. Keep the external check independent of the extracted app. The [checker](../tools/check_preview.py) expects a trusted build, a stable local folder and no concurrent writers.
+
+## Local Mac app
+
+For voluntary Universal development on a Mac, supply the original ZIP from the [runtime matrix](targets.md) and use Apple’s installed `codesign` tool. This [builder](../tools/mac_preview.py) works offline and signs only its own fresh output. On Apple Silicon run the following from the Universal checkout.
+
+```sh
+python3 -I tools/mac_preview.py macos-arm64 --directory PATH_TO_ELECTRON_ZIPS --smoke
+```
+
+Use `macos-x64` on Intel. Omit `--smoke` to build and verify the other Mac architecture without executing it. The default uses Signal Bench. Append `--bundle official --theme` for the private official selection after [preparing the public inputs](resources.md). Each build prints a new location under `dist/` and a digest of the app inventory. There is no automatic installation or replacement.
+
+The [layout](../tools/mac_layout.py) follows Electron’s [manual packaging instructions](https://www.electronjs.org/docs/latest/tutorial/application-distribution). The reviewed app goes into `Contents/Resources/app`. The stock demo stays out. The host and four helpers have distinct Universal names and bundle IDs. All 14 executable headers must match the CPU. The app verifies the payload, runtime notices, player agreement, disabled contributor default and empty locale directories before opening storage.
+
+The builder signs nested code first and verifies each component, then checks the app with `codesign --verify --strict --deep --all-architectures`. See Apple’s [code signing guidance](https://developer.apple.com/library/archive/technotes/tn2206/_index.html). The smoke test launches only on the matching desktop and repeats the checks after exit. It uses a temporary home. An interactive launch uses the same independent Universal preview store as the portable launcher.
+
+An ad hoc signature lets this check detect changes to sealed resources. It supplies no publisher identity, distribution certificate or notarization. Keep system protections enabled. The separate [installer experiment](installation.md) accepts the portable archive format only.
 
 ## Release blockers
 

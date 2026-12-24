@@ -81,10 +81,16 @@ def temporary_root():
     return parent
 
 
-def smoke(root, target):
+def smoke(root, target, *, mac_app=False):
     arch = {"arm64": "arm64", "aarch64": "arm64", "amd64": "x64", "x86_64": "x64"}.get(platform.machine().lower())
     check(target["platform"] == sys.platform and target["arch"] == arch and sys.maxsize > 2 ** 32,
           "use a native desktop and matching CPU for the smoke test")
+    if mac_app:
+        from mac_layout import TITLE
+        check(sys.platform == "darwin" and root.name == TITLE + ".app")
+        entry = "Contents/MacOS/" + TITLE
+    else:
+        entry = NAMES[sys.platform]
     keep = ("PATH", "SystemRoot", "WINDIR", "COMSPEC", "LANG", "LC_ALL", "DISPLAY", "WAYLAND_DISPLAY",
             "XDG_RUNTIME_DIR", "XAUTHORITY", "DBUS_SESSION_BUS_ADDRESS", "XDG_SESSION_TYPE", "XDG_CURRENT_DESKTOP")
     home = ("HOME", "CFFIXED_USER_HOME", "USERPROFILE", "LOCALAPPDATA", "APPDATA", "TMPDIR", "TEMP", "TMP",
@@ -92,7 +98,7 @@ def smoke(root, target):
     with tempfile.TemporaryDirectory(dir=temporary_root(), prefix="preview-") as folder:
         env = {key: os.environ[key] for key in keep if key in os.environ}
         env.update({key: folder for key in home}, TELEOS_PREVIEW_CHECK="1")
-        process = subprocess.run([str(root / NAMES[sys.platform]), "--smoke"], env=env, cwd=folder,
+        process = subprocess.run([str(root / entry), "--smoke"], env=env, cwd=folder,
                                  stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, timeout=90, check=True)
         tag = b"TELEOS_CONSOLE "
         reports = [json.loads(line[len(tag):]) for line in process.stdout.splitlines() if line.startswith(tag)]
