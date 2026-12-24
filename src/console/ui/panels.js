@@ -52,7 +52,8 @@ function panelRows(panel) {
     fullAtLaunch: 'expand', reduced: 'motion', haptics: 'haptic', shops: 'store', updates: 'update',
     help: 'question', consoleLog: 'book', log: 'book', updCheck: 'update', updHelp: 'question',
     updDaily: 'calendar', updLogin: 'keys', updCopy: 'copy', updStop: 'stop', updInstall: 'update',
-    gameCalendar: 'calendar', refresh: 'cycle'
+    gameCalendar: 'calendar', refresh: 'cycle', catalogChecks: 'update', catalogDaily: 'calendar',
+    catalogOnce: 'cycle', catalogStop: 'stop'
   }))
   for (const row of panel.rows) {
     const choice = button(row.key, '', 'choice')
@@ -203,6 +204,8 @@ function basicPanel(panel) {
     if (panel.text) body.append(element('p', '', panel.text))
     if (panel.controls) body.append(element('p', 'instructions', panel.controls))
     if (panel.sources) {
+      body.append(element('p', 'instructions', panel.sources.length + (panel.sources.length === 1
+        ? ' source' : ' sources  ·  Scroll or use Page Up and Page Down to review')))
       const sources = element('ul', 'updateSources')
       for (const item of panel.sources) {
         const source = element('li')

@@ -198,6 +198,8 @@ function describe(menu, layer) {
     case 'updateItem':
     case 'updateReview': return updatePanel(menu, layer, row)
     case 'shops':
+    case 'catalogChecks':
+    case 'catalogReview':
     case 'localShop':
     case 'shop':
     case 'listing':

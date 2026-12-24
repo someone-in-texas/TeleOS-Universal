@@ -102,7 +102,7 @@ function accepted(line, phase) {
     result.orbit === orbit && (!result.catalog || result.shopPreviews) &&
     (!orbit || (result.localInstall && result.xmlOnly && result.gameSwitch && result.relayTurns === 6)) &&
     (!theme || result.music) && (result.id === 'example.bench' ||
-      (result.id === 'teleos.comet-run' && result.liveFlight && result.galleryTrust))
+      (result.id === 'teleos.comet-run' && result.liveFlight && result.galleryTrust && result.catalogRefresh))
   if (result.persistent !== false) return false
   if (!play) return result.replies === 2
   const { rendering } = result
@@ -158,12 +158,14 @@ function preview() {
     'selector.png', 'shopPreview.png', 'shopAbout.png', 'trust.png', 'localReview.png', 'longShelf.png',
     'consoleLog.png', 'help.png', 'localShop.png', 'manageShop.png', 'copy.png', 'developer.png', 'power.png', 'shutdown.png',
     'updates.png', 'updateItem.png', 'updateReview.png', 'updateBadge.png', 'rankings.png', 'record.png',
+    'catalogReview.png', 'catalogChecks.png',
     ...(orbit ? ['orbit.png', 'install.png', 'shelf.png', 'library.png', 'switchGame.png', 'relay.png'] : []),
     ...(controllerBuild ? ['controllers.png', 'order.png', 'tester.png', 'usb.png', 'wireless.png'] : [])]
     : play ? ['game.png', 'log.png', 'race.png'] : ['probe.png']
   for (const file of files) {
     const source = path.join(profile, file)
-    if (['race.png', 'selector.png', 'shopPreview.png', 'shopAbout.png', 'trust.png', 'wireless.png'].includes(file) &&
+    if (['race.png', 'selector.png', 'shopPreview.png', 'shopAbout.png', 'trust.png', 'wireless.png',
+      'catalogReview.png', 'catalogChecks.png'].includes(file) &&
         !fs.existsSync(source)) continue
     const stat = fs.lstatSync(source)
     if (fs.realpathSync(source) !== source || !stat.isFile() || stat.nlink !== 1) {

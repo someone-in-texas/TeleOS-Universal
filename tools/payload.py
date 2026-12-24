@@ -38,6 +38,7 @@ APP_FILES = (
     "src/runtime/shops.cjs", "src/runtime/gallery-store.cjs", "src/updates/gallery.cjs", "src/updates/listing.cjs",
     "src/packages/subscription.cjs", "src/runtime/shop-project.cjs", "src/runtime/local-shops.cjs",
     "src/console/discovery.cjs", "src/console/wishlist.cjs", "src/console/shop-pages.cjs", "src/console/shop-panels.cjs",
+    "src/console/catalog-checks.cjs", "src/updates/catalog-schedule.cjs", "src/checks/catalog.cjs",
     "src/checks/shops.cjs", "src/checks/install.cjs", "src/runtime/library.cjs", "src/console/game-manager.cjs",
     "src/checks/local-games.cjs", "src/checks/statistics.cjs", "src/runtime/game-files.cjs", "src/packages/installed.cjs",
     "src/packages/project.cjs", "src/packages/tree.cjs", "src/runtime/local-games.cjs",

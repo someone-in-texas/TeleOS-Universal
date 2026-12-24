@@ -33,7 +33,8 @@ class ShopPages {
   }
 
   get track() {
-    if (!this.active || ['shops', 'localShop', 'shopWishes', 'missingWish', 'shopReview', 'trustReview']
+    if (!this.active || ['shops', 'localShop', 'shopWishes', 'missingWish', 'shopReview', 'trustReview',
+      'catalogChecks', 'catalogReview']
       .includes(this.menu.layer?.key)) return
     return this.current?.art.music
   }

@@ -167,8 +167,29 @@ function shopPanel(menu, layer) {
     case 'trustReview': return { title: 'Trust this shop for games?', detail: layer.name,
       text: 'Anyone with a controller could install games and updates from this shop, including future listings, ' +
         'without a separate source review. Games run code and may use the internet.',
-      controls: layer.origin + '\nThis build stays offline. You can turn trust off in Manage Shops.',
+      controls: layer.origin + '\nGallery checks are separate. You can turn trust off in Manage Shops.',
       rows: [row('back', 'Cancel'), row(layer.action, 'Trust Shop', '', menu.desktopBlocked)] }
+    case 'catalogChecks': {
+      const checks = menu.catalogChecks
+      const { store, busy, status, schedule } = checks
+      const blocked = checks.blocked || menu.home.localShops?.blocked
+      const disabled = blocked || menu.desktopBlocked || !checks.reader || menu.software.busy || store.working
+      const checked = store.checked ? 'Last checked ' + new Date(store.checked).toLocaleString(undefined,
+        { dateStyle: 'medium', timeStyle: 'short' }) : 'No checks yet'
+      return { title: 'Gallery Checks', detail: blocked ? 'Check the saved shop files.' : checks.message || checked,
+        text: blocked ? 'Check your library before trying again. The original files are unchanged.' :
+          status === 'Sources changed' ? 'Daily checks are paused. Turn them off, then review the new sources.' :
+            'Browse offline or check the public Game Gallery for a newer catalog. Game updates are separate.',
+        rows: [busy ? row('catalogStop', 'Stop Checking') : row('catalogOnce', 'Check Now…', '', disabled),
+          row('catalogDaily', 'Daily checks on Home', status, menu.desktopBlocked || (!schedule.enabled && (busy || disabled))),
+          done] }
+    }
+    case 'catalogReview': return { title: layer.daily ? 'Check the Gallery daily?' : 'Check the Gallery now?',
+      detail: layer.daily ? 'Now and daily on Home' : 'One check only',
+      text: 'GitHub receives public repository names. Universal checks the catalog, artwork and listed versions ' +
+        'without signing in or installing software.', sources: layer.sources,
+      rows: [row('back', 'Cancel'), row(layer.action, layer.daily ? 'Enable Daily Checks' : 'Check Now', '',
+        menu.desktopBlocked)] }
     case 'localShop': {
       const entry = menu.home.localShops.descriptors.find(item => item.key === layer.source)
       if (!entry) return { title: 'Shop unavailable', rows: [done] }
@@ -192,7 +213,7 @@ function shopPanel(menu, layer) {
         local?.canAdd ? '' : 'Limit reached'
       const reason = trust.readOnly ? 'Check preferences' : menu.desktopBlocked ? 'Windowed desktop only' :
         !trusted && menu.suspended ? 'Close the game first' : ''
-      return { title: 'Manage Shops', detail: 'Offline catalogs',
+      return { title: 'Manage Shops', detail: 'Catalogs and permissions',
       text: local?.blocked ? 'Your saved subscriptions could not be read. The original file is unchanged.' :
         'Browse included catalogs or choose a local project to review its files.',
       rows: [...(local ? [row('addLocalShop', 'Add Local Shop…', hint || capacity, !!hint)] : []),
@@ -201,7 +222,8 @@ function shopPanel(menu, layer) {
         ...pages.stores.flatMap((shop, i) => shop.channel === 'local' ? [] : [row('openStore-' + i, shop.name, 'v' + shop.version)]),
         ...(gallery ? [row('gameTrust', trusted ? 'Turn Off Gallery Trust' : 'Trust Gallery for Games…',
           reason || (trusted ? 'Trusted' : 'Review each game'), !!reason)] : []),
-        row('refresh', 'Check Included Catalog', '', !pages.stores.some(shop => shop.channel !== 'local')), done] }
+        ...(menu.catalogChecks ? [row('catalogChecks', 'Gallery Checks…', menu.catalogChecks.status)] : []),
+        row('refresh', 'Check Included Files', '', !pages.stores.some(shop => shop.channel !== 'local')), done] }
     }
     default: throw new Error('Unknown shop page')
   }

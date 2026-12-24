@@ -5,13 +5,14 @@ These checks compare rules with the [pinned Mac implementation](https://github.c
 ```sh
 node --test tests/update-history.test.cjs tests/releases.test.cjs tests/resolver.test.cjs tests/update.test.cjs tests/approvals.test.cjs tests/update-manifest.test.cjs tests/github.test.cjs
 node --test tests/update-inventory.test.cjs tests/update-preferences.test.cjs tests/software.test.cjs tests/update-menu.test.cjs
+node --test tests/gallery-revisions.test.cjs tests/gallery-refresh.test.cjs tests/gallery-store.test.cjs tests/catalog-checks.test.cjs
 ```
 
 ## Public metadata
 
 The [reader](../src/updates/github.cjs) makes anonymous HTTPS GET requests to `api.github.com` for one reviewed public repository. It uses [REST API version 2026-03-10](https://docs.github.com/en/rest/about-the-rest-api/api-versions) to verify [repository details](https://docs.github.com/en/rest/repos/repos#get-a-repository), [references](https://docs.github.com/en/rest/git/refs#get-a-reference), [releases](https://docs.github.com/en/rest/releases/releases#list-releases), [annotated tags](https://docs.github.com/en/rest/git/tags#get-a-tag) and [ancestry](https://docs.github.com/en/rest/commits/commits#compare-two-commits). It reads the [raw manifest](https://docs.github.com/en/rest/repos/contents#get-repository-content) at the selected commit. A release link, redirect or different upstream in the XML cannot select another destination. The reader neither invokes Git nor accesses GitHub CLI credentials.
 
-The maximum per package is 48 requests, 45 seconds and 12 MiB. Each request allows 12 seconds, with 512 KiB for a JSON response, 8 MiB for a game declaration or 64 KiB for a profile. Large releases, rate limits, changed identities and timeouts can leave a check incomplete. This reader handles root declarations for public packages only. Console history, shop pins and private channels still use offline examples.
+The maximum per package is 48 requests, 45 seconds and 12 MiB. Each request allows 12 seconds, with 512 KiB for a JSON response, 8 MiB for a game declaration or 64 KiB for a profile. Large releases, rate limits, changed identities and timeouts can leave a check incomplete. This reader handles root declarations for public packages only. Console history and private channels still use offline examples. The Game Gallery uses the separate snapshot reader below.
 
 ## Console reminders
 
@@ -56,3 +57,11 @@ The [read-only GitHub client](../src/updates/github.cjs) can also check a public
 The [tree reader](../src/updates/git-tree.cjs) checks the [commit](https://docs.github.com/en/rest/git/commits#get-a-commit), [complete recursive tree](https://docs.github.com/en/rest/git/trees#get-a-tree) and [raw blobs](https://docs.github.com/en/rest/git/blobs#get-a-blob) without following returned URLs. It rebuilds directory object IDs, rejects case aliases and checks the exact name, ancestors, size and Git blob ID of each requested file. Git object IDs identify bytes within a repository. A badge or saved approval needs separate evidence.
 
 A shop tree allows at most 4,096 entries and 64 MiB of regular files with a 16 MiB per-file ceiling. A listing lookup allows up to 30,000 tree entries. Read only declared files, up to 12 MiB per request. A single snapshot's overall budget is 48 requests, 48 MiB of responses and 90 seconds. Abort, quota, missing history, tree truncation, redirects or changed bytes invalidate the check. The tests use an injected transport and inert fixtures.
+
+## Game Gallery
+
+The [included catalog](../src/packages/gallery.cjs) has a reviewed origin, version, manifest and media set. Its host association comes from validated bytes in the official bundle. A new local shop cannot adopt it by copying a label, URL, XML or registration. The reader also recognizes two older exact seed records. A damaged registration or cache keeps the included catalog available and blocks refresh.
+
+[Catalog checks](../src/console/catalog-checks.cjs) require a separate desktop decision. Only the Game Gallery can refresh over the network here. An attempt has a two-minute ceiling. The [daily schedule](../src/updates/catalog-schedule.cjs) waits for at least 1.5 seconds at Home. It records a timestamp and a digest of the reviewed source list including numeric identities, package IDs, kinds and subdirectories. A changed list pauses repeat checks. The public catalog can introduce entries but it cannot authorize contact with their repositories. Automatic listing previews are pending.
+
+The [refresh reader](../src/updates/gallery.cjs) checks the pinned branch, stable identities, forward history, a higher version, shop-owned media and each changed package pin. Equal versions cannot change the manifest or media. A newly listed pin needs a separate package check before use. The [cache](../src/runtime/gallery-store.cjs) publishes a complete snapshot to a fresh content-addressed file under `MyShops/Cache/Game Gallery/` before changing its reference in the settings. Reopening checks the whole digest and reconstructs the catalog and package history. A mismatch leaves unknown files alone. Keep this private library writable only by its owner. The cache assumes trusted host settings and offers no protection against another program that can rewrite them.

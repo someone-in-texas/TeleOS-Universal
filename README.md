@@ -27,7 +27,7 @@ npm run console
 
 These run a hidden check and an interactive development console with Signal Bench. Use the arrows, Enter, Escape and mouse. Press **I** for details and **G** for All Games. During a game, press **Ctrl+Enter** or **⌘Return** to suspend and go Home. Select the game to resume. Escape stays with the game. See the [console guide](docs/console.md) for controls, storage and current limits.
 
-After [staging the official selection and optional presentation assets](docs/resources.md), use `npm run console -- --bundle official --theme` to play the unchanged Comet Run, open its log and browse the offline shop. Omit `--theme` to use the built-in landscape.
+After [staging the official selection and optional presentation assets](docs/resources.md), use `npm run console -- --bundle official --theme` to play the unchanged Comet Run, open its log and browse the Game Gallery offline. Omit `--theme` to use the built-in landscape. [Gallery checks](docs/console.md#gallery-checks) are optional and start off.
 
 Use Discover to [review and install a local package](docs/console.md#installing-a-local-package) in Universal. Add `--orbit` after preparing the [local shop example](docs/resources.md#optional-offline-shop-example) to try Orbit Relay or the Orbit Pad mapping. [Offline validation](docs/resources.md#offline-shop-validation) also works on the included fixtures without Electron.
 

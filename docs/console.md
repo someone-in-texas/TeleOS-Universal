@@ -48,15 +48,23 @@ Only one document can be suspended. Its badge stays on its cover when you select
 
 ### Discover
 
-After [preparing the optional Orbit Arcade export](resources.md#optional-offline-shop-example), use `npm run console -- --orbit` with the fixture or `npm run console -- --bundle official --theme --orbit` for both shops. The official Gallery lists five games. This build never contacts their repositories or opens their websites. Repository-hosted previews stay unchecked. Local images and tracks are checked before playback.
+After [preparing the optional Orbit Arcade export](resources.md#optional-offline-shop-example), use `npm run console -- --orbit` with the fixture or `npm run console -- --bundle official --theme --orbit` for both shops. The included Game Gallery lists five games. Browsing uses local images and tracks checked before playback. Repository-hosted previews stay unchecked.
 
 - Move left and right to choose a shop. Up moves through notification, reminder, music, Wishlist and management controls. Press Return to enter. Brackets or shoulder buttons always switch shops on the selector.
-- Move left and right through listings. Up, Down and the shoulder buttons change shelves. Each shelf remembers its own selection. The console adds relevant categories after the curated shelves. Only newly added sources count as arrivals. Changing the order or a pin does not create one. The offline build has no online refresh or update offers.
+- Move left and right through listings. Up, Down and the shoulder buttons change shelves. Each shelf remembers its own selection. The console adds relevant categories after the curated shelves. Only newly added sources count as arrivals. Changing the order or a pin does not create one.
 - Press I or X on the selector to open Wishlist, on a listing to toggle a bookmark and within Wishlist to remove one. Bookmarks remain locally available across catalog changes. Matching uses opaque keys and never authorizes installation. A saved item with missing or conflicting identity appears unavailable.
 - Open About to read listing details and package source. Use the arrows or brackets to page through long descriptions and cycle local Previews. Return closes the page. Escape returns to the previous selection.
 - Press M or use the speaker control to mute one catalog. Each remembers its choice. Wishlist and Manage Shops are quiet. Home volume applies to all music. Sound effects have their own switch. Automatic alerts and manual unread reminders are independent.
 
 The verified included Gallery has game trust on by default. In **Manage Shops** you can turn that preference off while offline. Restoring trust needs a separate desktop confirmation in a normal window. This applies only to games and never approves drivers or system actions. The current build cannot install from a remote listing regardless of this setting. Orbit Arcade always requires a local desktop review.
+
+### Gallery checks
+
+With the official bundle, choose **Discover → Manage Shops → Gallery Checks** in a normal window. Select **Check Now…** for one check or **Daily checks on Home** for recurring checks. Both begin with a list of public sources and **Cancel** selected. Scroll or use Page Up and Page Down to review the addresses. Only a keyboard or mouse can approve. **Check Included Files** stays offline.
+
+GitHub receives the public repository names and revision requests. Universal uses anonymous requests to check the catalog, shop media and changed pins. A verified newer catalog becomes the offline copy. **Stop Checking**, leaving the panel or losing focus cancels an unfinished manual check. The last accepted catalog remains available if the next check fails.
+
+Daily checks start off. Enabling them starts a check now. A subsequent attempt waits at least 24 hours and runs only on Home, after a short delay. Turn them off here even when offline. Changed source lists pause the schedule until you turn it off and approve the new list. [The schedule](updates.md#game-gallery) is independent of game trust and Settings → Updates.
 
 ### Developer sites
 

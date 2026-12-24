@@ -26,7 +26,8 @@ const { GameManager } = require('./game-manager.cjs')
 const { ShopManager } = require('./shop-manager.cjs')
 const { ShopManagement } = require('./shop-management.cjs')
 const { UpdateManager } = require('./update-manager.cjs')
-const { publicRepository } = require('../updates/github.cjs')
+const { CatalogChecks } = require('./catalog-checks.cjs')
+const { publicRepository, publicSnapshot } = require('../updates/github.cjs')
 const { Power } = require('./power.cjs')
 const { initialSize, layout, DisplayRequests } = require('./window.cjs')
 const { Toolbar } = require('./toolbar.cjs')
@@ -75,6 +76,7 @@ class Desktop {
     this.library = new GameLibrary(this.root, target.id, storage, home)
     this.updates = new UpdateManager(this, smoke ? null : publicRepository,
       smoke ? null : url => require('electron').clipboard.writeText(url))
+    if (this.catalog) this.menu.catalogChecks = new CatalogChecks(this, this.catalog, smoke ? null : publicSnapshot)
     home.game = this.menu.games[0]
     this.gamesManager = new GameManager(this, choose, smoke ? null : file => shell.showItemInFolder(file))
     this.shopManager = new ShopManager(this)
@@ -221,6 +223,7 @@ class Desktop {
     this.shopManager.sync()
     this.management.sync()
     this.updates.sync()
+    menu.catalogChecks?.sync()
     this.controllers.sync()
     const protectedScreen = !!menu.browsing || ['updateReview', 'updateItem', 'importReview', 'localReview',
       'forgetGame'].includes(menu.layer?.key)
@@ -605,6 +608,7 @@ class Desktop {
     if (menu.toast && previousToast !== menu.toast) this.toast(menu.toast)
     if (effect?.type === 'reorder') this.controllers.reorder(effect.from, effect.to)
     if (effect?.type === 'update') this.updates.action(effect.key)
+    if (effect?.type === 'catalog') menu.catalogChecks?.action(effect.key)
     if (pad && key === 'down' && !previous) this.controllers.hub.release()
     if (pad && previous?.key === 'order' && menu.layer !== previous) this.controllers.hub.release()
     switch (effect) {
@@ -728,6 +732,7 @@ class Desktop {
     if (this.ending) return
     this.ending = true
     this.updates.software.stop()
+    this.menu.catalogChecks?.close()
     this.management.close()
     const copy = this.shopManager.close()
     this.toolbar.close()
@@ -776,6 +781,7 @@ async function checkConsole(desktop, target) {
   Object.assign(result, await checks.verifyStatistics(desktop))
   Object.assign(result, await checks.verifyManagement(desktop))
   Object.assign(result, await checks.verifyUpdates(desktop))
+  Object.assign(result, await checks.verifyCatalog(desktop))
   Object.assign(result, await checks.verifyShutdown(desktop))
   console.log('TELEOS_CONSOLE ' + JSON.stringify({ ...result, target: target.id }))
 }

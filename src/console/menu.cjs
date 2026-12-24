@@ -322,6 +322,9 @@ class ConsoleMenu {
     if (['updates', 'updateItem', 'updateReview'].includes(layer?.key) && key.startsWith('upd')) {
       return { type: 'update', key }
     }
+    if (['catalogChecks', 'catalogReview'].includes(layer?.key) && key.startsWith('catalog')) {
+      return { type: 'catalog', key }
+    }
     if (layer?.key === 'keys') {
       if (key === 'restoreShortcuts') {
         this.shortcuts.resetAll()
@@ -452,7 +455,8 @@ class ConsoleMenu {
       return
     }
     this.pad = pad
-    if (pad && ['importReview', 'shopReview', 'trustReview', 'updateReview', 'localReview', 'forgetGame'].includes(this.layer?.key)) {
+    if (pad && ['importReview', 'shopReview', 'trustReview', 'catalogReview', 'updateReview',
+      'localReview', 'forgetGame'].includes(this.layer?.key)) {
       return this.back()
     }
     if (this.phase !== 'home') {

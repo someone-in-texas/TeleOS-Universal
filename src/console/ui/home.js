@@ -190,6 +190,14 @@ function render(view, cue) {
   playSound(view, cue)
 }
 
+document.addEventListener('keydown', event => {
+  if (event.altKey || event.metaKey || event.ctrlKey || !['PageUp', 'PageDown'].includes(event.code)) return
+  const description = layer.querySelector('.description')
+  if (!description || description.scrollHeight <= description.clientHeight) return
+  event.preventDefault()
+  description.scrollTop += (event.code === 'PageDown' ? 1 : -1) * description.clientHeight * 0.85
+})
+
 document.addEventListener('click', event => {
   if (event.target === layer) return press('back')
   const node = event.target.closest('button:enabled')
