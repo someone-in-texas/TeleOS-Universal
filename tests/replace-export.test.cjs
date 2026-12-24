@@ -19,7 +19,9 @@ const { inventory } = require('../src/updates/inventory.cjs')
 const { channels } = require('../src/host/channels.cjs')
 
 // Only a direct, explicit command may replace the portable test double.
-const [, , flag, build, extra] = process.argv
+// A shared Node test process can list other test files in argv.
+const direct = require.main === module && !process.execArgv.includes('--test')
+const [flag, build, extra] = direct ? process.argv.slice(2) : []
 if (flag !== undefined) {
   assert.equal(flag, '--channels')
   assert.match(build, /^[a-f0-9]{64}$/)
