@@ -13,6 +13,7 @@ test('desktop plans use exactly the requested native target with temporary profi
       const preview = plan(['--plan', id, ...args])
       const run = plan(['--native', id, ...args])
       assert.deepEqual(run.steps, preview.steps)
+      assert.deepEqual(plan(['--virtualized', id, ...args]).steps, preview.steps)
       assert.equal(run.steps.length, 4)
       for (const [i, flag] of ['--built', '--play', '--storage', '--console'].entries()) {
         assert.deepEqual(run.steps[i].args, ['tools/run.cjs', '--smoke', flag, ...(i ? args : []), id])
@@ -31,6 +32,8 @@ test('only named target, mode and official bundle choices are accepted', () => {
     ['--native', 'linux-x64', '--controllers', 'devices'], ['--plan', 'linux-x64', 'linux-arm64']]) {
     assert.throws(() => plan(args))
   }
+  assert.throws(() => collect(plan(['--plan', 'linux-arm64'])), /Use node/)
+  assert.equal(version('6.12.117+deb13-cloud-arm64'), '6.12.117')
   assert.equal(version('6.11.0-custom.private'), '6.11.0')
   assert.equal(version('10.0.26100'), '10.0.26100')
   assert.equal(version('27.2.1'), '27.2.1')

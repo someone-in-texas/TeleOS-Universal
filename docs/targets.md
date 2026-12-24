@@ -22,18 +22,20 @@ These floors are hypotheses. [Electron's release README](https://github.com/elec
 
 ## Collect a local desktop report
 
-Use a clean Git checkout at a known revision and a matching native desktop. Run the dependency and test steps above first. The ordinary smoke commands remain available while editing. The collector uses a committed revision so that another person can repeat the measurements.
+Use a clean Git checkout at a known revision on the desktop being tested. Run the dependency and test steps above first. The ordinary smoke commands remain available while editing. The collector uses a committed revision so that another person can repeat the measurements.
 
 ```sh
 npm run desktop:check -- --plan windows-arm64
 npm run desktop:check -- --native windows-arm64
 ```
 
-Replace `windows-arm64` with the matching ID from the table. Use `--plan` on any host to display the four commands without starting Electron. Use `--native` only after checking the machine and process yourself. The launcher compares [the machine type](https://nodejs.org/api/os.html#osmachine) with the Node and Electron targets. It also checks for [ARM translation](https://www.electronjs.org/docs/latest/api/app#apprunningunderarm64translation-readonly-macos-windows) where Electron exposes that information. No software check here proves that a system is physical. Use the individual commands and a separate execution label in a VM or emulator.
+Replace `windows-arm64` with the matching ID from the table. Use `--plan` on any host to display the four commands without starting Electron. Use `--native` only after checking the machine and process yourself. The launcher compares [the machine type](https://nodejs.org/api/os.html#osmachine) with the Node and Electron targets. It also checks for [ARM translation](https://www.electronjs.org/docs/latest/api/app#apprunningunderarm64translation-readonly-macos-windows) where Electron exposes that information. No software check here proves that a system is physical.
+
+In a virtual machine with the same CPU instruction set as the host, such as an ARM64 Linux guest on an ARM64 Mac, use `npm run desktop:check -- --virtualized linux-arm64` from inside the guest. Substitute the actual target. This mode runs the same checks and marks every observation as virtualized. Record the host hardware, virtual machine software, virtual display and unavailable devices separately when reviewing a report. A guest result carries no native credit. For CPU emulation or translation, use individual tests that support that environment and label them separately.
 
 Run on Windows and Linux independently on a dual-boot laptop. Use a separate checkout, native dependencies and cache on each OS. The first launch may download the pinned Electron runtime. Each run uses a hidden probe, game checks, three game storage processes and the console in temporary profiles. No controller or power helper is enabled. The starter uses Signal Bench. To add Comet Run, [stage the approved assets](resources.md) and repeat with `--bundle official` at the end.
 
-After all steps succeed the command writes a fresh `.local/desktop-*/result.json`. It includes the exact revision, UTC date, numeric OS version (kernel version on Linux), CPU architecture, runtime versions and partial observations for the Platform inventory. It omits machine names, paths, raw logs, device strings and screenshots. Review it before sharing. A failed command or changed checkout produces no completed result. Keep failed checks in the record separately. A report can include unavailable WebGL or video results.
+After all steps succeed the command writes a fresh `.local/desktop-*/result.json`. It includes the exact revision, UTC date, numeric OS version (kernel version on Linux), CPU architecture, runtime versions and either partial native or virtualized observations for the Platform inventory. It omits machine names, paths, raw logs, device strings and screenshots. Review it before sharing. A failed command or changed checkout produces no completed result. Keep failed checks in the record separately. A report can include unavailable WebGL or video results.
 
 To validate a copy in TeleOS Platform run `python3 teleos.py results FILE`, replacing `FILE` with the path to that JSON file. Neither collecting nor validating updates the dashboard. Record the hardware model, connection, visible and audible observations and reference comparison separately before any parity review.
 

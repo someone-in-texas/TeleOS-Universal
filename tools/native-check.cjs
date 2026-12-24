@@ -8,12 +8,12 @@ const { scratch } = require('./scratch.cjs')
 const { report } = require('./native-report.cjs')
 
 const root = path.resolve(__dirname, '..')
-const usage = 'Use node tools/native-check.cjs --plan|--native TARGET [--bundle official]'
+const usage = 'Use node tools/native-check.cjs --plan|--native|--virtualized TARGET [--bundle official]'
 
 function plan(args) {
   const [mode, target] = args
   const official = args.length === 4 && args[2] === '--bundle' && args[3] === 'official'
-  if ((!official && args.length !== 2) || !['--native', '--plan'].includes(mode)) throw new Error(usage)
+  if ((!official && args.length !== 2) || !['--native', '--virtualized', '--plan'].includes(mode)) throw new Error(usage)
   select(target)
   const flags = official ? ['--bundle', 'official'] : []
   const steps = [
@@ -95,11 +95,13 @@ function run(step) {
 }
 
 function collect(request, measure, commit, release) {
+  if (!['--native', '--virtualized'].includes(request.mode)) throw new Error(usage)
   const before = commit()
   const inputs = {}
   for (const step of request.steps) inputs[step.key] = measure(step)
   if (commit() !== before) throw new Error('Checkout changed during the test. Repeat from a clean commit.')
-  return report({ target: request.target, official: request.official, revision: before, release, date: new Date() }, inputs)
+  return report({ execution: request.mode.slice(2), target: request.target, official: request.official,
+    revision: before, release, date: new Date() }, inputs)
 }
 
 function save(data, directory = root) {
@@ -124,7 +126,7 @@ function main(args) {
     return run(step)
   }, () => revision(root), osVersion())
   const file = save(data)
-  console.log(data.target, data.revision, data.observations.length, 'partial observations')
+  console.log(data.target, data.revision, data.observations.length, data.observations[0].status, 'observations')
   console.log('Review', file, 'locally before sharing.')
 }
 

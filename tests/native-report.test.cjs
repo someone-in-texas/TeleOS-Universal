@@ -7,7 +7,7 @@ const { expectedTour } = require('../src/checks/comet-tour.cjs')
 
 function sample(target = 'linux-x64', official = false) {
   const id = official ? 'teleos.comet-run' : 'example.bench'
-  const host = { target, official, release: '6.12.9', revision: '4'.repeat(40),
+  const host = { target, official, execution: 'native', release: '6.12.9', revision: '4'.repeat(40),
     date: new Date('2026-12-01T23:00:00Z'), device: 'Private name' }
   const probe = { target, engine: '156.0.0.1', runtime: electron, replies: 2, persistent: false,
     nodeAbsent: true, popupDenied: true, geolocation: 'denied', webgl2: 'Pixel passed' }
@@ -52,6 +52,25 @@ test('native observation format covers all development targets and never creates
       assert.equal(new Set(data.observations.map(item => item.id)).size, data.observations.length)
       assert.ok(data.observations.every(item => item.status === 'partial' && item.method.includes('--native ' + id)))
       assert.doesNotMatch(JSON.stringify(data), /private|teleos:\/\/|"device"|"location"/i)
+    }
+  }
+})
+
+test('a virtualized desktop collects only guest observations for both selections', () => {
+  const { collect, plan } = require('../tools/native-check.cjs')
+  for (const { id } of targets) {
+    for (const official of [false, true]) {
+      const [host, inputs] = sample(id, official)
+      const request = plan(['--virtualized', id, ...(official ? ['--bundle', 'official'] : [])])
+      const data = collect(request, step => inputs[step.key], () => host.revision, host.release)
+      assert.equal(data.execution, 'virtualized')
+      assert.equal(data.observations.length, official ? 13 : 11)
+      assert.ok(data.observations.every(item => item.status === 'virtualized' &&
+        item.method.includes('--virtualized ' + id)))
+      assert.doesNotMatch(JSON.stringify(data), /private|--native|partial|teleos:\/\//i)
+      for (const execution of [undefined, 'unknown', 'emulated']) {
+        assert.throws(() => report({ ...host, execution }, inputs), /execution mode/)
+      }
     }
   }
 })

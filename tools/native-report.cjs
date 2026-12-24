@@ -11,14 +11,15 @@ function check(value, reason = 'Incomplete or inconsistent desktop check') {
 const version = /^\d{1,6}(?:\.\d{1,6}){1,3}$/
 const sha = /^[0-9a-f]{40}$/
 
-function identity(targetID, revision, release, date) {
+function identity(targetID, revision, release, date, execution) {
+  check(['native', 'virtualized'].includes(execution), 'Specify the desktop execution mode')
   const { id, arch, platform } = select(targetID)
   check(typeof revision === 'string' && sha.test(revision) && !/^0+$/.test(revision), 'Missing tested revision')
   check(sha.test(baseline))
   check(typeof release === 'string' && version.test(release), 'Expected a numeric OS version')
   const family = { darwin: 'macOS', win32: 'Windows', linux: 'Linux' }[platform]
   return { format: 1, baseline, target: id, revision, os: family + ' ' + release, arch,
-    execution: 'native', date: date.toISOString().slice(0, 10) }
+    execution, date: date.toISOString().slice(0, 10) }
 }
 
 function intervals(data, count) {
@@ -66,8 +67,8 @@ function race(game, phases) {
 
 // Never spread child records into the result. They can contain paths,
 // arbitrary text, device labels, URLs and renderer-provided values.
-function report({ target, revision, release, date, official }, { probe, game, phases, home }) {
-  const header = identity(target, revision, release, date)
+function report({ target, revision, release, date, official, execution }, { probe, game, phases, home }) {
+  const header = identity(target, revision, release, date, execution)
   const id = official ? 'teleos.comet-run' : 'example.bench'
   check(typeof official === 'boolean' && probe?.target === target && probe.runtime === electron &&
     typeof probe.engine === 'string' && version.test(probe.engine) && probe.replies === 2 &&
@@ -87,10 +88,11 @@ function report({ target, revision, release, date, official }, { probe, game, ph
     home.home === true && home.layout === true && home.navigation === true && home.resume === true &&
     home.accessibilityTree === true &&
     home.longShelf === true && home.virtualControllers === false && home.nativePower === 'off')
-  const method = 'node tools/native-check.cjs --native ' + target + (official ? ' --bundle official' : '') +
+  const status = execution === 'native' ? 'partial' : 'virtualized'
+  const method = 'node tools/native-check.cjs --' + execution + ' ' + target + (official ? ' --bundle official' : '') +
     '. Electron ' + electron + ', Chromium ' + probe.engine + ', hidden views and synthetic data.'
   const observations = []
-  const add = (id, observed) => observations.push({ id, status: 'partial', method, observed })
+  const add = (id, observed) => observations.push({ id, status, method, observed })
   add('HOME-01', 'The test navigated Home and a long shelf, checked layout and resumed a game. Compare visible layout and artwork with the reference host.')
   add('HOME-05', 'The Chromium accessibility tree identified new, suspended and updated games. Sampled panels kept a named focused action and excluded the shelf. Assistive software and the reference app were not used.')
   add('PAD-13', 'Synthetic sparse inputs, connection edges and frozen snapshots reached the game API. No physical device was used.')

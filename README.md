@@ -14,7 +14,7 @@ npm test
 
 The lockfile and [matrix](targets.json) pin Electron and the release archive digests. These checks compare configuration with npm's embedded checksum table and inspect the extractor package. They do not run a foreign binary. No sibling repositories or workspace preferences are required.
 
-For a [local report from a native desktop](docs/targets.md#collect-a-local-desktop-report), preview the checks with `npm run desktop:check -- --plan windows-arm64`. Replace the target ID to suit the computer. After confirming its native OS and CPU, repeat with `--native` in place of `--plan`. Reports stay in ignored local storage. No command uploads test data.
+For a [local report from a native desktop](docs/targets.md#collect-a-local-desktop-report), preview the checks with `npm run desktop:check -- --plan windows-arm64`. Replace the target ID to suit the computer. On physical hardware, confirm its native OS and CPU before repeating with `--native` in place of `--plan`. In a virtual machine with the same CPU architecture as the host, use `--virtualized` for a separate guest report. Reports stay in ignored local storage. No command uploads test data.
 
 ## Stage a resource bundle
 
