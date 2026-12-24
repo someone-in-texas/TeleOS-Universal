@@ -124,3 +124,34 @@ test('UPD-08 reject a stale, sideways or changed release and never consult a dir
   }
   assert.equal(state.direct, 0)
 })
+
+test('SHOP-07 a checked recommendation can show a direct update on the shelf without changing Settings', async t => {
+  const { repository, next } = require('./repository.cjs')
+  for (const controller of [false, true]) {
+    const h = await exported(t, controller)
+    const api = repository({ controller })
+    const first = await api.request()
+    const installed = await h.install({}, first.download, first.event)
+    h.reopen()
+    const software = new SoftwareUpdates(h.library, { repository: assert.fail, allowed: () => true, changed: assert.fail })
+    const { owner, repository: number, kind, id, branch, source, digest, version } = installed
+    const spec = { rolling: true, identity: { owner, repository: number }, expectedID: id, repository: source, kind,
+      review: [branch, next, digest, null], commit: next }
+    const details = { manifest: digest, version }
+    const before = structuredClone(h.storage.values)
+    assert.equal(software.count, 0)
+    assert.deepEqual(software.shopOffer(spec, details),
+      { commit: next, installed: installed.commit, direct: true, version })
+    assert.equal(software.shopOffer(spec), undefined)
+    assert.equal(software.shopOffer(spec, { ...details, manifest: 'b'.repeat(64) }), undefined)
+    for (const change of [{ expectedID: 'example.other' }, { repository: source + '-fork' }, { rolling: false },
+      { commit: installed.commit }, { review: ['main-old', next, digest, null] }]) {
+      assert.equal(software.shopOffer({ ...spec, ...change }, details), undefined)
+    }
+    assert.equal(software.count, 0)
+    assert.deepEqual(h.storage.values, before)
+    h.channels.read = () => 'pinned'
+    software.refresh()
+    assert.equal(software.shopOffer(spec, details), undefined)
+  }
+})

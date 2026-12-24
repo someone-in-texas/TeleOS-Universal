@@ -96,7 +96,7 @@ If the saved catalog is missing but the listing history is intact, open **Shop C
 
 When the shop leaves the version open, use **Check Preview…** in a window first. The [channel helper](updates.md#shop-markers) is required to install. Choose **Review Installation…**, check both sources, then choose **Check Source**. Look for **Selected repository** under **Update source**. If the source changes during review, refresh the preview and check again.
 
-These installations follow the selected repository. You can check for updates in **Settings → Updates** even after removing the shop. You can also use **Refresh Preview…** on a listing for the same repository and review an eligible update there. When a commit changes without a new version number, the review shows the two revisions. Trusted games with a checked version can use the controller confirmation. Untrusted games and all mappings require desktop review every time. Individual pad approvals require an explicit shop pin.
+These installations follow the selected repository. You can check for updates in **Settings → Updates** even after removing the shop. Use **Refresh Preview…** on a listing for the same repository to check for an update. Eligible updates also appear on the shop’s **Updates** shelf. Installing one clears it from that shelf. When a commit changes without a new version number, the review shows the two revisions. Trusted games with a checked version can use the controller confirmation. Untrusted games and all mappings require desktop review every time. Individual pad approvals require an explicit shop pin.
 
 ### Installing a public shop folder
 

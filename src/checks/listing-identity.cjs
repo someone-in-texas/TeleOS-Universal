@@ -247,6 +247,7 @@ async function installLinked(desktop, { api, send, click, paint, changed, previe
   assert.equal(menu.layer.focus, 'shopAbout')
   assert.equal(packages.update(shops.selected)?.commit, '4'.repeat(40), menu.layer.previewMessage)
   assert.ok(menu.items.some(row => row.key === 'pkgUpdate'))
+  assert.deepEqual(shops.shelves.find(shelf => shelf.key === 'filter/updates')?.ids, [game])
   if (virtual) await require('./package-pad.cjs').linkedUpdate(desktop, changed, paint)
   else {
     await review(true)
@@ -262,6 +263,7 @@ async function installLinked(desktop, { api, send, click, paint, changed, previe
   assert.equal(record().shopKey, undefined)
   assert.deepEqual(api.downloads, ['index.html', 'index.html'])
   assert.ok(!menu.items.some(row => row.key === 'pkgUpdate'))
+  assert.ok(!shops.shelves.some(shelf => shelf.key === 'filter/updates'))
 }
 
 module.exports = { verifyListingIdentity }

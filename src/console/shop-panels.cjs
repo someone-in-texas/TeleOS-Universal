@@ -38,10 +38,13 @@ function card(menu, store, item, index) {
   // A checked offer belongs to this installation. Keep its familiar
   // artwork until the new preview arrives, without requesting any files.
   const image = cover || (offer && local.cover)
-  const info = offer && !description ? 'Installed version ' + local.version +
-    '. Open the listing to review version ' + offer.version + '.' : description
+  const revision = offer?.direct && (!offer.version || offer.version === local.version)
+  const update = revision ? offer.commit.slice(0, 7) : offer?.version
+  const info = !offer || description ? description : revision ?
+    'Installed revision ' + offer.installed.slice(0, 7) + '. Open the listing to review revision ' + update + '.' :
+    (local.version ? 'Installed version ' + local.version + '. ' : '') + 'Open the listing to review version ' + update + '.'
   return { key: 'item-' + index, id, label, description: info, genre: genre || (kind === 'controller' ? 'Controller' : ''),
-    saved, installed: !!local, update: offer?.version, cover: image }
+    saved, installed: !!local, update, cover: image }
 }
 
 function browse(menu, layer) {

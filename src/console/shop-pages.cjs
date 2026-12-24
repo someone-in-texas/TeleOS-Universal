@@ -1,7 +1,7 @@
 'use strict'
 const { Discovery } = require('./discovery.cjs')
 const { ShopTrust } = require('./shop-trust.cjs')
-const { gallerySeed, shopEntry, shopRevision } = require('../runtime/shops.cjs')
+const { gallerySeed, shopEntry, shopRevision, rollingEntry } = require('../runtime/shops.cjs')
 const { shopKey } = require('../updates/approvals.cjs')
 
 const clamp = (i, length) => Math.max(0, Math.min(i, length - 1))
@@ -49,7 +49,12 @@ class ShopPages {
   }
 
   display(shop, item) { return this.menu.catalogChecks?.previews.display(shop, item) ?? item }
-  offer(shop, item) { return this.menu.software?.shopOffer(shopEntry(shop, item)) }
+  offer(shop, item) {
+    const link = rollingEntry(shop, item)
+    if (!link) return this.menu.software?.shopOffer(shopEntry(shop, item))
+    const card = this.display(shop, item)
+    if (card.preview) return this.menu.software?.shopOffer(link, card.details)
+  }
   get shelves() {
     const shop = this.current
     if (!shop) return []

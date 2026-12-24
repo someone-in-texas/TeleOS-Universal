@@ -73,7 +73,14 @@ class SoftwareUpdates {
   // Muting Home reminders should not hide a checked offer in the shop.
   // This display lookup does no disk or network work. A check or install
   // must still revalidate the original registration, marker and files.
-  shopOffer(spec) {
+  shopOffer(spec, details) {
+    if (spec?.rolling) {
+      const installed = this.items.find(item => item.id === spec.expectedID && item.direct)
+      if (installed && this.scan.recommended(installed, spec, details)) {
+        return { commit: spec.commit, version: details.version, direct: true, installed: installed.commit }
+      }
+      return
+    }
     const item = spec && this.items.find(item => this.scan.lists(item, spec))
     if (!item || item.commit === spec.commit) return
     const { pending } = this.detail(item)
