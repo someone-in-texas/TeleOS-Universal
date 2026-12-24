@@ -63,6 +63,7 @@ test('UPD-11 protect user content and local build roots in a proposed source tre
     assert.equal(read(folder + '/.gitkeep').size, 2)
   }
   assert.throws(() => read('Settings/Contributor.local.conf'))
+  assert.throws(() => read('settings/WEBSITE.local.conf'))
   assert.throws(() => read('workspace.local.json'))
   assert.equal(read('src/example.js').size, 2)
 })

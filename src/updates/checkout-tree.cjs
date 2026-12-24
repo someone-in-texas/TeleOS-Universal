@@ -40,7 +40,7 @@ function safeName(name, kind, size, folder) {
   if (kind !== 'system') return
   if (localFolders.has(first)) check((names.length === 1 && folder) ||
     (names.length === 2 && names[1] === '.gitkeep' && size === 0))
-  check(!['settings/contributor.local.conf', 'workspace.local.json'].includes(name.normalize().toLowerCase()))
+  check(!['settings/contributor.local.conf', 'settings/website.local.conf', 'workspace.local.json'].includes(name.normalize().toLowerCase()))
 }
 
 // Require the complete recursive tree including parent directories. The
