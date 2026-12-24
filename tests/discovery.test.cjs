@@ -125,6 +125,11 @@ test('SHOP-06 preserve curated shelves followed by nonempty categories and sorte
   assert.deepEqual(names(), ['Featured', 'controllers', 'Arcade', 'Updates', 'Installed', 'Multiplayer', 'Arcade', 'Racing'])
   home.profiles.push(pad)
   assert.deepEqual(state.shelves(catalog).find(s => s.name === 'Installed').ids, [one.id, pad.id])
+  const displayed = state.shelves(catalog, new Set(), item => item.id === two.id ?
+    { ...item, genre: 'Flight', details: { maxPlayers: 4 } } : item)
+  assert.deepEqual(displayed.find(s => s.name === 'Multiplayer').ids, [one.id, two.id])
+  assert.deepEqual(displayed.find(s => s.name === 'Flight').ids, [two.id])
+  assert.equal(catalog.items[two.id].genre, 'Arcade')
 })
 
 test('SHOP-09 keep changes in one library, preserve prior data on rejection and block malformed state', () => {

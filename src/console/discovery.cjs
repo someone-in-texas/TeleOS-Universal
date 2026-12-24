@@ -146,7 +146,7 @@ class Discovery {
     this.commit(this.prefs, next)
   }
 
-  shelves(shop, updates = new Set()) {
+  shelves(shop, updates = new Set(), display = item => item) {
     const result = []
     function add(key, name, ids) {
       if (!ids.length || result.some(s => s.key === key ||
@@ -154,7 +154,7 @@ class Discovery {
           s.ids.every((id, i) => id === ids[i])))) return
       result.push({ key, name, ids })
     }
-    const items = Object.values(shop.items)
+    const items = Object.values(shop.items).map(display)
     const ids = entries => entries.map(item => item.id)
     for (const shelf of shop.shelves) add('shelf/' + shelf.name, shelf.name, shelf.ids)
     add('filter/new', 'New arrivals', ids(this.arrivals(shop)))

@@ -135,6 +135,8 @@ function inventory(library, lookup) {
   check(new Set(items.map(item => item.key)).size === items.length)
   return Object.freeze({ items: Object.freeze(items), issues: Object.freeze(issues), current(item) {
     try { return checks.get(item)?.() === true } catch { return false }
+  }, lists(item, spec) {
+    return !!spec && listings.get(item) === spec
   }, route(item) {
     check(item.pin && this.current(item))
     return listings.get(item)

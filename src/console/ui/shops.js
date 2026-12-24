@@ -120,7 +120,8 @@ function shopPanel(panel) {
     else card.append(element('span', 'missingCover', item.label))
     if (item.saved) card.append(element('span', 'heart', '♥'))
     card.append(element('b', '', item.label || item.id))
-    if (item.installed) card.append(element('span', 'installed', 'In your library'))
+    if (item.installed) card.append(item.update ? element('span', 'installed available', 'Update to ' + item.update) :
+      element('span', 'installed', 'In your library'))
     cards.append(card)
   }
   if (!shop.cards.length) cards.append(element('h3', 'empty', shop.wishlist ? 'Your wishlist is empty.' : 'No listings yet.'))

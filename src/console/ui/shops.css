@@ -31,6 +31,7 @@
 .heart, .installed { position: absolute; border-radius: 3rem; background: #060a25ec; padding: .6rem 1.1rem }
 .heart { top: 1rem; right: 1rem; color: #ff94b0 }
 .installed { top: 18.6rem; left: 1rem; font-size: 1.55rem }
+.installed.available { color: var(--ice); max-width: 20.8rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
 .shopCopy { width: min(91rem, 90%); margin-top: 1rem; height: 14rem }
 .shopCopy p { line-height: 1.4; margin-top: .7rem; font-size: 2.15rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden }
 .source { color: var(--mist); font-size: 1.7rem }

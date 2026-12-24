@@ -140,7 +140,26 @@ async function verifyUpdates(desktop, { changed, listing, choose, paint, virtual
   assert.equal(menu.layer.item.version, '1.4')
   assert.equal(menu.software.detail(menu.layer.item).pending, null)
   assert.ok(!menu.items.some(item => item.key === 'updInstall'))
-  await listing(0)
+  const count = api.requests.length
+  await desktop.dispatch('home')
+  await desktop.dispatch('shop')
+  await click('store-0')
+  const shelves = menu.shops.shelves
+  const index = shelves.findIndex(s => s.key === 'filter/updates')
+  assert.deepEqual(shelves[index]?.ids, [game.id])
+  const item = menu.software.items.find(item => item.id === game.id)
+  assert.ok(menu.software.detail(item).muted && !menu.software.detail(item).visible)
+  await desktop.dispatch('shelf-' + index)
+  await until(contents, function filtered() {
+    return document.querySelector('.shelves [aria-current]')?.textContent === 'Updates' &&
+      document.querySelector('.shopCard .available')?.textContent === 'Update to 1.3' &&
+      document.querySelector('.shopCard img')?.naturalWidth > 0 &&
+      document.querySelector('.shopCopy p')?.textContent.includes('Installed version 1.1')
+  })
+  await paint(contents, 'updateShelf')
+  await click('item-0')
+  assert.equal(menu.shops.selected.id, game.id)
+  assert.equal(api.requests.length, count)
   await click('pkgUpdate')
   await choose()
   assert.equal(menu.layer.focus, 'back')
@@ -159,6 +178,11 @@ async function verifyUpdates(desktop, { changed, listing, choose, paint, virtual
   assert.equal(next.version, '1.3')
   assert.equal(next.policy, 'version')
   assert.ok(!menu.items.some(item => item.key === 'pkgUpdate'))
+  await desktop.dispatch('back')
+  assert.equal(menu.layer.key, 'browseShop')
+  assert.ok(!menu.shops.shelves.some(s => s.key === 'filter/updates'))
+  assert.equal(menu.shops.shelves[menu.layer.shelf].key, 'filter/installed')
+  assert.equal(menu.shops.shelves[menu.layer.shelf].ids[menu.layer.selection], game.id)
   const saved = recovery(storage.cartridgeFolder(), book.get(game.id), next)
   assert.equal(library.channels.read(saved), 'pinned')
   assert.equal(api.downloads.length, 4)

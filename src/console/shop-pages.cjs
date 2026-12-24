@@ -1,7 +1,7 @@
 'use strict'
 const { Discovery } = require('./discovery.cjs')
 const { ShopTrust } = require('./shop-trust.cjs')
-const { gallerySeed } = require('../runtime/shops.cjs')
+const { gallerySeed, galleryEntry } = require('../runtime/shops.cjs')
 
 const clamp = (i, length) => Math.max(0, Math.min(i, length - 1))
 const browsing = new Set(['shop', 'browseShop', 'shopWishes', 'shops', 'listing'])
@@ -25,7 +25,14 @@ class ShopPages {
   get selected() { return this.current?.items[this.detail?.id] }
   get card() { return this.display(this.current, this.selected) }
   display(shop, item) { return this.menu.catalogChecks?.previews.display(shop, item) ?? item }
-  get shelves() { return this.current ? this.data.shelves(this.current) : [] }
+  offer(shop, item) { return this.menu.software?.shopOffer(galleryEntry(shop, item)) }
+  get shelves() {
+    const shop = this.current
+    if (!shop) return []
+    if (!gallerySeed(shop)) return this.data.shelves(shop)
+    const updates = new Set(Object.values(shop.items).filter(item => this.offer(shop, item)).map(item => item.id))
+    return this.data.shelves(shop, updates, item => this.display(shop, item))
+  }
   get matches() { return this.data.wishlist.matches(this.stores) }
   get localSelection() {
     const layer = this.menu.layer
@@ -103,6 +110,28 @@ class ShopPages {
     const memory = this.positions.get(this.current)
     memory.key = next.key
     this.menu.point('item-' + Math.max(0, next.ids.indexOf(memory.choices.get(next.key))))
+  }
+
+  // A preview or installation can add, reorder or remove a filter while
+  // the listing is open. Keep the same package selected where possible.
+  sync() {
+    const layer = this.menu.layer
+    if (layer?.key !== 'browseShop') return
+    const memory = this.positions.get(this.current)
+    if (!memory?.key) return
+    const shelves = this.shelves
+    const id = memory.choices.get(memory.key)
+    let index = shelves.findIndex(s => s.key === memory.key)
+    if (index < 0) index = shelves.findIndex(s => s.key === 'filter/installed' && s.ids.includes(id))
+    if (index < 0) index = shelves.findIndex(s => s.ids.includes(id))
+    const shelf = shelves[Math.max(0, index)]
+    if (!shelf) return
+    const previous = shelf.ids.indexOf(id)
+    layer.shelf = Math.max(0, index)
+    layer.selection = previous < 0 ? clamp(layer.selection ?? 0, shelf.ids.length) : previous
+    memory.key = shelf.key
+    memory.choices.set(shelf.key, shelf.ids[layer.selection])
+    if (layer.focus?.startsWith('item-')) layer.focus = 'item-' + layer.selection
   }
 
   visit() {

@@ -186,3 +186,32 @@ test('SHOP-08 lift dark text and accents against the scrim and preserve a bright
   assert.equal(color('#000000', .8), 'rgb(242,242,242)')
   assert.equal(color('#ffffff', .82), 'rgb(255,255,255)')
 })
+
+test('SHOP-06 keep focus on the same listing through changes in the available filters', () => {
+  const sample = shop('first', 9)
+  const items = Object.values(sample.items)
+  const menu = make([sample])
+  menu.home.games = [menu.home.game, ...items.slice(1, 4).map(({ id, label }) => ({ id, title: label }))]
+  const updates = new Set(items.slice(1, 4).map(item => item.id))
+  const data = menu.shops.data
+  const shelves = data.shelves.bind(data)
+  data.shelves = store => shelves(store, updates)
+  step(menu, 'shop', 'click-store-0')
+  const cursor = () => menu.shops.shelves[menu.layer.shelf].ids[menu.layer.selection]
+  const index = menu.shops.shelves.findIndex(s => s.name === 'Updates')
+  step(menu, 'shelf-' + index, 'right')
+  assert.equal(cursor(), items[2].id)
+  step(menu, 'select')
+  updates.delete(items[1].id)
+  assert.equal(step(menu, 'back').focus, 'item-0')
+  assert.equal(cursor(), items[2].id)
+  updates.delete(items[2].id)
+  menu.shops.sync()
+  assert.equal(cursor(), items[3].id)
+  step(menu, 'select')
+  updates.clear()
+  assert.equal(step(menu, 'back').focus, 'item-3')
+  assert.equal(cursor(), items[3].id)
+  assert.equal(menu.shops.shelves[menu.layer.shelf].name, 'Installed')
+  assert.equal(step(menu, 'back', 'click-store-0').focus, 'item-3')
+})

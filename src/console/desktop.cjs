@@ -240,6 +240,7 @@ class Desktop {
     this.updates.sync()
     menu.catalogChecks?.sync()
     menu.packages?.sync()
+    menu.shops.sync()
     this.controllers.sync()
     const protectedScreen = !!menu.browsing || ['updateReview', 'updateItem', 'importReview', 'localReview',
       'forgetGame'].includes(menu.layer?.key)

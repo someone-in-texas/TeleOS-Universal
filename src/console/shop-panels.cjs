@@ -32,8 +32,15 @@ function selector(menu) {
 function card(menu, store, item, index) {
   const { id, kind, label, description, genre, cover } = menu.shops.display(store, item)
   const saved = menu.shops.data.wishlist.contains(store, item)
-  return { key: 'item-' + index, id, label, description, genre: genre || (kind === 'controller' ? 'Controller' : ''),
-    saved, installed: !!installed(menu.home, item), cover }
+  const local = installed(menu.home, item)
+  const offer = local && menu.shops.offer(store, item)
+  // A checked offer belongs to this installation. Keep its familiar
+  // artwork until the new preview arrives, without requesting any files.
+  const image = cover || (offer && local.cover)
+  const info = offer && !description ? 'Installed version ' + local.version +
+    '. Open the listing to review version ' + offer.version + '.' : description
+  return { key: 'item-' + index, id, label, description: info, genre: genre || (kind === 'controller' ? 'Controller' : ''),
+    saved, installed: !!local, update: offer?.version, cover: image }
 }
 
 function browse(menu, layer) {
@@ -88,7 +95,8 @@ function installs(menu, item, local, status) {
     const blocked = menu.pad ? !trusted ? 'Desktop review only' : !shown ? 'Check preview first' : '' :
       menu.desktopBlocked ? 'Windowed desktop only' : ''
     const hint = reason || blocked
-    const note = limit ? 'Unavailable' : hint || 'Installed v' + installed.version
+    const label = status.offer ? 'v' + installed.version + ' → v' + status.offer.version : 'Installed v' + installed.version
+    const note = limit ? 'Unavailable' : hint || label
     return [row('pkgUpdate', menu.pad ? 'Update…' : 'Review Update…', note, !!hint)]
   }
   if (menu.pad) {

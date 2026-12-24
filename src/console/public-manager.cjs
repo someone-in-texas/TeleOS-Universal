@@ -55,8 +55,9 @@ class PublicManager {
     const access = this.permissions.status(gallerySeed(this.shop), item)
     const trusted = item?.kind === 'game' && menu.shops.trust.trusted(this.shop)
     const card = item && menu.shops.display(this.shop, item)
-    const details = card?.preview && card.details
-    const limit = this.#limits.get(item) || (!compatible(version, details?.minimum) ?
+    const offer = item && menu.shops.offer(this.shop, item)
+    const details = offer || (card?.preview && card.details)
+    const limit = this.#limits.get(item) || (!compatible(version, details?.minimum ?? undefined) ?
       'Requires TeleOS ' + details.minimum : details?.network === 'https' ? 'Requires network access' : '')
     const reason = limit || (!library.channels?.mark ? 'Needs channel helper' :
       blocked || menu.home.localShops?.blocked ? 'Check the catalog' :
@@ -65,7 +66,7 @@ class PublicManager {
             !reader ? 'Unavailable' : '')
     const shown = item && (trusted || access.saved) &&
       pad.summary(item, this.#plans.get(item), card)
-    return { ...access, trusted, reason, limit, shown }
+    return { ...access, trusted, reason, limit, shown, offer }
   }
 
   #desktop(layer) {
