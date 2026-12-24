@@ -26,6 +26,7 @@ try {
   fs.unlinkSync(file)
   fs.mkdirSync(path.join(folder, '.git'))
   assert.throws(() => service.read(folder))
+  assert.equal(service.scan([folder]).size, 0)
   const pin = path.join(folder, '.git', 'teleos-shop-pin')
   assert.equal(service.checkout(folder), 'direct')
   fs.writeFileSync(pin, '', { flag: 'wx' })
@@ -37,6 +38,7 @@ try {
   assert.throws(() => service.checkout(folder))
   fs.symlinkSync(folder, link, process.platform === 'win32' ? 'junction' : 'dir')
   assert.throws(() => service.mark(link))
+  assert.deepEqual([...service.scan([link, folder, other])], [[folder, 'direct']])
   assert.equal(service.read(folder), 'direct')
   fs.unlinkSync(link)
   service.mark(folder)
@@ -101,6 +103,29 @@ try {
   assert.throws(exchange)
   assert.equal(service.read(folder), 'repository')
   assert.equal(service.read(next), 'pinned')
+  // Cross several descriptor and command-line batches with mixed sources.
+  const group = Array.from({ length: 35 }, (_, index) => {
+    const root = path.join(temp, 'Item ' + index)
+    fs.mkdirSync(root)
+    return root
+  })
+  const expected = new Map(group.map(root => [root, 'direct']))
+  for (const offset of [0, 5, 6, 15, 16, 31, 34]) {
+    const source = offset % 2 ? 'pinned' : 'repository'
+    service.mark(group[offset], source)
+    expected.set(group[offset], source)
+  }
+  const all = [...group, folder, next, folder]
+  expected.set(folder, 'repository')
+  expected.set(next, 'pinned')
+  assert.deepEqual(service.scan(all), expected)
+  fs.mkdirSync(path.join(group[1], '.git'))
+  fs.rmdirSync(group[15])
+  fs.mkdirSync(group[15])
+  expected.delete(group[1])
+  expected.set(group[15], 'direct')
+  assert.deepEqual(service.scan(all), expected)
+  for (const [root, marker] of expected) assert.equal(service.read(root), marker)
   fs.rmdirSync(next)
   fs.mkdirSync(next)
   service.mark(next, 'repository')

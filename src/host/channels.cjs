@@ -21,7 +21,8 @@ function channels(root, id, scratch) {
     try {
       if (windows) {
         env.SystemRoot = process.env.SystemRoot
-        args.push(folders[0][0])
+        if (args[0] === 'scan') args.push(...folders.map(([folder]) => folder))
+        else args.push(folders[0][0])
       } else {
         for (const [folder, stat] of folders) {
           const fd = fs.openSync(folder, fs.constants.O_DIRECTORY | fs.constants.O_NOFOLLOW | fs.constants.O_RDONLY)
@@ -55,6 +56,39 @@ function channels(root, id, scratch) {
     return value
   }
 
+  // One read-only snapshot for the update list. Keep below the Windows
+  // command line limit even for six 4000-character paths. POSIX receives
+  // directory descriptors with the same identity checks as a single read.
+  function scan(folders) {
+    const found = new Map()
+    const group = []
+    function flush() {
+      if (!group.length) return
+      const labels = invoke(windows ? ['scan'] : ['scan', String(group.length)], group)
+      check(labels.length === group.length && !/[^DPR?]/.test(labels))
+      for (const [index, [folder, stat]] of group.entries()) {
+        const label = labels[index]
+        if (label === '?') continue
+        try {
+          directory(folder, stat)
+          if (info(path.join(folder, '.git'))) continue
+        } catch { continue }
+        found.set(folder, label === 'D' ? 'direct' : label === 'P' ? 'pinned' : 'repository')
+      }
+      group.length = 0
+    }
+    for (const folder of new Set(folders)) {
+      try {
+        const stat = directory(folder)
+        if (info(path.join(folder, '.git')) || (windows && folder.length > 4000)) continue
+        group.push([folder, stat])
+      } catch { continue }
+      if (group.length === (windows ? 6 : 16)) flush()
+    }
+    flush()
+    return found
+  }
+
   // The helper checks the exact combination of markers for each action.
   // Both names must match and recovery stays outside normal discovery.
   function exchange(action, gap, live, backup, current, prepared) {
@@ -82,6 +116,7 @@ function channels(root, id, scratch) {
   }
 
   return Object.freeze({
+    scan,
     mark(folder, channel = 'pinned') {
       check(channel === 'pinned' || channel === 'repository')
       inspect(folder, channel)

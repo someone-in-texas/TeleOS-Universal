@@ -5,11 +5,20 @@
 #define _GNU_SOURCE
 #endif
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 enum status { UNKNOWN, DIRECT, PINNED, REPOSITORY };
 enum operation { SWAP_MARKED, ADOPT_LOCAL, UNDO_ADOPTION };
 enum gap { COMPLETE, MISSING_LIVE, MISSING_BACKUP };
+
+// One character per requested folder, including unreadable markers.
+// A scan can only read. Approval and exchange use fresh individual checks.
+static int report(enum status value)
+{
+    int code = value == DIRECT ? 'D' : value == PINNED ? 'P' : value == REPOSITORY ? 'R' : '?';
+    return putchar(code) == EOF;
+}
 
 // DIRECT means neither marker is present. A conflicting or unreadable
 // pair may never fall back to an upstream suggested by the package.
@@ -138,6 +147,11 @@ static int exchange(enum operation mode, enum gap gap, const wchar_t *root, cons
 
 int wmain(int argc, wchar_t *argv[])
 {
+    if (argc >= 2 && !wcscmp(argv[1], L"scan")) {
+        if (argc < 3 || argc > 8) return 64;
+        for (int i = 2; i < argc; i++) if (report(inspect(argv[i], UNKNOWN))) return 1;
+        return 0;
+    }
     if (argc == 5 || argc == 6) {
         enum gap gap = COMPLETE;
         if (argc == 6) {
@@ -242,6 +256,13 @@ static int exchange(enum operation mode, enum gap gap, const char *name, const c
 
 int main(int argc, char *argv[])
 {
+    if (argc == 3 && !strcmp(argv[1], "scan")) {
+        char *end;
+        long count = strtol(argv[2], &end, 10);
+        if (*end || count < 1 || count > 16) return 64;
+        for (int i = 0; i < count; i++) if (report(inspect(3 + i, UNKNOWN))) return 1;
+        return 0;
+    }
     if (argc == 4 || argc == 5) {
         enum gap gap = COMPLETE;
         if (argc == 5) {
