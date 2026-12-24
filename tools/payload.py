@@ -142,6 +142,7 @@ def build(target_id, label=None, theme=False, orbit=False):
         else:
             folder.rename(dest)
         print(dest.relative_to(PROJECT).as_posix())
+        return dest
     finally:
         if folder.exists():
             shutil.rmtree(folder)

@@ -1,0 +1,161 @@
+"""Build the file inventory for a standalone, unsigned development preview."""
+from hashlib import sha256
+from io import BytesIO
+import json
+import re
+import stat
+import unicodedata
+from zipfile import ZipFile
+
+from archives import MACHINES, MATRIX, verify
+
+INDEX = "teleos-preview.json"
+MAC = "Electron.app/Contents/Frameworks/"
+NAMES = {"win32": "TeleOS-Universal.exe", "linux": "TeleOS-Universal", "darwin": "TeleOS-Universal.command"}
+LIMIT = 512 * 1024 ** 2
+# Keep the upstream bundle intact. This launcher uses only shell builtins
+# and does not look up Electron on PATH or forward arbitrary switches.
+COMMAND = b"""#!/bin/sh
+set -eu
+unset CDPATH
+case "$0" in
+  */*) cd -P -- "${0%/*}" ;;
+  *) exit 64 ;;
+esac
+if [ "$#" -ne 0 ] && { [ "$#" -ne 1 ] || [ "$1" != "--smoke" ]; }; then exit 64; fi
+exec "$PWD/Electron.app/Contents/MacOS/Electron" "$PWD/resources/app" "$@"
+"""
+
+
+def digest(data):
+    return sha256(data).hexdigest()
+
+
+def check(value, message="unexpected preview layout"):
+    if not value:
+        raise ValueError(message)
+
+
+def safe(name):
+    for part in name.split("/"):
+        check(part and part.strip() == part and not part.startswith((".", "~")) and not part.endswith(".")
+              and not re.search(r'[\\<>:"|?*\x00-\x1f\x7f]', part)
+              and not re.fullmatch(r"(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[0-9¹²³]) *(?:\..*)?", part, re.I)
+              and not any(unicodedata.category(c) in ("Cc", "Cf", "Zl", "Zp") for c in part)
+              and len(part.encode()) <= 240, "invalid preview file name")
+    return name
+
+
+def framework_link(name, link):
+    """Only the framework's version and top-level aliases can be links."""
+    check(name.startswith(MAC))
+    framework, _, tail = name[len(MAC):].partition("/")
+    stem = framework.removesuffix(".framework")
+    check(stem != framework and stem in ("Electron Framework", "ReactiveObjC", "Squirrel", "Mantle"))
+    if tail == "Versions/Current":
+        check(link == "A")
+        return MAC + framework + "/Versions/A"
+    check(tail in (stem, "Resources", "Helpers", "Libraries") and link == "Versions/Current/" + tail)
+    return MAC + framework + "/Versions/A/" + tail
+
+
+class Layout:
+    def __init__(self, target):
+        self.target = target
+        self.system = target["platform"]
+        self.records = {}
+        self.data = {}
+        self.names = {}
+        self.members = set()
+
+    def add(self, name, data=None, executable=False, link=None):
+        safe(name)
+        check(name not in self.members and not (link and data is not None))
+        if name in self.records:
+            check(data is None and link is None)
+        self.members.add(name)
+        parts = name.split("/")
+        for index in range(1, len(parts) + 1):
+            prefix = "/".join(parts[:index])
+            check(self.names.setdefault(unicodedata.normalize("NFC", prefix.casefold()), prefix) == prefix)
+            check(self.records.setdefault(prefix, {"kind": "directory"}) == {"kind": "directory"})
+        if link is not None:
+            check(self.system == "darwin")
+            framework_link(name, link)
+            self.records[name] = {"kind": "link", "to": link}
+        elif data is not None:
+            check(isinstance(data, bytes) and data)
+            self.records[name] = {"kind": "file", "size": len(data), "sha256": digest(data),
+                                  "executable": executable}
+            self.data[name] = data
+
+    def runtime(self, data):
+        # Inspect the exact locked bytes first. Never extract a downloaded path.
+        verify(self.target, BytesIO(data))
+        system = self.system
+        binary = MACHINES[system][0]
+        with ZipFile(BytesIO(data)) as archive:
+            entries = archive.infolist()
+            check(len(entries) <= 4096 and sum(entry.file_size for entry in entries) <= LIMIT)
+            check(archive.read("version") == MATRIX["electron"].encode(), "wrong Electron version")
+            if system != "darwin":
+                check(archive.namelist().count("resources/default_app.asar") == 1)
+            for entry in entries:
+                mode = entry.external_attr >> 16
+                name = entry.filename
+                check(entry.orig_filename == name and not entry.flag_bits & 1 and not mode & 0o7000)
+                if entry.is_dir():
+                    check(stat.S_ISDIR(mode) and not entry.file_size)
+                    self.add(name[:-1])
+                elif stat.S_ISLNK(mode):
+                    self.add(name, link=archive.read(entry).decode("ascii"))
+                else:
+                    check(stat.S_ISREG(mode))
+                    if system != "darwin":
+                        if name == "resources/default_app.asar":
+                            continue
+                        if name == binary:
+                            name = NAMES[system]
+                    self.add(name, archive.read(entry), bool(mode & 0o111))
+        if system == "darwin":
+            for name, item in self.records.items():
+                if item["kind"] == "link":
+                    dest = framework_link(name, item["to"])
+                    check(dest in self.records and self.records[dest]["kind"] != "link")
+            self.add(NAMES[system], COMMAND, True)
+        required = [NAMES[system]] + ([binary] if system == "darwin" else [])
+        check(all(self.records[name]["executable"] for name in required))
+
+    def application(self, folder):
+        file = folder / "build.json"
+        check(file.is_file() and file.resolve() == file and file.stat().st_nlink == 1 and file.stat().st_size <= 2**21)
+        manifest = file.read_bytes()
+        fingerprint = digest(manifest)
+        check(folder.name == self.target["id"] + "-" + fingerprint[:16])
+        build = json.loads(manifest)
+        check(build["format"] == 1 and build["target"] == self.target and build["electron"] == MATRIX["electron"])
+        files = build["files"]
+        check({"app/LICENSE", "app/NOTICE", "app/src/main.cjs", "app/package.json",
+               "resources/manifest.json"}.issubset(files))
+        remaining = LIMIT - len(manifest) - 65
+        for name, expected in files.items():
+            check(name.startswith(("app/", "presentation/", "resources/")))
+            file = folder / safe(name)
+            check(file.is_file() and file.resolve() == file and file.stat().st_nlink == 1 and
+                  file.stat().st_size <= remaining)
+            data = file.read_bytes()
+            check(digest(data) == expected, "application changed while packaging")
+            remaining -= len(data)
+            self.add("resources/" + name, data)
+        self.add("resources/build.json", manifest)
+        self.add("resources/teleos.sha256", (fingerprint + "\n").encode())
+
+    def finish(self):
+        record = {"format": 1, "target": self.target, "electron": MATRIX["electron"],
+                  "entry": NAMES[self.system], "members": self.records}
+        self.add(INDEX, (json.dumps(record, sort_keys=True, indent=2) + "\n").encode())
+        return digest(self.data[INDEX])
+
+
+def permissions(item):
+    return 0o644 if item["kind"] == "file" and not item["executable"] else 0o755

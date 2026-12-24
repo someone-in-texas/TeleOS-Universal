@@ -1,0 +1,141 @@
+"""Exercise the two output formats with inert bytes, offline on any build host."""
+from io import BytesIO
+from pathlib import Path
+import os
+import stat
+import sys
+from struct import pack_into
+import tempfile
+import unittest
+from zipfile import ZipFile, ZipInfo
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from archives import MACHINES, MATRIX
+from check_preview import verify, temporary_root
+from preview_layout import Layout, NAMES, digest, framework_link, MAC, permissions
+from portable import publish, file_digest
+
+
+def sample(target, extra=None):
+    name, machines = MACHINES[target["platform"]]
+    system = target["platform"]
+    cpu = machines[target["arch"]]
+    header = bytearray(512)
+    if system == "win32":
+        header[:2] = b"MZ"
+        pack_into("<I", header, 60, 128)
+        pack_into("<4sH", header, 128, b"PE\0\0", cpu)
+    elif system == "linux":
+        header[:6] = b"\x7fELF\x02\x01"
+        pack_into("<H", header, 18, cpu)
+    else:
+        pack_into("<II", header, 0, 0xfeedfacf, cpu)
+    output = BytesIO()
+    with ZipFile(output, "w") as archive:
+        for file, data in [(name, header), ("LICENSE", b"one"), ("LICENSES.chromium.html", b"two"),
+                           ("version", MATRIX["electron"].encode()), ("resources/default_app.asar", b"development")]:
+            entry = ZipInfo(file)
+            entry.external_attr = (stat.S_IFREG | (0o755 if file == name else 0o644)) << 16
+            archive.writestr(entry, bytes(data))
+        if extra:
+            entry = ZipInfo(extra)
+            entry.external_attr = (stat.S_IFLNK | 0o755) << 16
+            archive.writestr(entry, b"../elsewhere")
+    return output.getvalue()
+
+
+def miniature(target):
+    image = Layout(target)
+    image.add(NAMES[image.system], b"preview", True)
+    image.add("LICENSE", b"runtime")
+    image.add("LICENSES.chromium.html", b"notices")
+    image.add("resources/app/package.json", b"{}")
+    image.add("resources/build.json", b"{}")
+    image.add("resources/teleos.sha256", b"checksum")
+    return image
+
+
+class Tests(unittest.TestCase):
+    def test_runtime(self):
+        for target in MATRIX["targets"]:
+            data = sample(target)
+            with self.assertRaises(ValueError):
+                Layout(target).runtime(data)
+            image = Layout(dict(target, sha256=digest(data)))
+            image.runtime(data)
+            self.assertIn(NAMES[target["platform"]], image.data)
+            self.assertEqual("resources/default_app.asar" in image.records, target["platform"] == "darwin")
+            wrong = "arm64" if target["arch"] == "x64" else "x64"
+            with self.assertRaises(ValueError):
+                Layout(dict(image.target, arch=wrong)).runtime(data)
+            linked = sample(target, "alias")
+            with self.assertRaises(ValueError):
+                Layout(dict(target, sha256=digest(linked))).runtime(linked)
+
+    def test_names(self):
+        layout = Layout(MATRIX["targets"][0])
+        layout.add("resources/app/file", b"one")
+        for name in ("resources", "Resources/app/other", "resources/app/file", "resources/app/file/child",
+                     ".git/config", "../other", "/absolute", "C:\\host", "a//b", "con", "COM¹.txt",
+                     "thing:extra", "name.", "a/\u202eb", "name\x00", "a/./b"):
+            with self.assertRaises(ValueError):
+                layout.add(name, b"two")
+        prefix = MAC + "Electron Framework.framework/"
+        self.assertEqual(framework_link(prefix + "Versions/Current", "A"), prefix + "Versions/A")
+        self.assertEqual(framework_link(prefix + "Helpers", "Versions/Current/Helpers"),
+                         prefix + "Versions/A/Helpers")
+        for link in ("../../Helpers", "Versions/Current/Other", "Versions/Current/Helpers/", "/Helpers"):
+            with self.assertRaises(ValueError):
+                framework_link(prefix + "Helpers", link)
+
+    def test_repeat_and_preserve(self):
+        with tempfile.TemporaryDirectory(dir=temporary_root()) as base:
+            for target in MATRIX["targets"]:
+                image = miniature(target)
+                image.finish()
+                file, fingerprint = publish(image, Path(base))
+                self.assertEqual(file_digest(file), fingerprint)
+                self.assertEqual(publish(image, Path(base)), (file, fingerprint))
+                self.assertEqual(file.suffix, ".zip" if target["platform"] == "win32" else ".gz")
+                file.write_bytes(b"existing")
+                with self.assertRaises(ValueError):
+                    publish(image, Path(base))
+                self.assertEqual(file.read_bytes(), b"existing")
+
+    def test_relocated_copy(self):
+        with tempfile.TemporaryDirectory(dir=temporary_root()) as base:
+            target = next(t for t in MATRIX["targets"] if t["platform"] == sys.platform)
+            image = miniature(target)
+            trusted = image.finish()
+            root = Path(base) / "Another folder"
+            root.mkdir()
+            for name, item in sorted(image.records.items()):
+                file = root / name
+                if item["kind"] == "directory":
+                    file.mkdir()
+                else:
+                    file.write_bytes(image.data[name])
+                    file.chmod(permissions(item))
+            self.assertEqual(verify(root, trusted), target)
+            with self.assertRaises(ValueError):
+                verify(root, "0" * 64)
+            extra = root / "other"
+            extra.write_bytes(b"extra")
+            with self.assertRaises(ValueError):
+                verify(root, trusted)
+            extra.unlink()
+            notice = root / "LICENSE"
+            os.link(notice, Path(base) / "elsewhere")
+            with self.assertRaises(ValueError):
+                verify(root, trusted)
+            notice.unlink()
+            with self.assertRaises(ValueError):
+                verify(root, trusted)
+            notice.write_bytes(b"changed")
+            with self.assertRaises(ValueError):
+                verify(root, trusted)
+
+
+if __name__ == "__main__":
+    unittest.main()

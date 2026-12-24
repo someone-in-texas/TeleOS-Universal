@@ -2,7 +2,7 @@
 
 Development host for TeleOS cartridges. Windows x86-64, Windows ARM64, Linux x86-64 and Linux ARM64 are equal primary targets. The development probe is not a released console.
 
-[TeleOS for Mac](https://github.com/someone-in-texas/TeleOS-for-Mac) is the official, recommended Mac experience. Universal on Intel Macs and Apple Silicon is permitted for development and voluntary unofficial testing. On a Mac the console offers **Get TeleOS for Mac** and **Continue with Universal** on first launch. You can dismiss the notice and keep testing. The choice stays in this checkout.
+[TeleOS for Mac](https://github.com/someone-in-texas/TeleOS-for-Mac) is the official, recommended Mac experience. Universal on Intel Macs and Apple Silicon is permitted for development and voluntary unofficial testing. On a Mac the console offers **Get TeleOS for Mac** and **Continue with Universal** on first launch. You can dismiss the notice and keep testing. The choice stays in the active Universal profile.
 
 Use a native Node.js 24 installation (minimum 22.12) and npm. From this directory run the following checks.
 
@@ -51,6 +51,8 @@ The smoke command starts a hidden sandboxed page, exercises the status button tw
 ## Build the probe
 
 Use `npm run build -- all` for the six deterministic application payloads and `npm run smoke -- --built` to exercise the current native payload. See the [target and packaging matrix](docs/targets.md) and [architecture decision](docs/architecture.md). A payload is a development input to the launcher. No installer or release is published.
+
+To bundle a runtime for a clean desktop, see [standalone development previews](docs/previews.md). For example, `python3 -I tools/portable.py windows-arm64 --download` fetches the pinned Windows ARM64 runtime and builds an unsigned test ZIP. Check the original build hashes before running a preview. These copies keep data separate from the checkout.
 
 ## Inspect a cartridge
 

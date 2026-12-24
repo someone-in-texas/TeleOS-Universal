@@ -16,6 +16,9 @@ const smoke = process.argv.includes('--smoke')
 const play = process.argv.includes('--play')
 const consoleMode = !!preview || process.argv.includes('--console')
 const storage = smoke && process.argv.includes('--storage')
+if (preview && smoke && process.env.TELEOS_PREVIEW_CHECK !== '1') {
+  throw new Error('Use the preview checker to run in a disposable home')
+}
 app.setName(preview ? 'TeleOS Universal Preview' :
   play || consoleMode ? 'TeleOS Universal Developer' : 'TeleOS Universal Diagnostic')
 app.setAppUserModelId(preview ? 'org.teleos.universal.preview' : 'org.teleos.universal.diagnostic')
@@ -118,5 +121,8 @@ app.whenReady().then(async () => {
 app.on('window-all-closed', () => app.quit())
 app.on('quit', () => {
   store?.close()
+  // Chromium can flush session files after this event. The preview checker
+  // owns its disposable parent until the entire process has exited.
+  if (preview && smoke) return
   try { fs.rmSync(preview ? home : folder, { recursive: true, force: true }) } catch { /* temporary session */ }
 })

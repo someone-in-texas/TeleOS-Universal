@@ -1,0 +1,129 @@
+"""Verify an extracted preview against the inventory hash from a trusted build."""
+import argparse
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import stat
+import subprocess
+import sys
+import tempfile
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from archives import MATRIX, ROOT
+from portable import file_digest
+from preview_layout import INDEX, NAMES, check, digest, framework_link
+
+
+def regular(file, size):
+    info = file.lstat()
+    check(stat.S_ISREG(info.st_mode) and file.resolve() == file and info.st_nlink == 1 and info.st_size == size)
+    return info.st_mode
+
+
+def verify(root, trusted):
+    check(root.resolve() == root and root.is_dir(), "expected a direct preview folder")
+    file = root / INDEX
+    size = file.lstat().st_size
+    check(0 < size <= 2 * 1024 ** 2)
+    regular(file, size)
+    data = file.read_bytes()
+    check(digest(data) == trusted, "expected the inventory SHA-256 from the original build")
+    index = json.loads(data)
+    target = index["target"]
+    check(index["format"] == 1 and target in MATRIX["targets"] and index["electron"] == MATRIX["electron"]
+          and index["entry"] == NAMES[target["platform"]])
+    members = index["members"]
+    check({index["entry"], "LICENSE", "LICENSES.chromium.html", "resources/app/package.json",
+           "resources/teleos.sha256", "resources/build.json"}.issubset(members) and INDEX not in members)
+
+    def visit(folder):
+        for path in folder.iterdir():
+            name = path.relative_to(root).as_posix()
+            if name == INDEX:
+                continue
+            expected = members.pop(name, None)
+            check(expected, "unexpected file in preview")
+            kind = expected["kind"]
+            if kind == "link":
+                check(target["platform"] == "darwin" and path.is_symlink())
+                link = os.readlink(path)
+                check(link == expected["to"])
+                framework_link(name, link)
+                continue
+            mode = path.lstat().st_mode
+            check(path.resolve() == path and not mode & 0o7000)
+            if kind == "directory":
+                check(stat.S_ISDIR(mode))
+                visit(path)
+            else:
+                mode = regular(path, expected["size"])
+                if target["platform"] != "win32":
+                    check(bool(mode & 0o100) == expected["executable"], "missing or unexpected executable mode")
+                check(kind == "file" and file_digest(path) == expected["sha256"], "changed preview member")
+
+    visit(root)
+    check(not members, "incomplete preview")
+    return target
+
+
+def temporary_root():
+    parent = ROOT
+    for name in (".local", "tmp"):
+        parent /= name
+        parent.mkdir(exist_ok=True, mode=0o700)
+        marker = parent / ".git"
+        check(parent.resolve() == parent and not marker.exists() and not marker.is_symlink())
+    return parent
+
+
+def smoke(root, target):
+    arch = {"arm64": "arm64", "aarch64": "arm64", "amd64": "x64", "x86_64": "x64"}.get(platform.machine().lower())
+    check(target["platform"] == sys.platform and target["arch"] == arch and sys.maxsize > 2 ** 32,
+          "use a native desktop and matching CPU for the smoke test")
+    keep = ("PATH", "SystemRoot", "WINDIR", "COMSPEC", "LANG", "LC_ALL", "DISPLAY", "WAYLAND_DISPLAY",
+            "XDG_RUNTIME_DIR", "XAUTHORITY", "DBUS_SESSION_BUS_ADDRESS", "XDG_SESSION_TYPE", "XDG_CURRENT_DESKTOP")
+    home = ("HOME", "CFFIXED_USER_HOME", "USERPROFILE", "LOCALAPPDATA", "APPDATA", "TMPDIR", "TEMP", "TMP",
+            "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME")
+    with tempfile.TemporaryDirectory(dir=temporary_root(), prefix="preview-") as folder:
+        env = {key: os.environ[key] for key in keep if key in os.environ}
+        env.update({key: folder for key in home}, TELEOS_PREVIEW_CHECK="1")
+        process = subprocess.run([str(root / NAMES[sys.platform]), "--smoke"], env=env, cwd=folder,
+                                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, timeout=90, check=True)
+        tag = b"TELEOS_CONSOLE "
+        reports = [json.loads(line[len(tag):]) for line in process.stdout.splitlines() if line.startswith(tag)]
+        check(len(reports) == 1, "missing console result")
+        report = reports[0]
+        check(report["target"] == target["id"] and report["id"] in ("example.bench", "teleos.comet-run") and
+              all(report[name] is True for name in ("temporaryRoot", "isolated", "home", "layout", "resume",
+                                                    "profiles", "localShop", "localReview", "shutdown")))
+        sessions = list(Path(folder).glob("universal-*/console-v1"))
+        check(len(sessions) == 1 and not (sessions[0] / "running").exists() and
+              not list(Path(folder).rglob("TeleOS Universal Preview/console-v1")), "unexpected profile after exit")
+        print("TELEOS_CONSOLE", json.dumps(report, sort_keys=True))
+    check(not os.path.lexists(folder), "unable to retire the test home")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("inventory", help="SHA-256 printed as Inventory by tools/portable.py")
+    parser.add_argument("--smoke", action="store_true", help="launch this trusted build on the matching native desktop")
+    options = parser.parse_args()
+    check(re.fullmatch("[0-9a-f]{64}", options.inventory), "provide the full inventory SHA-256")
+    root = options.folder.absolute()
+    target = verify(root, options.inventory)
+    print(target["id"], "verified extracted files against the supplied inventory digest", flush=True)
+    if options.smoke:
+        smoke(root, target)
+        check(verify(root, options.inventory) == target)
+        print(target["id"], "console check passed, package unchanged and temporary home removed")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+        sys.exit(str(error))

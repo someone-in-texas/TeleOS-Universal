@@ -1,6 +1,8 @@
 'use strict'
 const assert = require('node:assert/strict')
 const path = require('node:path')
+const { createHash } = require('node:crypto')
+const { readFileSync } = require('node:fs')
 const { setTimeout: wait } = require('node:timers/promises')
 const { app } = require('electron')
 const { read, until, wheel } = require('./renderer.cjs')
@@ -136,8 +138,9 @@ async function guide(desktop) {
   await desktop.dispatch('settings')
   const row = menu.view().panel.rows.at(-1)
   assert.equal(row.key, 'consoleLog')
+  const manifest = readFileSync(path.join(desktop.root, '..', 'build.json'))
   assert.equal(row.value, 'Version ' + require('../../package.json').version + '  ·  Build ' +
-    path.basename(path.dirname(desktop.root)).slice(-16))
+    createHash('sha256').update(manifest).digest('hex').slice(0, 16))
   await desktop.dispatch('click-consoleLog')
   await until(contents, function history() {
     return document.querySelectorAll('.releases tr').length === 20 && document.activeElement.dataset.id === 'back'
