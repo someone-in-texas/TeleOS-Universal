@@ -50,6 +50,14 @@ if (storage || consoleMode) {
   assert.equal(app.getPath('sessionData'), sessions)
 }
 app.setAppLogsPath(scratch('logs'))
+// Decline identity requests across all partitions. In particular,
+// Electron can select a client certificate by default.
+for (const name of ['select-client-certificate', 'login']) {
+  app.on(name, (event, _contents, _target, _info, callback) => {
+    event.preventDefault()
+    callback()
+  })
+}
 app.commandLine.appendSwitch('disable-background-networking')
 if (smoke) app.commandLine.appendSwitch('mute-audio')
 if (process.platform === 'darwin') app.commandLine.appendSwitch('use-mock-keychain')
