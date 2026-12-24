@@ -18,7 +18,7 @@ Use a trusted copy of this repository on a [matching desktop](docs/targets.md). 
 
 Have the agent follow the [preview setup guide](docs/agent-install-instructions.md) with you. This checkout is enough. You can skip Platform, the website, the Game Gallery and the other console edition.
 
-### By hand
+### Install by hand
 
 Open a terminal in this folder. On a fresh checkout, install the locked dependencies and check that the preview starts. The first run downloads the matching Electron runtime.
 
@@ -55,9 +55,13 @@ Keep this checkout and its [local data](#play-stats-and-saves) safe when changin
 
 For game and controller updates, the preview needs the optional [channel helper](docs/updates.md#shop-markers). Go to **Settings → Updates** to [check sources](docs/console.md#update-checks) and review each installation. Daily checks start off. [GitHub CLI access](docs/updates.md#optional-account-access) is optional and lasts for one session. It lets you review private game and controller repositories. GitHub shop subscriptions use public repositories only.
 
+## Build options
+
+The starter runs with the files in this checkout. Trying the [optional Comet Run bundle](docs/resources.md), [physical controllers](docs/controllers.md#device-build-and-limits) or [managed GitHub installs](docs/updates.md#shop-markers) takes additional setup. You can [make your own game](#make-your-first-game) without any of them.
+
 ## Play
 
-Use the arrow keys to move, Enter to select and Escape to go back. In a game, Escape belongs to the game. [See all controls](docs/console.md#playing).
+Use the arrow keys to move, Enter to select and Escape to go back. In a game, Escape belongs to the game. Press **Ctrl+Enter** to suspend and go Home, or move the pointer to the top edge and click **Home**. Choose **Resume** to continue. Use ⌘ in place of Ctrl for ordinary Mac shortcuts.
 
 | On Home | Key |
 | --- | --- |
@@ -69,23 +73,53 @@ Use the arrow keys to move, Enter to select and Escape to go back. In a game, Es
 | Full screen on Windows and Linux | F11 |
 | Power menu in a window | P |
 
-**On a TV**, open Full Screen from Home. Press **Ctrl+Enter** during play to suspend. Choose **Power Off TeleOS** to close the console and leave the computer running.
+### Keyboard & Mouse
 
-### Gallery
+Open **Settings → Keyboard & Mouse** to [change a shortcut](docs/console.md#keyboard--mouse). Choose the action and press Ctrl with the key you want. Escape cancels the change. [See all controls](docs/console.md#playing).
 
-Press **Ctrl+Shift+S** to take a screenshot. In [Gallery](docs/console.md#gallery), try a filter and save a copy alongside the original. Use ⌘ in place of Ctrl for ordinary Mac shortcuts.
+### All Games
 
-### Controllers
+Home puts unplayed titles first, followed by recent games. In [All Games](docs/console.md#library), press Left or Right to change the order. Select a title to play it, see its stats or choose **Go To** to jump to its cover. Use **Refresh Library** to check for changes.
+
+## Gallery
+
+Press **Ctrl+Shift+S** to take a screenshot. From Home, press **V** for [Gallery](docs/console.md#gallery). Press Enter to open a photo and Enter again to try filters. Save a copy to keep the original. In a window, use the folder button to find your photos.
+
+## Controllers
 
 You can play with a keyboard and mouse from the start. To try a physical controller, follow the [controller setup guide](docs/controllers.md#device-build-and-limits) for your computer. The preview requires a separate helper and your permission to use devices.
 
-### Games and logs
+### Hand a game to someone else
 
-[Add a local game](docs/console.md#add-a-local-game) from its folder or `cartridge.xml`. Review the source before playing. Games start offline unless you [allow Internet access](docs/console.md#game-internet-access) for that launch. If a game includes a [developer log](docs/console.md#window-and-log-controls), press **Ctrl+L** during play to read it.
+Open **Controllers → Change Order**. Press **X** on the controller you want to use as Player 1. To swap two other seats, select a controller and then its destination. Return Home and resume the game.
 
-### Browse shops
+## Power off
 
-Open **Discover** to browse, check a listing or keep a wishlist. From **Manage Shops**, [add a local shop](docs/console.md#add-a-local-shop) or [review a public GitHub shop](docs/console.md#add-a-public-shop). You can also [make a shop](docs/authoring.md#create-one-project) for your games.
+On Home in a window, press **P** or click the power icon. The prompt starts on **Cancel**. Use the keyboard or mouse to choose **Power Off TeleOS**. This closes the console and leaves the computer running.
+
+## On a TV
+
+Choose **Full Screen** on Home. In **Settings**, try **Scale games for TV** and **Start full screen**. Set up local games and controllers in a window before settling in to play.
+
+## Games and logs
+
+[Add a local game](docs/console.md#add-a-local-game) by choosing its `cartridge.xml`. To find several games, use **Find Games in a Folder**. Review the source before playing. Games start offline unless you [allow Internet access](docs/console.md#game-internet-access) for that launch.
+
+### New games and blue update dots
+
+Game Details shows **New · Never played** until you play a game. A blue dot marks an unread update. Right-click a cover to open **Game Details**, read the [Developer Log](docs/console.md#window-and-log-controls) when available or choose **Mark as Unread**. During play, press **Ctrl+L** to read the game’s log.
+
+## Browse shops
+
+Open **Discover** to browse, check a listing or keep a wishlist. From **Manage Shops**, [add a local shop](docs/console.md#add-a-local-shop) or [review a public GitHub shop](docs/console.md#add-a-public-shop).
+
+### Install with a controller
+
+After setting up the controller and channel helpers, open [an eligible listing](docs/console.md#installing-a-gallery-package) and choose **Install**. Review the source first. The prompt starts on **Cancel**. Release all controls, press Right, release it, then press **A** alone on the same controller. Back or Home cancels. Some listings need a preview or approval in a window first.
+
+### Make a shop catalog
+
+The [project guide](docs/authoring.md#create-one-project) can start an empty shop in its own folder. Add a named collection with your own games or controller mappings. [Check the shop offline](docs/authoring.md#check-one-project) before trying it in Discover.
 
 ## Play Stats and saves
 
