@@ -85,4 +85,35 @@ function reviewRepository(event, installed) {
   return Object.freeze({ channel: 'repository', source, kind, id, version, fingerprint, xmlOnly: kind === 'controller' })
 }
 
-module.exports = { fromReceipt, repositoryListing, reviewRepository }
+// An unpinned shop entry points to a direct repository. Use the same
+// selection and update rules as a typed address. The saved preview can
+// narrow that choice to one exact revision, never expand its authority.
+function linkedRepository(spec, details, installed) {
+  const { kind, repository: source, expectedID, commit, review } = spec
+  check(spec.rolling === true && !spec.access && !spec.folder && spec.subdirectory === undefined &&
+    expectedID && ['game', 'controller'].includes(kind) && review?.length === 4 &&
+    review[1] === commit && review[2] === details.manifest)
+  const [branch, , digest, tag] = review
+  const { owner, repository } = spec.identity
+  identity({ source, owner, repository, branch, commit })
+  if (installed) {
+    const current = fromReceipt(installed)
+    const candidate = { commit, digest, version: details.version, tag: tag ? { name: tag, commit } : undefined }
+    check(current.id === expectedID && current.kind === kind && current.source === source &&
+      current.owner === owner && current.repository === repository && current.branch === branch &&
+      offers(current, candidate))
+  }
+  return Object.freeze({ kind, source })
+}
+
+function reviewLinked(spec, event, installed) {
+  const { release } = event
+  const { source, kind } = linkedRepository(spec, { version: release.version, manifest: release.digest }, installed)
+  check(event.kind === kind && event.source === source && release.id === spec.expectedID &&
+    release.owner === spec.identity.owner && release.repository === spec.identity.repository &&
+    release.branch === spec.review[0] && release.commit === spec.commit &&
+    (release.tag?.name ?? null) === spec.review[3])
+  return reviewRepository(event, installed)
+}
+
+module.exports = { fromReceipt, repositoryListing, reviewRepository, linkedRepository, reviewLinked }

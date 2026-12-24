@@ -214,3 +214,54 @@ test('UPD-01 a direct copy and a shop copy survive reopening and keep their own 
   assert.ok(!scan.current(scan.items[0]))
   assert.equal(inventory(h.library).items.length, 0)
 })
+
+function linked(release) {
+  const { branch, owner, repository, commit, digest, tag, kind, id, source } = release
+  return { kind, expectedID: id, repository: source, identity: { owner, repository }, rolling: true,
+    commit, review: [branch, commit, digest, tag?.name ?? null] }
+}
+
+test('SHOP-04 require exact preview evidence before a recommendation can install from a direct repository', async () => {
+  const { linkedRepository, reviewLinked } = require('../src/updates/repository.cjs')
+  for (const options of [{}, { controller: true }, { tag: { name: 'v1.0', commit }, manifest: release }]) {
+    const api = repository(options)
+    const plan = await api.inspect()
+    const event = api.event(plan)
+    const spec = linked(plan.release)
+    const details = { version: plan.release.version, manifest: plan.release.digest }
+    assert.deepEqual(linkedRepository(spec, details), api.item)
+    assert.deepEqual(reviewLinked(spec, event), reviewExport(event))
+    assert.equal(reviewLinked(spec, event).channel, 'repository')
+    assert.throws(() => reviewPin(event))
+    const [branch, pin, digest, tag] = spec.review
+    for (const change of [{ expectedID: 'example.other' }, { kind: 'system' }, { folder: 'Test' },
+      { access: {} }, { subdirectory: 'Game' }, { repository: source + 's' }, { rolling: false }, { commit: next },
+      { identity: { ...spec.identity, owner: '9' } }, { identity: { ...spec.identity, repository: '9' } },
+      { review: [branch, pin, digest, tag ? null : 'v1.0'] }, { review: ['staging', pin, digest, tag] },
+      { review: [branch, pin, content, tag] }, { commit: next, review: [branch, next, digest, tag] }]) {
+      assert.throws(() => reviewLinked({ ...spec, ...change }, event))
+    }
+    assert.deepEqual(api.transfers, [])
+  }
+})
+
+test('SHOP-11 only offer direct updates for the installed channel, branch, identities and eligible version', async () => {
+  const { linkedRepository, reviewLinked } = require('../src/updates/repository.cjs')
+  const installed = await receipt({ manifest: game('1.0', 'example.one', policy('commit')) })
+  const api = repository({ installed, manifest: game('1.0', 'example.one', policy('commit')) })
+  const plan = await api.inspect()
+  const event = api.event(plan)
+  const spec = linked(plan.release)
+  const details = { version: plan.release.version, manifest: plan.release.digest }
+  assert.deepEqual(linkedRepository(spec, details, installed), api.item)
+  assert.deepEqual(reviewLinked(spec, event, installed), reviewExport(event, installed))
+  assert.throws(() => linkedRepository(spec, { ...details, manifest: content }, installed))
+  for (const change of [{ id: 'example.other' }, { kind: 'controller' }, { policy: 'version' }, { commit: next },
+    { source: source + '-fork' }, { owner: '999' }, { branch: 'replaced' }, { repository: '1' },
+    { channel: undefined }, { shopKey: content }, { subdirectory: 'Test' }]) {
+    const different = { ...installed, ...change }
+    assert.throws(() => linkedRepository(spec, details, different))
+    assert.throws(() => reviewLinked(spec, event, different))
+  }
+  assert.deepEqual(api.transfers, [])
+})

@@ -3,6 +3,7 @@ const { createHash } = require('node:crypto')
 const { catalog } = require('../packages/catalog.cjs')
 const { githubSource, packageVersion, compareVersions } = require('../packages/identity.cjs')
 const { verifiedTag } = require('./releases.cjs')
+const { validCommit } = require('./history.cjs')
 const { identity, packageInfo, compatible } = require('./check.cjs')
 
 const reviews = new WeakSet()
@@ -39,7 +40,8 @@ function tagFor(value, policy, version) {
 // Reject a changed channel before contacting the package repository,
 // then repeat the same comparison against the accepted catalog bytes.
 function checkRoute(item, { installed, revision, listing }) {
-  check(installed.shopKey === shopKey(revision) && installed.listing === itemKey(listing, installed.id) &&
+  check(!item.rolling && validCommit(item.commit) && installed.shopKey === shopKey(revision) &&
+    installed.listing === itemKey(listing, installed.id) &&
     installed.kind === item.kind && installed.id === item.expectedID && !item.access &&
     githubSource(installed.source).identity === githubSource(item.repository).identity &&
     installed.repository === item.identity?.repository && installed.owner === item.identity?.owner &&

@@ -230,3 +230,18 @@ test('UPD-08 omitted catalog constraints still require the installed source, bra
     assert.throws(() => reviewPin({ ...next, release: { ...next.release, ...change } }, receipt))
   }
 })
+
+test('SHOP-04 never let an open listing or a saved preview revision stand in for an authored shop pin', () => {
+  const { checkRoute } = require('../src/updates/approvals.cjs')
+  const event = scenario()
+  const { revision, listing, release } = event
+  const { key, pin } = reviewPin(event)
+  const route = { installed: { ...release, shopKey: pin.shopKey, listing: key }, revision, listing }
+  const spec = { expectedID: release.id, kind: release.kind, repository: release.source,
+    identity: { owner: release.owner, repository: release.repository }, subdirectory: release.subdirectory,
+    commit: release.commit }
+  checkRoute(spec, route)
+  for (const change of [{ rolling: true }, { commit: undefined }, { commit: '0'.repeat(40) }]) {
+    assert.throws(() => checkRoute({ ...spec, ...change }, route))
+  }
+})
