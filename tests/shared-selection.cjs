@@ -9,8 +9,9 @@ const { repository, next } = require('./repository.cjs')
 // The update notice and the later export use independent readers. The
 // installer must ask for the same public source, even if the candidate
 // names another repository inside its own XML.
-async function selection(t, controller = false) {
+async function selection(t, controller = false, prepare) {
   const fixture = libraryFixture(t)
+  prepare?.(fixture)
   const { library, xml, pad } = fixture
   const item = { kind: controller ? 'controller' : 'game', source: controller ? padSource : source }
   const revision = { source: item.source, commit: next }

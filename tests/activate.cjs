@@ -15,8 +15,7 @@ const { source, mapping } = require('./public-package.cjs')
 
 const extra = '<repository>https://github.com/example/other</repository>'
 
-async function exported(t, controller = false, config = {}) {
-  const base = fs.mkdtempSync(path.join(scratch().temp, 'received-'))
+function testChannels() {
   const inode = dir => fs.statSync(dir, { bigint: true }).ino
   const marked = new Map()
   const channels = {
@@ -27,14 +26,27 @@ async function exported(t, controller = false, config = {}) {
     read(dir) { return marked.get(inode(dir)) ?? 'direct' },
     // Test directories only. The real host uses its native exchange helper.
     exchange(live, backup, before, after) {
-      if (inode(live) !== before.ino || inode(backup) !== after.ino ||
-          channels.read(live) === 'direct' || channels.read(live) !== channels.read(backup)) throw new Error('Changed')
-      const held = path.join(path.dirname(backup), '.previous')
-      fs.renameSync(live, held)
-      fs.renameSync(backup, live)
-      fs.renameSync(held, backup)
+      const marker = channels.read(live)
+      if (marker === 'direct') throw new Error('Unmarked')
+      swap(marker, marker, live, backup, before, after)
     }
   }
+  function swap(first, second, live, backup, before, after) {
+    if (inode(live) !== before.ino || inode(backup) !== after.ino ||
+        channels.read(live) !== first || channels.read(backup) !== second) throw new Error('Changed')
+    const held = path.join(path.dirname(backup), '.previous')
+    fs.renameSync(live, held)
+    fs.renameSync(backup, live)
+    fs.renameSync(held, backup)
+  }
+  channels.adopt = swap.bind(null, 'direct', 'repository')
+  channels.undoAdoption = swap.bind(null, 'repository', 'direct')
+  return channels
+}
+
+async function exported(t, controller = false, config = {}) {
+  const base = fs.mkdtempSync(path.join(scratch().temp, 'received-'))
+  const channels = testChannels()
   const home = { game: { id: 'example.bench' }, profiles: [], media: new Map() }
   let storage, library, profiles
   function reopen() {
@@ -79,4 +91,4 @@ async function exported(t, controller = false, config = {}) {
     } }
 }
 
-module.exports = { exported }
+module.exports = { exported, testChannels }

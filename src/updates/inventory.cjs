@@ -37,6 +37,7 @@ function inventory(library, lookup) {
   const listings = new WeakMap()
   const direct = new WeakMap()
   const projects = new WeakSet()
+  const owned = new WeakSet()
   const archived = new Set()
   try {
     for (const record of originals(storage)) archived.add(record.id)
@@ -145,6 +146,9 @@ function inventory(library, lookup) {
         branch: receipt.branch, commit: receipt.commit, tag: receipt.tag, previous }
       const value = Object.freeze({ ...item, source, key, binding: hash(fields), ...origin })
       if (!receipt && game && view.external && relative(scope, folder) === undefined) projects.add(value)
+      // A shop folder game already has an independent local registration.
+      // A loose game, even inside MyCartridges, is still a reference.
+      if (!receipt && !view.external && (game ? copies.has(id) : !copies.has(id)) && !grants.has(id)) owned.add(value)
       items.push(value)
       if (route) listings.set(value, route.spec)
       if (managed) direct.set(value, receipt)
@@ -167,6 +171,8 @@ function inventory(library, lookup) {
     try { return checks.get(item)?.() === true } catch { return false }
   }, project(item) {
     return projects.has(item)
+  }, owned(item) {
+    return owned.has(item)
   }, original(item) {
     return direct.has(item) && item.kind === 'game' && archived.has(item.id)
   }, lists(item, spec) {
