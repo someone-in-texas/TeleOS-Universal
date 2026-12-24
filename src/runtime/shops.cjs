@@ -8,6 +8,7 @@ const { readLocked, portable } = require('../packages/files.cjs')
 const { compareVersions } = require('../packages/identity.cjs')
 const { version } = require('../../package.json')
 const gallery = require('../packages/gallery.cjs')
+const { GalleryStore } = require('./gallery-store.cjs')
 const orbit = require('../../reference/mac/orbit.json')
 
 const hash = data => createHash('sha256').update(data).digest('hex')
@@ -24,7 +25,19 @@ function freeze(value) {
 }
 
 function gallerySeed(shop) { return verified.get(shop)?.revision }
-function galleryHistory(shop) { return verified.get(shop)?.history }
+
+function galleryStore(subscriptions, storage) {
+  const shop = subscriptions.included.find(gallerySeed)
+  if (!shop) return
+  const revision = Object.freeze({ ...gallerySeed(shop), policy: shop.policy })
+  const included = { shop, revision, history: verified.get(shop).history }
+  return new GalleryStore(storage, included, (previous, next) => {
+    const media = new Map()
+    const result = projectShop(readShop(next.files), media, 'included')
+    verified.set(freeze(result), { revision: next.revision, history: next.history })
+    return { shop: result, publish: () => subscriptions.replaceGallery(previous, result, media) }
+  })
+}
 
 function localOffer(shop, item) {
   if (!item || shop?.channel !== 'example' || shop.id !== orbitID || item.repository || item.access ||
@@ -72,9 +85,15 @@ function orbitShop(appDir, build, media) {
 // and use content-based keys in the closed Home media map.
 function presentShop(files, media, channel = 'included', previous) {
   const catalog = readShop(files)
-  const { id, name, publisher, description, version, policy, shelves, entries, art, manifest, collectionRevision } = catalog
-  const official = channel === 'included' && id === gallery.seed.id
+  const official = channel === 'included' && catalog.id === gallery.seed.id
   const revision = official && gallery.included(catalog)
+  const result = projectShop(catalog, media, channel, previous)
+  if (official) verified.set(freeze(result), { revision, history: gallery.reconcile(catalog).history })
+  return result
+}
+
+function projectShop(catalog, media, channel, previous) {
+  const { id, name, publisher, description, version, policy, shelves, entries, art, manifest, collectionRevision } = catalog
   const key = hash(channel + '\n' + id)
   const retained = new Map(previous?.history.map(([key, , id]) => [key, id]))
   function asset(item) {
@@ -106,9 +125,8 @@ function presentShop(files, media, channel = 'included', previous) {
     shelves: shelves.map(s => ({ name: s.name, ids: s.members.map(entry => keys.get(entry)) })),
     art: { background: asset(art.background), logo: asset(art.logo), music: asset(art.music),
       accent: art.accentColor, text: art.textColor } }
-  if (official) verified.set(freeze(result), { revision, history: gallery.reconcile(catalog).history })
   return result
 }
 
 module.exports = { presentShop, orbitShop, orbitSource, orbitID, orbitRoot, localOffer, personalOffer,
-  gallerySeed, galleryHistory }
+  gallerySeed, galleryStore }

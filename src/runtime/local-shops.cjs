@@ -14,6 +14,7 @@ const fold = name => name.normalize().toLowerCase()
 class LocalShops {
   #entries = new Map()
   #owned = new Set()
+  #gallery = new Map()
   #pending
   #book
   #closed = false
@@ -47,21 +48,33 @@ class LocalShops {
     this.#publish()
   }
 
+  replaceGallery(previous, shop, media) {
+    const position = this.included.indexOf(previous)
+    check(!this.#closed && position >= 0 && shop.key === previous.key)
+    this.included[position] = shop
+    this.#gallery = media
+    this.#publish()
+  }
+
   #publish() {
     const stores = [], descriptors = [], owned = new Set()
     const { home } = this
+    const retain = media => {
+      for (const [key, bytes] of media) {
+        if (!home.media.has(key)) home.media.set(key, bytes)
+        else if (!this.#owned.has(key) && !owned.has(key)) continue
+        // Reuse identical media across personal shops.
+        owned.add(key)
+        media.set(key, home.media.get(key))
+      }
+    }
+    retain(this.#gallery)
     for (const { record, data } of this.#entries.values()) {
       const { key, name, id, version } = record
       descriptors.push({ key, name, id, version, available: !!data, saved: !!data?.shop.saved })
       if (!data) continue
       stores.push(data.shop)
-      for (const [key, bytes] of data.media) {
-        if (!home.media.has(key)) home.media.set(key, bytes)
-        else if (!this.#owned.has(key) && !owned.has(key)) continue
-        // Reuse identical media across personal shops.
-        owned.add(key)
-        data.media.set(key, home.media.get(key))
-      }
+      retain(data.media)
     }
     for (const key of this.#owned) if (!owned.has(key)) home.media.delete(key)
     this.#owned = owned

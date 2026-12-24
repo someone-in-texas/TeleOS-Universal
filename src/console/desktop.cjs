@@ -9,6 +9,7 @@ const { fileDialogs } = require('../host/file-dialogs.cjs')
 const { openHome } = require('../runtime/cartridge.cjs')
 const { GameLibrary } = require('../runtime/library.cjs')
 const { LocalShops } = require('../runtime/local-shops.cjs')
+const { galleryStore } = require('../runtime/shops.cjs')
 const { GameSession, deadline } = require('../runtime/session.cjs')
 const { createView, fitView } = require('../runtime/view.cjs')
 const { LogOverlay } = require('../runtime/log-overlay.cjs')
@@ -52,6 +53,7 @@ class Desktop {
     this.smoke = smoke
     this.fail = fail
     this.root = app.getAppPath()
+    this.catalog = galleryStore(subscriptions, storage)
     this.menu = new ConsoleMenu(home, storage, target.id)
     const work = smoke ? { width: 1152, height: 648 } : initialSize(require('electron').screen.getPrimaryDisplay().workAreaSize)
     this.window = new BaseWindow({ title: 'TeleOS Universal', backgroundColor: '#060a25',
