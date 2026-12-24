@@ -16,7 +16,7 @@ const html = `<!doctype html><meta charset="utf-8">
 <a id="download" download>Save</a><input id="picker"></main>`
 
 const cases = [
-  { id: 'example.bridge', managed: true, panel: '#devices', windowedOnly: '#custom' },
+  { id: 'example.bridge', managed: true, panel: '#devices', windowedOnly: '#custom, .windowed-tool' },
   { id: 'example.invalid-selection', managed: false, panel: ']', windowedOnly: ']' }
 ].map(settings => ({ ...settings, version: '1', entry: 'index.html', maxPlayers: 3, rawHoripad: true }))
 
@@ -75,7 +75,37 @@ async function observe() {
   get('download').removeAttribute('download')
   await Promise.resolve()
   result.modes.push(controls())
+
+  // Class changes alone are not observed by the pinned bridge. Track a
+  // button through role changes, removal and reinsertion in both engines.
+  const button = document.createElement('button')
+  document.body.append(button)
+  await Promise.resolve()
+  button.className = 'windowed-tool'
+  await Promise.resolve()
+  const dynamic = result.dynamic = { classOnly: button.disabled }
+  button.setAttribute('data-teleos-windowed', '')
+  await Promise.resolve()
+  dynamic.marked = button.disabled
+  button.disabled = false
+  await Promise.resolve()
+  dynamic.attemptedEnable = button.disabled
+  button.removeAttribute('data-teleos-windowed')
+  await Promise.resolve()
+  dynamic.unmarked = button.disabled
+  button.className = ''
+  await Promise.resolve()
+  dynamic.classRemoved = button.disabled
+  button.remove()
+  await Promise.resolve()
+  dynamic.detached = button.disabled
+  button.className = 'windowed-tool'
+  document.body.append(button)
+  await Promise.resolve()
+  dynamic.inserted = button.disabled
   __teleos.displayMode(false)
+  dynamic.windowed = button.disabled
+  button.remove()
   result.modes.push(controls())
 
   const device = (index, value, stick) => {
@@ -144,6 +174,8 @@ function expected(metadata) {
     events: [['teleos:fullscreenchange', false, true], ['teleos:fullscreenchange', false, false],
       ['blur', true, false], ['teleos:suspend', true, false], ['focus', false, false], ['teleos:resume', false, false]],
     modes: [[true, valid, true, true, true], [true, valid, true, false, false], [false, false, true, false, false]],
+    dynamic: { classOnly: false, marked: true, attemptedEnable: true, unmarked: valid,
+      classRemoved: valid, detached: false, inserted: valid, windowed: false },
     edges: [[0, true], [2, true], [2, false], [0, false]],
     pads: [4, null, null, true, 'standard', 17, 4, 0, '', true, 16, 5, 2 * 2 / 7 - 1, 0, true],
     taps: [true, true, true, false].map(value => [false, value, -0.5, false, true]),

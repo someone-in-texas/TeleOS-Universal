@@ -62,6 +62,16 @@ Change the routes in [circuit.js](../player/harbor/circuit.js) inside your own c
 
 To test the full path in a **disposable** console, use `npm run console:smoke -- --snapshot` in a prepared Universal checkout. The launcher creates a fresh starter under a temporary author workspace. The [desktop check](../src/checks/starter.cjs) compares the file fingerprint at review and after removal, plays through the three rounds, suspends and resumes, simulates disconnect and reconnect and retries the game. The regular check injects synthetic gamepad frames. With the [virtual controller service](controllers.md) it uses that service instead. Neither demonstrates a physical controller. A standalone preview omits the creator and its project.
 
+## Mark controls that need a window
+
+File inputs and download links are available only in a window. If a button opens a picker or starts a download, mark the button too. Both editions recognize this attribute, including on controls inserted during play.
+
+```html
+<button type="button" data-teleos-windowed>Import scorecard</button>
+```
+
+When a control changes purpose, set or remove `data-teleos-windowed` on the control. Changing a CSS class alone can leave the previous button state in place. Check the transition into fullscreen and back, including any controls the game already disabled. The [host checks file requests](architecture.md) independently.
+
 ## Check one project
 
 ```sh
