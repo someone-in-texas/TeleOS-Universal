@@ -44,11 +44,15 @@ function stats(menu, layer) {
   const dates = calendar(cursor, week)
   const peak = Math.max(60000, ...dates.map(key => days[key] || 0))
   const today = dateKey(new Date())
-  const data = dates.map(key => ({
-    key, day: civilDay(key).getUTCDate(), active: !!days[key], time: duration(days[key], true), disabled: !validDay(key),
-    label: dayLabel.format(civilDay(key)) + ', ' + duration(days[key]), strength: Math.sqrt((days[key] || 0) / peak),
-    inMonth: key.slice(0, 7) === cursor.slice(0, 7), today: key === today
-  }))
+  const data = dates.map(key => {
+    const date = civilDay(key)
+    const time = duration(days[key], true)
+    return {
+      key, day: date.getUTCDate(), active: !!days[key], time, disabled: !validDay(key),
+      label: dayLabel.format(date) + ', ' + time, strength: Math.sqrt((days[key] || 0) / peak),
+      inMonth: key.slice(0, 7) === cursor.slice(0, 7), today: key === today
+    }
+  })
   const prefix = [cursor, cursor.slice(0, 7), ''][period]
   const totals = summary({ days }, prefix)
   const games = menu.games

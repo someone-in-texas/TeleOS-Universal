@@ -277,6 +277,17 @@ test('STAT-03 navigate days, periods and filters without moving the shelf', () =
   assert.equal(menu.focus, 'game')
 })
 
+test('STAT-03 date labels use the same compact duration as tiles while totals retain seconds', () => {
+  const menu = build()
+  menu.history.records = { [game.id]: { title: game.title, days: { '2024-02-29': 12000 } } }
+  menu.show('stats', { cursor: '2024-02-29', period: 0 })
+  const { data, total, ranking } = menu.view().panel.calendar
+  assert.equal(total, '12s')
+  assert.equal(ranking[0].time, '12s')
+  assert.equal(data.find(day => day.key === '2024-02-29').time, '<1m')
+  for (const day of data) assert.ok(day.label.endsWith(', ' + day.time), day.label)
+})
+
 test('STAT-03 select periods, focus a ranked title, clear a filter and return to Today', () => {
   const menu = build()
   menu.history.records = {
