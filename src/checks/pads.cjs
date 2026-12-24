@@ -200,12 +200,20 @@ async function verifyPro(game, contents) {
   }), ['standard', 4, ['dual-rumble'], 160, 320, levels, true, 'complete'])
   assert.deepEqual(packets.map(bytes => bytes[0] === 16 ? [...bytes.subarray(2, 6)] : bytes[10]),
     [0x48, [0, 87, 192, 74], [0, 1, 64, 64]])
+  // Carry two rounding boundaries through the page API and host IPC.
+  // Both handles should select the same low and high steps as the Mac.
+  assert.equal(await read(contents, async function boundary() {
+    return originalPro.playEffect('dual-rumble', { duration: 10,
+      strongMagnitude: 0.018305301637798706, weakMagnitude: 0.3908519688080353 })
+  }), 'complete')
+  assert.deepEqual(packets.slice(3).map(bytes => [...bytes.subarray(2, 10)]),
+    [[0, 115, 64, 66, 0, 115, 64, 66], [0, 1, 64, 64, 0, 1, 64, 64]])
   await read(contents, function disabled() {
     window.longPro = originalPro.playEffect('dual-rumble', { strongMagnitude: .4, duration: 5000 })
   })
   const end = performance.now() + 2000
-  while (packets.length < 4 && performance.now() < end) await wait(10)
-  assert.equal(packets.length, 4)
+  while (packets.length < 6 && performance.now() < end) await wait(10)
+  assert.equal(packets.length, 6)
   first.input(reply(0x48, 0))
   await sync()
   assert.deepEqual(await read(contents, async function failed() {
@@ -220,7 +228,7 @@ async function verifyPro(game, contents) {
     const actuator = navigator.getGamepads()[0].vibrationActuator
     return [actuator !== originalPro, await originalPro.pulse(1, 50), await actuator.pulse(.1, 8)]
   }), [true, false, true])
-  assert.equal(packets.length, 8)
+  assert.equal(packets.length, 10)
   next.close()
   await sync()
   hub.clear()

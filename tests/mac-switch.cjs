@@ -1,6 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
 const { compare } = require('./mac-readers.cjs')
+const { checkResults } = require('./recorded.cjs')
 const { sample, pair, full, reply } = require('../src/checks/switch.cjs')
 const { blocks } = require('../src/input/switch.cjs')
 const { SwitchPackets, levels } = require('../src/input/switch-output.cjs')
@@ -59,31 +60,53 @@ for (const [n, level] of levels.entries()) effect(level, levels[levels.length - 
 for (let n = 0; n <= 1000; n++) effect(n / 1000, 1 - n / 1000)
 for (const cue of ['tick', 'cover', 'select', 'back']) effects.push(menuEffect(cue, true))
 
-const result = compare('Switch', { reports, effects })
+// Exercise the rounded midpoint and the next representable number on
+// each side. Zero is reserved for silence and has no midpoint.
+const boundary = new DataView(new ArrayBuffer(8))
+for (let i = 1; i < levels.length - 1; i++) {
+  boundary.setFloat64(0, (levels[i] + levels[i + 1]) / 2)
+  const center = boundary.getBigUint64(0)
+  for (const value of [center - 1n, center, center + 1n]) {
+    boundary.setBigUint64(0, value)
+    const magnitude = boundary.getFloat64(0)
+    effect(magnitude, magnitude)
+  }
+}
+
 const word = new DataView(new ArrayBuffer(4))
 function bits(value) {
   assert.ok(Number.isFinite(value))
   word.setFloat32(0, value === 0 ? 0 : value)
   return word.getUint32(0)
 }
-for (const [index, pro] of [false, true].entries()) {
+
+function exercise(pro) {
   const { input, profile } = sample(pro)
-  const { received, sent } = result[index]
-  assert.equal(received.length, reports.length)
-  for (const [i, report] of reports.entries()) {
+  const received = reports.map(report => {
     const frame = input.read(Buffer.from(report))?.frame
-    const value = frame ? [...frame.axes.map(bits), ...frame.buttons, Number(frame.home), Number(frame.capture)] : null
-    assert.deepEqual(value, received[i], profile.id + ' incoming ' + i)
-  }
+    return frame ? [...frame.axes.map(bits), ...frame.buttons, Number(frame.home), Number(frame.capture)] : null
+  })
   const out = new SwitchPackets(input)
   const packets = [0, 1, 2, 3, 4, 5].map(n => out.lights(n))
   packets.push(out.status(), out.calibration('factory'), out.calibration('user'), out.enable())
   for (const item of effects) packets.push(out.rumble(item))
   packets.push(out.rumble(null), out.sleep())
-  assert.equal(packets.length, sent.length)
-  for (const [i, bytes] of packets.entries()) {
-    assert.deepEqual(bytes ? [...bytes] : null, sent[i], profile.id + ' outgoing ' + i)
-  }
-  console.log(JSON.stringify({ driver: profile.driver, reports: reports.length, effects: effects.length,
+  return { driver: profile.driver, received, sent: packets.map(bytes => bytes ? [...bytes] : null) }
+}
+
+function groups({ profiles, levels }) {
+  const [hori, pro] = profiles
+  assert.equal(profiles.length, 2)
+  return { levels, horiReports: hori.received, horiPackets: hori.sent, proReports: pro.received, proPackets: pro.sent }
+}
+
+function check(live = false) {
+  const inputs = { reports, effects }
+  const rows = [exercise(false), exercise(true)]
+  checkResults('switch', inputs, groups({ profiles: rows, levels }), live ? groups(compare('Switch', inputs)) : undefined)
+  return rows.map(({ driver, sent }) => ({ driver, reports: reports.length, effects: effects.length,
     commands: sent.length, accepted: sent.filter(Boolean).length }))
 }
+
+if (require.main === module) for (const row of check(true)) console.log(JSON.stringify(row))
+module.exports = () => check()

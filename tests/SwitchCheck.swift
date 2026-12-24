@@ -50,9 +50,14 @@ struct SwitchCheck {
             let received: [[UInt32]?]
             let sent: [[UInt8]?]
         }
-        let output = [SwitchPad.horipad, .proController].map {
+        struct Output: Encodable {
+            let levels: [Double]
+            let profiles: [Result]
+        }
+        let profiles = [SwitchPad.horipad, .proController].map {
             Result(received: input.received($0), sent: input.sent($0))
         }
+        let output = Output(levels: SwitchPad.rumbleMagnitudes, profiles: profiles)
         FileHandle.standardOutput.write(try JSONEncoder().encode(output))
     }
 }

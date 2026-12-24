@@ -62,5 +62,73 @@
       "rows": 167,
       "sha256": "dbcf2e2afb589be7a23ea4fe791f9a336a5084be9007097bfc0c246b82de8178"
     }
+  },
+  "history": {
+    "inputs": "331a263ee6711ecaf1c49963191e70928e74aceeae2c9ad69a496376bb08e402",
+    "durations": {
+      "rows": 22,
+      "sha256": "4f2db0e897cdedf513ac83e03031e8c36bb59e61aebd46e0f2f96cc60813e1ef"
+    },
+    "orders": {
+      "rows": 8,
+      "sha256": "5b38c7c2ac98d8c555e74dabc7439c99a82ee4707824f6fde50ec52c2e664a27"
+    },
+    "grids": {
+      "rows": 70,
+      "sha256": "e9abcc14e5fd7f704e507db4c31a37d009ddf553c0851f8236533bb1e81be92a"
+    },
+    "reports": {
+      "rows": 210,
+      "sha256": "0c07d5d7f503644674c26bbb5655e38ba8f25eee97fb45ec2a88a673c40e6c77"
+    },
+    "records": {
+      "rows": 6,
+      "sha256": "492493b3adebecf1718f01e5c6ff5f176f3036f94244e1f3454a628833b16aaa"
+    },
+    "titles": {
+      "rows": 6,
+      "sha256": "0a5088cbe1fd30e0746353b1f617abdb7e2443e8a168a731ab8eab9d3f301ab3"
+    }
+  },
+  "shortcuts": {
+    "inputs": "73341c070755ab2262bf2a50ad5a01f2759626dea215c8788ef9408b5122780d",
+    "bindings": {
+      "rows": 10950,
+      "sha256": "08e64ba36733db30826308448afbfb19165de52b5e4838efa5778e2e0ff9fffc"
+    }
+  },
+  "power": {
+    "inputs": "f51766db590f541ad6c0482c9a7faeef74465a44a9d680b41f2e1dd4349af0f2",
+    "readings": {
+      "rows": 847,
+      "sha256": "99f4e578e10120db65756543d619e4a8ed7a19e5fb421804c50c95d8515872cd"
+    },
+    "pads": {
+      "rows": 256,
+      "sha256": "1809f8a9168bb1d239b8bf40e8bcb36a9032ac275b092f9f697fbd2d7bf4d486"
+    }
+  },
+  "switch": {
+    "inputs": "a5c985486972f1ec17b16136a7c57cbdbada0dc0174e4a2d29bf655aca8cbb67",
+    "levels": {
+      "rows": 100,
+      "sha256": "53ea4df63663ee5017338c013b9f04378d3cf656a78ed6216086ff7be18cca2a"
+    },
+    "horiReports": {
+      "rows": 1801,
+      "sha256": "4ba81e30a7728b8681f500eebd4102a00fa1f7862a68c2d83f6afa7bb5efb11b"
+    },
+    "horiPackets": {
+      "rows": 1411,
+      "sha256": "1d0d0175f7088fd293265c1fc7dc154d13778df81e410d8a019db4a8ac0c79a1"
+    },
+    "proReports": {
+      "rows": 1801,
+      "sha256": "02da71c5ceccbb3621f1bc11fd3eddd7241bfae5ff06c158532ebdb0328eec5c"
+    },
+    "proPackets": {
+      "rows": 1411,
+      "sha256": "7ab98cb1b962f697a07297843ac7367eef287f5cee77b90e2bd5660c21ecc6b4"
+    }
   }
 }

@@ -76,7 +76,7 @@ The Pro table uses fixed fractional powers of two. In a comparison with the pinn
 
 The [connection tests](../tests/switch-link.test.cjs) use a monotonic test clock. They check delayed calibration and player lights, Pro light readback for the current seat, sleep before pending light changes and a 25 ms motor refresh. A reply acknowledging sleep still requires device removal. Each endpoint has its own counter, preferences and deadlines. A late refresh after expiry sends silence.
 
-The play check gives a simulated Pro its own connection-bound actuator. Through the page API it checks the 160 Hz and 320 Hz bands, plays one pair of levels, then declines an effect while it is active. The game loses the actuator and its stale handle cannot drive a replacement controller. An OS alias keeps the system capabilities.
+The play check gives a simulated Pro its own connection-bound actuator. Through the page API it checks the 160 Hz and 320 Hz bands, plays one pair of advertised levels, checks a second pair at rounding boundaries, then declines an effect while it is active. The game loses the actuator and its stale handle cannot drive a replacement controller. An OS alias keeps the system capabilities.
 
 The desktop uses SDL for real Bluetooth controllers. These protocol checks do not access Bluetooth, request permissions, change pairing or operate a controller.
 
@@ -148,7 +148,7 @@ On a Mac, use the committed [validation sources](resources.md#compare-the-mac-va
 
 The first run found an extra movement at the 0.46 stick threshold. The nearest single-precision input represents a slightly larger number in JavaScript. Universal now compares stick, trigger and button thresholds at the precision of the Mac controller state. The samples in game frames keep their original precision. The comparison checks 3,010 reports across both layouts, including simultaneous buttons, repeat timing and cancellation. It also covers 300 seat operations and all 64 combinations of four connected positions and four player counts.
 
-Run `node tests/mac-switch.cjs` with the same sources to [compare Switch reports](../tests/mac-switch.cjs) with [Mac](../tests/SwitchCheck.swift). Both profiles receive 1,801 synthetic reports apiece. The comparison covers every button bit, hat positions, exact stick values, factory and user calibration, malformed input and 1,117 output decisions per profile. These include the light masks, command counter, status requests, fixed calibration reads, sleep and 1,105 rumble effects. The check compares the bytes in memory, including refusal to generate Pro commands for the HORIPAD. Physical effects still need separate verification.
+Run `node tests/mac-switch.cjs` with the same sources to [compare Switch reports](../tests/mac-switch.cjs) with [Mac](../tests/SwitchCheck.swift). Both profiles receive 1,801 synthetic reports apiece. The comparison covers every button bit, hat positions, exact stick values, factory and user calibration, malformed input and 1,411 output decisions per profile. These include the light masks, command counter, status requests, fixed calibration reads, sleep and 1,399 rumble effects. The test compares all 100 advertised levels and samples the 98 boundaries between adjacent nonzero steps, including the nearest representable number on either side. The check compares the bytes in memory, including refusal to generate Pro commands for the HORIPAD. Physical effects still need separate verification.
 
 ## Evidence
 

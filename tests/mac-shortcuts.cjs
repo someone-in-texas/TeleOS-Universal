@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict')
 const { spawnSync } = require('node:child_process')
 const { readers } = require('./mac-readers.cjs')
+const { checkResults } = require('./recorded.cjs')
 const { actions, Shortcuts } = require('../src/console/shortcuts.cjs')
 
 // Compare logical chords only. No keyboard events, preferences or
@@ -32,29 +33,36 @@ struct Check {
 const keys = [...Array.from({ length: 95 }, (_, index) => String.fromCharCode(32 + index)),
   '\r', '\t', '\b', '\n', 'é', 'ø', 'л', 'Я', 'γ', '日', '中', '§', '★', '€', 'ß', '\u0302', '\u200d', '🎵', 'aa']
 
-readers(({ home, env, compile }) => {
+function reference({ home, env, compile }) {
   const result = spawnSync(compile(swift), [], {
     env, cwd: home, input: JSON.stringify(keys), encoding: 'utf8', timeout: 30000, killSignal: 'SIGKILL',
     stdio: ['pipe', 'pipe', 'inherit'], maxBuffer: 2 * 1024 * 1024
   })
   if (result.error) throw result.error
   assert.equal(result.status, 0)
-  const expected = JSON.parse(result.stdout)
-  let index = 0
+  return { bindings: JSON.parse(result.stdout) }
+}
+
+function check(live = false) {
+  const bindings = []
+  const modifiers = Array.from({ length: 16 }, (_, mask) => mask)
   for (const [action, title] of Object.entries(actions)) {
-    assert.deepEqual([action, title, new Shortcuts(true).hint(action)], expected[index++])
+    bindings.push([action, title, new Shortcuts(true).hint(action)])
     for (const raw of keys) {
-      for (let modifiers = 0; modifiers < 16; modifiers++) {
-        const bindings = new Shortcuts(true)
-        const chord = { key: raw.toLowerCase(), modifiers }
-        const problem = bindings.assign(action, chord)
-        const owner = raw === '\r' && modifiers === 1
-          ? bindings.command({ meta: true, code: 'Enter', key: raw }) : bindings.owner(chord)
-        assert.deepEqual([problem ?? '', bindings.hint(action), owner ?? ''], expected[index++],
-          JSON.stringify({ action, raw, modifiers }))
+      for (const mask of modifiers) {
+        const shortcuts = new Shortcuts(true)
+        const chord = { key: raw.toLowerCase(), modifiers: mask }
+        const problem = shortcuts.assign(action, chord)
+        const owner = raw === '\r' && mask === 1
+          ? shortcuts.command({ meta: true, code: 'Enter', key: raw }) : shortcuts.owner(chord)
+        bindings.push([problem ?? '', shortcuts.hint(action), owner ?? ''])
       }
     }
   }
-  assert.equal(index, expected.length)
-  console.log(JSON.stringify({ defaults: Object.keys(actions).length, assignments: index - Object.keys(actions).length }))
-})
+  const inputs = { actions: Object.keys(actions), keys, modifiers }
+  checkResults('shortcuts', inputs, { bindings }, live ? readers(reference) : undefined)
+  return { defaults: inputs.actions.length, assignments: bindings.length - inputs.actions.length }
+}
+
+if (require.main === module) console.log(JSON.stringify(check(true)))
+module.exports = () => check()

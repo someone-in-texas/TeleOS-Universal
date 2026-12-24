@@ -27,6 +27,29 @@ test('CART-04 and CART-05 reproduce the recorded asset bodies, headers and denia
   })
 })
 
+test('MENU-05 and MENU-06 reproduce Mac shortcut ownership, display and conflict decisions', () => {
+  assert.deepEqual(require('./mac-shortcuts.cjs')(), { defaults: 6, assignments: 10944 })
+})
+
+test('HOST-07 and HOST-08 reproduce power selection and low battery warnings without a device', () => {
+  assert.deepEqual(require('./mac-power.cjs')(), { readings: 847, warnings: 22, pads: 256 })
+})
+
+test('PAD-06, PAD-12 and PAD-17 reproduce decoded reports, motor levels and output packets offline', () => {
+  assert.deepEqual(require('./mac-switch.cjs')(), [
+    { driver: 'horipad', reports: 1801, effects: 1399, commands: 1411, accepted: 6 },
+    { driver: 'switch-pro', reports: 1801, effects: 1399, commands: 1411, accepted: 1409 }
+  ])
+})
+
+test('STAT-01 through STAT-03 reproduce split days, ordering, calendars and rankings', () => {
+  const zone = process.env.TZ
+  assert.deepEqual(require('./mac-history.cjs')(), {
+    sessions: 9, games: 8, orders: 8, grids: 70, reports: 210, durations: 22
+  })
+  assert.equal(process.env.TZ, zone)
+})
+
 test('missing cases or disagreement with a live reader cannot establish a reference', () => {
   const cases = { quiet: ['message'] }
   const actual = { quiet: [true] }

@@ -1,6 +1,6 @@
 'use strict'
-const assert = require('node:assert/strict')
 const { compare } = require('./mac-readers.cjs')
+const { checkResults } = require('./recorded.cjs')
 const { Warnings, hostPower, severity, lowPad } = require('../src/host/power.cjs')
 const { sample, full } = require('../src/checks/switch.cjs')
 
@@ -29,24 +29,28 @@ for (const source of [[], [missing], [pack(16)], [pack(14, 100, true)]]) {
     step(false, [pack(reading)], reading !== 11 && reading !== 9)
   }
 }
-const { readings, pads } = compare('Power', steps)
-const warnings = new Warnings()
-assert.equal(readings.length, steps.length)
-for (const [index, { external, sources, active }] of steps.entries()) {
-  const reading = hostPower(external, sources)
-  const banner = warnings.update(active, reading, [], index * 5000)
-  const actual = { kind: reading.kind, severity: severity(reading) }
-  if (reading.percent != null) actual.percent = reading.percent
-  if (reading.charging !== undefined) actual.charging = reading.charging
-  if (banner) actual.warning = banner.percent
-  assert.deepEqual(actual, readings[index], JSON.stringify(steps[index]))
+
+function check(live = false) {
+  const warnings = new Warnings()
+  const readings = steps.map(({ external, sources, active }, index) => {
+    const reading = hostPower(external, sources)
+    const banner = warnings.update(active, reading, [], index * 5000)
+    const actual = { kind: reading.kind, severity: severity(reading) }
+    if (reading.percent != null) actual.percent = reading.percent
+    if (reading.charging !== undefined) actual.charging = reading.charging
+    if (banner) actual.warning = banner.percent
+    return actual
+  })
+  const { input } = sample()
+  const statuses = Array.from({ length: 256 }, (_, status) => status)
+  const pads = statuses.map(status => {
+    input.read(full(undefined, undefined, status))
+    const power = input.power
+    return power ? [power.bars, power.status, Number(lowPad(power))] : []
+  })
+  checkResults('power', { steps, statuses }, { readings, pads }, live ? compare('Power', steps) : undefined)
+  return { readings: readings.length, warnings: readings.filter(x => x.warning != null).length, pads: pads.length }
 }
-const { input } = sample()
-assert.equal(pads.length, 256)
-for (const [status, expected] of pads.entries()) {
-  input.read(full(undefined, undefined, status))
-  const power = input.power
-  assert.deepEqual(power ? [power.bars, power.status, Number(lowPad(power))] : [], expected, 'status ' + status)
-}
-console.log(JSON.stringify({ readings: readings.length, warnings: readings.filter(x => x.warning != null).length,
-  pads: pads.length }))
+
+if (require.main === module) console.log(JSON.stringify(check(true)))
+module.exports = () => check()

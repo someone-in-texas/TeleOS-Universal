@@ -4,6 +4,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { readers } = require('./mac-readers.cjs')
+const { checkResults } = require('./recorded.cjs')
 const { readGame } = require('../src/packages/cartridge.cjs')
 const { History, summary, calendar, orders, duration } = require('../src/console/history.cjs')
 
@@ -14,17 +15,24 @@ const games = [
   ['hill', 'Sunrise', 1], ['lake', 'Night', 1]
 ]
 
-function install(home, manifests) {
-  return games.map(([id, title, players, updated]) => {
+const manifests = games.map(([id, title, players, updated]) => {
+  const xml = '<cartridge schema="1" id="test.' + id + '"><title>' + title + '</title>' +
+    '<runtime type="web"/><players max="' + players + '"/>' +
+    (updated ? '<updated>' + updated + '</updated>' : '') + '</cartridge>'
+  return { id, xml, page: 'fixture' }
+})
+
+function files({ xml, page }) {
+  return new Map([['cartridge.xml', Buffer.from(xml)], ['index.html', Buffer.from(page)]])
+}
+
+function install(home) {
+  return manifests.map(game => {
+    const { id } = game
     const dir = path.join(home, id)
     fs.mkdirSync(dir)
-    const xml = '<cartridge schema="1" id="test.' + id + '"><title>' + title + '</title>' +
-      '<runtime type="web"/><players max="' + players + '"/>' +
-      (updated ? '<updated>' + updated + '</updated>' : '') + '</cartridge>'
-    const files = new Map([['cartridge.xml', Buffer.from(xml)], ['index.html', Buffer.from('fixture')]])
-    for (const [name, bytes] of files) fs.writeFileSync(path.join(dir, name), bytes)
-    manifests.push(path.join(dir, 'cartridge.xml'))
-    return readGame(files).info
+    for (const [name, bytes] of files(game)) fs.writeFileSync(path.join(dir, name), bytes)
+    return path.join(dir, 'cartridge.xml')
   })
 }
 
@@ -93,18 +101,29 @@ function universal(games) {
   }
 }
 
-readers(({ home, env, compile }) => {
-  const manifests = []
-  const actual = universal(install(home, manifests))
+function reference({ home, env, compile }) {
   const exe = compile(fs.readFileSync(path.join(__dirname, 'HistoryCheck.swift')))
   const result = spawnSync(exe, [], {
-    env, cwd: home, input: JSON.stringify({ manifests, sessions, queries, durations }),
+    env, cwd: home, input: JSON.stringify({ manifests: install(home), sessions, queries, durations }),
     encoding: 'utf8', timeout: 30000, killSignal: 'SIGKILL', stdio: ['pipe', 'pipe', 'inherit']
   })
   if (result.error) throw result.error
   assert.equal(result.status, 0)
-  const expected = JSON.parse(result.stdout)
-  for (const name of Object.keys(actual)) assert.deepEqual(actual[name], expected[name], name)
-  console.log(JSON.stringify({ sessions: sessions.length, games: games.length, orders: actual.orders.length,
-    grids: actual.grids.length, reports: actual.reports.length, durations: actual.durations.length }))
-})
+  return JSON.parse(result.stdout)
+}
+
+function groups({ records, titles, ...rest }) {
+  const entries = object => Object.keys(object).sort().map(id => [id, object[id]])
+  return { ...rest, records: entries(records), titles: entries(titles) }
+}
+
+function check(live = false) {
+  const inputs = { manifests, sessions, queries, durations }
+  const actual = universal(manifests.map(game => readGame(files(game)).info))
+  checkResults('history', inputs, groups(actual), live ? groups(readers(reference)) : undefined)
+  return { sessions: sessions.length, games: games.length, orders: actual.orders.length,
+    grids: actual.grids.length, reports: actual.reports.length, durations: actual.durations.length }
+}
+
+if (require.main === module) console.log(JSON.stringify(check(true)))
+module.exports = () => check()
