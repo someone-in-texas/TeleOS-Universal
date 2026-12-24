@@ -17,6 +17,7 @@ APP_FILES = (
     "LICENSE", "NOTICE", "package.json", "package-lock.json", "targets.json",
     "src/main.cjs", "src/preload.cjs", "src/host/isolation.cjs", "src/host/services.cjs",
     "src/host/transfers.cjs", "src/host/file-dialogs.cjs", "src/host/portable.cjs", "src/host/channels.cjs",
+    "src/host/native-helper.cjs",
     "src/host/smoke.cjs", "src/probe/index.html", "src/probe/probe.css", "src/probe/probe.js",
     "src/checks/storage.cjs", "src/checks/comet.cjs", "src/checks/starter.cjs", "src/checks/snapshot.cjs", "src/checks/video.cjs",
     "src/checks/pads.cjs", "src/checks/switch.cjs", "src/checks/documents.cjs",
