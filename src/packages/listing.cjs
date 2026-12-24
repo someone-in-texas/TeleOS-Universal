@@ -1,11 +1,25 @@
 'use strict'
 const { check, plain, single } = require('./xml.cjs')
 
-function mediaPath(value) {
-  check(value && Buffer.byteLength(value) <= 1024 && !/[\\:%?#\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value))
+// Local files have literal names. Only the runtime turns one into a URL.
+// Keep escapes for separators, dots, URL delimiters, control bytes and
+// another percent sign out of file selection even if a caller decodes twice.
+function unambiguousName(value) {
+  return !/%(?:[01][0-9a-f]|23|25|2e|2f|3a|3f|5c|7f)/i.test(value)
+}
+
+function localAssetPath(value) {
+  check(typeof value === 'string' && value && Buffer.byteLength(value) <= 1024 && unambiguousName(value) &&
+    !/[\\:?#\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value))
   const parts = value.split('/')
   check(parts.length <= 64 && parts.every(p =>
     p && !/^[.~]/.test(p) && p.trim() === p && Buffer.byteLength(p) <= 255), 'Invalid media path')
+  return value
+}
+
+// The shop reader has stricter spelling rules, including for game pages.
+function mediaPath(value) {
+  check(!localAssetPath(value).includes('%'))
   return value
 }
 
@@ -68,4 +82,4 @@ function packageListing(root) {
   return result
 }
 
-module.exports = { mediaPath, imagePath, packageListing }
+module.exports = { mediaPath, imagePath, packageListing, localAssetPath, unambiguousName }

@@ -19,7 +19,9 @@ function limitFor(kind) {
 function releaseInfo(kind, bytes) {
   check(Buffer.isBuffer(bytes) && bytes.length && bytes.length <= limitFor(kind))
   const game = kind === 'game'
-  const value = game ? declaration(bytes) : personalProfile(bytes)
+  // Release metadata can describe an installed project. Each source still
+  // validates the paths of its own snapshot before any transfer or launch.
+  const value = game ? declaration(bytes, { localPaths: true }) : personalProfile(bytes)
   const { id, minimum, repository: upstream, manifest: digest } = value
   const title = game ? value.info.title : value.name
   const version = game ? value.info.version : value.version

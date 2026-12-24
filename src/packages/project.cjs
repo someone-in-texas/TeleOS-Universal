@@ -4,6 +4,7 @@ const path = require('node:path')
 const { createHash } = require('node:crypto')
 const { check } = require('./xml.cjs')
 const { readGame } = require('./cartridge.cjs')
+const { unambiguousName } = require('./listing.cjs')
 const { local, directory, folders, info, portable, readDirect } = require('./files.cjs')
 const { identity: stamp, recheck } = require('./tree.cjs')
 
@@ -22,7 +23,8 @@ function resource(name) {
 }
 
 function validName(name) {
-  return portable(name) && !excluded.has(key(name)) && !reserved.test(name) && !/[#%?]/.test(name)
+  return portable(name) && !excluded.has(key(name)) && !reserved.test(name) && !/[#?]/.test(name) &&
+    unambiguousName(name)
 }
 
 function projectPath(name) {
@@ -43,7 +45,7 @@ function gameFolderName(name) {
 // documentation. Never give a server a way to write installers or tools.
 function exportPath(name, folder) {
   const parts = name.split('/')
-  if (parts.length > 64 || Buffer.byteLength(name) > 1024 || name !== name.normalize() ||
+  if (parts.length > 64 || Buffer.byteLength(name) > 1024 || name !== name.normalize() || name.includes('%') ||
       !parts.every(part => validName(part) && !/\.(?:asar|app|bundle|framework|pkg|plugin|kext)$/i.test(part))) return false
   const file = parts.at(-1)
   return folder || resource(file) || /\.md$/i.test(file) ||

@@ -267,6 +267,10 @@ test('CART-03 validate local and embedded cover art without resolving other file
   assert.throws(() => readGame(files))
   files.set('art/cover.png', cover)
   assert.equal(readGame(files).icon.format, 'png')
+  files.set('cartridge.xml', data(add('<icon src="art/75%.png"/>')))
+  files.set('art/75%.png', cover)
+  assert.equal(readGame(files).icon.src, 'art/75%.png')
+  assert.throws(() => readGame(files, { shop: true }))
   for (const field of ['<icon encoding="base64">invalid!</icon>', '<icon src="cover" encoding="base64"/>',
     '<icon src="https://invalid/a.png"/>']) assert.throws(() => parse(add(field)))
 })
@@ -315,6 +319,26 @@ test('LOG-02 development mounts are reader-only with exact bundle matching and a
     files.set('cartridge.xml', data(manifest.replace('bundles/log-*.mjs', bad)))
     assert.throws(() => reviewedGame(files))
   }
+})
+
+test('LOG-02 the source log encodes literal file names only when creating the import URL', async () => {
+  const manifest = add('<developerLog src="log%.html"><source html="src/log%.html" assets="preview%">' +
+    '<import path="src/dev%20file.ts" bundle="assets/log%20*.mjs"/></source></developerLog>')
+    .replace('type="web"', 'type="web" root="dist%"')
+  const files = packageFiles(manifest)
+  for (const [name, value] of Object.entries({
+    'dist%/index.html': 'main', 'dist%/log%.html': 'compiled', 'src/log%.html': 'source',
+    'preview%/file%.txt': 'preview', 'dist%/assets/log%201.mjs': 'export default 1'
+  })) files.set(name, data(value))
+  const { access, reader } = reviewedGame(files)
+  assert.equal(access.log, reader.log)
+  assert.equal(await reader.serve(new Request(reader.log)).text(), 'source')
+  assert.equal(await access.serve(new Request(reader.log)).text(), 'compiled')
+  const get = name => reader.serve(new Request(reader.origin + name))
+  assert.equal(await get('file%25.txt').text(), 'preview')
+  assert.equal(await get('src/dev%2520file.ts').text(), 'import "/assets/log%25201.mjs";')
+  assert.equal(get('src/dev%20file.ts').status, 404)
+  assert.equal(await get('assets/log%25201.mjs').text(), 'export default 1')
 })
 
 test('CART-07 read the real offline diagnostic from a captured package', () => {

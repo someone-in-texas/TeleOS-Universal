@@ -6,6 +6,8 @@ const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { project, candidates, fingerprint, exportPath } = require('../src/packages/project.cjs')
 const { reviewedGame } = require('../src/runtime/package.cjs')
+const { releaseInfo } = require('../src/updates/manifest.cjs')
+const { readGame, gameListing } = require('../src/packages/cartridge.cjs')
 const { scratch } = require('../tools/scratch.cjs')
 const { validate } = require('../tools/validate.cjs')
 
@@ -40,6 +42,48 @@ test('CART-01 discovery stops at a direct manifest and skips hidden and reserved
   put('cartridge.xml', 'invalid')
   assert.deepEqual(candidates(base), [base])
   assert.throws(() => project(base))
+})
+
+test('CART-04 read a literal percent sign in local game paths without decoding the filename', async t => {
+  const { base, put, create } = setup(t)
+  for (const network of ['https', 'offline']) {
+    const text = xml.replace('root="site"', 'root="site" entry="%20.html" network="' + network + '"')
+    const manifest = text.replace('</cartridge>', '<developerLog src="100%.html"/></cartridge>')
+    const folder = create(network, manifest)
+    put(network + '/site/%20.html', 'main')
+    put(network + '/site/100%.html', 'log')
+    put(network + '/site/A%20B.txt', 'literal')
+    put(network + '/site/A B.txt', 'space')
+    assert.equal(releaseInfo('game', Buffer.from(manifest)).network, network)
+    assert.ok(candidates(base).includes(folder))
+    const { files } = project(folder)
+    if (network === 'https') assert.throws(() => reviewedGame(files), /separate review/)
+    const { access } = reviewedGame(files, { reviewNetwork: true })
+    assert.equal(access.entry, access.origin + '%2520.html')
+    assert.equal(access.log, access.origin + '100%25.html')
+    const body = url => access.serve({ method: 'GET', url, headers: new Headers() }).text()
+    assert.equal(await body(access.entry), 'main')
+    assert.equal(await body(access.log), 'log')
+    assert.equal(await body(access.origin + 'A%2520B.txt'), 'literal')
+    assert.equal(await body(access.origin + 'A%20B.txt'), 'space')
+    assert.equal(access.document(access.origin + '%20.html'), false)
+    assert.equal(access.document(access.origin + '%252520.html'), false)
+    assert.throws(() => readGame(files, { shop: true }))
+    assert.throws(() => gameListing(files, () => true))
+    assert.equal(exportPath('site/%20.html', false), false)
+  }
+})
+
+test('CART-04 a local name cannot encode a delimiter, traversal or a control byte', t => {
+  const { put, create } = setup(t)
+  const folder = create('Bad')
+  for (const name of ['%2e%2E', 'a%2Fb', 'x%5cy', '%00', '%0a', '%23', '%3F', '%3a', '%252f']) {
+    const file = put('Bad/site/' + name + '.html', 'body')
+    const bytes = Buffer.from(xml.replace('root="site"', 'root="site" entry="' + name + '.html"'))
+    assert.throws(() => releaseInfo('game', bytes), name)
+    assert.throws(() => project(folder), name)
+    fs.unlinkSync(file)
+  }
 })
 
 test('CART-02 cartridge check works on a single folder or file, without running the game', t => {
