@@ -1,5 +1,6 @@
 'use strict'
 const assert = require('node:assert/strict')
+const { createHash } = require('node:crypto')
 const { read } = require('./renderer.cjs')
 
 // Run inside the isolated cartridge. Steer with the exposed simulation
@@ -42,17 +43,34 @@ function flyTour() {
     }
   }
   localStorage.setItem(Circuit.slotKey(1), JSON.stringify(pilot))
-  return { scores, stars: Circuit.stars(pilot), upgrades, cleared: Circuit.cleared(pilot) }
+  return { scores, stars: Circuit.stars(pilot), upgrades, cleared: Circuit.cleared(pilot),
+    tracks: pilot.ghosts.map(ghost => [ghost.lanes, ghost.scores]) }
 }
 
 async function completeTour(contents) {
-  const result = await read(contents, flyTour)
+  return verifyTour(await read(contents, flyTour))
+}
+
+function verifyTour(result) {
   assert.equal(result.cleared, 14)
   assert.equal(result.stars, 42)
   assert.equal(result.upgrades, 12)
   assert.equal(result.scores.length, 14)
   assert.ok(result.scores.every(value => Number.isSafeInteger(value) && value > 0))
-  return result.scores
+  assert.equal(result.tracks.length, 14)
+  let samples = 0
+  for (const [lanes, scores] of result.tracks) {
+    assert.ok(lanes.length > 1 && lanes.length === scores.length)
+    assert.ok(lanes.every(value => Number.isInteger(value) && Math.abs(value) <= 1000))
+    assert.ok(scores.every(value => Number.isSafeInteger(value) && value >= 0))
+    samples += lanes.length
+  }
+  const tourDigest = createHash('sha256').update(JSON.stringify([result.scores, result.tracks])).digest('hex')
+  // Matched in WebKit and Chromium for Comet Run 4.0.1. Review both
+  // traces again if either the pinned cartridge or the pilot changes.
+  assert.equal(samples, 9875)
+  assert.equal(tourDigest, '657ef45126cccde1dbb3d78ef2c15457f8b2c0296be824b8ef968723e17a3110')
+  return { scores: result.scores, samples, tourDigest }
 }
 
 async function checkTour(contents, scores) {
@@ -78,4 +96,4 @@ async function checkTour(contents, scores) {
     ghosts: Array(14).fill(true), levels: [3, 3, 3, 3] })
 }
 
-module.exports = { completeTour, checkTour }
+module.exports = { completeTour, checkTour, flyTour, verifyTour }

@@ -160,6 +160,7 @@ function accepted(line, phase) {
     (result.id === 'teleos.comet-run' && result.comet?.campaign && result.comet.replay &&
       result.comet.players === 4 && result.comet.canvas && result.comet.resize &&
       result.comet.courses === 14 && result.comet.stars === 42 && result.comet.upgrades === 12 && result.comet.ghosts === 14 &&
+      result.comet.samples > 0 && /^[0-9a-f]{64}$/.test(result.comet.tourDigest) &&
       result.comet.resourcesIntact && result.mp3Decoded))
 }
 

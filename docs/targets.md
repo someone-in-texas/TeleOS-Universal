@@ -52,6 +52,8 @@ On a Mac with the Swift 6 toolchain run `node tests/webkit.cjs`. The [standalone
 
 This is a page API comparison with synthetic frames and chosen options. Native Mac message validation, the installed console, physical timing, devices and operating system behavior need separate testing.
 
+After [staging the official bundle](resources.md), run `node tests/webkit.cjs --bundle official` and `npm run play:smoke -- --bundle official` on the same Mac. Each check also loads Comet Run. The WebKit check verifies each site file against the official profile and serves the captured bytes through a [local scheme handler](https://developer.apple.com/documentation/webkit/wkurlschemehandler). Its page runs the same accelerated pilot with media suspended. The checks require the same score on every course and the same lane and score at each of 9,875 replay samples. Compare the `tourDigest` values with each other and the pinned expectation in [comet-tour.cjs](../src/checks/comet-tour.cjs). Repeat both engines and review changed trajectories before accepting a new baseline.
+
 ### Rendering observations
 
 The [rendering check](../src/checks/rendering.cjs) compiles WebGL 2 vertex and fragment shaders and reads two pixels across a color boundary. A trusted Chromium click resumes Web Audio. A tone reaches an analyser upstream of a silent gain node. The report includes 30 animation intervals, scale, two viewport sizes, a temporary emulated 2× display and selected [GPU feature states](https://www.electronjs.org/docs/latest/api/app#appgetgpufeaturestatus). These are hidden-renderer observations. Compare visible pacing, audio, real DPI and hardware acceleration separately.

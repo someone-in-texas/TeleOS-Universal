@@ -90,7 +90,7 @@ async function campaign(game) {
   })
   assert.equal(result[0], 'Test flight')
   assert.ok(result[1] > 0 && result[2] > 1 && result[3])
-  return { checkpoint: result[1], scores: await completeTour(contents) }
+  return { checkpoint: result[1], ...await completeTour(contents) }
 }
 
 async function verifyComet(game, { window, view, appDir, target }) {
@@ -101,7 +101,7 @@ async function verifyComet(game, { window, view, appDir, target }) {
   window.setSize(...bounds)
   await until(game.contents, function restoredViewport() { return innerWidth > 900 })
   await race(game)
-  const { checkpoint, scores } = await campaign(game)
+  const { checkpoint, scores, samples, tourDigest } = await campaign(game)
   const old = game.contents
   const done = once(old, 'destroyed')
   window.contentView.removeChildView(view)
@@ -126,7 +126,7 @@ async function verifyComet(game, { window, view, appDir, target }) {
   await until(second.contents, pixels)
   await second.close()
   return { canvas: true, resize: true, players: 4, campaign: true, replay: true,
-    courses: scores.length, stars: 42, upgrades: 12, ghosts: scores.length, resourcesIntact: true }
+    courses: scores.length, stars: 42, upgrades: 12, ghosts: scores.length, samples, tourDigest, resourcesIntact: true }
 }
 
 module.exports = { verifyComet, startFlight, campaign }

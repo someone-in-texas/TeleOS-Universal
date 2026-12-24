@@ -8,10 +8,12 @@ const path = require('node:path')
 const { scratch } = require('../tools/scratch.cjs')
 const { cases, html, observe, check } = require('../src/checks/api.cjs')
 const { options } = require('../src/runtime/session.cjs')
+const { flyTour, verifyTour } = require('../src/checks/comet-tour.cjs')
 
+const official = process.argv.length === 4 && process.argv[2] === '--bundle' && process.argv[3] === 'official'
 if (process.platform !== 'darwin' || !['arm64', 'x64'].includes(process.arch) ||
-    os.machine() !== (process.arch === 'x64' ? 'x86_64' : 'arm64') || process.argv.length !== 2) {
-  throw new Error('Use node tests/webkit.cjs on a matching native Mac')
+    os.machine() !== (process.arch === 'x64' ? 'x86_64' : 'arm64') || (!official && process.argv.length !== 2)) {
+  throw new Error('Use node tests/webkit.cjs [--bundle official] on a matching native Mac')
 }
 const root = path.resolve(__dirname, '..')
 const source = fs.readFileSync(path.join(root, 'reference/mac/Bridge.js'), 'utf8')
@@ -33,19 +35,53 @@ function run(command, args, input) {
   return result.stdout
 }
 
-try {
+function execute(metadata, test) {
+  const bridge = source.replace('__TELEOS_OPTIONS__', () => JSON.stringify(options(metadata, false)))
+  const data = JSON.parse(run(exe, ['-ApplePersistenceEnabled', 'NO'], JSON.stringify({ bridge, ...test })))
+  return { ...data, trace: JSON.parse(data.trace) }
+}
+
+async function campaign() {
+  const target = require('../tools/targets.cjs').host()
+  const app = require('../tools/build.cjs').build(target, 'official')
+  const { access, metadata } = require('../src/runtime/cartridge.cjs').openCartridge(app, target.id)
+  const profile = require('../vendor/contract/profiles/official.json')
+  const { files, id, version } = profile.resources.find(item => item.kind === 'cartridge')
+  assert.equal(metadata.id, id)
+  assert.equal(metadata.version, version)
+  // Send verified bytes through stdin. WebKit gets no path to the project.
+  const assets = {}
+  for (const [name, hash] of Object.entries(files)) {
+    if (!name.startsWith('site/')) continue
+    const url = new URL(name.slice(5), access.origin).href
+    const response = access.serve(new Request(url))
+    assert.equal(response.status, 200)
+    const bytes = Buffer.from(await response.arrayBuffer())
+    assert.equal(createHash('sha256').update(bytes).digest('hex'), hash)
+    assets[url] = { headers: Object.fromEntries(response.headers), data: bytes.toString('base64') }
+  }
+  const observe = 'function simulate() { return [document.body.dataset.page, TeleOS.playerCount, (' + flyTour + ')()] }'
+  const { trace, messages } = execute(metadata, { assets, observe })
+  assert.deepEqual(messages, ['players:1'])
+  assert.deepEqual(trace.slice(0, 2), ['title', 1])
+  const { scores, samples, tourDigest } = verifyTour(trace[2])
+  return { version, courses: scores.length, samples, tourDigest }
+}
+
+async function compare() {
   run('/usr/bin/xcrun', ['--sdk', 'macosx', 'swiftc', '-parse-as-library', '-module-cache-path', cache,
     path.join(root, 'tests/BridgeCheck.swift'), '-o', exe])
   const hashes = []
   let webkit
   for (const metadata of cases) {
-    const bridge = source.replace('__TELEOS_OPTIONS__', () => JSON.stringify(options(metadata, false)))
-    const data = JSON.parse(run(exe, ['-ApplePersistenceEnabled', 'NO'],
-      JSON.stringify({ bridge, html, observe: observe.toString() })))
+    const data = execute(metadata, { html, observe: observe.toString() })
     webkit = data.build
-    hashes.push(check(metadata, JSON.parse(data.trace), data.messages))
+    hashes.push(check(metadata, data.trace, data.messages))
   }
-  console.log(JSON.stringify({ arch: process.arch, webkit, bridge: hashes }))
-} finally {
-  fs.rmSync(home, { recursive: true, force: true, maxRetries: 4 })
+  const comet = official ? await campaign() : undefined
+  console.log(JSON.stringify({ arch: process.arch, webkit, bridge: hashes, comet }))
 }
+
+compare().finally(() => {
+  fs.rmSync(home, { recursive: true, force: true, maxRetries: 4 })
+})

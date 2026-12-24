@@ -83,6 +83,8 @@ After [staging the pinned official selection](docs/resources.md), use `npm run p
 
 Use **⌘L** on Mac or **Ctrl+L** on Windows and Linux to open the developer log while playing. The game pauses in place. Up and Down scroll, Left and Right cycle controls, Enter activates, X reloads, and Escape returns through dialogs and history. The log has separate temporary storage and no game API. Use the start link to resume.
 
+On a development Mac with Swift 6, [compare the page API and tour](docs/targets.md#compare-the-page-api-in-two-engines) against the original bridge in WebKit. Neither check requires a Mac console installation.
+
 ### Check saves across restarts
 
 Run `npm run storage:smoke` or `npm run storage:smoke -- --bundle official`. Three native processes share one temporary test store. They check a local storage value written at close and an IndexedDB record updated on the second launch. The official run also checks [six Comet Run files](docs/targets.md), including a failed save at the browser storage limit. The launcher removes its test directory after the last process exits.
