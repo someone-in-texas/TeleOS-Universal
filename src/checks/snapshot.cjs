@@ -13,7 +13,8 @@ async function snapshot(contents, name, rectangle) {
     'updates', 'updateItem', 'updateReview', 'updateBadge', 'rankings', 'record', 'usb', 'wireless', 'developer',
     'checkedListing', 'packageSource', 'padAccess', 'packageReview', 'packageChecked', 'trustedGame',
     'padGame', 'padConfirm', 'padSource', 'padUpdate', 'mappingUpdate', 'gameUpdate', 'shopOffer', 'updateShelf',
-    'previousCopy', 'requiredVersion', 'starter', 'beacon', 'search', 'paired', 'player']
+    'previousCopy', 'requiredVersion', 'starter', 'beacon', 'search', 'paired', 'player',
+    'repositoryEntry', 'repositoryReview', 'repositoryUpdate']
   if (app.getPath('temp') !== home || !allowed.includes(name)) {
     throw new Error('Invalid diagnostic preview location')
   }

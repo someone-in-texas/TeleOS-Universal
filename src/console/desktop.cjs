@@ -848,6 +848,7 @@ async function checkConsole(desktop, target) {
   Object.assign(result, await checks.verifyManagement(desktop))
   Object.assign(result, await checks.verifyUpdates(desktop))
   Object.assign(result, await checks.verifyCatalog(desktop))
+  Object.assign(result, await checks.verifyRepository(desktop))
   Object.assign(result, await checks.verifyShutdown(desktop))
   console.log('TELEOS_CONSOLE ' + JSON.stringify({ ...result, target: target.id }))
 }

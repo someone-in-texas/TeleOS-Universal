@@ -124,6 +124,8 @@ function accepted(line, phase) {
     result.localShop && result.shopReopen && result.shopRemoval && result.independentCopy && result.localMapping &&
     result.developerLinks === 3 &&
     result.updateCheck && result.updateStop && result.updateReminders && result.channelMarkers === !!channelBuild &&
+    result.repositoryGame === !!channelBuild && result.repositoryController === !!channelBuild &&
+    result.repositoryUpdate === !!channelBuild &&
     result.rankedStats && result.sortOrders === 8 &&
     result.shutdown && result.manualControllers === (controllerBuild ? 5 : 0) &&
     result.orbit === orbit && (!result.catalog || result.shopPreviews) &&
@@ -193,6 +195,7 @@ function preview() {
     'packageSource.png', 'padAccess.png', 'packageReview.png', 'packageChecked.png', 'trustedGame.png',
     'padGame.png', 'padConfirm.png', 'padSource.png', 'padUpdate.png',
     'mappingUpdate.png', 'gameUpdate.png', 'shopOffer.png', 'updateShelf.png', 'previousCopy.png', 'requiredVersion.png',
+    ...(channelBuild ? ['repositoryEntry.png', 'repositoryReview.png', 'repositoryUpdate.png'] : []),
     ...(orbit ? ['orbit.png', 'install.png', 'shelf.png', 'library.png', 'switchGame.png', 'relay.png'] : []),
     ...(controllerBuild ? ['controllers.png', 'order.png', 'tester.png', 'usb.png', 'wireless.png', 'player.png'] : [])]
     : play ? ['game.png', 'log.png', 'race.png'] : ['probe.png']

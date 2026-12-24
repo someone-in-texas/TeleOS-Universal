@@ -30,13 +30,24 @@ Move the mouse and rest it on a cover for 180 ms to focus it. Scroll either way 
 
 ### Add a local game
 
-In a normal window, use a keyboard or mouse to open **Add Game → Add Manually → Choose Local…**. Select a trusted project's `cartridge.xml`. On Mac you can also select its folder. For a project from GitHub, use a reviewed local checkout. This manual flow never contacts a remote or updates the original project. A controller goes directly to Discover.
+In a normal window, use a keyboard or mouse to open **Add Game → Add Manually → Choose Local…**. Select a trusted project's `cartridge.xml`. On Mac you can also select its folder. You can also open a reviewed local checkout. Choosing a local file never contacts a remote or updates the original project. A controller goes directly to Discover.
 
 The [local checker](resources.md#local-cartridge-validation) can inspect a project first. Only use offline projects you trust and keep private data out of the game tree. Review the title, ID, declared minimum version and size before you choose **Add to Library**. A game can change saves for its ID. Use a unique ID for independent projects. Cancel has focus first. Losing focus or switching to a controller or full screen ends review.
 
 The reference stays in this checkout's private console state. The game stays in its original folder. Returning to Home or reactivating the window on the shelf checks known manifests and entry pages. Modified times trigger a rescan. Identical bytes alone produce no update badge. Use Refresh All Games to check other assets and find restored folders. Choose the affected title under Add Manually to review new files or remove a missing reference. An approved update takes effect on the next fresh launch. Resume keeps the previous document.
 
 From Game Details in a normal window, reveal the selected manifest in your file manager. **Remove from Library…** is available for an external game once you close it. The original folder, saves and history remain intact. To move a project, remove its reference and choose the new file.
+
+### Add from GitHub
+
+From a development checkout, [build and verify the channel helper](updates.md#shop-markers) and start `npm run console -- --channels BUILD_ID`. Use the local build digest in place of `BUILD_ID`. Close any running game, including a suspended one, and let photo writes finish.
+
+1. In a normal window, choose **Add Game → Add Manually → From GitHub…** or **Controllers → Import Controller… → From GitHub…**.
+2. Enter the public repository URL in the form `https://github.com/owner/project`. Omit credentials, branch names, file paths and query strings. **Review Address** shows the destination locally. Escape cancels.
+3. **Check Source** contacts GitHub without logging in. The package needs a root `cartridge.xml` or `Controller.xml`. Review the owner and repository IDs, branch, selected revision, access and update policy. Scroll or use Page Down to see the remaining fields. Only continue if you trust the source.
+4. Select the checkbox and choose **Install Game** or **Import Controller**. Each review starts with Cancel selected. Full screen, losing focus or switching to a controller ends review. A game gets an independent copy in `MyCartridges`. Only the mapping XML goes into `MyControllers`.
+
+**Settings → Updates** follows the [selected repository](updates.md#direct-repository-exports), including when the XML suggests a different upstream. Choose **Review & Install** for an available update. The previous copy remains in a recovery folder. A commit can change the game without changing its display version. Review the revision too. A repository import cannot take over another copy with the same ID.
 
 ### Library
 
@@ -127,7 +138,7 @@ The calendar splits sessions at local midnight. Recorded days stay fixed through
 
 To check package sources from a checkout, first [build and verify the update channel helper](updates.md#shop-markers). Run `npm run console -- --channels BUILD_ID` with that exact local build. Without it, including in a portable preview, Universal cannot distinguish a direct source from a moved shop export and skips these checks. Gallery refresh and previews are separate.
 
-Choose **Settings → Updates** in a normal window. This list includes shared copies with a declared public GitHub repository and Gallery packages with a matching receipt, channel marker and accepted listing. Local Git checkouts remain under **Managed Locally**. Bundled packages update with the host. The console itself has no online update service.
+Choose **Settings → Updates** in a normal window. This list includes direct imports, shared copies with a declared public GitHub repository and Gallery packages with a matching receipt, channel marker and accepted listing. Local Git checkouts remain under **Managed Locally**. Bundled packages update with the host. The console itself has no online update service.
 
 - Choose **Check Now** for all eligible items or open an item and check just that one. Review the repository names with a mouse or keyboard. GitHub receives those names. Cancel has focus first. **Stop Checking** retains your previous reminders.
 - **Automatic checks** starts off. Turning it on requires a separate review and starts a check. The same approved packages can be checked again after 24 hours while you are on Home. Changed installations and new sources need another review. Turn the setting off and on to revise the list.
@@ -184,7 +195,7 @@ The [PNG reader](../src/photos/png.cjs) accepts non-interlaced 8-bit RGB and RGB
 
 The [optional SDL helper](controllers.md) adds four player seats, Change Order, button and stick testing, reserved actions and ordinary dual rumble. The console works without it. Controller input is off by default. See the separate virtual test and explicit device opt-in before trying hardware.
 
-**Controllers → Controller Types** lists the bundled and personal mappings. Use **Import Controller…** here or directly from **Controllers** with a keyboard or mouse in a normal window. The [profile review](controllers.md#personal-profiles) defaults to Cancel. Refresh repeats the scan and lists skipped profiles. Restart with the helper to apply changed aliases.
+**Controllers → Controller Types** lists the bundled and personal mappings. Use **Import Controller…** here or directly from **Controllers** with a keyboard or mouse in a normal window. Choose **Choose Local…** or [**From GitHub…**](#add-from-github). The [profile review](controllers.md#personal-profiles) defaults to Cancel. Refresh repeats the scan and lists skipped profiles. Restart with the helper to apply changed aliases.
 
 **Controllers → Paired Controllers** shows how to manage connections in Bluetooth Settings. An [optional local helper](controllers.md#paired-controllers) can list paired Classic controllers here. Find Controllers waits up to 25 seconds for a device to join. A keyboard or mouse in a normal window is required to start a search or change a connection.
 
@@ -219,7 +230,7 @@ In a relocated desktop preview the same folders live under `TeleOS Universal Pre
 
 Preserve this directory when changing development builds. Never commit it, replace a lock, combine profiles, or run two writers against one directory. If the launcher refuses unexpected state, leave the files intact, close any other instance and inspect a private backup before attempting recovery. Smoke runs under `.local/tmp/` have their own marked store that is removed on exit.
 
-The standalone fallback uses a drawn landscape and no Home audio. The optional presentation includes checked files and notices. This is an early host, with no general library importer, remote installations, updater or platform installer. A listed controller profile describes a bundled mapping. It provides no hardware verification. The development build remains version 0.0.0. Keep the current website and production installation path unchanged.
+The standalone fallback uses a drawn landscape and no Home audio. The optional presentation includes checked files and notices. This early host supports individual reviewed packages. It has no bulk library importer or integrated console installer. A listed controller profile describes a bundled mapping. It provides no hardware verification. The development build remains version 0.0.0. Keep the current website and production installation path unchanged.
 
 ## Verification
 
@@ -240,6 +251,8 @@ The check captures six test frames, checks origin labels, verifies preview isola
 With `--orbit` the same test installs both examples in the disposable library, checks the independent files, cancels stale approvals, handles a folder conflict and backs out of a switch from Discover. It also rejects a changed game while the previous one stays suspended. It solves Orbit Relay in six turns using keyboard events, opens the other game's log and switches back to check storage isolation.
 
 Each console check also adds six disposable local projects with simulated dialog answers. It tests a change during review, a suspended update, the next fresh launch, removal, retained game storage and both ends of a scrolling shelf. A synthetic shop tests local registration, refresh, cancellation, edited package rejection and XML-only import. The test removes the shop, moves the source and plays the independent game copy. Real file-manager launches and picker dialogs still require separate desktop checks.
+
+With `--channels`, the [repository check](../src/checks/repository.cjs) uses simulated public responses. It rejects a branch URL, cancels on a display change, imports a game and mapping, then updates the game without changing its display version. The replacement launches with the original test storage. It uses the native marker and exchange helper and a substitute file manager.
 
 The final check uses Power Off on the suspended synthetic game. It verifies cancellation, controller exclusion, a stale confirmation after a display change, the status interval, ordered close and page-hide events, and window teardown. With virtual controllers it checks a manual reminder for all five attached connections. It sends no device power commands.
 

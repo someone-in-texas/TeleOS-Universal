@@ -619,6 +619,10 @@ function verifyUpdates(desktop) {
   return require('./updates.cjs').verifyUpdates(desktop, { paint, changed, pointer })
 }
 
+function verifyRepository(desktop) {
+  return require('./repository.cjs').verifyRepository(desktop, { paint, changed, pointer, keys })
+}
+
 function verifyCatalog(desktop) {
   return require('./catalog.cjs').verifyCatalog(desktop, paint, keys, changed)
 }
@@ -712,4 +716,4 @@ async function verifyShutdown(desktop) {
 }
 
 module.exports = { verifyConsole, verifyInstall, verifyLocalGames, verifyStatistics, verifyManagement, verifyUpdates,
-  verifyCatalog, verifyShutdown }
+  verifyCatalog, verifyRepository, verifyShutdown }
