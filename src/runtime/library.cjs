@@ -7,6 +7,7 @@ const { reviewedGame } = require('./package.cjs')
 const { openCartridge, bundledManifest } = require('./cartridge.cjs')
 const { LocalGames, details } = require('./local-games.cjs')
 const { GameCopies, records } = require('./game-copies.cjs')
+const { receipts } = require('../updates/receipts.cjs')
 const { track, changed } = require('./game-files.cjs')
 const { orbitRoot, orbitID } = require('./shops.cjs')
 const orbit = require('../../reference/mac/orbit.json')
@@ -21,7 +22,7 @@ const gameLock = Object.freeze(Object.fromEntries(Object.entries(orbit.files)
 // to test for conflicts. A new package cannot shadow either package kind.
 function unused(storage, home, id, reviewingLocal = false) {
   const games = home.games || [home.game]
-  if (records(storage).has(id)) return false
+  if (records(storage).has(id) || receipts(storage).has(id)) return false
   if (home.profiles.some(item => item.id === id) ||
       games.some(item => item.id === id && (!reviewingLocal || !item.external))) return false
   if (!reviewingLocal && storage.values.localGames &&

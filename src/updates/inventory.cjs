@@ -4,6 +4,7 @@ const { createHash } = require('node:crypto')
 const { directory, info, readDirect } = require('../packages/files.cjs')
 const { githubSource } = require('../packages/identity.cjs')
 const { location } = require('../packages/installed.cjs')
+const { receipts } = require('./receipts.cjs')
 const { releaseInfo, limitFor, manifestFor } = require('./manifest.cjs')
 
 const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex')
@@ -27,6 +28,7 @@ function inventory(library) {
   // different update channel. Read both even when the shelf is empty.
   const grants = new Map(library.local.records().map(record => [record.id, record]))
   const copies = library.copies.records()
+  const pinned = receipts(storage)
   const items = [], issues = [], checks = new WeakMap()
   let remaining = 32 * 1024 ** 2
 
@@ -40,6 +42,10 @@ function inventory(library) {
     try {
       if (!folderReady(folder)) {
         issues.push(name + ' · Manage this checkout locally.')
+        return
+      }
+      if (pinned.has(id) || copies.get(id)?.pin) {
+        issues.push(name + ' · Check for updates in the original shop.')
         return
       }
       if (!source) return
@@ -81,7 +87,8 @@ function inventory(library) {
       items.push(value)
       checks.set(value, () => {
         registered(true)
-        return folderReady(folder) && library.channels?.read(folder) === 'direct' &&
+        return !receipts(storage).has(id) && !library.copies.records().get(id)?.pin &&
+          folderReady(folder) && library.channels?.read(folder) === 'direct' &&
           createHash('sha256').update(readDirect(file, limitFor(kind))).digest('hex') === manifest
       })
     } catch {

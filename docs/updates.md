@@ -101,3 +101,15 @@ npm run console:smoke -- --channels BUILD_ID
 ```
 
 The test covers exclusive creation, link rejection, keeping an unrelated file, an unchanged empty listing, moving the folder on the same volume, and a fresh folder with the old name. Repeat on both CPU architectures for each target OS. Windows and Linux stream or attribute behavior still requires native results.
+
+## New shop exports
+
+The [package reader](../src/updates/public-package.cjs) first computes a plan from the public pin, XML, tag when required and complete file listing. The plan contains an ordered digest of names, Git object IDs, modes and sizes. A new export requires explicit confirmation, another matching source check, all file bytes and a final identity check. The controller path permits only a validated mapping in `Controller.xml`. It cannot fetch or run an installer. The game path accepts offline web games with supported portable resources and documentation. Hidden working files are excluded. Unsupported visible files stop the export.
+
+The [installer](../src/runtime/public-install.cjs) accepts one original checked download. It reserves a new directory, checks conflicts with both libraries, marks the empty directory and keeps the manifest separate. A worker verifies the game as a complete visible tree and again as a runnable offline cartridge. Before activation, the host checks the original catalog, focus, consent, marker, destination, controller conflicts and settings. It reserves the [shop receipt](../src/updates/receipts.cjs) and Home registration in one settings write, then publishes the manifest with an exclusive hard link. A publication conflict rolls back the reservation. Cleanup preserves unexpected files. A crash between these operations can leave an incomplete folder or a reservation that needs inspection. Back up both files and settings before recovery.
+
+The receipt retains the checked numeric owner and repository, branch, commit, subdirectory, version, policy, exact shop and listing, manifest, approved payload and local content digest. The inventory keeps this channel separate even when the package declares a different upstream. A missing receipt prevents automatic fallback while a game can still launch against its intact Home registration and unchanged runtime files.
+
+```sh
+node --test tests/public-package.test.cjs tests/public-install.test.cjs tests/install.test.cjs tests/channels.test.cjs
+```

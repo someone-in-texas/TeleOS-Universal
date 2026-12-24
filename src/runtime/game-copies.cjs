@@ -7,13 +7,15 @@ const { directory, portable, readDirect } = require('../packages/files.cjs')
 const { project } = require('../packages/project.cjs')
 const { reviewedGame } = require('./package.cjs')
 const { registration } = require('./local-games.cjs')
+const { receiptKey } = require('../updates/receipts.cjs')
 
 const hash = data => createHash('sha256').update(data).digest('hex')
 const digest = value => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)
 const maximum = 128
 
 function validRecord(entry) {
-  return !!entry && Object.keys(entry).length === 6 && gameID(entry.id) && portable(entry.id) &&
+  return !!entry && (Object.hasOwn(entry, 'pin') ? Object.keys(entry).length === 7 && digest(entry.pin)
+    : Object.keys(entry).length === 6) && gameID(entry.id) && portable(entry.id) &&
     [entry.shop, entry.source, entry.manifest, entry.digest, entry.runtime].every(digest)
 }
 
@@ -62,8 +64,19 @@ class GameCopies {
     for (const current of ledger.values()) this.manifest(current)
   }
 
+  // The pinned receipt and the Home registration share one settings
+  // write, immediately before making the staged manifest visible.
+  withExport(pin, runtime) {
+    this.available(pin.id)
+    const copy = { id: pin.id, shop: pin.shopKey, source: pin.listing, manifest: pin.digest,
+      digest: pin.content, runtime, pin: receiptKey(pin) }
+    check(pin.kind === 'game' && validRecord(copy))
+    const entries = [...this.records().values(), copy]
+    return { version: 1, entries, checksum: hash(JSON.stringify(entries)) }
+  }
+
   remember(record) {
-    check(validRecord(record))
+    check(validRecord(record) && !record.pin)
     this.available(record.id)
     this.manifest(record)
     const entries = [...this.records().values(), record]

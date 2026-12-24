@@ -28,12 +28,12 @@ class ProfileCatalog {
     this.#bundled = bundled.slice()
   }
 
-  #scan() {
+  #scan(staged) {
     const profiles = this.#bundled.slice()
     const inputProfiles = new Profiles(profiles)
     const profileIssues = []
     const root = this.#storage.controllerFolder()
-    const names = folders(root, limit)
+    const names = folders(root, limit).filter(name => path.join(root, name) !== staged)
     let rules = inputProfiles.rules().length
     for (const name of names) {
       const folder = path.join(root, name)
@@ -62,18 +62,24 @@ class ProfileCatalog {
     }
   }
 
-  #check(candidate) {
-    const { root, names, rules, result } = this.#scan()
+  #check(candidate, staged) {
+    const { root, names, rules, result } = this.#scan(staged)
     const { name } = candidate
     if (!portable(name)) throw new Error('Choose a portable profile name')
     if (names.length >= limit || rules + candidate.matches.length > 256) {
       throw new Error('Controller profile limit reached')
     }
-    if (names.some(n => alias(n) === alias(name)) || info(path.join(root, name))) {
+    const dest = path.join(root, name)
+    if (names.some(n => alias(n) === alias(name)) || (staged ? staged !== dest : info(dest))) {
       throw new Error('The profile folder already exists')
     }
     result.inputProfiles.addPersonal(candidate)
     return root
+  }
+
+  checkExport(bytes, staged) {
+    const profile = personalProfile(bytes)
+    return { root: this.#check(profile, staged), profile }
   }
 
   preview(input, expected) {

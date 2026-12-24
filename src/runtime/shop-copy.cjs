@@ -4,7 +4,7 @@ const { Worker, isMainThread, parentPort, workerData } = require('node:worker_th
 const { check } = require('../packages/xml.cjs')
 const { tree, recheck } = require('../packages/tree.cjs')
 const { project } = require('../packages/project.cjs')
-const { stageGame, discard } = require('../packages/install.cjs')
+const { stageGame, fillExport, discard } = require('../packages/install.cjs')
 const { readDirect } = require('../packages/files.cjs')
 const { personalProfile } = require('../input/manifest.cjs')
 const { registration } = require('./local-games.cjs')
@@ -16,6 +16,23 @@ function runtime(folder, id, manifest, canceled, stagedManifest) {
   check(record.id === id && record.manifest === manifest)
   check(reviewedGame(snapshot.files).metadata.id === id)
   return record.fingerprint
+}
+
+// Receive only an already reserved, marked destination and a verified
+// set of in-memory game files. Reopen it as the running host would.
+function inspectExport({ stage, files, hashes, id, manifest }, canceled) {
+  try {
+    for (const [name, data] of files) files.set(name, Buffer.from(data))
+    fillExport(stage, files, hashes, canceled)
+    const copy = tree(stage.target, { strict: true, manifest: stage.staged, canceled })
+    const fingerprint = runtime(stage.target, id, manifest, canceled, stage.staged)
+    recheck(copy.records)
+    stage.records = copy.records
+    return { stage, runtime: fingerprint, digest: copy.digest }
+  } catch (error) {
+    discard(stage)
+    throw error
+  }
 }
 
 // Never execute or return source code from the worker. The review covers
@@ -53,7 +70,8 @@ if (!isMainThread && workerData?.shopCopy) {
   const canceled = () => Atomics.load(workerData.flag, 0) !== 0
   let result
   try {
-    result = inspect(workerData.shopCopy, canceled)
+    const request = workerData.shopCopy
+    result = request.stage ? inspectExport(request, canceled) : inspect(request, canceled)
     check(!canceled())
     parentPort.postMessage(result)
   } catch {

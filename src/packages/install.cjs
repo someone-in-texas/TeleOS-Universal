@@ -162,38 +162,57 @@ function publish(stage, verify) {
 
 // Only a new, empty private folder may be marked. Keep the manifest
 // separate until all files, the channel and the receipt are ready.
-function stageExport(root, name, entry, files, expected, mark) {
+function beginExport(root, name, entry, mark) {
+  check(entry === manifest || entry === 'Controller.xml')
+  const stage = reserve(root, name, undefined, entry)
+  try {
+    mark?.(stage.target)
+    requireFolder(stage, stage.target)
+    check(!fs.readdirSync(stage.target).length)
+    return stage
+  } catch (error) {
+    discard(stage)
+    throw error
+  }
+}
+
+function fillExport(stage, files, expected, canceled) {
+  const { root, entryName: entry } = stage
   check(files.size === Object.keys(expected).length && files.has(entry) &&
     (entry === manifest ? files.size > 1 : entry === 'Controller.xml' && files.size === 1))
   const pending = Object.create(null)
   let budget = 64 * 1024 ** 2
   for (const [key, bytes] of files) {
-    check(key.split('/').every(portable) && Buffer.isBuffer(bytes) && bytes.length && bytes.length <= budget &&
+    check(!canceled?.() && key.split('/').every(portable) && Buffer.isBuffer(bytes) && bytes.length && bytes.length <= budget &&
       Object.hasOwn(expected, key) && digest(bytes) === expected[key], 'Incomplete package')
     budget -= bytes.length
     if (key !== entry) pending[key] = expected[key]
   }
-  const stage = reserve(root, name, undefined, entry)
   const copy = writer(stage)
-  try {
-    mark?.(stage.target)
-    requireFolder(stage, stage.target)
-    check(!fs.readdirSync(stage.target).length)
-    for (const [key, bytes] of files) {
-      let parent = stage.target
-      for (const part of key.split('/').slice(0, -1)) {
-        parent = path.join(parent, part)
-        if (!stage.folders.has(parent)) make(stage, parent)
-      }
-      const output = copy.open(key)
-      try { output.write(bytes) } finally { output.close() }
+  requireFolder(stage, stage.target)
+  check(!fs.readdirSync(stage.target).length)
+  for (const [key, bytes] of files) {
+    check(!canceled?.())
+    let parent = stage.target
+    for (const part of key.split('/').slice(0, -1)) {
+      parent = path.join(parent, part)
+      if (!stage.folders.has(parent)) make(stage, parent)
     }
-    if (entry === manifest) readLocked(stage.target, pending)
-    else check(!fs.readdirSync(stage.target).length)
-    stage.pending = pending
-    stage.records = [...stage.folders.keys()].filter(key => key !== root)
-      .map(key => [key, identity(directory(key, stage.folders.get(key)))])
-    return stage
+    const output = copy.open(key)
+    try { output.write(bytes) } finally { output.close() }
+  }
+  if (entry === manifest) readLocked(stage.target, pending)
+  else check(!fs.readdirSync(stage.target).length)
+  stage.pending = pending
+  stage.records = [...stage.folders.keys()].filter(key => key !== root)
+    .map(key => [key, identity(directory(key, stage.folders.get(key)))])
+  return stage
+}
+
+function stageExport(root, name, entry, files, expected, mark) {
+  const stage = beginExport(root, name, entry, mark)
+  try {
+    return fillExport(stage, files, expected)
   } catch (error) {
     discard(stage)
     throw error
@@ -215,4 +234,4 @@ function installGame(root, name, files, expected, verify) {
   return target
 }
 
-module.exports = { installGame, stageGame, stageExport, publish, discard }
+module.exports = { installGame, stageGame, beginExport, fillExport, stageExport, publish, discard }
