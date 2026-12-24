@@ -33,6 +33,7 @@ const { PublicManager } = require('./public-manager.cjs')
 const { publicRepository, publicSnapshot } = require('../updates/github.cjs')
 const { Power } = require('./power.cjs')
 const { initialSize, layout, DisplayRequests } = require('./window.cjs')
+const { watchDisplays } = require('./displays.cjs')
 const { Toolbar } = require('./toolbar.cjs')
 const { Menus } = require('./menus.cjs')
 const { enabled } = require('./commands.cjs')
@@ -146,6 +147,7 @@ class Desktop {
       window.on(event, () => this.run(() => this.display(window.isFullScreen())))
     }
     if (!smoke) {
+      this.displays = watchDisplays(this, require('electron').screen, powerMonitor)
       window.on('blur', () => {
         if (!this.sheetOpen) this.run(() => this.background())
       })
@@ -155,13 +157,20 @@ class Desktop {
         this.checkLibrary()
         this.present()
       })
-      for (const name of ['suspend', 'lock-screen']) powerMonitor.on(name, () => this.run(() => this.background()))
-      for (const name of ['resume', 'unlock-screen']) powerMonitor.on(name, () => {
+      const sleep = () => this.run(() => this.background())
+      const wake = () => {
         if (!this.ending) {
           this.active = window.isFocused() && !window.isMinimized()
           this.checkLibrary()
           this.present()
         }
+      }
+      for (const name of ['suspend', 'lock-screen']) powerMonitor.on(name, sleep)
+      for (const name of ['resume', 'unlock-screen']) powerMonitor.on(name, wake)
+      window.once('closed', () => {
+        this.displays.close()
+        for (const name of ['suspend', 'lock-screen']) powerMonitor.off(name, sleep)
+        for (const name of ['resume', 'unlock-screen']) powerMonitor.off(name, wake)
       })
     }
     const request = event => {
@@ -183,6 +192,7 @@ class Desktop {
 
   async open() {
     const { contents, window, menu } = this
+    this.displays?.restore()
     this.resize()
     const ready = new Promise(resolve => {
       protocol.listen(contents, key => {
@@ -336,6 +346,7 @@ class Desktop {
       if (revision === this.sheetRevision && allowed()) return result
     } finally {
       this.sheetOpen = false
+      this.displays?.settle()
       if (!this.smoke && !this.ending && !window.isDestroyed() && !window.isFocused()) {
         await this.background()
       }
@@ -370,6 +381,7 @@ class Desktop {
     if (!changing && this.displayRequests.finish(full)) {
       this.toast(full ? 'Couldn’t leave full screen.' : 'Couldn’t enter full screen.')
     }
+    if (!changing) this.displays?.settle()
     this.resize()
     this.present()
     await this.live?.game.displayMode(full || changing)
@@ -753,6 +765,8 @@ class Desktop {
   async quit() {
     if (this.ending) return
     this.ending = true
+    this.displays?.save()
+    this.displays?.close()
     this.updates.software.stop()
     this.menu.catalogChecks?.close()
     const packages = this.menu.packages?.close()

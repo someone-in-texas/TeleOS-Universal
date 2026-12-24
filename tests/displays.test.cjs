@@ -1,0 +1,141 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { EventEmitter } = require('node:events')
+const { constrain, movable, watchDisplays } = require('../src/console/displays.cjs')
+
+const main = { x: 0, y: 24, width: 1440, height: 850 }
+const tv = { x: -1920, y: -170, width: 1920, height: 1080 }
+const game = { x: -1810, y: -160, width: 1300, height: 900 }
+const restored = { x: 70, y: 24, width: 1300, height: 850 }
+
+test('HOST-03 keep a window on its display and return from a removed or mirrored TV', () => {
+  assert.deepEqual(constrain(game, [main, tv]), game)
+  assert.deepEqual(constrain(game, [main]), restored)
+  assert.deepEqual(constrain(game, [main, main]), restored)
+  const span = { x: -700, y: 40, width: 1200, height: 700 }
+  assert.deepEqual(constrain(span, [main, tv]), { ...span, x: -1200 })
+  assert.deepEqual(constrain({ ...span, x: -500 }, [main, tv]), { ...span, x: 0 })
+  assert.deepEqual(constrain({ ...span, x: -600 }, [main, tv]), { ...span, x: 0 })
+  const rotated = { x: 300, y: -1200, width: 850, height: 1120 }
+  assert.deepEqual(constrain({ ...game, x: 350, y: -550 }, [main, rotated]), { x: 300, y: -980, width: 850, height: 900 })
+  assert.deepEqual(constrain(game, [{ ...main, width: 800, height: 480 }]), { ...main, width: 850, height: 510 })
+})
+
+test('HOST-03 damaged preferences, transient empty display sets and display metadata cannot affect placement', () => {
+  assert.equal(constrain(game, []), undefined)
+  for (const bad of [null, [], {}, 'primary', { ...main, width: -1 }, { ...main, y: 0.01 },
+    { ...game, width: 0 }, { ...main, x: Infinity }, { ...game, height: 65537 }]) {
+    assert.equal(constrain(bad, [main]), undefined)
+    assert.equal(constrain(main, [bad]), undefined)
+  }
+  assert.deepEqual(constrain({ ...game, name: 'ignored' }, [{ ...tv, scaleFactor: 2 }]), game)
+  for (const area of [tv, main, { x: 8, y: -9200, width: 3840, height: 2160 }]) {
+    for (let x = -2890; x <= 3420; x += 130) for (let y = -1020; y <= 3140; y += 131) {
+      const fitted = constrain({ ...game, x, y }, [area])
+      assert.ok(fitted.x >= area.x && fitted.x + fitted.width <= area.x + area.width)
+      assert.ok(fitted.y >= area.y && fitted.y + fitted.height <= area.y + area.height)
+      assert.deepEqual(constrain(fitted, [area]), fitted)
+    }
+  }
+})
+
+function fixture(t, move = true) {
+  let bounds = main
+  const timers = [], records = [], moves = [], events = []
+  const displays = [main, tv]
+  const screen = Object.assign(new EventEmitter(), {
+    getPrimaryDisplay: () => ({ workArea: main }),
+    getAllDisplays: () => displays.map(workArea => ({ workArea }))
+  })
+  const power = new EventEmitter()
+  const window = Object.assign(new EventEmitter(), {
+    isDestroyed: () => window.destroyed, isMinimized: () => window.minimized,
+    isMaximized: () => window.maximized, isFullScreen: () => window.full,
+    getBounds: () => bounds,
+    getNormalBounds: () => ({ ...bounds, label: 'private' }),
+    setBounds(value) {
+      assert.ok(!window.minimized && !window.maximized && !window.full && !window.destroyed && !host.sheetOpen)
+      moves.push(value)
+      bounds = value
+    }
+  })
+  const storage = { values: { windowBounds: game }, write() { records.push(storage.values.windowBounds) } }
+  const host = { window, storage, sheetRevision: 0, serial: 0, navigation: 0, run: fn => fn(),
+    resize() { events.push('resize') }, present() { events.push('present') } }
+  const watcher = watchDisplays(host, screen, power, {
+    move, schedule(fn, ms) { assert.equal(ms, 160); timers.push(fn) }
+  })
+  t.after(watcher.close)
+  return { host, storage, displays, window, power, screen, watcher, timers, records, moves, events }
+}
+
+test('HOST-03 coalesce scale and removal, restore normal bounds and reflow after wake', t => {
+  const { host, storage, window, screen, displays, power, watcher, timers, records, moves, events } = fixture(t)
+  watcher.restore()
+  assert.deepEqual(moves, [game])
+  displays.pop()
+  screen.emit('display-metrics-changed')
+  screen.emit('display-removed')
+  assert.equal(host.sheetRevision, 2)
+  assert.deepEqual(events, [])
+  timers.at(-1)()
+  assert.deepEqual(moves, [game, restored])
+  assert.deepEqual(events, ['resize', 'present'])
+  power.emit('resume')
+  power.emit('unlock-screen')
+  timers.at(-1)()
+  assert.deepEqual(moves, [game, restored])
+  assert.equal(events.length, 4)
+  window.full = true
+  watcher.save()
+  assert.deepEqual(records, [restored])
+  assert.deepEqual(storage.values.windowBounds, restored)
+  const stable = storage.values.windowBounds
+  storage.write = () => { throw new Error('preferences changed') }
+  watcher.save()
+  assert.equal(storage.values.windowBounds, stable)
+  screen.emit('display-added')
+  watcher.close()
+  timers.at(-1)()
+  for (const source of [screen, power, window]) assert.deepEqual(source.eventNames(), [])
+  assert.equal(events.length, 4)
+})
+
+test('HOST-03 defer modal and transitional relocation and reflow maximized and full screen views in place', t => {
+  for (const flag of ['sheetOpen', 'transitioning', 'minimized', 'maximized', 'full']) {
+    const { host, window, screen, displays, watcher, moves, timers, events } = fixture(t)
+    watcher.restore()
+    displays.pop()
+    const owner = ['sheetOpen', 'transitioning'].includes(flag) ? host : window
+    owner[flag] = true
+    screen.emit('display-removed')
+    timers.at(-1)()
+    assert.deepEqual(moves, [game])
+    assert.equal(events.length, ['full', 'maximized'].includes(flag) ? 2 : 0)
+    owner[flag] = false
+    if (owner === window) window.emit({ minimized: 'restore', maximized: 'unmaximize', full: 'leave-full-screen' }[flag])
+    watcher.settle()
+    assert.deepEqual(moves, [game, restored])
+    window.destroyed = true
+    screen.emit('display-added')
+    watcher.settle()
+    assert.equal(moves.length, 2)
+  }
+})
+
+test('HOST-03 let Wayland manage placement while maintaining display refresh and cleanup', t => {
+  assert.equal(movable('linux', { WAYLAND_DISPLAY: 'wayland-0' }), false)
+  assert.equal(movable('linux', { XDG_SESSION_TYPE: 'wayland' }), false)
+  assert.equal(movable('linux', { XDG_SESSION_TYPE: 'x11' }), true)
+  assert.equal(movable('darwin', {}), true)
+  const { watcher, window, screen, moves, timers, events, records } = fixture(t, false)
+  window.getBounds = window.getNormalBounds = () => assert.fail('No global coordinates')
+  watcher.restore()
+  screen.emit('display-metrics-changed')
+  timers.at(-1)()
+  watcher.save()
+  assert.deepEqual(events, ['resize', 'present'])
+  assert.deepEqual(moves, [])
+  assert.deepEqual(records, [])
+})

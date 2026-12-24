@@ -1,0 +1,121 @@
+'use strict'
+
+// Use Electron's desktop-independent units throughout. Keep monitor IDs,
+// names, physical pixels and scale factors out of saved preferences.
+function frame(rect) {
+  if (!rect || !['x', 'y', 'width', 'height'].every(key => Number.isSafeInteger(rect[key]))) return
+  const { x, y, width, height } = rect
+  if (Math.abs(x) > 1000000 || Math.abs(y) > 1000000 ||
+      width < 1 || height < 1 || width > 65536 || height > 65536) return
+  return { x, y, width, height }
+}
+
+function overlap(a, b) {
+  const width = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)
+  const height = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y)
+  return Math.max(0, width) * Math.max(0, height)
+}
+
+function constrain(saved, workAreas) {
+  const bounds = frame(saved)
+  if (!bounds) return
+  let best, largest = -1
+  for (const area of workAreas) {
+    const rect = frame(area)
+    if (!rect) continue
+    const size = overlap(bounds, rect)
+    if (size > largest) {
+      best = rect
+      largest = size
+    }
+  }
+  if (!best) return
+  const width = Math.max(850, Math.min(bounds.width, best.width))
+  const height = Math.max(510, Math.min(bounds.height, best.height))
+  const offset = (at, size, limit) => Math.max(0, largest > 0 ?
+    Math.min(at, limit - size) : Math.floor((limit - size) / 2))
+  return {
+    x: best.x + offset(bounds.x - best.x, width, best.width),
+    y: best.y + offset(bounds.y - best.y, height, best.height),
+    width, height
+  }
+}
+
+function movable(platform = process.platform, env = process.env) {
+  return platform !== 'linux' || (!env.WAYLAND_DISPLAY && env.XDG_SESSION_TYPE !== 'wayland')
+}
+
+function place(window, screen, saved) {
+  const current = window.getBounds()
+  const areas = [screen.getPrimaryDisplay().workArea, ...screen.getAllDisplays().map(d => d.workArea)]
+  const next = constrain(saved || current, areas)
+  if (next && Object.keys(next).some(key => current[key] !== next[key])) window.setBounds(next)
+}
+
+function remember(window, storage) {
+  const prior = storage.values.windowBounds
+  try {
+    const normal = frame(window.getNormalBounds())
+    if (!normal) return
+    storage.values.windowBounds = normal
+    storage.write()
+  } catch {
+    // A detached screen or failed preference write must never block quit.
+    if (prior === undefined) delete storage.values.windowBounds
+    else storage.values.windowBounds = prior
+  }
+}
+
+// Let the window manager settle first. A move can issue several metric
+// notifications. Never drag a full screen, minimized or modal window.
+function watchDisplays(host, screen, power, { move = movable(), schedule = setTimeout } = {}) {
+  const { window } = host
+  let closed = false, dirty = false, timer
+  function live() {
+    return !closed && !host.ending && !window.isDestroyed()
+  }
+  function adjust(saved) {
+    if (!move || window.isFullScreen() || window.isMaximized()) return
+    // Screen APIs can be momentarily unavailable at wake or hot unplug.
+    try { place(window, screen, saved) } catch { /* Keep OS placement. */ }
+  }
+  function settle() {
+    if (!dirty || !live() || host.transitioning || host.sheetOpen || window.isMinimized()) return
+    dirty = false
+    adjust()
+    host.resize()
+    host.present()
+  }
+  function update() {
+    if (!live()) return
+    host.sheetRevision++
+    host.navigation++
+    host.serial++
+    dirty = true
+    clearTimeout(timer)
+    timer = schedule(() => host.run(settle), 160)
+  }
+  const events = [
+    [screen, ['display-added', 'display-removed', 'display-metrics-changed']],
+    [power, ['resume', 'unlock-screen']],
+    [window, ['restore', 'unmaximize', 'leave-full-screen']]
+  ]
+  for (const [source, names] of events) for (const event of names) source.on(event, update)
+  function close() {
+    closed = true
+    clearTimeout(timer)
+    for (const [source, names] of events) for (const event of names) source.off(event, update)
+  }
+  return {
+    close, settle,
+    restore() {
+      const saved = frame(host.storage.values.windowBounds)
+      if (saved && live()) adjust(saved)
+    },
+    save() {
+      if (move && !closed && !window.isDestroyed()) remember(window, host.storage)
+    }
+  }
+}
+
+module.exports = { constrain, movable, watchDisplays }
