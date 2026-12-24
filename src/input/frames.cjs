@@ -1,5 +1,5 @@
 'use strict'
-const { handle } = require('./motor.cjs')
+const { handle, ownsProMotor } = require('./motor.cjs')
 const { switchProfile } = require('./switch.cjs')
 
 const quiet = Object.freeze({ buttons: Object.freeze(Array(16).fill(0)), axes: Object.freeze([0, 0, 0, 0]) })
@@ -26,8 +26,10 @@ function frame(index, device) {
     axes: vector(device.axes, 4, -1), switchLayout: device.switchLayout === true,
     verifiedHoripad: profile?.driver === 'horipad' && profile.gamepadID === device.id }
   const output = device.rumble
-  if (!profile && output?.profile === 'system' && typeof output.id === 'string' && handle.test(output.id)) {
-    result.rumble = Object.freeze({ id: output.id, profile: 'system' })
+  const permitted = profile ? profile.gamepadID === device.id && ownsProMotor(output, device.wireless) :
+    output?.profile === 'system'
+  if (permitted && typeof output.id === 'string' && handle.test(output.id)) {
+    result.rumble = Object.freeze({ id: output.id, profile: output.profile })
   }
   return Object.freeze(result)
 }

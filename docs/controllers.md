@@ -45,6 +45,8 @@ The [output encoder](../src/input/switch-output.cjs) builds fixed packets in mem
 
 The [connection tests](../tests/switch-link.test.cjs) use a monotonic test clock. They check delayed calibration and player lights, Pro light readback for the current seat, sleep before pending light changes and a 25 ms motor refresh. A reply acknowledging sleep still requires device removal. Each endpoint has its own counter, preferences and deadlines. A late refresh after expiry sends silence.
 
+The play check gives a simulated Pro its own connection-bound actuator. Through the page API it checks the 160 Hz and 320 Hz bands, plays one pair of levels, then declines an effect while it is active. The game loses the actuator and its stale handle cannot drive a replacement controller. An OS alias keeps the system capabilities.
+
 The desktop uses SDL for real Bluetooth controllers. These protocol checks do not access Bluetooth, request permissions, change pairing or operate a controller.
 
 ## Personal profiles

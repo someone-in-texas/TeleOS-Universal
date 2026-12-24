@@ -2,6 +2,7 @@
 const { createHash } = require('node:crypto')
 const { GameInputs } = require('../input/frames.cjs')
 const { rumbleRequest } = require('../input/motor.cjs')
+const { levels } = require('../input/switch-output.cjs')
 const { FileChoosers } = require('./choosers.cjs')
 
 // The Mac store key uses the first half of SHA-256 with custom UUID version
@@ -17,7 +18,7 @@ function storeID(id) {
 function options(metadata, immersive) {
   const { id, maxPlayers, panel, windowedOnly, managed, rawHoripad } = metadata
   return { id, maxPlayers, panel, windowedOnly, managed, rawHoripad, immersive,
-    maxRumbleTime: 5000, switchRumbleMagnitudes: [], frames: [null, null, null, null] }
+    maxRumbleTime: 5000, switchRumbleMagnitudes: levels, frames: [null, null, null, null] }
 }
 
 function owned(contents, access, event) {

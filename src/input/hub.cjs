@@ -4,6 +4,8 @@ const { Motor, menuEffect } = require('./motor.cjs')
 const { Seats } = require('./seats.cjs')
 const { ControllerConsent } = require('./consent.cjs')
 const { powerDown } = require('./shutdown.cjs')
+const { switchProfile } = require('./switch.cjs')
+const { SwitchLink } = require('./switch-link.cjs')
 
 class ControllerHub {
   #selecting
@@ -37,13 +39,30 @@ class ControllerHub {
       switchLayout: player.switchLayout, wireless: player.wireless, rumble: player.motor?.device }))
   }
 
-  connect({ token, key, switchLayout, rumble, profile, fallback, wireless }) {
+  connect({ token, key, switchLayout, rumble, profile, fallback, wireless, write }) {
     const index = this.seats.add(token, key)
-    const motor = rumble && this.callbacks.output
-      ? new Motor((...values) => this.callbacks.output(token, ...values)) : null
-    this.devices.set(token, { token, gate: new InputGate(), switchLayout: profile?.switchLayout ?? switchLayout,
-      map: profile?.map, motor, wireless, lastPulse: -Infinity, proFeedback: fallback === 'teleos.switch-pro',
-      id: profile?.gamepadID ?? (switchLayout ? 'Switch Layout Controller' : 'Game Controller') })
+    const source = switchProfile(wireless)
+    const player = { token, gate: new InputGate(), switchLayout: profile?.switchLayout ?? switchLayout,
+      map: profile?.map, motor: null, wireless, lastPulse: -Infinity,
+      proFeedback: fallback === 'teleos.switch-pro' || source?.driver === 'switch-pro',
+      id: profile?.gamepadID ?? (switchLayout ? 'Switch Layout Controller' : 'Game Controller') }
+    this.devices.set(token, player)
+    if (source && typeof write === 'function') {
+      const link = player.link = new SwitchLink(wireless, write, {
+        now: this.now,
+        player: () => this.lights && !this.#shutdown ? this.seats.slots.indexOf(token) + 1 : 0,
+        lost: () => {
+          player.motor?.stop()
+          player.motor = null
+          if (this.devices.get(token) !== player) return
+          this.callbacks.changed?.('motor', this.seats.slots.indexOf(token))
+          this.publish()
+        }
+      })
+      if (link.pro) player.motor = new Motor(effect => link.rumble(effect), wireless)
+    } else if (!wireless && rumble && this.callbacks.output) {
+      player.motor = new Motor((...values) => this.callbacks.output(token, ...values))
+    }
     this.callbacks.changed?.('add', index)
     this.publish()
   }
@@ -52,6 +71,7 @@ class ControllerHub {
     const player = this.devices.get(token)
     if (!player) return
     player.motor?.stop()
+    player.link?.close()
     this.devices.delete(token)
     // Publish a real gap even if an identical waiting device fills it.
     const previous = this.seats.slots.indexOf(token)
@@ -80,8 +100,11 @@ class ControllerHub {
         { status: event.status, bars: event.bars } : { status: event.status, percent: event.percent }
       if (index >= 0) this.callbacks.changed?.('power', index)
     } else if (kind === 'state') {
+      player.link?.observe(event, event.full)
       player.latest = player.map ? player.map(event.frame) : event.frame
       if (index >= 0) this.accept(index, player, player.latest)
+    } else if (kind === 'reply') {
+      player.link?.observe(event.sample)
     }
   }
 
@@ -92,14 +115,14 @@ class ControllerHub {
     return true
   }
 
-  context({ active, playing, count, panel, usingPad, haptics }) {
+  context({ active, playing, count, panel, usingPad, haptics, lights = true }) {
     if (this.#shutdown) return
     const transition = this.active !== active || this.playing !== playing || this.panel !== panel
     if (transition || !usingPad) this.consent?.cancel()
     const first = Math.min(this.count, count)
     const limitChanged = count !== this.count
     if (this.haptics && !haptics && !this.playing) this.stop()
-    Object.assign(this, { active, playing, count, panel, usingPad, haptics })
+    Object.assign(this, { active, playing, count, panel, usingPad, haptics, lights })
     if (transition || limitChanged) this.release(transition ? 0 : first)
   }
 
@@ -111,7 +134,11 @@ class ControllerHub {
     if (this.#shutdown) return this.#shutdown
     this.active = this.playing = false
     this.consent?.cancel()
-    this.#shutdown = powerDown(this.devices, this.callbacks.power)
+    this.#shutdown = powerDown(this.devices, token => {
+      const link = this.devices.get(token)?.link
+      const controls = this.callbacks.power?.(token)
+      return link ? { sleep: () => link.sleep(), disconnect: controls?.disconnect } : controls
+    })
     this.release()
     return this.#shutdown
   }
@@ -196,6 +223,7 @@ class ControllerHub {
   }
 
   tick() {
+    for (const { link } of this.devices.values()) link?.tick()
     if (this.consent) return this.consent.tick()
     if (!this.active || this.playing || this.panel === 'test' || this.panel === 'power') return
     this.players.forEach((player, index) => {
@@ -225,6 +253,7 @@ class ControllerHub {
     this.consent?.cancel()
     this.active = false
     this.stop()
+    for (const { link } of this.devices.values()) link?.close()
     this.clearHint()
     this.seats = new Seats()
     this.devices.clear()

@@ -1,5 +1,12 @@
 'use strict'
 const { randomUUID } = require('node:crypto')
+const { switchProfile } = require('./switch.cjs')
+
+const direct = new WeakMap()
+
+function ownsProMotor(device, input) {
+  return !!input && direct.get(device) === input
+}
 
 const handle = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 const range = (value, high) => Number.isFinite(value) && value >= 0 && value <= high
@@ -31,9 +38,20 @@ function menuEffect(cue, pro = false) {
 // Only the process that owns this connection can supply this function.
 // A controller using SDL's ordinary rumble has no calibrated step table.
 class Motor {
-  constructor(output) {
+  constructor(output, input) {
+    if (input !== undefined && switchProfile(input)?.driver !== 'switch-pro') {
+      throw new TypeError('Invalid direct motor')
+    }
     this.output = output
-    this.device = Object.freeze({ profile: 'system', id: randomUUID() })
+    this.device = Object.freeze({ profile: input ? 'switchPro' : 'system', id: randomUUID() })
+    if (input) direct.set(this.device, input)
+  }
+
+  async #send(effect) {
+    if (this.device.profile === 'switchPro') return this.output(effect)
+    if (!effect) return this.output(0, 0, 0)
+    return this.output(Math.round(65535 * effect.strongMagnitude),
+      Math.round(65535 * effect.weakMagnitude), effect.duration)
   }
 
   stop(complete = false) {
@@ -41,7 +59,7 @@ class Motor {
     if (!active) return
     this.active = null
     clearTimeout(active.timer)
-    if (active.sent) this.output(0, 0, 0).catch(() => {})
+    if (active.sent) this.#send(null).catch(() => {})
     active.resolve(complete)
   }
 
@@ -57,7 +75,7 @@ class Motor {
         active.sent = true
         const ms = Math.max(1, Math.round(duration))
         try {
-          const ok = await this.output(Math.round(65535 * strongMagnitude), Math.round(65535 * weakMagnitude), ms)
+          const ok = await this.#send({ duration: ms, startDelay: 0, strongMagnitude, weakMagnitude })
           if (this.active !== active) return
           if (!ok) return this.stop()
           active.timer = setTimeout(() => {
@@ -73,4 +91,4 @@ class Motor {
   }
 }
 
-module.exports = { Motor, handle, effectValid, rumbleRequest, menuEffect }
+module.exports = { Motor, ownsProMotor, handle, effectValid, rumbleRequest, menuEffect }

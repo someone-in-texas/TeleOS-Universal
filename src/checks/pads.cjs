@@ -5,7 +5,8 @@ const { read, until } = require('./renderer.cjs')
 const { Motor } = require('../input/motor.cjs')
 const { InputSources } = require('../input/sources.cjs')
 const { ControllerHub } = require('../input/hub.cjs')
-const { sample, full } = require('./switch.cjs')
+const { sample, full, reply } = require('./switch.cjs')
+const { levels } = require('../input/switch-output.cjs')
 const neutralHat = 8 * 2 / 7 - 1
 
 function pad(id, flags = {}) {
@@ -103,6 +104,7 @@ async function verifyPads({ game, contents }) {
     [[null, null, null, null], [['in', 0], ['in', 2], ['in', 3], ['out', 2], ['out', 3],
       ['in', 2], ['in', 3], ['out', 0], ['out', 2], ['out', 3]]])
   await verifyRumble(game, contents)
+  await verifyPro(game, contents)
 }
 
 async function verifyRumble(game, contents) {
@@ -153,6 +155,60 @@ async function verifyRumble(game, contents) {
   }), false)
   await game.input([null, null, null, null])
   motor.stop()
+}
+
+async function verifyPro(game, contents) {
+  const { profiles, device, descriptor } = sample()
+  const hub = new ControllerHub()
+  hub.context({ active: true, count: 4, playing: true })
+  const sources = new InputSources(profiles, event => hub.event(event))
+  game.callbacks.rumble = request => hub.rumble(request)
+  game.callbacks.stopRumble = first => hub.stop(first)
+  const sync = () => game.input(hub.frames())
+  const packets = []
+  const attach = () => {
+    const reader = sources.wireless(device, descriptor, 1, packet => { packets.push(packet); return true })
+    reader.input(full())
+    return reader
+  }
+  const first = attach()
+  await sync()
+  assert.deepEqual(await read(contents, async function pro() {
+    const pad = navigator.getGamepads()[0]
+    const api = TeleOS.getRumbleCapabilities(0)
+    window.originalPro = pad.vibrationActuator
+    const effect = await originalPro.playEffect('dual-rumble', { duration: 10,
+      strongMagnitude: api.magnitudeLevels[21], weakMagnitude: api.magnitudeLevels[43] })
+    return [pad.mapping, pad.axes.length, originalPro.effects, api.strongFrequencyHz, api.weakFrequencyHz,
+      api.magnitudeLevels, Object.isFrozen(api.magnitudeLevels), effect]
+  }), ['standard', 4, ['dual-rumble'], 160, 320, levels, true, 'complete'])
+  assert.deepEqual(packets.map(bytes => bytes[0] === 16 ? [...bytes.subarray(2, 6)] : bytes[10]),
+    [0x48, [0, 87, 192, 74], [0, 1, 64, 64]])
+  await read(contents, function disabled() {
+    window.longPro = originalPro.playEffect('dual-rumble', { strongMagnitude: .4, duration: 5000 })
+  })
+  const end = performance.now() + 2000
+  while (packets.length < 4 && performance.now() < end) await wait(10)
+  assert.equal(packets.length, 4)
+  first.input(reply(0x48, 0))
+  await sync()
+  assert.deepEqual(await read(contents, async function failed() {
+    return [await longPro, navigator.getGamepads()[0].vibrationActuator, TeleOS.getRumbleCapabilities(0)]
+  }), ['preempted', null, null])
+  assert.deepEqual([...packets.at(-1).subarray(2, 6)], [0, 1, 64, 64])
+  first.close()
+  await sync()
+  const next = attach()
+  await sync()
+  assert.deepEqual(await read(contents, async function replacement() {
+    const actuator = navigator.getGamepads()[0].vibrationActuator
+    return [actuator !== originalPro, await originalPro.pulse(1, 50), await actuator.pulse(.1, 8)]
+  }), [true, false, true])
+  assert.equal(packets.length, 8)
+  next.close()
+  await sync()
+  hub.clear()
+  sources.close()
 }
 
 module.exports = { verifyPads, pad }

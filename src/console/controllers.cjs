@@ -126,7 +126,7 @@ class Controllers {
     const panel = log ? 'reader' : menu.phase === 'home' ? menu.layer?.key || null : menu.phase
     this.hub.context({ active: active && !transitioning && !ending && !sheetOpen,
       playing: menu.phase === 'playing', count: live?.game.playerCount ?? 4,
-      panel, usingPad: menu.pad, haptics: menu.settings.haptics })
+      panel, usingPad: menu.pad, haptics: menu.settings.haptics, lights: menu.settings.lights })
     if (panel !== 'test' || !active || transitioning || sheetOpen) this.cancelHold()
   }
 

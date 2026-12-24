@@ -115,14 +115,14 @@ class InputSources {
     return this.#reader(profile, key, (id, bytes) => ({ frame: profile.reader.decode(id, bytes) }))
   }
 
-  wireless(device, descriptor, key = 0) {
+  wireless(device, descriptor, key = 0, write) {
     const input = openSwitch(this.#profiles, device, descriptor)
-    return this.#reader(switchProfile(input), key, bytes => input.read(bytes), input)
+    return this.#reader(switchProfile(input), key, bytes => input.read(bytes), input, write)
   }
 
   // Preserve a working OS connection until the first real input frame.
   // A battery or subcommand reply alone never displaces it.
-  #reader(profile, key, decode, wireless) {
+  #reader(profile, key, decode, wireless, write) {
     if (this.#closed || this.#direct.size >= 16 || !Number.isInteger(key) || key < 0 || key > 64) return
     if (!profile || this.#enabled.get(profile.id) !== profile) return
     const { id, gamepadID, switchLayout } = profile
@@ -139,14 +139,16 @@ class InputSources {
           this.#reconcile(id, -Infinity)
           const name = wireless ? 'wireless-' : 'reported-'
           this.#send({ kind: 'add', token: endpoint.token, key: key ? name + key : 0,
-            profile: { gamepadID, switchLayout }, wireless, rumble: false })
+            profile: { gamepadID, switchLayout }, wireless, write, rumble: false })
         }
         if (wireless && (endpoint.power?.bars !== wireless.power?.bars ||
             endpoint.power?.status !== wireless.power?.status)) {
           endpoint.power = wireless.power
           this.#send({ kind: 'power', token: endpoint.token, ...(endpoint.power || { status: 0, percent: -1 }) })
         }
-        if (sample.frame) this.#send({ kind: 'state', token: endpoint.token, frame: sample.frame })
+        if (sample.frame) this.#send({ kind: 'state', token: endpoint.token, frame: sample.frame,
+          full: !!wireless && args[0][0] === 0x30 })
+        else if (write) this.#send({ kind: 'reply', token: endpoint.token, sample })
         return true
       },
       close: () => {
@@ -158,6 +160,11 @@ class InputSources {
   }
 
   close() {
+    if (this.#closed) return
+    for (const endpoint of this.#direct) {
+      if (endpoint.active) this.#send({ kind: 'drop', token: endpoint.token })
+    }
+    for (const row of this.#system.values()) this.#hide(row)
     this.#closed = true
     this.#direct.clear()
     this.#system.clear()
