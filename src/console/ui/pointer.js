@@ -7,7 +7,7 @@ function wheelNavigation() {
   return function navigate(event, view) {
     if (view?.phase !== 'home' || !view.foreground || event.ctrlKey) return
     const area = !view.panel ? 'shelf' : view.panel.key === 'gallery' ? 'photos' : view.browsing ? 'shop' : null
-    if (!area || event.target?.closest?.('.description')) return
+    if (!area || event.target?.closest?.('.description, .developerAddress')) return
     event.preventDefault()
     const { deltaX, deltaY, timeStamp, phase } = event
     const horizontal = Math.abs(deltaX) > Math.abs(deltaY)

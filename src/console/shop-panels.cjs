@@ -3,6 +3,7 @@ const { installed } = require('./discovery.cjs')
 const { localOffer, personalOffer, shopEntry, folderEntry, lookupEntry, rollingEntry } = require('../runtime/shops.cjs')
 const { developerSite } = require('./developer-site.cjs')
 const { versionChange } = require('./package-panels.cjs')
+const { version } = require('../../package.json')
 
 const row = (key, label, value = '', disabled = false) => ({ key, label, value, disabled })
 const done = row('back', 'Done')
@@ -116,6 +117,13 @@ function installs(menu, item, local, status) {
   return rows
 }
 
+function shopHeader(menu) {
+  const { current, gallery } = menu.shops
+  const { name, art } = current
+  return { name, art, official: current === gallery, pad: menu.pad,
+    music: menu.shopTrack ? !menu.shopMuted : null }
+}
+
 function listing(menu, layer) {
   const { current, selected, card: item, data } = menu.shops
   const saved = data.wishlist.contains(current, selected)
@@ -136,12 +144,23 @@ function listing(menu, layer) {
   const limit = status?.limit && local ? 'The update ' + status.limit.replace(/^Requires /, 'requires ') +
     (local.version ? '. Version ' + local.version + ' is installed.' : '.') : status?.limit
   const site = !local && developerSite(item)
+  const info = item.details
+  const network = item.kind === 'game' && !item.access && menu.shops.trust.trusted(current) && info?.network
+  const source = network ? network === 'offline' ? 'Plays offline' : 'Requests HTTPS access' :
+    item.repository?.replace(/^https:\/\/github\.com\//, '') || (item.folder && 'Local folder')
+  const buttons = installs(menu, selected, local, status)
+  const update = status?.offer && local && menu.packages.update(selected)
   return { title: item.label, detail: detail([summary(item), state]), text: item.description, cover: item.cover,
-    address: site?.url,
+    address: site?.url, store: shopHeader(menu),
+    listing: { saved, readOnly: data.readOnly, developer: info?.developer, facts: summary(item),
+      state: update ? 'Installed ' + versionChange(update, status.offer) : state,
+      update: !!update, source, network: !!network, requirement: info?.requirements?.[0],
+      limit, hostVersion: version, controls: info?.controls, version: info?.version, access: site?.title,
+      frames: item.screenshots || [], index: layer.photo },
     controls: limit || layer.previewMessage || (item.note && item.description !== item.note ? item.note : undefined),
     rows: [
       ...(game ? [row('play', local.id === menu.suspendedID ? 'Resume' : 'Play')] : []),
-      ...installs(menu, selected, local, status),
+      ...buttons.filter(button => ['pkgUpdate', 'pkgInstall'].includes(button.key)),
       ...(available ? [row('reviewShop', layer.working ? 'Checking files…' : 'Review Installation…',
         reason, !!reason || !!layer.working)] : []),
       ...(!local && item.access ? [row('site', site ? site.title + '…' : 'Developer site',
@@ -154,7 +173,7 @@ function listing(menu, layer) {
           checks.previews.blocked || checks.previews.working || menu.home.localShops?.blocked ||
           menu.software.busy || menu.desktopBlocked)] : []),
       ...(game && local.hasLog ? [row('log', 'Developer Log')] : []),
-      row('wish', saved ? 'Remove from Wishlist' : 'Add to Wishlist', '', data.readOnly), done] }
+      ...buttons.filter(button => ['pkgApprove', 'pkgRevoke'].includes(button.key))] }
 }
 
 // Paginate by Unicode code point so all details, including long source
@@ -162,7 +181,8 @@ function listing(menu, layer) {
 function about(menu) {
   const item = menu.shops.card, info = item.details
   const local = installed(menu.home, item)
-  const lines = [info?.developer && 'By ' + info.developer, item.description, summary(item)]
+  const lines = [info?.developer && 'By ' + info.developer, item.description,
+    item.note !== item.description && item.note, summary(item)]
   if (info) {
     if (info.version) lines.push('Version ' + info.version)
     if (info.minimum) lines.push('Requires TeleOS ' + info.minimum + ' or later')
@@ -230,10 +250,11 @@ function shopPanel(menu, layer) {
     case 'shopPreview': {
       const { photo } = pages.detail
       const item = pages.card
-      return { title: item.label, frame: { ...item.screenshots[photo], index: photo, total: item.screenshots.length },
+      return { title: item.label, store: shopHeader(menu),
+        frame: { ...item.screenshots[photo], index: photo, total: item.screenshots.length },
         rows: [done] }
     }
-    case 'shopAbout': return { title: pages.card.label, page: {
+    case 'shopAbout': return { title: pages.card.label, store: shopHeader(menu), page: {
       index: layer.page, total: layer.count, lines: layer.pages[layer.page] }, rows: [done] }
     case 'trustReview': return { title: 'Trust this shop for games?', detail: layer.name,
       text: 'Anyone with a controller could install games and updates from this shop, including future listings, ' +

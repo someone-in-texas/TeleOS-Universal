@@ -121,8 +121,8 @@ async function verifyPreviews(desktop, { paint, changed }) {
   assert.equal(menu.layer.focus, 'shopPreview')
   assert.equal(menu.shops.card.preview.log, 'A longer evening')
   await until(contents, function checkedListing() {
-    return document.querySelector('.description img')?.naturalWidth === 160 &&
-      document.querySelector('.description')?.textContent.includes('Listing checked') &&
+    return document.querySelector('.listingTitle img')?.naturalWidth === 160 &&
+      document.querySelector('.shopMessage')?.textContent.includes('Listing checked') &&
       document.activeElement?.dataset.id === 'shopPreview'
   })
   await paint(contents, 'checkedListing')

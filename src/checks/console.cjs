@@ -708,7 +708,7 @@ async function verifyConsole(desktop) {
       document.getAnimations().every(animation => animation.playState !== 'running')
   })
   await desktop.dispatch('back')
-  const shops = await require('./shops.cjs').verifyShops(desktop, { keys, paint, changed })
+  const shops = await require('./shops.cjs').verifyShops(desktop, { keys, paint, changed, pointer })
   assert.equal(await desktop.dispatch('capture'), undefined)
   await until(contents, function returned() { return document.activeElement.dataset.id === 'game' })
 

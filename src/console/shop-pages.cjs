@@ -1,6 +1,7 @@
 'use strict'
 const { Discovery } = require('./discovery.cjs')
 const { ShopTrust } = require('./shop-trust.cjs')
+const { shopPanel } = require('./shop-panels.cjs')
 const { gallerySeed, shopEntry, shopRevision, rollingEntry } = require('../runtime/shops.cjs')
 const { shopKey } = require('../updates/approvals.cjs')
 
@@ -232,8 +233,49 @@ class ShopPages {
     if (count) this.detail.photo = (this.detail.photo + delta + count) % count
   }
 
+  // Locked buttons still occupy their cells. A vertical step may use
+  // the other column in the adjacent row, but never skip a whole row.
+  moveButton(delta, horizontal) {
+    const { layer } = this.menu
+    const { rows } = shopPanel(this.menu, layer)
+    const index = rows.findIndex(row => row.key === layer.focus)
+    if (index < 0) return
+    if (horizontal) {
+      for (let i = index + delta; rows[i]; i += delta) {
+        if (!rows[i].disabled) {
+          layer.focus = rows[i].key
+          return
+        }
+      }
+    } else {
+      const next = index + delta * 2
+      const target = [rows[next], rows[next ^ 1]].find(row => row && !row.disabled)
+      if (target) layer.focus = target.key
+    }
+  }
+
+  // These pointer targets do not take the D-pad cursor away from
+  // the action grid. Accept only an index into the current listing.
+  detailClick(key) {
+    const { menu } = this
+    const page = menu.layer?.key
+    if (!['listing', 'shopPreview', 'shopAbout'].includes(page)) return false
+    if (key === 'discover') {
+      while (['shopAbout', 'shopPreview', 'listing', 'browseShop', 'shopWishes'].includes(menu.layer?.key)) menu.back()
+      if (menu.layer?.key !== 'shop') menu.show('shop')
+    } else if (page === 'listing' && key === 'wish') {
+      if (!this.data.readOnly) this.toggle()
+    } else if (page === 'listing' && key === 'enlarge') {
+      if (this.card.screenshots?.[this.detail.photo]) menu.show('shopPreview')
+    } else if (page === 'listing' && /^thumbnail-[0-7]$/.test(key)) {
+      const index = cursor(key)
+      if (this.card.screenshots?.[index]) this.detail.photo = index
+    } else return false
+    return true
+  }
+
   move(action) {
-    const { layer, items } = this.menu
+    const { layer } = this.menu
     const forward = ['right', 'down', 'next'].includes(action)
     const delta = forward ? 1 : -1
     const horizontal = ['left', 'right'].includes(action)
@@ -241,7 +283,7 @@ class ShopPages {
     switch (layer.key) {
       case 'shop': {
         if (!this.current) return false
-        const controls = items.map(item => item.key).filter(key => !key.startsWith('store-') &&
+        const controls = this.menu.items.map(item => item.key).filter(key => !key.startsWith('store-') &&
           key !== 'enterShop' && key !== 'back')
         const position = controls.indexOf(layer.focus)
         if (shoulder) this.choose(clamp(this.index + delta, this.stores.length))
@@ -269,8 +311,8 @@ class ShopPages {
         return true
       }
       case 'listing':
-        if (!shoulder) return false
-        this.photo(delta)
+        if (shoulder) this.photo(delta)
+        else this.moveButton(delta, horizontal)
         return true
       case 'shopPreview':
         this.photo(delta)

@@ -50,7 +50,49 @@ async function verifyTrust(desktop, paint) {
   return true
 }
 
-async function verifyShops(desktop, { keys, paint, changed }) {
+async function verifyDetail(desktop, { pointer, changed, paint }, index, expected, count) {
+  const { menu, contents } = desktop
+  const click = selector => pointer(contents, function center(selector) {
+    const node = document.querySelector(selector)
+    if (!node?.matches(':enabled')) throw new Error('No active control at ' + selector)
+    const box = node.getBoundingClientRect()
+    return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }
+  }, selector)
+  await until(contents, function detail() {
+    return document.querySelector('.enlarge img')?.naturalWidth > 0 &&
+      document.activeElement?.matches('.listingAction.current:enabled')
+  })
+  const focus = menu.layer.focus
+  assert.deepEqual(await read(contents, function listing() {
+    const box = selector => document.querySelector(selector).getBoundingClientRect()
+    const copy = box('.listingCopy'), media = box('.enlarge'), hints = box('.shopHints')
+    const first = box('.listingAction'), second = box('.listingAction:nth-child(2)')
+    const current = document.activeElement
+    const ink = getComputedStyle(current).color
+    return [document.getElementById('panelTitle').textContent, document.querySelectorAll('.thumbnail').length,
+      document.querySelector('.thumbnail').matches('[aria-pressed=true]'),
+      copy.right < media.left && media.width > copy.width && media.height > copy.height * .65,
+      first.right < second.left && first.top === second.top && copy.bottom < hints.top,
+      getComputedStyle(current.querySelector('svg')).color === ink && getComputedStyle(current).backgroundColor !== ink]
+  }), [expected, count, true, true, true, true])
+  if (!index) await paint(contents, 'shopDetails')
+  await click('.thumbnail[aria-pressed=false]')
+  await changed(function selectThumbnail() { return menu.layer.photo === 1 && menu.layer.focus === focus })
+  await until(contents, function changedPreview() {
+    const image = document.querySelector('.enlarge img')
+    return image?.naturalWidth && image.src === document.querySelector('.thumbnail[aria-pressed=true] img')?.src &&
+      document.querySelector('.enlarge').getAttribute('aria-label').startsWith('Enlarge preview 2 of ')
+  })
+  await click('.enlarge')
+  await until(contents, function enlarged() { return document.querySelector('.shopPicture img')?.naturalWidth > 0 })
+  await click('.shopPicture')
+  await changed(function sameAction() { return menu.layer.key === 'listing' && menu.layer.focus === focus })
+  assert.equal(menu.layer.photo, 1)
+  await desktop.dispatch('previous')
+  assert.equal(menu.layer.photo, 0)
+}
+
+async function verifyShops(desktop, { keys, paint, changed, pointer }) {
   const { menu, contents, storage } = desktop
   const dispatch = key => desktop.dispatch(key)
   const stores = menu.home.shops
@@ -123,6 +165,7 @@ async function verifyShops(desktop, { keys, paint, changed }) {
     await dispatch('click-item-' + (example ? 0 : 4))
     const expected = example ? 'Orbit Relay' : 'Sustain'
     assert.equal(menu.view().panel.title, expected)
+    await verifyDetail(desktop, { pointer, changed, paint }, i, expected, example ? 2 : 4)
     await dispatch('click-shopAbout')
     await until(contents, function textShown() { return !!document.querySelector('.shopText') })
     assert.ok(menu.layer.pages.flat().join(' ').includes(example ? 'packages/Orbit Relay' : 'https://github.com/'))
@@ -133,7 +176,7 @@ async function verifyShops(desktop, { keys, paint, changed }) {
     const last = example ? 1 : 3
     assert.equal(menu.view().panel.frame.index, last)
     await until(contents, function lastShot() {
-      return document.querySelector('.shopMedia > img')?.naturalWidth > 0 &&
+      return document.querySelector('.shopPicture img')?.naturalWidth > 0 &&
         ['2 / 2', '4 / 4'].includes(document.querySelector('.shopMedia .byline')?.textContent)
     })
     if (!i) await paint(contents, 'shopPreview')

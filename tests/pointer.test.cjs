@@ -102,7 +102,9 @@ test('HOME-06 respect panel navigation, zoom and ordinary vertical page scrollin
 test('SHOP-16 scrolling source descriptions and resting over consent cannot change selection', () => {
   const { scroll, sent, show, move, dwell } = fixture()
   show({ panel: { key: 'catalogReview' }, browsing: true })
-  assert.equal(scroll(0, 80, { target: { closest: key => key === '.description' } }), false)
+  for (const region of ['.description', '.developerAddress']) {
+    assert.equal(scroll(0, 80, { target: { closest: selector => selector.split(', ').includes(region) } }), false)
+  }
   move()
   dwell()
   assert.deepEqual(sent, [])

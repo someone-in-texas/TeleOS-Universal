@@ -218,9 +218,12 @@ async function verifyUpdates(desktop, { changed, listing, choose, paint, virtual
   assert.equal(menu.layer.key, 'listing')
   await until(contents, function upgradeFirst() {
     const row = document.querySelector('[data-id="pkgUpdate"]')
-    return row?.disabled && document.querySelector('.description')?.textContent.includes(
+    return row?.disabled && document.querySelector('.shopMessage')?.textContent.startsWith('Installed TeleOS Universal ') &&
+      document.querySelector('.requirement')?.textContent.includes(
       'The update requires TeleOS 9.0. Version 1.3 is installed.')
   })
+  assert.equal(await read(contents, function installedHost() { return document.querySelector('.shopMessage').textContent }),
+    'Installed TeleOS Universal ' + require('../../package.json').version)
   await paint(contents, 'requiredVersion')
   assert.equal(blocked.downloads.length, 0)
   assert.deepEqual(receipts(storage).get(game.id), next)

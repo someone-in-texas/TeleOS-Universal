@@ -15,16 +15,16 @@ function player(desktop, changed) {
   const open = async (hold = false, updating = false) => {
     assert.equal(menu.layer.key, 'listing')
     await changed(function readyForPad() { return hub.now() >= hub.priority.desktopUntil })
-    // A canceled transfer or a switch to full screen can move focus
-    // to About. Navigate back to Install through the pad itself.
-    tap(11)
+    // Install and About share a row. A canceled transfer or a switch
+    // to full screen can move focus to About. Move left on the pad.
+    tap(13)
     if (updating) {
-      // Fresh listings start at Play. A detail refresh puts focus on
-      // About, so one Up can already land on Update.
+      // Play and Update share the first row. Left from About on the
+      // next row lands on Update after a detail refresh.
       await changed(function updateActions() {
         return menu.pad && ['play', 'pkgUpdate'].includes(menu.layer?.focus)
       })
-      if (menu.layer.focus === 'play') tap(12)
+      if (menu.layer.focus === 'play') tap(14)
     }
     const row = updating ? 'pkgUpdate' : 'pkgInstall'
     await changed(function installRow() { return menu.pad && menu.layer?.focus === row })

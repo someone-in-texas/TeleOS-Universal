@@ -78,10 +78,133 @@ body:has(.storefront) #message { top: auto; bottom: .9rem; left: 50%; transform:
   content: ""; position: absolute; right: .1rem; top: .1rem; width: 1.6rem; height: 1.6rem;
   border-radius: 50%; background: var(--amber); border: .35rem solid var(--night);
 }
-.sheet.shopMedia { width: 101rem; max-width: 94%; padding: 2.6rem 3rem }
-.shopMedia > img { max-height: 55vh; object-fit: contain; border-radius: 1.3rem }
-.caption { text-align: center; font-size: 2.05rem; text-wrap: balance }
-.shopText { white-space: pre-line; overflow-wrap: anywhere; font-size: 1.93rem; line-height: 1.58; min-height: 34rem }
+/* The listing, reader and preview share one 1440 × 810 stage. Extra
+   horizontal room goes to both columns, up to 116% on wide screens. */
+.shopStory { --ink: #061024; --soft: #c4d9f0; background: linear-gradient(to bottom left, #0f3d52, var(--ink)) }
+.shopStory::after {
+  background: linear-gradient(#061024c4, #061024c4),
+    linear-gradient(#0610246b, #06102408 23%, #061024c7 67%, #061024fa 99%),
+    linear-gradient(90deg, #061024db, #0610241a);
+}
+.shopStory .market {
+  inset: 50% auto auto 50%; transform: translate(-50%, -50%);
+  width: min(88.333333vw, 147.552rem); height: 81rem; text-shadow: none;
+}
+.shopStory .titleBar {
+  position: absolute; inset: 3.8rem 0 auto; height: 4.8rem; margin: 0; gap: 1.5rem;
+}
+.shopStory .hiddenTitle { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.shopStory .titleBar h2 { flex: 0 1 auto; font-size: 2.4rem; letter-spacing: normal }
+.shopStory .titleBar img { width: 3.9rem; height: 3.9rem; vertical-align: middle; margin-right: 1.2rem }
+.discover { gap: 1.2rem; font-size: 2.9rem; font-weight: 700 }
+.discover svg { width: 3.1rem; height: 3.1rem; color: var(--ice) }
+.discover::after { content: ""; margin-inline: .7rem .4rem; width: .15rem; height: 2.6rem; background: #ffffff45 }
+.shopBadge { color: var(--ice); background: #061024db; padding: .6rem 1.4rem; border-radius: 2rem; font-size: 1.9rem; font-weight: 700 }
+.shopStory :is(.pill, .circle) {
+  flex: none; width: 4.6rem; height: 4.6rem; border-radius: 50%; padding: 0; background: #061024c7;
+  box-shadow: inset 0 0 0 .14rem #ffffff52; font-size: 3.4rem; font-weight: 600;
+}
+.shopStory :is(.discover, .pill, .circle, .shopHints button):hover:enabled, .wish[aria-pressed=true] { color: var(--ice) }
+.shopStory .titleBar .pill:first-of-type, .shopStory .titleBar :not(.pill) + .pill { margin-left: auto }
+.shopStory .titleBar .pill:last-child {
+  width: auto; height: 4.8rem; padding: 0 2.1rem; font-size: 2rem; font-weight: 700; gap: 1.3rem; border-radius: 3rem;
+}
+.shopStory .titleBar .pill:last-child svg { width: 1.35rem; height: 2rem }
+.shopHints {
+  position: absolute; inset: auto 0 2.9rem; border-top: .15rem solid #ffffff38;
+  padding-top: 1.4rem; display: flex; gap: 2.8rem; align-items: center; font-size: 1.9rem; color: var(--soft);
+}
+.shopMessage { margin-right: auto; max-height: 4.8rem; overflow: hidden; overflow-wrap: anywhere }
+.shopHints button { gap: .9rem; height: 4.2rem; font-weight: 600; flex: none; color: var(--shopText) }
+.shopHints kbd { color: var(--ink); background: var(--shopText); font-size: 1.7rem; min-height: 2.9rem }
+.shopHints.pad kbd { border-radius: 3rem; min-width: 2.9rem }
+
+.listingBody {
+  position: absolute; inset: 13.9rem 0 auto; display: grid; grid-template-columns: 41% minmax(0, 1fr);
+  gap: 4.7rem; height: 55rem;
+}
+.listingCopy { display: flex; flex-direction: column; min-width: 0; height: 54rem; gap: 1.5rem }
+.listingCopy.compact { gap: 1.1rem }
+.listingTitle, .listingFacts, .requirement, .listingSource { display: flex; align-items: center; gap: 1.2rem; flex: none }
+.listingTitle { gap: 2.3rem; height: 11.6rem }
+.listingTitle > :first-child { width: 11.6rem; height: 11.6rem; object-fit: cover; border-radius: 2.1rem; flex: none }
+.listingTitle > svg, .noFrames > svg { background: #ffffff15; color: var(--ice); padding: 1.7rem }
+.listingTitle div { min-width: 0; flex: 1 }
+.listingTitle h3, .frameCaption, .listingFacts > *, .requirement span, .excerpt, .noFrames p {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere;
+}
+.listingTitle h3 { font-size: calc(3.9rem * var(--fit, 1)); line-height: 1.1 }
+.listingTitle p { font-size: 2.1rem; margin-top: .6rem; color: var(--soft); font-weight: 600 }
+.listingTitle p, .listingSource span, .shopStory .titleBar h2, .readerHead h3, .listingAction span {
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.listingFacts { color: var(--soft); font-size: 2rem; font-weight: 600 }
+.listingFacts b { color: var(--ice); max-width: 55% }
+.listingFacts b:only-child { max-width: 100% }
+.listingFacts span { border-left: .15rem solid #c4d9f08c; padding-left: 1.2rem }
+.listingCopy .upgrade { color: var(--amber); font-weight: 700 }
+.excerpt { font-size: 2.3rem; -webkit-line-clamp: 5; line-height: 1.22 }
+.compact .excerpt, .requirement.upgrade span { -webkit-line-clamp: 3 }
+.requirement, .listingSource { color: var(--soft); font-size: 1.9rem; gap: .9rem }
+.requirement svg, .listingSource svg { width: 2.4rem; height: 2.4rem }
+.listingSource { margin-top: auto; font-size: 1.8rem; font-weight: 600 }
+.listingSource:empty { height: 0 }
+.listingSource:has(.developerAddress) { align-items: stretch; flex-direction: column; gap: .5rem }
+.listingSource .developerAddress { max-height: 8.4rem; overflow: auto; overflow-wrap: anywhere; scrollbar-width: thin }
+.listingActions {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.7rem 1.8rem;
+  padding-top: .7rem; flex: none;
+}
+.listingAction {
+  gap: 1rem; height: 5.5rem; font-size: 2.1rem; font-weight: 700; border-radius: 1.7rem;
+  background: #ffffff1f; box-shadow: inset 0 0 0 .13rem #ffffff33; padding-inline: 1.7rem;
+}
+.listingAction svg { width: 2.35rem; height: 2.35rem }
+.listingAction span { font-size: calc(2.1rem * var(--fit, 1)) }
+.listingAction.current svg { color: inherit }
+.listingAction.current {
+  color: var(--ink); background: var(--ice); outline: .35rem solid var(--ice); outline-offset: .42rem;
+  box-shadow: 0 0 1.4rem color-mix(in srgb, var(--ice) 50%, transparent);
+}
+.listingAction:disabled { opacity: .66 }
+.listingAction:not(.current):hover:enabled { background: #ffffff35 }
+
+.listingGallery, .shopMedia { display: flex; flex-direction: column; gap: 1.2rem }
+.enlarge { height: 38.9rem; width: 100%; flex: none }
+.enlarge span { position: relative; display: flex; max-width: 100%; height: 100%; align-items: center }
+.enlarge img { height: 100%; width: auto; max-width: 100%; object-fit: contain; border-radius: 2.2rem }
+.enlarge svg {
+  position: absolute; right: 1.4rem; bottom: 1.4rem; background: #061024c7;
+  width: 4.6rem; height: 4.6rem; padding: 1.2rem; border-radius: 50%;
+}
+.enlarge:hover svg { color: var(--ice) }
+.frameCaption { font-size: 2rem; color: var(--soft); height: 5.1rem; flex: none }
+.thumbnails, .viewerControls, .readerHead { display: flex; align-items: center; gap: 1.5rem }
+.thumbnail { width: 9.6rem; height: 5.4rem; border-radius: .8rem; outline: .1rem solid #ffffff29; outline-offset: -.05rem }
+.thumbnail img { border-radius: inherit; width: 100%; height: 100%; object-fit: cover }
+.thumbnail[aria-pressed=true] { outline: .25rem solid #ffffffd9; outline-offset: -.125rem }
+.thumbnail:hover { outline-color: var(--ice) }
+.shopStory .byline { color: var(--shopText); font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums }
+.thumbnails .byline { margin-left: auto; font-size: 1.9rem }
+.noFrames { gap: 2.1rem; justify-content: center; align-items: center; height: 53rem }
+.noFrames > :first-child { width: 38.8rem; height: 38.8rem; object-fit: cover; border-radius: 3.9rem }
+.noFrames > svg { padding: 9rem }
+.noFrames p { -webkit-line-clamp: 4; color: var(--soft); text-align: center; max-width: 59.8rem }
+.shopMedia { position: absolute; inset: 2.1rem 0 auto }
+.shopPicture, .shopPicture img { width: 100%; height: 61rem; object-fit: contain }
+.viewerControls { gap: 2.4rem; height: 5.6rem }
+.viewerControls .frameCaption { flex: 1; height: auto; color: inherit; text-align: center; font-size: 2.1rem }
+.shopReader {
+  inset: 12.2rem auto auto 50%; transform: translateX(-50%); width: 115rem; height: 56.2rem;
+  background: #061024d4; border-radius: 2.5rem; padding: 4rem; gap: 2.4rem; box-shadow: inset 0 0 0 .13rem #ffffff33;
+}
+.readerHead { height: 4.6rem }
+.readerHead h3 { font-size: calc(3.8rem * var(--fit, 1)); font-weight: 700; margin-right: auto }
+.shopText { display: grid; gap: .7rem; grid-template-columns: minmax(0, 1fr) }
+.shopText p {
+  height: 3.2rem; white-space: pre; line-height: 3.2rem; overflow: hidden; text-overflow: ellipsis;
+  font-size: calc(2.4rem * var(--fit, 1));
+}
 @media (prefers-contrast: more) {
   .shop::after { background: #060a25ed }
   .shop .source, .shop .count, .shop .publisher { color: var(--shopText) }

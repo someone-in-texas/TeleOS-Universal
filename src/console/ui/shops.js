@@ -25,8 +25,8 @@ function market(art, title) {
   return { page, view, bar }
 }
 
-function musicControl(playing) {
-  const music = button('shopMute', '', 'pill')
+function musicControl(playing, direct = false) {
+  const music = button(direct ? 'click-shopMute' : 'shopMute', '', 'pill', direct)
   music.append(icon(playing ? 'volume' : 'muted'))
   music.title = (playing ? 'Mute' : 'Unmute') + ' shop music  ·  M'
   music.setAttribute('aria-label', 'Shop music')
@@ -135,28 +135,199 @@ function shopPanel(panel) {
   return page
 }
 
-function shopMedia(panel) {
-  const entry = panel.frame || panel.page
-  const page = element('div', 'sheet shopMedia')
-  page.append(titleBar(panel.title))
-  if (panel.frame) {
-    const img = picture(entry.src)
-    img.alt = entry.caption
-    page.append(img, element('p', 'caption', entry.caption))
+function fitShopText(layer) {
+  const story = layer.querySelector('.shopStory')
+  if (!story) return
+  for (const node of story.querySelectorAll('.listingAction span')) fitLabel(node, 76)
+  for (const node of story.querySelectorAll('.listingTitle h3')) fitLabel(node, 66, true)
+  for (const node of story.querySelectorAll('.readerHead h3')) fitLabel(node, 62)
+  for (const node of story.querySelectorAll('.shopText p')) fitLabel(node, 57)
+}
+
+function shopHint(action, key, title) {
+  const hint = button(action, '', '', true)
+  hint.append(element('kbd', '', key), element('span', '', title))
+  return hint
+}
+
+function shopBack(direct) {
+  const back = button('back', '', 'pill', direct)
+  back.append(icon('chevronLeft'), element('span', '', 'Back'))
+  return back
+}
+
+function shopStory(panel) {
+  const { store, listing, frame, page: text } = panel
+  const { page, view, bar } = market(store.art, store.name)
+  page.classList.add('shopStory')
+  const heading = bar.firstChild
+  if (frame) {
+    heading.textContent = panel.title
+    bar.classList.add('hiddenTitle')
   } else {
-    page.append(element('p', 'shopText', entry.lines.join('\n')))
+    heading.removeAttribute('id')
+    const discover = button('click-discover', '', 'discover', true)
+    discover.append(icon('compass'), element('span', '', 'Discover'))
+    discover.title = 'View all shops'
+    bar.prepend(discover)
+    if (store.art.logo) heading.prepend(picture(store.art.logo))
+    if (store.official) bar.append(element('span', 'shopBadge', '✓  Official'))
+    if (store.music !== null) bar.append(musicControl(store.music, true))
+    if (listing) {
+      const wish = button('click-wish', listing.saved ? '♥' : '♡', 'wish pill', true)
+      wish.setAttribute('aria-label', listing.saved ? 'Remove from Wishlist' : 'Add to Wishlist')
+      wish.setAttribute('aria-pressed', listing.saved)
+      wish.disabled = listing.readOnly
+      bar.append(wish)
+    }
+    bar.append(shopBack(!text))
   }
-  const bar = element('div', 'shopMeta')
-  const counter = element('span', 'byline', (entry.index + 1) + ' / ' + entry.total)
-  counter.setAttribute('aria-live', 'polite')
-  bar.append(counter)
-  if (entry.total > 1) {
-    const prev = button('previous', '‹  Previous', 'pill', true), next = button('next', 'Next  ›', 'pill', true)
-    prev.disabled = !!panel.page && !entry.index
-    next.disabled = !!panel.page && entry.index === entry.total - 1
-    bar.append(prev, next)
+  const footer = element('div', 'shopHints')
+  const status = element('span', 'shopMessage')
+  status.setAttribute('role', 'status')
+  footer.append(status)
+  const { pad } = store
+  footer.classList.toggle('pad', pad)
+  if (listing) {
+    const issue = panel.rows.find(row => row.disabled && row.value)
+    const approval = panel.rows.find(row => row.value === 'Approved for pad')
+    status.textContent = listing.limit ? 'Installed TeleOS Universal ' + listing.hostVersion :
+      panel.controls || issue?.value || approval?.value ||
+      (listing.version ? 'Version ' + listing.version : '')
+    const save = shopHint('details', pad ? 'X' : 'I', listing.saved ? 'Remove from wishlist' : 'Save')
+    save.disabled = listing.readOnly
+    footer.append(save)
   }
-  bar.append(button('back', 'Done', 'pill'))
-  page.append(bar)
+  if (listing?.frames.length > 1 || frame?.total > 1) footer.append(shopHint('next', pad ? 'L R' : '[ ]', 'Preview'))
+  if (text?.total > 1) footer.append(shopHint('next', '←→', 'Page'))
+  footer.append(shopHint('back', pad ? 'B' : 'Esc', 'Back'),
+    shopHint('select', pad ? 'A' : '↵', frame ? 'Close preview' : text ? 'Done' : 'Select'))
+  view.append(footer)
+  return { page, view }
+}
+
+function shopCount(index, count) {
+  const label = element('span', 'byline', (index + 1) + ' / ' + count)
+  label.setAttribute('aria-live', 'polite')
+  return label
+}
+
+function shopFrames(panel) {
+  const { frames, index, controls } = panel.listing
+  const count = frames.length
+  const gallery = element('div', 'listingGallery')
+  if (!count) {
+    gallery.classList.add('noFrames')
+    gallery.append(panel.cover ? picture(panel.cover) : icon('pad'))
+    if (controls) gallery.append(element('p', '', controls))
+    return gallery
+  }
+  const frame = frames[index]
+  const enlarge = button('click-enlarge', '', 'enlarge', true)
+  enlarge.setAttribute('aria-label', 'Enlarge preview ' + (index + 1) + ' of ' + count)
+  const image = element('span')
+  image.append(picture(frame.src), icon('expand'))
+  enlarge.append(image)
+  const strip = element('div', 'thumbnails')
+  if (count > 1) strip.append(arrowButton('previous', 'Previous preview', 'circle'))
+  const start = Math.max(0, Math.min(index - 1, count - 4))
+  for (let i = start; i < Math.min(count, start + 4); i++) {
+    const thumb = button('click-thumbnail-' + i, '', 'thumbnail', true)
+    thumb.setAttribute('aria-label', 'Preview ' + (i + 1) + ' of ' + count + '. ' + frames[i].caption)
+    thumb.setAttribute('aria-pressed', i === index)
+    thumb.append(picture(frames[i].src))
+    strip.append(thumb)
+  }
+  strip.append(shopCount(index, count))
+  if (count > 1) strip.append(arrowButton('next', 'Next preview', 'circle'))
+  gallery.append(enlarge, element('p', 'frameCaption', frame.caption), strip)
+  return gallery
+}
+
+function shopListing(panel) {
+  const { listing } = panel
+  const { page, view } = shopStory(panel)
+  const body = element('div', 'listingBody')
+  const copy = element('div', 'listingCopy')
+  copy.classList.toggle('compact', panel.rows.length > 4)
+  const title = element('div', 'listingTitle')
+  title.append(panel.cover ? picture(panel.cover) : icon('pad'))
+  const by = element('div')
+  const name = element('h3', '', panel.title)
+  name.id = 'panelTitle'
+  by.append(name)
+  if (listing.developer) by.append(element('p', '', 'By ' + listing.developer))
+  title.append(by)
+  const facts = element('div', 'listingFacts')
+  facts.append(element('b', listing.update ? 'upgrade' : '', listing.state))
+  if (listing.facts) facts.append(element('span', '', listing.facts))
+  copy.append(title, facts)
+  if (panel.text) copy.append(element('p', 'excerpt', panel.text))
+  if (listing.limit || listing.requirement) {
+    const line = element('div', 'requirement')
+    line.classList.toggle('upgrade', !!listing.limit)
+    line.append(icon(listing.limit ? 'lock' : 'pad'), element('span', '', listing.limit || listing.requirement))
+    copy.append(line)
+  }
+  const source = element('div', 'listingSource')
+  if (panel.address) {
+    source.append(element('b', 'upgrade', listing.access))
+    const address = element('p', 'developerAddress', panel.address)
+    address.dir = 'ltr'
+    source.append(address)
+  } else if (listing.source) {
+    source.append(icon(listing.network ? 'pad' : listing.source === 'Local folder' ? 'folder' : 'link'),
+      element('span', '', listing.source))
+  }
+  const actions = element('div', 'listingActions')
+  const symbols = { play: 'startGame', pkgInstall: 'update', pkgUpdate: 'update', reviewShop: 'update', site: 'compass',
+    shopAbout: 'information', shopPreview: 'photos', catalogPreview: 'cycle', catalogStop: 'stop', log: 'book',
+    pkgRevoke: 'minusCircle', pkgApprove: 'pad' }
+  for (const row of panel.rows) {
+    const control = button(row.key, '', 'listingAction')
+    control.disabled = row.disabled
+    control.title = row.value || row.label
+    if (row.value) control.setAttribute('aria-description', row.value)
+    const label = row.key === 'site' && panel.address ? 'Developer site…' : row.label
+    control.append(icon(row.disabled ? 'lock' : symbols[row.key]), element('span', '', label))
+    actions.append(control)
+  }
+  copy.append(source, actions)
+  body.append(copy, shopFrames(panel))
+  view.append(body)
+  return page
+}
+
+function shopMedia(panel) {
+  const { page, view } = shopStory(panel)
+  const { frame, page: text } = panel
+  const media = element('div', 'shopMedia')
+  if (frame) {
+    const image = button('back', '', 'shopPicture')
+    image.setAttribute('aria-label', 'Return to details')
+    const img = picture(frame.src)
+    img.alt = frame.caption
+    image.append(img)
+    const controls = element('div', 'viewerControls')
+    if (frame.total > 1) controls.append(arrowButton('previous', 'Previous preview', 'circle'))
+    controls.append(element('p', 'frameCaption', frame.caption))
+    if (frame.total > 1) controls.append(shopCount(frame.index, frame.total), arrowButton('next', 'Next preview', 'circle'))
+    const close = button('back', '×', 'circle', true)
+    close.setAttribute('aria-label', 'Close preview')
+    controls.append(close)
+    media.append(image, controls)
+  } else {
+    media.classList.add('shopReader')
+    const head = element('div', 'readerHead')
+    const heading = element('h3', '', panel.title)
+    heading.id = 'panelTitle'
+    head.append(heading)
+    if (text.total > 1) head.append(arrowButton('previous', 'Previous page', 'circle', !text.index),
+      shopCount(text.index, text.total), arrowButton('next', 'Next page', 'circle', text.index === text.total - 1))
+    const lines = element('div', 'shopText')
+    for (const line of text.lines) lines.append(element('p', '', line))
+    media.append(head, lines)
+  }
+  view.append(media)
   return page
 }

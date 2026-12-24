@@ -101,17 +101,22 @@ function setText(node, value) {
 // Reserve room for genre and player count. Scale the complete name as
 // the Mac shelf does, leaving ellipsis to CSS at the minimum size.
 function fitTitle() {
-  const title = $('#title')
+  fitLabel($('#title'), 59)
+}
+
+function fitLabel(title, minimum, multiline = false) {
   title.style.removeProperty('--fit')
-  if (!title.clientWidth || title.scrollWidth <= title.clientWidth) return
+  const overflows = () => title.scrollWidth > title.clientWidth ||
+    (multiline && title.scrollHeight > title.clientHeight + 1)
+  if (!title.clientWidth || !overflows()) return
   // Hinted fonts can use the same glyph widths at several adjacent sizes.
   // Find the largest whole percentage that fits, down to the Mac minimum.
-  let low = 59
+  let low = minimum
   let high = 99
   while (low < high) {
     const size = Math.ceil((low + high) / 2)
     title.style.setProperty('--fit', String(size / 100))
-    if (title.scrollWidth > title.clientWidth) high = size - 1
+    if (overflows()) high = size - 1
     else low = size
   }
   title.style.setProperty('--fit', String(low / 100))
@@ -238,7 +243,7 @@ function render(view, cue) {
 
 document.addEventListener('keydown', event => {
   if (event.altKey || event.metaKey || event.ctrlKey || !['PageUp', 'PageDown'].includes(event.code)) return
-  const description = layer.querySelector('.description, .gameInfo')
+  const description = layer.querySelector('.description, .gameInfo, .developerAddress')
   if (!description || description.scrollHeight <= description.clientHeight) return
   event.preventDefault()
   description.scrollTop += (event.code === 'PageDown' ? 1 : -1) * description.clientHeight * 0.85

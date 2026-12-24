@@ -110,7 +110,8 @@ async function verifyListingIdentity(desktop, { paint, changed }) {
   assert.deepEqual(checks.review.sources.map(row => row.source), [source])
   await until(contents, function identity() {
     return document.body.textContent.includes('Final Ascent') && document.body.textContent.includes('Saved preview') &&
-      document.querySelector('[data-id="wish"]')?.textContent.includes('Remove from Wishlist')
+      document.querySelector('[data-action="click-wish"][aria-pressed=true]')?.getAttribute('aria-label') ===
+        'Remove from Wishlist'
   })
   await paint(contents, 'identityPreview')
   await send('back')

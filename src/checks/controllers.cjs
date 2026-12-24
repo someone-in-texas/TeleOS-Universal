@@ -313,6 +313,11 @@ async function verifyControllers(desktop) {
     await changed(() => menu.layer.photo === 1, 'shoulder advanced listing preview')
     tap(2, 9)
     await changed(() => menu.layer.photo === 0, 'previous preview')
+    const firstAction = menu.layer.focus
+    tap(2, 12)
+    await changed(() => menu.layer.focus === 'shopPreview', 'move to previews in the second row')
+    tap(2, 11)
+    await changed(() => menu.layer.focus === firstAction, 'move up to the first available action')
     await desktop.dispatch('home')
   }
   await desktop.dispatch('hover-controllers')

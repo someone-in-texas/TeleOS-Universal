@@ -160,6 +160,52 @@ test('SHOP-07 expose details, wrap previews, leave restricted actions out and re
   assert.equal(step(menu, 'back').focus, 'item-1')
 })
 
+test('SHOP-07 action rows, thumbnail choices and music keep independent cursors', () => {
+  const menu = make()
+  const panel = step(menu, 'shop', 'select', 'select')
+  assert.deepEqual(panel.rows.map(row => row.key), ['play', 'shopAbout', 'shopPreview', 'log'])
+  assert.equal(panel.listing.frames.length, 2)
+  assert.equal(panel.listing.requirement, 'Keys')
+  assert.equal(panel.store.music, true)
+  assert.equal(step(menu, 'up', 'left').focus, 'play')
+  assert.equal(step(menu, 'down').focus, 'shopPreview')
+  assert.equal(step(menu, 'right', 'down').focus, 'log')
+  assert.equal(step(menu, 'up').focus, 'shopAbout')
+  assert.equal(step(menu, 'right').focus, 'shopPreview')
+  assert.equal(step(menu, 'click-thumbnail-1', 'click-thumbnail-7', 'click-thumbnail-01').listing.index, 1)
+  assert.equal(step(menu, 'click-wish').listing.saved, true)
+  assert.equal(menu.action('click-shopMute'), 'shopMusicOff')
+  assert.equal(menu.layer.focus, 'shopPreview')
+  assert.equal(step(menu, 'select', 'click-thumbnail-0').frame.caption, 'Two')
+  assert.equal(step(menu, 'select', 'previous').listing.index, 0)
+  assert.equal(step(menu, 'click-shopAbout', 'click-discover').focus, 'store-0')
+  assert.equal(menu.layers.length, 1)
+  assert.equal(step(menu, 'details', 'select', 'click-discover').focus, 'store-0')
+  assert.equal(menu.layers.length, 1)
+})
+
+test('SHOP-07 vertical moves prefer the adjacent column to a locked or absent cell', () => {
+  const demo = shop('demo', 1)
+  const item = Object.values(demo.items)[0]
+  delete item.folder
+  item.repository = 'https://github.com/example/demo'
+  item.access = { type: 'account', url: 'https://example.org/demo' }
+  const menu = make([demo])
+  assert.equal(step(menu, 'shop', 'select', 'select').focus, 'site')
+  assert.equal(step(menu, 'right', 'down').focus, 'shopPreview')
+  menu.action('up', true)
+  assert.equal(menu.layer.focus, 'shopAbout')
+  assert.equal(menu.view().panel.store.pad, true)
+  assert.equal(menu.view().panel.rows[0].disabled, true)
+  menu.action('left', true)
+  assert.equal(menu.layer.focus, 'shopAbout')
+  assert.equal(step(menu, 'left').focus, 'site')
+  assert.equal(step(menu, 'down', 'up').focus, 'site')
+  assert.equal(step(menu, 'click-thumbnail-1').listing.index, 1)
+  assert.equal(step(menu, 'back', 'click-thumbnail-1').focus, 'item-0')
+  assert.equal(step(menu, 'select').listing.index, 0)
+})
+
 test('SHOP-09 return to Wishlist across sources and allow removal while the original shop is gone', () => {
   const menu = make()
   const saved = step(menu, 'shop', 'select', 'right', 'details', 'back', 'next', 'details')

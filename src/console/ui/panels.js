@@ -439,6 +439,7 @@ function statPanel(panel) {
 // during a click can discard its mouseup or reset the scroll position.
 function panelRenderer(layer) {
   let previous
+  new ResizeObserver(() => fitShopText(layer)).observe(layer)
   return panel => {
     layer.hidden = !panel
     if (!panel) {
@@ -457,9 +458,10 @@ function panelRenderer(layer) {
       const position = check && layer.querySelector('.description')?.scrollTop
       const view = panel.tester ? testerPanel(panel) : panel.gallery ? photoPanel(panel) : panel.calendar ? statPanel(panel)
         : panel.selector ? shopSelector(panel) : panel.shop ? shopPanel(panel)
-          : panel.frame || panel.page ? shopMedia(panel) : basicPanel(panel)
+          : panel.listing ? shopListing(panel) : panel.frame || panel.page ? shopMedia(panel) : basicPanel(panel)
       layer.dataset.panel = panel.key
       layer.replaceChildren(view)
+      if (panel.store) fitShopText(layer)
       if (top) layer.querySelector('.choices').scrollTop = top
       if (rankingTop) view.querySelector('.rankings').scrollTop = rankingTop
       if (position && check === view.querySelector('[role=checkbox]')?.dataset.id) {
