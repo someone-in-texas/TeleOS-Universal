@@ -346,7 +346,8 @@ function monthGrid(calendar) {
   const month = element('div', 'month')
   for (const cmd of ['previous', 'next']) {
     const previous = cmd === 'previous'
-    const arrow = button(cmd, previous ? '‹' : '›', '', true)
+    const arrow = button(cmd, '', '', true)
+    arrow.append(icon('chevronLeft'))
     arrow.setAttribute('aria-label', previous ? 'Previous month' : 'Next month')
     month.append(arrow)
     if (previous) month.append(element('h3', '', calendar.month))
@@ -414,9 +415,12 @@ function statPanel(panel) {
   header.prepend(icon('bars'))
   const filter = button('filter', '', 'statFilter')
   filter.title = 'Cycle through games'
+  filter.classList.toggle('filtered', calendar.filtered)
   filter.append(calendar.cover ? picture(calendar.cover) : icon(calendar.filtered ? 'pad' : 'grid'),
     element('span', '', panel.detail), icon('cycle'))
-  header.append(filter, button('today', 'Today'), button('back', calendar.returnTo, '', true))
+  const back = button('back', calendar.returnTo, 'statReturn', true)
+  back.prepend(icon(calendar.returnTo === 'Home' ? 'goHome' : 'chevronLeft'))
+  header.append(filter, button('today', 'Today'), back)
   const layout = element('div', 'statBody')
   layout.append(monthGrid(calendar), playTotals(calendar))
   const legend = element('div', 'statLegend')
@@ -446,6 +450,9 @@ function panelRenderer(layer) {
     const signature = JSON.stringify(body, (key, value) => key === 'selected' && panel.shop ? undefined : value)
     if (previous !== signature) {
       const top = layer.dataset.panel === panel.key && layer.querySelector('.choices')?.scrollTop
+      // Keep the list in place when the period changes. Filtering to a
+      // single game starts a new list with at most one result.
+      const rankingTop = panel.calendar && !panel.calendar.filtered && layer.querySelector('.rankings')?.scrollTop
       const check = layer.querySelector('[role=checkbox]')?.dataset.id
       const position = check && layer.querySelector('.description')?.scrollTop
       const view = panel.tester ? testerPanel(panel) : panel.gallery ? photoPanel(panel) : panel.calendar ? statPanel(panel)
@@ -454,6 +461,7 @@ function panelRenderer(layer) {
       layer.dataset.panel = panel.key
       layer.replaceChildren(view)
       if (top) layer.querySelector('.choices').scrollTop = top
+      if (rankingTop) view.querySelector('.rankings').scrollTop = rankingTop
       if (position && check === view.querySelector('[role=checkbox]')?.dataset.id) {
         view.querySelector('.description').scrollTop = position
       }

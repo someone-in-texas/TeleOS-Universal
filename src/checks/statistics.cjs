@@ -102,9 +102,24 @@ async function verifyStatistics(desktop, { keys, paint, pointer, changed }) {
         panel.top >= 0 && panel.left >= 0 && panel.right <= innerWidth && panel.bottom <= innerHeight]
     }), [library.bundled.title, removed.title, 26, true, true, true])
     await paint(contents, 'rankings')
+    const offset = await read(contents, function scrollRankings() {
+      const list = document.querySelector('.rankings')
+      list.scrollTop = list.firstElementChild.offsetHeight / 2
+      return list.scrollTop
+    })
+    assert.ok(offset > 0)
+    for (const [index, ready] of [
+      [2, function lifetime() { return document.querySelector('[data-action="period-2"][aria-pressed="true"]') != null }],
+      [1, function month() { return document.querySelector('[data-action="period-1"][aria-pressed="true"]') != null }]
+    ]) {
+      await click('[data-action="period-' + index + '"]')
+      await until(contents, ready)
+      assert.equal(await read(contents, function scroll() { return document.querySelector('.rankings').scrollTop }), offset)
+    }
     await click('.rank:nth-child(2)')
     await until(contents, function retired() {
       return document.querySelector('.statFilter span')?.textContent === 'Deep Field' &&
+        document.querySelector('.rankings').scrollTop === 0 &&
         document.querySelector('.playTotal strong')?.textContent === '1h 1m'
     })
     assert.equal(menu.layer.filter, removed.id)
@@ -114,6 +129,9 @@ async function verifyStatistics(desktop, { keys, paint, pointer, changed }) {
     })
     keys(contents, 'I')
     await changed(function allGames() { return menu.layer.filter === null })
+    await until(contents, function reset() {
+      return document.querySelectorAll('.rank').length === 8 && document.querySelector('.rankings').scrollTop === 0
+    })
     await click('[data-date="2024-02-25"]')
     await until(contents, function oneGame() {
       return document.activeElement.dataset.date === '2024-02-25' && document.querySelector('.playTotal .sub')?.textContent === '1 game'
