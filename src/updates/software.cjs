@@ -5,6 +5,7 @@ const { read, save, record, history, resultFor } = require('./preferences.cjs')
 const { policyLabel } = require('./manifest.cjs')
 const { pinnedListing } = require('./listing.cjs')
 const { reminder } = require('./resolver.cjs')
+const { sharedSelection } = require('./repository.cjs')
 
 const day = 86400000
 const damaged = 'Check this library’s update records and package folders. Existing files are unchanged.'
@@ -85,6 +86,12 @@ class SoftwareUpdates {
     if (!item || item.commit === spec.commit) return
     const { pending } = this.detail(item)
     if (pending?.commit === spec.commit) return pending
+  }
+
+  shared(item) {
+    const detail = this.detail(item)
+    if (!detail?.pending || detail.requires || !this.scan.current(item)) return
+    return sharedSelection(item, history(this.data, item), detail.pending)
   }
 
   detail(item) {

@@ -61,14 +61,15 @@ function selected(tree, prefix) {
 // object ID of each file. A controller has one XML file and no companions.
 async function inspect(item, options, listing) {
   allowed(options)
-  const { reader, signal, previous, upgrade } = options
+  const { reader, signal, previous, upgrade, shared } = options
+  if (shared !== undefined) check(listing === repositoryListing && !upgrade && !previous)
   const replacing = upgrade && receiptKey(upgrade.installed)
   if (listing === folderListing) check(!upgrade && !previous)
   else if (listing === repositoryListing) {
     check(previous === undefined && (!upgrade || (Object.keys(upgrade).length === 1 &&
       upgrade.installed.channel === 'repository')))
   } else if (upgrade) checkUpdateRoute(item, upgrade)
-  const pin = await listing(item, { reader, signal, previous, installed: upgrade?.installed })
+  const pin = await listing(item, { reader, signal, previous, installed: upgrade?.installed, shared })
   allowed(options)
   const { snapshot, release, bytes, prefix } = pin
   if (!compatible(version, release.minimum) || release.network !== 'offline') throw new PackageRequirement(release)
@@ -96,7 +97,8 @@ async function inspect(item, options, listing) {
     size = bytes.length
   }
   const tag = release.tag && Object.freeze({ ...release.tag })
-  const plan = Object.freeze({ release: Object.freeze({ ...release, tag, payload }), count, size, mapping, replacing })
+  const plan = Object.freeze({ release: Object.freeze({ ...release, tag, payload }), count, size, mapping, replacing,
+    ...(shared && { shared }) })
   return { plan, files, pin, tree, manifest }
 }
 
@@ -113,6 +115,7 @@ async function prepare(item, options, listing) {
 // public source recheck. File publication belongs to the host.
 async function download(item, expected, options, listing) {
   check(plans.has(expected) && plans.get(expected) === (listing === folderListing ? item : listing))
+  check(options.shared === expected.shared)
   const { plan, pin, files, tree, manifest } = await inspect(item, options, listing)
   check(isDeepStrictEqual(plan, expected))
   const { snapshot, prefix, bytes } = pin

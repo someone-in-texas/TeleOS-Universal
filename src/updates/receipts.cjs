@@ -77,7 +77,7 @@ function exportReceipt(event, content, installed) {
     policy: policy ?? null, network, digest, xmlOnly, payload, content }
   if (review.channel === 'repository') {
     result.channel = 'repository'
-    result.selection = installed ? installed.policy : result.policy
+    result.selection = installed ? installed.policy : event.shared ? (event.shared.current.policy ?? null) : result.policy
   } else {
     result.subdirectory = subdirectory ?? null
     result.shopKey = review.pin.shopKey

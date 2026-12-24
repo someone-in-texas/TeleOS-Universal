@@ -7,6 +7,8 @@ const { validCommit } = require('./history.cjs')
 const { verifiedTag } = require('./releases.cjs')
 const { offers } = require('./resolver.cjs')
 
+const selections = new WeakSet()
+
 function check(ok) {
   if (!ok) throw new Error('Review the selected repository and its package again')
 }
@@ -23,7 +25,44 @@ function fromReceipt(row) {
   return Object.freeze(current)
 }
 
-function verifyRelease(source, kind, release, current) {
+// A reviewed shared project can have an upstream without a Git checkout
+// or installation receipt. Its first import must follow the original
+// declaration and the exact source and offer observed in Settings.
+function sharedSelection(item, { origin, observed }, pending) {
+  const { id, source, kind, digest, version, policy, minimum, network, binding } = item
+  check(!item.pin && !item.direct && !item.expectsPin && !item.commit && !item.xmlOnly &&
+    ['game', 'controller'].includes(kind) && item.upstream === source && origin &&
+    typeof binding === 'string' && /^[0-9a-f]{64}$/.test(binding) &&
+    pending?.network === 'offline' && validCommit(pending.commit))
+  const { owner, repository, branch } = origin
+  identity({ source, owner, repository, branch, commit: pending.commit })
+  if (observed) {
+    identity(observed)
+    check(observed.source === source && observed.owner === owner && observed.repository === repository &&
+      observed.branch === branch && observed.kind === kind && observed.id === id &&
+      observed.installedCommit === undefined && observed.installedDigest === digest)
+    if (observed.tag) check(observed.commit === pending.commit && observed.tag.commit === pending.commit)
+  }
+  const current = Object.freeze({ id, source, kind, digest, version, policy, minimum, network,
+    owner, repository, branch, commit: policy === 'commit' ? observed?.commit : undefined })
+  packageInfo(current)
+  const tag = observed?.tag?.name
+  if (policy === 'release') verifiedTag(observed?.tag, pending.commit, pending.version)
+  else check(!tag)
+  const expected = Object.freeze({ commit: pending.commit, version: pending.version ?? undefined,
+    minimum: pending.minimum ?? undefined, policy: pending.policy ?? undefined, network: pending.network, tag })
+  const result = Object.freeze({ current, expected, binding })
+  selections.add(result)
+  return result
+}
+
+function prior(installed, shared) {
+  if (shared === undefined) return installed && fromReceipt(installed)
+  check(installed === undefined && selections.has(shared))
+  return shared.current
+}
+
+function verifyRelease(source, kind, release, current, shared) {
   identity(release)
   packageInfo(release)
   const { id, branch, owner, repository, commit, head, version, tag, policy } = release
@@ -35,19 +74,27 @@ function verifyRelease(source, kind, release, current) {
   }
   if ((current ? current.policy : policy) === 'release') verifiedTag(tag, commit, version)
   else check(!tag && commit === head)
+  if (shared) {
+    const { expected } = shared
+    check(['commit', 'version', 'minimum', 'policy', 'network'].every(key => release[key] === expected[key]) &&
+      tag?.name === expected.tag)
+  }
 }
 
 // A typed URL chooses a root package, never a shop path or a branch.
 // Use the installed channel through the entire review, including a
 // candidate that proposes to change the policy on the next check.
-async function repositoryListing(item, { reader, signal, installed }) {
+async function repositoryListing(item, { reader, signal, installed, shared }) {
   const { source, kind } = item
   const name = manifestFor(kind)
   check(Object.keys(item).length === 2 && githubSource(source).url === source)
-  const current = installed && fromReceipt(installed)
+  const current = prior(installed, shared)
   if (current) check(current.source === source && current.kind === kind)
   signal.throwIfAborted()
-  const snapshot = await reader({ source, kind, current }, signal)
+  // Shared copies track the public default branch. No local digest or
+  // path and no unverified commit can become an upstream request.
+  const selection = shared ? { source, kind, policy: current.policy } : current
+  const snapshot = await reader({ source, kind, current: selection }, signal)
   const { revision, head, tag, discovered } = snapshot
   identity(head)
   check(head.source === source && head.owner === revision.owner && head.repository === revision.repository &&
@@ -63,7 +110,7 @@ async function repositoryListing(item, { reader, signal, installed }) {
     repository: revision.repository, branch: revision.branch, commit: revision.commit, head: head.commit,
     ...info, tag })
   check(revision.source === source)
-  verifyRelease(source, kind, release, current)
+  verifyRelease(source, kind, release, current, shared)
   signal.throwIfAborted()
   return { release, snapshot, bytes, prefix: '' }
 }
@@ -71,16 +118,18 @@ async function repositoryListing(item, { reader, signal, installed }) {
 // This review has no shop identity or trust grant. Confirmation is for
 // this source, installed copy and exact set of bytes only.
 function reviewRepository(event, installed) {
-  const { source, kind, release, hostVersion } = event
-  check(Object.keys(event).length === 4 && (kind === 'game' || kind === 'controller'))
-  const current = installed && fromReceipt(installed)
-  verifyRelease(source, kind, release, current)
+  const { source, kind, release, hostVersion, shared } = event
+  const fields = ['source', 'kind', 'release', 'hostVersion', ...(shared ? ['shared'] : [])]
+  check(Object.keys(event).length === fields.length && fields.every(key => Object.hasOwn(event, key)) &&
+    (kind === 'game' || kind === 'controller'))
+  const current = prior(installed, shared)
+  verifyRelease(source, kind, release, current, shared)
   const { id, owner, repository, branch, commit, head, tag, policy, minimum, version, network, digest, payload } = release
   check(compatible(hostVersion, minimum) && network === 'offline' && typeof payload === 'string' &&
     /^[0-9a-f]{64}$/.test(payload))
   const fingerprint = createHash('sha256').update(JSON.stringify([
     'repository', source, kind, id, owner, repository, branch, commit, head, tag?.name,
-    policy, minimum, version, network, digest, payload, current, installed?.content
+    policy, minimum, version, network, digest, payload, current, installed?.content, ...(shared ? [shared.binding] : [])
   ])).digest('hex')
   return Object.freeze({ channel: 'repository', source, kind, id, version, fingerprint, xmlOnly: kind === 'controller' })
 }
@@ -116,4 +165,4 @@ function reviewLinked(spec, event, installed) {
   return reviewRepository(event, installed)
 }
 
-module.exports = { fromReceipt, repositoryListing, reviewRepository, linkedRepository, reviewLinked }
+module.exports = { fromReceipt, repositoryListing, reviewRepository, linkedRepository, reviewLinked, sharedSelection }

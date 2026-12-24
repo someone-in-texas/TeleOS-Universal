@@ -42,7 +42,7 @@ function destination(library, release, staged) {
 async function activateExport(download, event, services) {
   const result = claimExport(download)
   const { release } = result.plan
-  check(event.release === release)
+  check(event.release === release && !event.shared && !result.plan.shared)
   const review = reviewExport(event)
   return activate(result, services, review, channelOf(release), (content, runtime) => {
     const receipt = exportReceipt(event, content)
