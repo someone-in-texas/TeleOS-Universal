@@ -42,11 +42,19 @@
 .storefront::after { background: linear-gradient(92deg, #060a25de, #060a2588 60%, #060a2530), linear-gradient(0deg, #060a25cd, transparent 55%) }
 .storefront .titleBar > svg { color: var(--ice); width: 4rem; height: 4rem }
 .storefront .titleBar { margin-bottom: 5rem }
+body:has(.storefront) #message { top: auto; bottom: .9rem; left: 50%; transform: translateX(-50%); max-width: 92vw; width: max-content }
 .introduction { width: min(75%,82rem) }
 .publisher { height: 6rem; font-size: 2.25rem; font-weight: 650; color: var(--mist) }
-.publisher img { width: 6rem; height: 6rem; object-fit: contain }
+.publisher img { width: 6rem; height: 6rem; object-fit: contain; flex: none }
+.publisher .byline { flex: none }
+.publisher span, .introduction h3, .storeCard p {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .introduction h3 { font-size: 6rem; font-weight: 740; margin-block: .6rem 1.1rem; letter-spacing: -.14rem }
-.introduction p { line-height: 1.42; font-size: 2.45rem; min-height: 9.6rem }
+.introduction p, .storeCard b, .shopCard b {
+  display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; -webkit-line-clamp: 2;
+}
+.introduction p { line-height: 1.42; font-size: 2.45rem; min-height: 9.6rem; -webkit-line-clamp: 3 }
 .storeControls { font-size: 1.95rem }
 .storeControls .count { color: var(--mist) }
 .storeControls [data-id="enterShop"] { font-size: 2.3rem; padding: 1.6rem 3rem; color: var(--night); background-color: var(--ice) }
@@ -58,7 +66,8 @@
   height: 14rem; gap: 1.8rem; padding: 2.3rem; text-align: left; justify-content: start;
   background: var(--night); border: .15rem solid #ffffff42;
 }
-.tileLogo { width: 6.8rem; height: 6.8rem; object-fit: contain }
+.storeCard > div { min-width: 0 }
+.tileLogo { width: 6.8rem; height: 6.8rem; object-fit: contain; flex: none }
 .tileBackdrop { inset: 0; position: absolute; width: 100%; height: 100%; object-fit: cover; opacity: .24; z-index: -1 }
 .storeCard.current .tileBackdrop { opacity: .44 }
 .storeCard b { font-size: 2.35rem; line-height: 1.14; letter-spacing: -.045rem }

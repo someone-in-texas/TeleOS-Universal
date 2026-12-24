@@ -152,4 +152,4 @@ async function verifyPreviews(desktop, { paint, changed }) {
   return { featuredPreviews: 4, listingPreview: true }
 }
 
-module.exports = { listings: games.map(g => g.xml).join('') + listing, verifyPreviews, transport, games, pad }
+module.exports = { listings: games.map(g => g.xml).join('') + listing, verifyPreviews, transport, games, pad, picture }
