@@ -1,10 +1,10 @@
 'use strict'
 const { isDeepStrictEqual } = require('node:util')
 const { catalog } = require('../packages/catalog.cjs')
-const { plain } = require('../packages/xml.cjs')
+const { shopDisplay } = require('../packages/characters.cjs')
 const { gameID } = require('../packages/cartridge.cjs')
 const { seed } = require('../packages/gallery.cjs')
-const { githubSource, packageVersion, updatePolicy, compareVersions } = require('../packages/identity.cjs')
+const { githubSource, packageVersion, updatePolicy, compareVersions, trimmed } = require('../packages/identity.cjs')
 const { identity } = require('./check.cjs')
 const { shopKey } = require('./approvals.cjs')
 const { verifiedTag } = require('./releases.cjs')
@@ -31,7 +31,7 @@ function revisionFor(transport, details, contents, tag) {
   const { id, name, version, policy, manifest } = details
   independent(source)
   identity(transport)
-  check(repository !== seed.repository && gameID(id) && id.includes('.') && name === plain(name, 80).trim())
+  check(repository !== seed.repository && gameID(id) && id.includes('.') && shopDisplay(name, 80) && name === trimmed(name))
   packageVersion(version)
   check(updatePolicy(policy, version) && [manifest, contents].every(value =>
     typeof value === 'string' && /^[a-f0-9]{64}$/.test(value)))

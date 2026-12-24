@@ -42,6 +42,36 @@ test('SHOP-01 match the pinned empty catalog behavior and require exact declarat
   assert.equal(read(doc('<theme><textColor>#AAbbCC</textColor></theme>')).theme.textColor, '#AAbbCC')
 })
 
+test('SHOP-01 count displayed characters separately from the four-byte-per-character budget', () => {
+  const name = 'e\u0301'.repeat(80)
+  const xml = doc(group(item(source + pin + preview.replace('Play together', name.repeat(2))), name))
+    .replace('Arcade', '&#x85;' + name + '&#x200b;')
+  const shop = read(xml)
+  assert.equal(shop.name, name)
+  assert.equal(shop.shelves[0].name, name)
+  assert.equal(shop.entries[0].previews[0].caption, name.repeat(2))
+  assert.equal(read(doc().replace('Arcade', '\uFEFFPlay')).name, 'Play')
+  assert.equal(read(doc().replace('Arcade', '🍎'.repeat(80))).name, '🍎'.repeat(80))
+  for (const text of [name + 'x', '🇺🇸'.repeat(41), 'x' + '\u0301'.repeat(160), 'a\u200bb',
+    'Arcade\uFEFF', 'a\u200db', 'a\u2028b', 'a\u0009b']) bad(doc().replace('Arcade', text))
+  bad(doc().replace('>1<', '>1\uFEFF<'))
+})
+
+test('SHOP-02 keep the first equivalent spelling and hash the original manifest bytes', () => {
+  const variant = caption => item(source + pin + '<label>' + caption + '</label>' +
+    preview.replace('Play together', caption))
+  const one = variant('Cafe\u0301'), two = variant('Café')
+  const readPair = (a, b) => read(doc(group(a + b)))
+  const shop = readPair(one, two)
+  assert.equal(shop.entries[0].label, 'Cafe\u0301')
+  assert.equal(shop.entries[0].previews[0].caption, 'Cafe\u0301')
+  assert.equal(readPair(two, one).entries[0].label, 'Café')
+  assert.notEqual(shop.manifest, readPair(two, one).manifest)
+  assert.equal(shop.collectionRevision, readPair(two, one).collectionRevision)
+  bad(doc(group(one + variant('Cafe'))))
+  bad(doc(group(one + variant('CAFÉ'))))
+})
+
 test('SHOP-02 match shelf order and the Swift membership digest independently of repeated placements and pins', () => {
   const shop = catalog(fixture)
   assert.equal(shop.collectionRevision, 'd947925f2d41902f5bf029fe68a6c55c1e64fe6a3ff25cf217b349e165e355cc')

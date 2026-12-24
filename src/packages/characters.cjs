@@ -26,4 +26,11 @@ function displayText(value, limit, multiline = false) {
   return true
 }
 
-module.exports = { fits, displayText }
+// ShopXML has a tighter byte budget than a game title and forbids
+// formatting controls even inside emoji. Count the original spelling.
+function shopDisplay(value, limit) {
+  return typeof value === 'string' && value.length > 0 && value.length <= limit * 4 &&
+    Buffer.byteLength(value) <= limit * 4 && fits(value, limit) && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value)
+}
+
+module.exports = { fits, displayText, shopDisplay }

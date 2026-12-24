@@ -1,11 +1,13 @@
 'use strict'
 const { createHash } = require('node:crypto')
+const { shopDisplay } = require('../packages/characters.cjs')
+const { trimmed } = require('../packages/identity.cjs')
 
 const hash = text => createHash('sha256').update(text).digest('hex')
 const digest = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value)
 const limit = 1024
-const title = value => typeof value === 'string' && value && value.trim() === value && [...value].length <= 80 &&
-  !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}/\\]|^@|^bearer |github[.]com|github_pat_|gh[pousr]_/iu.test(value)
+const title = value => shopDisplay(value, 80) && trimmed(value) === value &&
+  !/[/\\]|^@|^bearer |github[.]com|github_pat_|gh[pousr]_/iu.test(value)
 
 function shopKey(shop) {
   return shop.key || hash('included\n' + (shop.id || shop.name))
@@ -20,7 +22,7 @@ function evidence(shop, item) {
   const id = hash((item.repository ? '' : key + '\n') + sourceID(item))
   const kind = item.kind || 'game'
   const fallback = kind === 'game' ? 'Game' : 'Controller'
-  const value = item.label?.trim()
+  const value = typeof item.label === 'string' ? trimmed(item.label) : ''
   const slug = item.repository?.toLowerCase().split('/').slice(-2)
   const safe = title(value) && (item.curated || !slug?.includes(value.toLowerCase()))
   return { id, kind, title: safe ? value : fallback, shopKey: key,

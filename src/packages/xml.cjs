@@ -133,8 +133,8 @@ function parse(bytes, limit, local) {
   return root
 }
 
-function structure(node, attributes = [], children = []) {
-  check(!node.text.trim() && Object.keys(node.attrs).every(key => attributes.includes(key)) &&
+function structure(node, attributes = [], children = [], trim = value => value.trim()) {
+  check(!trim(node.text) && Object.keys(node.attrs).every(key => attributes.includes(key)) &&
     node.children.every(n => children.includes(n.tag)), 'Unexpected manifest content')
 }
 
@@ -172,4 +172,4 @@ function minimumVersion(node) {
   return plain(text.trim(), 32)
 }
 
-module.exports = { parse, check, plain, single, structure, optional, minimumVersion }
+module.exports = { parse, check, plain, single, structure, leaf, optional, minimumVersion }

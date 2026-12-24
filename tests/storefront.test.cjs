@@ -10,6 +10,17 @@ const { commit, pin, revised, manifest, image, source, game } = require('./publi
 const check = (previous, options, extra) => reviewStorefront(address, { previous, ...remote(options), ...extra })
 const changed = { commit: revised, xml: market({ version: '2' }) }
 
+test('SHOP-04 names at the display limit survive storefront review and cache restoration', async () => {
+  const name = 'e\u0301'.repeat(80)
+  const xml = market({ transform: text => text.replace('Market', name) })
+  const { cache, history, revision } = await reviewStorefront(address, remote({ xml }))
+  assert.equal(revision.name, name)
+  assert.equal(restoreStorefront({ revision, history }, cache.bytes).shop.name, name)
+  for (const value of [name + 'x', 'a' + '\u0301'.repeat(160), '\u200bArcade', 'A\u200bB']) {
+    assert.throws(() => checkedRevision({ ...revision, name: value }))
+  }
+})
+
 test('SHOP-04 independent public catalogs recover from checked caches without borrowing Gallery identity', async () => {
   const api = remote()
   const next = await reviewStorefront(address, api)

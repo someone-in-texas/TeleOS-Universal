@@ -180,7 +180,8 @@ function projectShop(catalog, media, channel, previous) {
     const identity = entry.identity ?? (channel === 'public' && prior?.[5] ?
       { owner: prior[5], repository: prior[6] } : undefined)
     const id = packageID ?? 'unresolved/' + hash(entry.id)
-    keys.set(entry.id, id)
+    // Each shelf retains its own first spelling of a repeated source.
+    keys.set(entry.id.normalize(), id)
     return [id, {
       id, entryID: entry.id, packageID, kind, label: title, description: summary, genre, note,
       repository, commit, identity, folder, subdirectory, access, curated: !!label,
@@ -194,7 +195,7 @@ function projectShop(catalog, media, channel, previous) {
   }))
   check(Object.keys(items).length === entries.length, 'Conflicting package IDs')
   const result = { id, key, channel, name, publisher, description, version, policy, manifest, collectionRevision, items,
-    shelves: shelves.map(s => ({ name: s.name, ids: s.members.map(entry => keys.get(entry)) })),
+    shelves: shelves.map(s => ({ name: s.name, ids: s.members.map(entry => keys.get(entry.normalize())) })),
     art: { background: asset(art.background), logo: asset(art.logo), music: asset(art.music),
       accent: art.accentColor, text: art.textColor } }
   return result

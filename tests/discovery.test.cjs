@@ -61,6 +61,18 @@ test('SHOP-09 prefer the original shop, preserve the numeric identity and reject
   assert.equal(partial.matches([first])[0].listing, item)
 })
 
+test('SHOP-09 store and reopen wishlist titles with combining accents within the shop text budget', () => {
+  const title = 'e\u0301'.repeat(80)
+  const item = remote({ label: '\u200b' + title + '\u0085' })
+  const wish = new Wishlist()
+  wish.toggle(shop('first', item), item)
+  const [saved] = new Wishlist(JSON.parse(JSON.stringify(wish.items))).items
+  assert.equal(saved.title, title)
+  for (const invalid of [title + 'x', '🇺🇸'.repeat(41), 'a\u200bb', '\u0085Arcade']) {
+    assert.throws(() => new Wishlist([{ ...saved, title: invalid }]))
+  }
+})
+
 test('SHOP-09 bound saved items, omit source-like captions and reject malformed saved data', () => {
   for (const label of ['@person', 'packages/one', 'Bearer sample', 'github.com', 'Example', 'Studio', '\n', 'x'.repeat(81)]) {
     const item = remote({ label })

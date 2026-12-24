@@ -100,7 +100,7 @@ npm run shop:check -- --gallery
 
 The command lists local package metadata, counts distinct sources and marks every repository **Unchecked**. It opens no desktop app, runs no package code and makes no network requests. Exit 0 indicates a valid offline selection. Exit 64 indicates invalid arguments, format or resources. The two shortcuts also check the files read against the pinned hashes. Validation does not check every game asset, confer trust or approve installation.
 
-The [local reader](../src/packages/shop.cjs) checks declared local packages, player details, cover precedence, preview captions and shop art. It allows up to 16 MiB of local package manifests per catalog. For portability the CLI uses direct files with a single link and file names safe on all targets, capped at 240 UTF-8 bytes per component, 128 MiB per entry or log and 512 MiB of reads per run. It may reject a larger selection accepted on Mac. Text limits count Unicode code points, which can be stricter for composed characters.
+The [local reader](../src/packages/shop.cjs) checks declared local packages, player details, cover precedence, preview captions and shop art. It allows up to 16 MiB of local package manifests per catalog. For portability the CLI uses direct files with a single link and file names safe on all targets, capped at 240 UTF-8 bytes per component, 128 MiB per entry or log and 512 MiB of reads per run. It may reject a larger selection accepted on Mac. Shop names, collection names, listing text and captions count grapheme clusters and allow up to four UTF-8 bytes per permitted character across the field. The same rule applies to saved shop names and wishlist titles. The separate package and controller readers can still reject longer text.
 
 On Apple Silicon, a comparison using the pinned Mac CartridgeKit agreed on all 1,589 generated variations of a repository listing. The 610 accepted inputs agreed on name, shop ID, version, membership digest and ordered source keys. The unchanged Signal Shop, Orbit Arcade and Game Gallery catalogs also agreed on these fields. These results cover an offline sample only.
 
@@ -121,6 +121,12 @@ node tests/mac-validation.cjs
 The [comparison](../tests/mac-validation.cjs) checks shop summaries, controller names, decoded buttons and axes, host buttons and exit codes. The [test compiler](../tests/mac-readers.cjs) verifies all 79 paths and digests before compiling CartridgeKit and the two offline methods from TeleOSApp in a private temporary directory. It never runs the app or a device diagnostic. No executable, source export or media is added to Universal's payload. The validators read local packages and treat remote sources as unchecked.
 
 With Orbit Arcade and the official selection already staged as described above, run `node tests/mac-validation.cjs --bundled` to compare the two Universal shortcuts as well. On Apple Silicon the expanded run agreed on 11 shop summaries, 38 controller samples and 40 invalid selections. These include the [offline report parser's](controllers.md#input-report-checks) handling of Unicode whitespace and signed hexadecimal pairs. Both readers accept a shop without collections and reject a named collection without members.
+
+### Compare shop catalogs
+
+With the same source export, run `node tests/mac-shops.cjs`. This [offline comparison](../tests/mac-shops.cjs) gives each reader identical shop XML. No shop is contacted and no package is downloaded. Both readers accepted 246 catalogs with matching fields and rejected the other 249 on Apple Silicon. The checks cover the 256 KiB limit, 4,096 XML nodes, 32 collections, 512 placements, 128 sources, eight screenshots, numeric identities, access pages and repeated entries.
+
+Canonically equivalent accents can describe the same entry on multiple shelves. File reads use the exact spelling of the first declaration of each path. The manifest digest still covers the original bytes, including any repeated declarations.
 
 ### Compare cartridge manifests
 

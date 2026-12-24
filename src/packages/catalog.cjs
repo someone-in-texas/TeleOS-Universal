@@ -1,15 +1,34 @@
 'use strict'
 const { createHash } = require('node:crypto')
 const { isDeepStrictEqual } = require('node:util')
-const { parse, check, plain, single, structure, optional } = require('./xml.cjs')
-const { packageVersion, githubSource, updatePolicy } = require('./identity.cjs')
+const { parse, check, single, structure: shape, leaf } = require('./xml.cjs')
+const { packageVersion, githubSource, updatePolicy, trimmed } = require('./identity.cjs')
+const { shopDisplay } = require('./characters.cjs')
 const { gameID } = require('./cartridge.cjs')
 const { controllerID } = require('../input/profiles.cjs')
 const { mediaPath, imagePath } = require('./listing.cjs')
 
 const digest = value => createHash('sha256').update(value).digest('hex')
-const field = (node, key, limit) => plain(node.attrs[key]?.trim(), limit)
 const key = value => value.normalize().toLowerCase()
+
+// XMLDocument consumes one leading byte order mark when returning
+// stringValue. A trailing mark is still a forbidden format character.
+const trim = value => trimmed(value.replace(/^\uFEFF/, ''))
+const structure = (node, attributes, children) => shape(node, attributes, children, trim)
+
+function display(value, limit) {
+  check(shopDisplay(value, limit), 'Expected a single line of shop text')
+  return value
+}
+
+function field(node, key, limit = 120) {
+  return display(trim(node.attrs[key] ?? ''), limit)
+}
+
+function optional(node, tag, limit, strip = true) {
+  const value = leaf(node, tag)
+  if (value !== undefined) return display(strip ? trim(value) : value, limit)
+}
 
 function path(node, tag, validate = mediaPath) {
   const value = optional(node, tag, 1024, false)
@@ -119,13 +138,24 @@ function listing(node) {
   return entry
 }
 
+// Only compare canonical spellings to merge duplicate declarations.
+// Keep the first spelling for display, hashing and exact file lookups.
+function comparable(name, value) {
+  if (['label', 'note', 'description', 'genre'].includes(name)) return value.normalize()
+  if (name === 'cover') return [value.mode, value.src.normalize()]
+  const captions = frames => frames.map(({ src, caption }) => [src.normalize(), caption.normalize()])
+  if (name === 'previews') return captions(value)
+  if (name === 'screenshots') return [value.source, captions(value.frames)]
+  return value
+}
+
 function merge(first, item) {
   check(first.kind === item.kind && first.commit === item.commit, 'Conflicting kinds or pins')
   for (const name of ['expectedID', 'label', 'note', 'description', 'genre', 'cover', 'previews', 'screenshots',
     'identity', 'access']) {
     if (item[name] === undefined) continue
-    first[name] ??= item[name]
-    check(isDeepStrictEqual(first[name], item[name]), 'Conflicting repeated listing')
+    if (first[name] === undefined) first[name] = item[name]
+    else check(isDeepStrictEqual(comparable(name, first[name]), comparable(name, item[name])), 'Conflicting repeated listing')
   }
   check(!first.previews || !first.screenshots, 'Choose previews or screenshots')
 }
@@ -149,7 +179,7 @@ function catalog(bytes) {
     const name = field(group, 'name', 80)
     check(shelves.length < 32 && !labels.has(key(name)) && group.children.length, 'Invalid shop collection')
     labels.add(key(name))
-    const members = new Set()
+    const members = new Map()
     for (const child of group.children) {
       check(++references <= 512, 'Too many listings')
       const item = listing(child)
@@ -159,9 +189,9 @@ function catalog(bytes) {
         check(items.size < 128, 'Too many shop sources')
         items.set(source, item)
       }
-      members.add(items.get(source).id)
+      if (!members.has(source)) members.set(source, item.id)
     }
-    shelves.push({ name, members: [...members] })
+    shelves.push({ name, members: [...members.values()] })
   }
   const entries = [...items.values()]
   const ids = entries.map(entry => entry.expectedID).filter(Boolean)

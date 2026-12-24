@@ -6,6 +6,7 @@ const path = require('node:path')
 const { chunk } = require('../src/photos/png.cjs')
 const { encode } = require('../src/photos/pixels.cjs')
 const { readShop } = require('../src/packages/shop.cjs')
+const { presentShop } = require('../src/runtime/shops.cjs')
 
 const root = path.resolve(__dirname, '../vendor/contract/fixtures')
 const manifest = 'TeleOS-Shop.xml'
@@ -41,6 +42,27 @@ test('SHOP-03 read just the declarations and local media, leaving unrelated scri
   assert.equal(item.packageID, 'sample.demo')
   assert.deepEqual(item.pictures, [])
   assert.equal(snapshot.usage.media, 0)
+})
+
+test('SHOP-02 each shelf resolves equivalent sources and only the first exact path supplies the cover', () => {
+  function shelf(label, spelling) {
+    return '<collection name="' + label + '"><cartridge id="example.demo">' +
+      '<repository>https://github.com/Example/Demo</repository><commit>' + 'a'.repeat(40) + '</commit>' +
+      '<subdirectory>' + spelling + '</subdirectory><cover src="' + spelling + '.png"/></cartridge></collection>'
+  }
+  const first = 'Cafe\u0301', second = 'Café'
+  const bytes = Buffer.from(xml + shelf('Play', first) + shelf('New', second) + '</shop>')
+  const files = new Map([[manifest, bytes], [second + '.png', icon(0)]])
+  assert.throws(() => readShop(files))
+  const cover = icon(255)
+  files.set(first + '.png', cover)
+  const catalog = readShop(files)
+  assert.equal(catalog.entries.length, 1)
+  assert.equal(catalog.entries[0].artwork.bytes, cover)
+  assert.equal(catalog.shelves[1].members[0].endsWith('/' + second), true)
+  const shop = presentShop(files, new Map(), 'example')
+  assert.deepEqual(shop.shelves.map(s => s.ids), [['example.demo'], ['example.demo']])
+  assert.equal(shop.items['example.demo'].subdirectory, first)
 })
 
 test('SHOP-03 prefer developer art until a curator overrides it and count shared images once', () => {
