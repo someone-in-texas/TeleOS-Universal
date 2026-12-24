@@ -1,10 +1,16 @@
-# Checking update decisions offline
+# Checking package updates
 
-These checks compare rules with the [pinned Mac implementation](https://github.com/someone-in-texas/TeleOS-for-Mac/tree/fc3e814f16f52e65c06a2c87944fab8f150630aa/Sources/CartridgeKit/Updates). They operate on in-memory examples. They provide no network client, scheduled checks, source approval or authority to update any installation.
+These checks compare rules with the [pinned Mac implementation](https://github.com/someone-in-texas/TeleOS-for-Mac/tree/fc3e814f16f52e65c06a2c87944fab8f150630aa/Sources/CartridgeKit/Updates). The tests substitute responses in memory. Checking metadata conveys no authority to update an installation.
 
 ```sh
-node --test tests/update-history.test.cjs tests/releases.test.cjs tests/resolver.test.cjs tests/update.test.cjs tests/approvals.test.cjs
+node --test tests/update-history.test.cjs tests/releases.test.cjs tests/resolver.test.cjs tests/update.test.cjs tests/approvals.test.cjs tests/update-manifest.test.cjs tests/github.test.cjs
 ```
+
+## Public metadata
+
+The [reader](../src/updates/github.cjs) makes anonymous HTTPS GET requests to `api.github.com` for one reviewed public repository. It uses [REST API version 2026-03-10](https://docs.github.com/en/rest/about-the-rest-api/api-versions) to verify [repository details](https://docs.github.com/en/rest/repos/repos#get-a-repository), [references](https://docs.github.com/en/rest/git/refs#get-a-reference), [releases](https://docs.github.com/en/rest/releases/releases#list-releases), [annotated tags](https://docs.github.com/en/rest/git/tags#get-a-tag) and [ancestry](https://docs.github.com/en/rest/commits/commits#compare-two-commits). It reads the [raw manifest](https://docs.github.com/en/rest/repos/contents#get-repository-content) at the selected commit. A release link, redirect or different upstream in the XML cannot select another destination. The reader neither invokes Git nor accesses GitHub CLI credentials.
+
+The maximum per package is 48 requests, 45 seconds and 12 MiB. Each request allows 12 seconds, with 512 KiB for a JSON response, 8 MiB for a game declaration or 64 KiB for a profile. Large releases, rate limits, changed identities and timeouts can leave a check incomplete. This reader handles root declarations for public packages only. Console history, shop pins and private channels still use offline examples.
 
 ## Console reminders
 
