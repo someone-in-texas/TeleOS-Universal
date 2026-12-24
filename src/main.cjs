@@ -76,8 +76,18 @@ function fail(error) {
   exiting = true
   console.error(consoleMode ? 'Console failed:' : play ? 'Game failed:' : 'Probe failed:', error.message)
   if (smoke) {
-    const frame = error.stack?.split('\n').find(line => line.includes(path.sep + 'src' + path.sep))
-    if (frame) console.error('Check location:', frame.slice(frame.lastIndexOf(path.sep + 'src' + path.sep) + 1).replace(/\)$/, ''))
+    // Keep the caller when a shared guard fails, without printing paths
+    // outside this build, argument values or a renderer-provided stack.
+    const frames = []
+    const prefix = __dirname + path.sep
+    for (const line of error.stack?.split('\n').slice(1) ?? []) {
+      const start = line.lastIndexOf(prefix)
+      if (start < 0) continue
+      const frame = line.slice(start + prefix.length).replaceAll(path.sep, '/').replace(/\)$/, '')
+      if (/^(?:[a-z0-9-]+\/)*[a-z0-9-]+\.cjs:\d+:\d+$/.test(frame)) frames.push('src/' + frame)
+      if (frames.length === 6) break
+    }
+    if (frames.length) console.error('Check location:', frames.join(' ← '))
   }
   app.exit(1)
 }

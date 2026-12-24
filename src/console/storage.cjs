@@ -7,16 +7,19 @@ const { storeID } = require('../runtime/session.cjs')
 
 const marker = 'TeleOS Universal developer storage 1\n'
 const limit = 4 * 1024 * 1024
-const fileInfo = file => fs.lstatSync(file, { throwIfNoEntry: false })
+const fileInfo = file => fs.lstatSync(file, { throwIfNoEntry: false, bigint: true })
 
 function requireSafe(value) {
   if (!value) throw new Error('Unrecognized developer state. Original data preserved.')
 }
 
-function direct(folder) {
+function direct(folder, expected, temporary = false) {
   const info = fileInfo(folder)
-  requireSafe(info?.isDirectory() && !info.isSymbolicLink() && fs.realpathSync(folder) === folder &&
-    !fileInfo(path.join(folder, '.git')))
+  if (temporary && !info) return
+  requireSafe(info?.isDirectory() && !info.isSymbolicLink() &&
+    (!expected || expected.dev === info.dev && expected.ino === info.ino) &&
+    fs.realpathSync(folder) === folder && !fileInfo(path.join(folder, '.git')))
+  return info
 }
 
 function child(parent, name) {
@@ -81,24 +84,27 @@ function claim(parent, name) {
   return folder
 }
 
-function verifyTree(directory) {
-  direct(directory)
+function verifyTree(directory, expected) {
+  // Chromium can retire a journal or a temporary cache directory while
+  // reopening a session. Only a descendant can disappear. A replacement
+  // directory, a link or a missing profile root still blocks launch.
+  const original = direct(directory, expected, !!expected)
+  if (!original) return
   for (const name of fs.readdirSync(directory)) {
     const file = path.join(directory, name)
-    // Chromium can retire a SQLite journal while its session stays open
-    // between game launches. Only ignore confirmed missing descendants.
     const entry = fileInfo(file)
     if (!entry) continue
-    if (entry.isDirectory()) {
-      verifyTree(file)
-      continue
-    }
-    requireSafe(entry.isFile() && entry.nlink === 1)
-    try { requireSafe(fs.realpathSync(file) === file) } catch (error) {
+    try {
+      if (entry.isDirectory()) verifyTree(file, entry)
+      else {
+        requireSafe(entry.isFile() && entry.nlink === 1n)
+        requireSafe(fs.realpathSync(file) === file)
+      }
+    } catch (error) {
       if (error.code !== 'ENOENT' || fileInfo(file)) throw error
     }
   }
-  direct(directory)
+  direct(directory, original, !!expected)
 }
 
 // Use only the launcher's own developer checkout. Never search a platform

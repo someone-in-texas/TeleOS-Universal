@@ -200,3 +200,42 @@ test('BUILD-04 a release can check the same library binding without reading or l
   fs.writeFileSync(path.join(root, 'owner'), 'unknown')
   assert.throws(() => libraryID(root))
 })
+
+test('a retiring cache directory cannot block a launch or hide a replaced browser folder', t => {
+  const base = fixture(t)
+  const storage = openStorage(base)
+  const id = 'example.ephemeral'
+  const profile = storage.gameFolder(id)
+  const cache = path.join(profile, 'cache')
+  const saved = path.join(base, 'previous')
+  const stat = fs.lstatSync
+  for (const action of ['retire', 'replace', 'link', 'drop-root']) {
+    fs.mkdirSync(cache)
+    let applied = false
+    const replaced = t.mock.method(fs, 'lstatSync', (name, options) => {
+      const result = stat(name, options)
+      if (!applied && name === cache && result) {
+        applied = true
+        if (action === 'retire') fs.rmdirSync(cache)
+        if (action === 'replace') {
+          fs.renameSync(cache, saved)
+          fs.mkdirSync(cache)
+        }
+        if (action === 'link') {
+          fs.renameSync(cache, saved)
+          fs.symlinkSync(saved, cache, 'junction')
+        }
+        if (action === 'drop-root') fs.renameSync(profile, saved)
+      }
+      return result
+    })
+    if (action === 'retire') assert.equal(storage.gameFolder(id), profile)
+    else assert.throws(() => storage.gameFolder(id))
+    assert.ok(applied)
+    replaced.mock.restore()
+    if (action === 'link') fs.unlinkSync(cache)
+    if (action === 'replace') fs.rmdirSync(cache)
+    if (action !== 'retire') fs.rmSync(saved, { recursive: true })
+  }
+  storage.close()
+})
