@@ -75,9 +75,31 @@ async function verifyProfiles(desktop) {
   await dispatch('click-importProfile')
   assert.equal(menu.layer.key, 'problem')
   assert.equal(menu.home.profiles.length, count + 1)
+  await dispatch('back')
+  fs.writeFileSync(choice.filePaths[0], usbXml)
+  await dispatch('click-importProfile')
+  assert.equal(menu.layer.key, 'importReview')
+  assert.match(menu.view().panel.text, /Direct input stays off/)
+  await dispatch('down')
+  await dispatch('select')
+  assert.equal(menu.layer.key, 'types')
+  assert.equal(menu.home.profiles.length, count + 2)
+  await dispatch('select')
+  assert.equal(menu.layer.key, 'profile')
+  assert.match(menu.view().panel.controls, /USB input is off/)
+  assert.equal(fs.readFileSync(path.join(root, 'Survey Pad', 'Controller.xml'), 'utf8'), usbXml)
   profiles.choose = null
   await dispatch('home')
   await until(contents, function atHome() { return document.activeElement.dataset.id === 'game' })
 }
+
+const usbXml = '<controller schema="1" id="demo.survey-pad" name="Survey Pad" version="1.0" driver="hid" layout="standard">' +
+  '<device vendorID="0xf00d" productID="7" product="Survey" transport="USB" usage="gamepad"/>' +
+  '<report id="7" bytes="11"><button name="south" byte="1" bit="0"/><button name="home" byte="1" bit="1"/>' +
+  '<button name="capture" byte="1" bit="2"/><button name="east" byte="1" bit="3"/><hat byte="2"/>' +
+  '<axis name="leftX" byte="3" format="s16le"/><axis name="leftY" byte="5" format="u16be" invert="true"/>' +
+  '<axis name="rightX" byte="7" format="s8"/><axis name="rightY" byte="8" format="u8"/>' +
+  '<trigger name="leftTrigger" byte="9" min="50" max="150"/><trigger name="rightTrigger" byte="10" min="32" max="224"/>' +
+  '</report></controller>'
 
 module.exports = { verifyProfiles }

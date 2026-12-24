@@ -91,6 +91,7 @@ function accepted(line, phase) {
   if (consoleMode) return result.temporaryRoot && result.isolated && result.home && result.navigation &&
     result.resume && result.confirm && result.reader && result.stats && result.theme === theme && result.layout && result.photos &&
     result.syntheticPower && result.toolbar && result.profiles && result.virtualControllers === !!controllerBuild &&
+    result.usbReports === !!controllerBuild &&
     result.localReview && result.localResume && result.localRemoval && result.longShelf && result.guide &&
     result.localShop && result.shopReopen && result.shopRemoval && result.independentCopy && result.localMapping &&
     result.updateCheck && result.updateStop && result.updateReminders &&
@@ -156,7 +157,7 @@ function preview() {
     'consoleLog.png', 'help.png', 'localShop.png', 'manageShop.png', 'copy.png', 'power.png', 'shutdown.png',
     'updates.png', 'updateItem.png', 'updateReview.png', 'updateBadge.png', 'rankings.png', 'record.png',
     ...(orbit ? ['orbit.png', 'install.png', 'shelf.png', 'library.png', 'switchGame.png', 'relay.png'] : []),
-    ...(controllerBuild ? ['controllers.png', 'order.png', 'tester.png'] : [])]
+    ...(controllerBuild ? ['controllers.png', 'order.png', 'tester.png', 'usb.png'] : [])]
     : play ? ['game.png', 'log.png', 'race.png'] : ['probe.png']
   for (const file of files) {
     const source = path.join(profile, file)

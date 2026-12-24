@@ -2,6 +2,7 @@
 const { actions, label } = require('./shortcuts.cjs')
 const { duration, summary, orders, calendar, dateKey, validDay, civilDay } = require('./history.cjs')
 const { controllerPanel } = require('./controller-panels.cjs')
+const { supportsUSB } = require('../input/usb.cjs')
 const { shopPanel } = require('./shop-panels.cjs')
 const { updatePanel } = require('./update-panels.cjs')
 const { releases, buildLabel, guide, helpTitle } = require('./guide.cjs')
@@ -20,6 +21,16 @@ const week = (locale.getWeekInfo?.().firstDay ?? locale.weekInfo?.firstDay ?? 7)
 
 function statControls(layer) {
   return [row('period', periodNames[layer.period]), row('filter', 'Filter'), row('today', 'Today')]
+}
+
+function inputStatus(menu, profile) {
+  if (menu.usbProfile?.id === profile.id) {
+    if (menu.usbProfile.digest !== profile.manifest) return 'This mapping changed. Review it before restarting USB input.'
+    return menu.controllerMode === 'virtual' ? 'Virtual USB test selected.' : 'Selected for USB input this session.'
+  }
+  if (!profile.report) return
+  if (!supportsUSB(profile)) return 'Direct input is unavailable for this mapping. Matching OS aliases may still work.'
+  return 'USB input is off for this mapping. To opt in at launch, see USB input in the controller guide.'
 }
 
 function stats(menu, layer) {
@@ -218,7 +229,7 @@ function describe(menu, layer) {
         text: home.profileIssues.slice(0, 4).join('\n'), rows: [done] }
     case 'importReview': {
       const p = layer.profile
-      const controls = p.driver === 'hid' ? 'Direct HID input is unavailable. Only matching OS aliases can work.' :
+      const controls = p.driver === 'hid' ? 'Direct input stays off unless you select an eligible USB profile at launch.' :
         'A mapping changes how TeleOS reads your controller.'
       return { title: 'Import ' + p.name + '?', detail: p.id + '  ·  v' + p.version,
         text: 'Copy Controller.xml into MyControllers. ' + controls,
@@ -230,7 +241,7 @@ function describe(menu, layer) {
         text: [profile.layout === 'switch' ? 'Switch layout' : 'Standard layout', profile.device?.transport,
           profile.report ? profile.report.bytes + '-byte input report' :
             profile.driver === 'gamecontroller' ? 'OS mapping' : 'Built-in profile'].filter(Boolean).join('  ·  '),
-        controls: profile.report ? 'Direct HID input is unavailable in this build.' : undefined,
+        controls: inputStatus(menu, profile),
         rows: [done] }
     }
     case 'stats': return stats(menu, layer)

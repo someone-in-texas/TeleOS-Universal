@@ -76,18 +76,22 @@ class Controllers {
         this.config.mode !== (this.desktop.smoke ? 'virtual' : 'devices')) throw new Error('Invalid USB mode')
     const home = this.desktop.menu.home
     this.mapping = usbProfile(home, digest)
+    this.selection = { id: this.mapping.id, digest }
     this.sources = new InputSources(home.inputProfiles, event => this.hub.event(event), undefined, this.mapping)
   }
 
-  openUSB() {
+  async openUSB() {
     if (!this.sources || this.reports || !this.mode) throw new Error('Invalid USB request')
     this.reports = new USBService(this.config, this.mapping, this.sources, () => {
+      this.desktop.menu.usbProfile = null
       if (this.desktop.ending) return
       if (this.desktop.smoke) return this.desktop.fail(new Error('Virtual USB reader stopped'))
       this.desktop.toast('USB reader unavailable. Using standard gamepad input.')
       this.desktop.present()
     })
-    return this.reports.started
+    if (!await this.reports.started || !this.mode) return false
+    this.desktop.menu.usbProfile = this.selection
+    return true
   }
 
   failed() {
@@ -95,6 +99,7 @@ class Controllers {
     if (desktop.ending) return
     clearInterval(this.repeat)
     this.mode = null
+    desktop.menu.usbProfile = null
     this.hub.clear()
     this.sources?.close()
     this.reports?.close()

@@ -13,7 +13,9 @@ Use the [native target procedure](targets.md) on Windows and Linux x64 and ARM64
 
 The test binary uses SDL’s [virtual joystick driver](https://wiki.libsdl.org/SDL3/SDL_AttachVirtualJoystick). The build makes two marked changes in a temporary source copy. It restricts the joystick registry to that driver and turns off SDL’s dynamic API for the test. This prevents replacement with an ordinary SDL driver list. The original archive stays intact. The test covers malformed commands, five controllers, all sixteen SDL button bits, both sticks, both triggers, unavailable battery data, dual motor feedback, expiry, disconnect and reconnect with a new handle. It neither enumerates nor operates real controllers.
 
-The console check also verifies five arrivals, a switch-layout player's promotion, the visible tester, canceled and completed hold gestures, a waiting replacement, a new fourth-seat connection, game launch, an excluded player's hint and Home transition, resume and motor revocation. The renderer reads output through the unchanged cartridge API. A controller's game effects stop on suspension, page change, exclusion, disconnection and closure.
+The console check imports an 11-byte HID mapping, starts the virtual USB reader and sends mixed-endian reports to the button tester and an unchanged game. It checks both calibrated triggers, the dead zone, the diagonal hat, reserved Home, a return to the same game and disconnection. Physical input stays disabled.
+
+It also verifies five SDL arrivals, a switch-layout player's promotion, the visible tester, canceled and completed hold gestures, a waiting replacement, a new fourth-seat connection, game launch, an excluded player's hint and Home transition, resume and motor revocation. The renderer reads output through the unchanged cartridge API. A controller's game effects stop on suspension, page change, exclusion, disconnection and closure.
 
 ## Device build and limits
 

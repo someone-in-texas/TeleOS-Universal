@@ -13,6 +13,80 @@ async function changed(check, name) {
   assert.fail('Controller check did not reach ' + name)
 }
 
+async function verifyUSB(desktop) {
+  const { menu, controllers, contents } = desktop
+  const { hub } = controllers
+  assert.ok(desktop.smoke && controllers.mode === 'virtual' && !desktop.live && !menu.layer)
+  const index = menu.home.profiles.findIndex(profile => profile.id === 'demo.survey-pad')
+  const mapping = menu.home.profiles[index]
+  controllers.selectUSB(mapping.manifest)
+  assert.equal(await controllers.openUSB(), true)
+  const send = key => desktop.dispatch(key)
+  const endpoint = controllers.reports
+  const descriptor = Buffer.from('05010905a1018507050919012908750195088102050109397504950181428103' +
+    '093009317510950281020933093409320935750895048102c0', 'hex')
+  const rest = Buffer.from([7, 0, 8, 0, 0, 128, 0, 0, 128, 50, 32])
+  const pressed = Buffer.from([7, 1, 7, 255, 127, 0, 0, 13, 255, 100, 255])
+  const input = frame => endpoint.simulate('input', 1, frame)
+  const released = () => changed(() => !hub.players[0].gate.waiting &&
+    hub.players[0].gate.state.buttons[0] === 0, 'USB neutral')
+  endpoint.simulate('open', 1, descriptor)
+  input(rest.subarray(0, 10))
+  input(Buffer.concat([rest, Buffer.from([0])]))
+  input(rest)
+  await changed(() => hub.players[0]?.id === 'f00d-0007-Survey Pad', 'USB report connection')
+  await send('controllers')
+  await send('click-types')
+  await send('click-profile-' + index)
+  assert.equal(menu.view().panel.controls, 'Virtual USB test selected.')
+  await send('back')
+  await send('back')
+  await send('click-player-0')
+  await send('click-test')
+  await until(contents, function usbTester() { return document.querySelector('.padLab')?.textContent.includes('Survey Pad') })
+  input(pressed)
+  await until(contents, function usbReport() {
+    const value = i => document.querySelector('[data-button="' + i + '"]').getAttribute('aria-valuenow')
+    const coordinates = [...document.querySelectorAll('.coordinates')].map(node => node.textContent)
+    return value(0) === '100' && value(6) === '50' && value(7) === '100' && value(12) === '100' &&
+      value(14) === '100' && coordinates.join('/') === '1.00, 1.00/0.00, 1.00'
+  })
+  await snapshot(contents, 'usb')
+  input(rest)
+  await released()
+  await send('home')
+  await send('select')
+  const { game } = desktop.live
+  await until(game.contents, function connected() { return navigator.getGamepads()[0]?.id === 'f00d-0007-Survey Pad' })
+  input(pressed)
+  await until(game.contents, function mappedInGame() {
+    const first = navigator.getGamepads()[0]
+    return first.buttons[0].pressed && first.buttons[6].value === .5 && first.buttons[7].pressed &&
+      first.buttons[12].pressed && first.buttons[14].pressed && first.axes.join('/') === '1/1/0/1'
+  })
+  assert.deepEqual(await read(game.contents, function gameAccess() {
+    const first = TeleOS.pollGamepads()[0]
+    return [first.buttons.length, first.buttons[16].value, first.mapping, first.vibrationActuator,
+      TeleOS.getRumbleCapabilities(0), 'capture' in first, 'report' in first]
+  }), [17, 0, 'standard', null, null, false, false])
+  input(rest)
+  await released()
+  const home = Buffer.from(rest)
+  home[1] = 2
+  input(home)
+  await changed(() => game.suspended && menu.phase === 'home', 'USB Home button')
+  input(rest)
+  await released()
+  await send('select')
+  assert.equal(desktop.live.game, game)
+  endpoint.simulate('close', 1)
+  await until(game.contents, function dropped() { return navigator.getGamepads()[0] === null })
+  assert.equal(hub.devices.size, 0)
+  await desktop.stop()
+  desktop.toast('')
+  desktop.present()
+}
+
 async function verifyControllers(desktop) {
   const { controllers, contents, menu } = desktop
   const { hub, service } = controllers
@@ -135,4 +209,4 @@ async function verifyControllers(desktop) {
   await desktop.stop()
 }
 
-module.exports = { verifyControllers }
+module.exports = { verifyControllers, verifyUSB }

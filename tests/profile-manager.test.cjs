@@ -36,6 +36,23 @@ test('PAD-02 manual imports cannot reuse a game ID before or after preview', asy
   assert.deepEqual(fs.readdirSync(root), ['owner'])
 })
 
+test('PAD-02 show the USB launch choice only on the corresponding unchanged profile', async t => {
+  const { manager, menu, result } = setup(t)
+  result.filePaths[0] = path.resolve(__dirname, '../vendor/contract/fixtures/Pad/Controller.xml')
+  await manager.action('importProfile')
+  assert.match(menu.view().panel.text, /Direct input stays off/)
+  await manager.action('installProfile')
+  menu.action('select')
+  const profile = menu.home.profiles[0]
+  assert.match(menu.view().panel.controls, /USB input is off/)
+  menu.usbProfile = { id: profile.id, digest: profile.manifest }
+  assert.match(menu.view().panel.controls, /Selected for USB/)
+  menu.usbProfile.digest = 'a'.repeat(64)
+  assert.match(menu.view().panel.controls, /mapping changed/)
+  menu.usbProfile.id = 'example.keys'
+  assert.match(menu.view().panel.controls, /USB input is off/)
+})
+
 test('PAD-02 native picker options allow a single XML without enabling directory-only dialogs on Windows or Linux', () => {
   assert.deepEqual(pickerOptions('win32').properties, ['openFile', 'dontAddToRecent'])
   assert.deepEqual(pickerOptions('linux').properties, ['openFile'])

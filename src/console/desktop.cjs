@@ -757,7 +757,10 @@ async function checkConsole(desktop, target) {
   const checks = require('../checks/console.cjs')
   const result = await checks.verifyConsole(desktop)
   result.virtualControllers = false
+  result.usbReports = false
   if (desktop.controllers.mode === 'virtual') {
+    await require('../checks/controllers.cjs').verifyUSB(desktop)
+    result.usbReports = true
     await require('../checks/controllers.cjs').verifyControllers(desktop)
     result.virtualControllers = true
   }
