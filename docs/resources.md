@@ -134,6 +134,12 @@ With the same source export, run `node tests/mac-history.cjs` on a Mac. The [com
 
 The comparison covers eight library orders, 70 six-week grids, 210 summaries and 22 duration labels. The inputs include tied durations, unknown dates and numeric titles. This exercises calculations independently from the window focus and keyboard tests. It opens no existing library, saves or preferences.
 
+### Compare keyboard shortcuts
+
+Run `node tests/mac-shortcuts.cjs` with the same export. The [shortcut comparison](../tests/mac-shortcuts.cjs) checks the six Mac defaults and 10,944 individual assignments. It compares the message, resulting label and command owner for each logical chord. A combining accent exposed a difference in the printable character check. Both implementations now accept that single character and still require a single UTF-16 unit after conversion to lowercase.
+
+The comparison uses in-memory bindings. Test text composition, remapped keyboard layouts and actual menu commands on the target desktop. Universal ignores composition events while recording, including Delete and Escape.
+
 ### Compare cartridge requests
 
 With the same source export, run `node tests/mac-assets.cjs` on a Mac. The [request check](../tests/mac-assets.cjs) runs the pinned Swift cartridge and asset readers on a temporary game. Universal serves the same bytes from a memory snapshot. It compares bodies, status, content headers, HTML policy, range handling and rejected requests. A thrown Swift error maps to an empty 403 or 404 response. The first Apple Silicon run covered 152 requests, including empty files, GET, HEAD, single decoding, overflow, leading zeros and invalid origins.

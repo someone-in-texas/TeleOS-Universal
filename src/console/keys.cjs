@@ -72,14 +72,14 @@ function routeKeys(contents, mac, area, run, { menu, held = new Map(), record } 
       return
     }
     const current = area()
-    if (!current) return
+    if (!current || input.isComposing) return
     if (current === 'home' && menu?.recording && record) {
       event.preventDefault()
       held.set(code, { owner })
       if (!isAutoRepeat) record(input)
       return
     }
-    if (input.isComposing || editing(input, current, menu)) return
+    if (editing(input, current, menu)) return
     const bindings = menu?.shortcuts || defaults[Number(mac)]
     const command = bindings.command(input)
     const action = command || plain(input, current, mac, menu)

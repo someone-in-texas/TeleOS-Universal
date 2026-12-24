@@ -110,7 +110,9 @@ class Shortcuts {
     if (chord !== null) {
       if (same(chord, home)) return label(home, this.mac) + ' is always available for Home / Resume.'
       const { key, modifiers } = chord || {}
-      if (typeof key !== 'string' || key.length !== 1 || !/^[\p{L}\p{N}\p{P}\p{S}]$/u.test(key) ||
+      // Foundation's alphanumeric character set includes combining marks.
+      // Like KeyChord, require one UTF-16 unit after case conversion.
+      if (typeof key !== 'string' || key.length !== 1 || !/^[\p{L}\p{M}\p{N}\p{P}\p{S}]$/u.test(key) ||
           key.toLowerCase() !== key || !Number.isInteger(modifiers) || !(modifiers & primary) ||
           modifiers < 1 || modifiers > (this.mac ? 15 : 7) || Object.keys(chord).length !== 2) {
         return 'Hold ' + (this.mac ? '⌘' : 'Ctrl') + ' and press a letter, number or punctuation key.'

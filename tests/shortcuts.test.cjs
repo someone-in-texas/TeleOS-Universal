@@ -88,6 +88,24 @@ test('MENU-07 consume releases and repeats across focus changes, even while edit
   assert.deepEqual(actions, ['recording', 'home', 'right', 'right'])
 })
 
+test('MENU-06 shortcut recording leaves composition and its editing keys alone', () => {
+  const home = new EventEmitter()
+  const keys = new Shortcuts(true)
+  routeKeys(home, true, () => 'home', assert.fail, {
+    menu: { recording: 'home', shortcuts: keys }, held: new Map(), record: assert.fail
+  })
+  for (const code of ['KeyE', 'Delete', 'Escape', 'Enter']) {
+    for (const type of ['keyDown', 'keyUp']) {
+      home.emit('before-input-event', { preventDefault: assert.fail }, { type, code, isComposing: true })
+    }
+  }
+  const mark = chord('\u0302')
+  assert.equal(keys.assign('home', mark), undefined)
+  assert.equal(keys.command({ meta: true, key: mark.key }), 'home')
+  assert.equal(keys.command({ meta: true, key: mark.key, isComposing: true }), undefined)
+  assert.equal(new Shortcuts(true, keys.overrides()).hint('home'), '⌘\u0302')
+})
+
 test('MENU-05 matching defaults and fixed commands on all hosts', () => {
   for (const mac of [true, false]) {
     const bindings = new Shortcuts(mac)
@@ -125,7 +143,7 @@ test('MENU-06 recording rejects reserved and duplicate commands without changing
     for (const key of names) assert.match(keys.assign('home', chord(key, modifiers)), /reserved/)
   }
   for (const invalid of [false, [], 4, 'a', {}, undefined, chord('F11'), chord('A'), chord(' '), chord('🦜'),
-    chord('\u200d'), chord('\u0302'), chord('j', -1), chord('j', 17), chord('j', 4), chord('j', 1.2),
+    chord('\u200d'), chord('a\u0302'), chord('j', -1), chord('j', 17), chord('j', 4), chord('j', 1.2),
     chord('j', '1'), { ...chord('j'), ignored: true }]) {
     assert.match(keys.assign('home', invalid), /Hold/)
   }
