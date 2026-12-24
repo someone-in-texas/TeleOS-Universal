@@ -122,6 +122,12 @@ The [comparison](../tests/mac-validation.cjs) checks shop summaries, controller 
 
 With Orbit Arcade and the official selection already staged as described above, run `node tests/mac-validation.cjs --bundled` to compare the two Universal shortcuts as well. On Apple Silicon the expanded run agreed on 11 shop summaries, 11 controller samples and 28 invalid selections. The two additional [report parsing cases](controllers.md#input-report-checks) document a difference. Both readers accept a shop without collections and reject a named collection without members.
 
+### Compare cartridge requests
+
+With the same source export, run `node tests/mac-assets.cjs` on a Mac. The [request check](../tests/mac-assets.cjs) runs the pinned Swift cartridge and asset readers on a temporary game. Universal serves the same bytes from a memory snapshot. It compares bodies, status, content headers, HTML policy, range handling and rejected requests. A thrown Swift error maps to an empty 403 or 404 response. The first Apple Silicon run covered 152 requests, including empty files, GET, HEAD, single decoding, overflow, leading zeros and invalid origins.
+
+Universal has a fixed [media type table](../src/runtime/assets.cjs). The Mac also uses the system type registry, which can vary with installed software. Files without an extension keep the binary fallback. The test accepts common WAVE aliases on Mac and requires `audio/wav` for Chromium. The host adds frame and worker restrictions. Matching a MIME type alone cannot guarantee that a codec is present.
+
 ### Local shop records
 
 The [subscription reader](../src/packages/subscription.cjs) binds a local shop to its selected folder. It keeps the accepted XML and a history of package sources, kinds, IDs and pins. The personal registration file can hold 24 subscriptions and up to 16 MiB. The checksum detects accidental changes. It grants no trust. A copy of the included Gallery in another folder is a separate shop.

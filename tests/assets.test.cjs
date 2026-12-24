@@ -91,6 +91,48 @@ test('CART-05 MIME, cache, CSP and exact single-range semantics for GET and HEAD
   assert.equal(byteRange('bytes=0-', 0), null)
 })
 
+test('CART-05 an extensionless name never assigns an active document or script type', async () => {
+  const names = ['html', 'js', 'mjs', 'svg', 'folder.name/html', 'folder/js', 'audio/Mp3']
+  const files = new Map(names.map(name => [name, Buffer.from('data')]))
+  const site = grant(game, files)
+  for (const name of names) {
+    const url = site.origin + name
+    const value = site.serve({ url, headers: new Headers(), method: 'GET' }, true)
+    assert.equal(site.document(url), false)
+    assert.equal(value.headers.get('content-type'), 'application/octet-stream')
+    assert.equal(value.headers.get('x-content-type-options'), 'nosniff')
+    assert.equal(value.headers.get('content-security-policy'), null)
+    assert.equal(await value.text(), 'data')
+  }
+})
+
+test('CART-05 inferred media types use a portable allowlist independent of the host', () => {
+  for (const [mime, extensions] of [
+    ['image/vnd.microsoft.icon', 'ICO'], ['audio/wav', 'wav'], ['image/tiff', 'tiff tif'],
+    ['image/bmp', 'bmp'], ['image/heic', 'heic'], ['image/heif', 'heif'], ['audio/flac', 'FLAC'],
+    ['video/mpeg', 'mpeg mpg'], ['video/quicktime', 'mov'], ['video/x-m4v', 'm4v'], ['audio/aac', 'aac'],
+    ['video/ogg', 'ogv'], ['audio/ogg', 'opus oga'], ['audio/aiff', 'aiff'], ['audio/midi', 'mid midi'],
+    ['model/obj', 'obj'], ['text/csv', 'csv'], ['text/markdown', 'md'], ['application/octet-stream', 'xhtml xyz']
+  ]) {
+    for (const ext of extensions.split(' ')) {
+      const name = 'folder.with.dots/clip.' + ext
+      const site = grant(game, new Map([[name, Buffer.from('data')]]))
+      const url = site.origin + name
+      assert.equal(site.serve({ url, headers: new Headers(), method: 'HEAD' }).headers.get('content-type'), mime)
+      assert.equal(site.document(url), false)
+    }
+  }
+})
+
+test('CART-05 ignore leading zeros while retaining numeric bounds and strict range syntax', () => {
+  const prefix = '0'.repeat(4096)
+  assert.deepEqual(byteRange('bytes=' + prefix + '1-' + prefix + '4', 10), [1, 5])
+  assert.deepEqual(byteRange('bytes=-' + prefix + '9223372036854775807', 10), [0, 10])
+  assert.deepEqual(byteRange('bytes=' + prefix + '-', 10), [0, 10])
+  for (const bad of ['+1-2', '-+5', '1-+2', '-', '-' + prefix, '-' + prefix + '9223372036854775808',
+    '1-' + prefix + '1'.repeat(4096)]) assert.equal(byteRange('bytes=' + bad, 10), null)
+})
+
 test('CART-04 and CART-07 validate now, retain immutable bytes, revalidate before another launch', async t => {
   const root = fs.mkdtempSync(path.join(scratch().temp, 'payload-'))
   t.after(() => fs.rmSync(root, { recursive: true, force: true }))
