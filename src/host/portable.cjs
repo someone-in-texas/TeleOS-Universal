@@ -36,7 +36,7 @@ function verifyPreview(appDir, target, binary, argv) {
   if (!root) return
   directory(root)
   check(path.join(root, executable[target.platform]) === binary)
-  check(!argv.some(arg => /^--(?:play|storage|read|snapshot|channels|power|controllers|virtual-controllers|usb-profile|no-sandbox|disable-web-security|remote-debugging-port|remote-debugging-pipe)(?:=|$)/i.test(arg)))
+  check(!argv.some(arg => /^--(?:play|storage|read|snapshot|channels|power|bluetooth|controllers|virtual-controllers|usb-profile|no-sandbox|disable-web-security|remote-debugging-port|remote-debugging-pipe)(?:=|$)/i.test(arg)))
   const folder = path.dirname(appDir)
   const manifest = readDirect(path.join(folder, 'build.json'), 2 * 1024 ** 2)
   const digest = hash(manifest)

@@ -110,7 +110,8 @@ test('build all six payloads offline, check every selected byte and preserve alt
     assert.equal(openCartridge(portableApp, target.id).access.entry, opened.access.entry)
     assert.throws(() => verifyPreview(portableApp, target, process.execPath, []))
     assert.throws(() => verifyPreview(portableApp, { ...target, arch: 'wrong' }, binary, []))
-    for (const flag of ['--storage', '--power=0', '--power', '--controllers=0', '--no-sandbox', '--remote-debugging-port=9222']) {
+    for (const flag of ['--storage', '--power=0', '--power', '--bluetooth', '--bluetooth=0',
+      '--controllers=0', '--no-sandbox', '--remote-debugging-port=9222']) {
       assert.throws(() => check(flag))
     }
     const extra = path.join(portableApp, 'unrecognized')

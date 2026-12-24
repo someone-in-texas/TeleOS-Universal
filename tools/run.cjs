@@ -36,6 +36,13 @@ if (consoleMode && args.includes(padFlag)) {
   require('./pads.cjs').verify(smoke ? 'virtual' : 'devices', controllerBuild)
   args.splice(index, 2)
 }
+let bluetoothBuild
+if (controllerBuild && !smoke && args.includes('--bluetooth')) {
+  const index = args.indexOf('--bluetooth')
+  bluetoothBuild = args[index + 1]
+  require('../src/host/bluetooth.cjs').verifyBluetooth(root, bluetoothBuild)
+  args.splice(index, 2)
+}
 let usbProfile
 if (controllerBuild && !smoke && args.includes('--usb-profile')) {
   const index = args.indexOf('--usb-profile')
@@ -58,7 +65,7 @@ if (targets.length > 1 || new Set(args).size !== args.length ||
     (snapshot && !smoke) || ((theme || orbit) && !consoleMode) || (storage && (!smoke || snapshot)) ||
     [storage, play, consoleMode].filter(Boolean).length > 1) {
   throw new Error('Usage: node tools/run.cjs [--smoke] [--snapshot] [--built] [--play | --storage | --console [--theme] [--orbit] [--channels BUILD_ID] [--power BUILD_ID] [' +
-    padFlag + ' BUILD_ID' + (smoke ? '' : ' [--usb-profile SHA256]') + ']] [--bundle label] [target]')
+    padFlag + ' BUILD_ID' + (smoke ? '' : ' [--bluetooth BUILD_ID] [--usb-profile SHA256]') + ']] [--bundle label] [target]')
 }
 verifyDependencies()
 const target = requested ? select(requested) : host()
@@ -93,6 +100,7 @@ if (consoleMode) options.push('--console')
 if (channelBuild) options.push('--channels=' + channelBuild)
 if (powerBuild) options.push('--power=' + powerBuild)
 if (controllerBuild) options.push(padFlag + '=' + controllerBuild)
+if (bluetoothBuild) options.push('--bluetooth=' + bluetoothBuild)
 if (usbProfile) options.push('--usb-profile=' + usbProfile)
 if (snapshot) options.push('--snapshot')
 if (storage) options.push('--storage')
