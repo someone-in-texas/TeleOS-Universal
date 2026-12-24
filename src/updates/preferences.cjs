@@ -70,7 +70,8 @@ function history(data, item) {
   if (!observed) return { origin }
   const { commit, tag } = observed
   return { origin, observed: { ...origin, kind: item.kind, id: item.id, source: item.source,
-    installedDigest: item.digest, commit, tag: tag === null ? undefined : { name: tag, commit } } }
+    installedDigest: item.digest, installedCommit: item.commit,
+    commit, tag: tag === null ? undefined : { name: tag, commit } } }
 }
 
 function resultFor(data, item, result) {

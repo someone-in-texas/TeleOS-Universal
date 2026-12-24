@@ -139,3 +139,78 @@ test('UPD-01 preserve absent or legacy versions without weakening receipt valida
     assert.equal(receiptBook(storage).book.size, 0)
   }
 })
+
+test('UPD-07 stored approval restricts checks to one public branch and rejects a moved candidate after reopening', async t => {
+  const { exported } = require('./activate.cjs')
+  const { SoftwareUpdates } = require('../src/updates/software.cjs')
+  const { releaseInfo } = require('../src/updates/manifest.cjs')
+  const initial = repository({ manifest: release, tag: { name: 'v1', commit } })
+  const h = await exported(t)
+  const { download, event } = await initial.request()
+  const saved = await h.install({}, download, event)
+  const calls = []
+  let candidate = next
+  const options = {
+    version: '0.0.0', changed() {}, allowed: () => true,
+    repository(request) {
+      calls.push(request)
+      const revision = { ...initial.revision, commit: candidate }
+      return {
+        select(url, requested) {
+          assert.equal(url, saved.source)
+          assert.equal(requested, saved.branch)
+          return revision
+        },
+        list: () => [{ tagName: 'v2', draft: false, prerelease: false, publishedAt: '2026-01-01' }],
+        reference(name) {
+          assert.ok(['v1', 'v2'].includes(name))
+          return { ref: 'refs/tags/' + name, object: { type: 'commit', sha: name === 'v1' ? commit : candidate } }
+        },
+        inspect: () => ({ ...revision, ...releaseInfo('game', game('2', saved.id, policy('release'))) })
+      }
+    }
+  }
+  function reopen() {
+    h.reopen()
+    const updates = new SoftwareUpdates(h.library, options)
+    assert.equal(updates.items.length, 1)
+    return updates
+  }
+  const before = reopen()
+  assert.ok(await before.approve(before.review()))
+  assert.equal(before.count, 1)
+  assert.deepEqual(calls[0], { kind: 'game', source, approved: { name: 'v1', version: '1.0', commit } })
+  const after = reopen()
+  const [item] = after.items
+  assert.equal(after.detail(item).pending.commit, next)
+  candidate = '3'.repeat(40)
+  assert.ok(await after.approve(after.review()))
+  assert.equal(after.detail(item).pending, null)
+  assert.ok(after.detail(item).issue)
+  assert.equal(h.library.open(saved.id).metadata.id, saved.id)
+})
+
+test('UPD-01 a direct copy and a shop copy survive reopening and keep their own record formats', async t => {
+  const { exported } = require('./activate.cjs')
+  const { inventory } = require('../src/updates/inventory.cjs')
+  const h = await exported(t)
+  const shopReceipt = await h.install()
+  const original = receiptKey(shopReceipt)
+  assert.equal(h.storage.values.shopReceipts.format, 1)
+  const api = repository({ controller: true })
+  const { event, download } = await api.request()
+  const direct = await h.install({}, download, event)
+  h.reopen()
+  const { book } = receiptBook(h.storage)
+  assert.equal(h.storage.values.shopReceipts.format, 3)
+  assert.equal(book.size, 2)
+  assert.equal(receiptKey(book.get(shopReceipt.id)), original)
+  const scan = inventory(h.library)
+  assert.equal(scan.items.length, 1)
+  assert.equal(scan.items[0].direct, receiptKey(direct))
+  assert.equal(scan.issues.length, 1)
+  const read = h.channels.read
+  h.channels.read = dir => read(dir) === 'repository' ? 'pinned' : 'repository'
+  assert.ok(!scan.current(scan.items[0]))
+  assert.equal(inventory(h.library).items.length, 0)
+})

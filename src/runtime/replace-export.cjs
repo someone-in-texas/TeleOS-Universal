@@ -4,9 +4,8 @@ const path = require('node:path')
 const { randomUUID, createHash } = require('node:crypto')
 const { beginExport, fillExport, publish, discard } = require('../packages/install.cjs')
 const { directory, readDirect, readLocked } = require('../packages/files.cjs')
-const { reviewPin } = require('../updates/approvals.cjs')
 const { claimExport } = require('../updates/public-package.cjs')
-const { exportReceipt, receiptKey, reserveReceipt } = require('../updates/receipts.cjs')
+const { channelOf, reviewExport, exportReceipt, receiptKey, reserveReceipt } = require('../updates/receipts.cjs')
 const { manifestFor } = require('../updates/manifest.cjs')
 const { packageJob } = require('./shop-copy.cjs')
 const { claimTarget } = require('./verified-copy.cjs')
@@ -51,15 +50,16 @@ function restore(target, backup, next) {
 // activation. The previous marked folder is retained even on success.
 async function replaceExport(download, event, installed, target, services) {
   const { library, catalog, active, signal, verify, confirm } = services
-  const { files, hashes, plan } = claimExport(download)
+  const { files, hashes, plan, recheck } = claimExport(download)
   const { release } = plan
+  const channel = channelOf(release)
   const { id, kind, digest } = release
   const manifest = manifestFor(kind)
   const live = () => !signal.aborted && active() === true
   check(live() && event.release === release && hashes[manifest] === digest &&
     plan.replacing === receiptKey(installed))
   claimTarget(target, library, plan.replacing)
-  const review = reviewPin(event, installed)
+  const review = reviewExport(event, installed)
   const { root, origin, folder, stat, channels } = target
   const mapping = kind === 'controller'
   function profile(bytes) {
@@ -76,7 +76,7 @@ async function replaceExport(download, event, installed, target, services) {
     stage = beginExport(recovery, installed.folder, manifest, dir => {
       directory(root, origin)
       directory(recovery, hidden)
-      channels.mark(dir)
+      channels.mark(dir, channel)
     })
     const next = directory(stage.target)
     let content = digest, runtime
@@ -89,12 +89,14 @@ async function replaceExport(download, event, installed, target, services) {
     }
     const record = exportReceipt(event, content, installed)
     check(live() && await verify() === true && live())
+    if (channel === 'repository') await recheck()
+    check(live())
     const oldCopy = library.copies.records().get(id)
     const newCopies = copies(library, record, installed, runtime)
     const backup = publish(stage, () => {
       directory(recovery, hidden)
       directory(stage.target, next)
-      check(channels.read(stage.target) === 'pinned')
+      check(channels.read(stage.target) === channel)
       if (mapping) profile(readDirect(stage.staged, 65536))
       target.current()
       return live() && confirm(review) === true && live()
@@ -111,7 +113,7 @@ async function replaceExport(download, event, installed, target, services) {
       directory(recovery, hidden)
       directory(folder, next)
       target.recovered(backup)
-      check(channels.read(folder) === 'pinned')
+      check(channels.read(folder) === channel)
       readLocked(folder, hashes)
       if (mapping) profile(readDirect(path.join(folder, manifest), 65536))
       check(live())

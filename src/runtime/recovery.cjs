@@ -3,7 +3,7 @@ const path = require('node:path')
 const { createHash } = require('node:crypto')
 const { directory, info, readDirect } = require('../packages/files.cjs')
 const { manifestFor, limitFor } = require('../updates/manifest.cjs')
-const { receiptBook, receiptKey, follows } = require('../updates/receipts.cjs')
+const { channelOf, receiptBook, receiptKey, follows } = require('../updates/receipts.cjs')
 
 function check(ok) {
   if (!ok) throw new Error('Check the recovery folder and saved receipts')
@@ -37,7 +37,7 @@ function previousCopy(library, item) {
   const folder = path.join(shelf, current.folder)
   const original = directory(folder)
   check(base.dev === parent.dev && original.dev === parent.dev && !info(path.join(shelf, '.previous')) &&
-    !info(path.join(folder, '.git')) && channels.read(folder) === 'pinned')
+    !info(path.join(folder, '.git')) && channels.read(folder) === channelOf(old))
   read(path.join(folder, manifestFor(old.kind)), limitFor(old.kind), old.digest)
   directory(root, base)
   directory(shelf, parent)

@@ -18,17 +18,17 @@ const extra = '<repository>https://github.com/example/other</repository>'
 async function exported(t, controller = false, config = {}) {
   const base = fs.mkdtempSync(path.join(scratch().temp, 'received-'))
   const inode = dir => fs.statSync(dir, { bigint: true }).ino
-  const marked = new Set()
+  const marked = new Map()
   const channels = {
-    mark(dir) {
+    mark(dir, channel = 'pinned') {
       if (fs.readdirSync(dir).length) throw new Error('Not empty')
-      marked.add(inode(dir))
+      marked.set(inode(dir), channel)
     },
-    read(dir) { return marked.has(inode(dir)) ? 'pinned' : 'direct' },
+    read(dir) { return marked.get(inode(dir)) ?? 'direct' },
     // Test directories only. The real host uses its native exchange helper.
     exchange(live, backup, before, after) {
       if (inode(live) !== before.ino || inode(backup) !== after.ino ||
-          channels.read(live) !== 'pinned' || channels.read(backup) !== 'pinned') throw new Error('Changed')
+          channels.read(live) === 'direct' || channels.read(live) !== channels.read(backup)) throw new Error('Changed')
       const held = path.join(path.dirname(backup), '.previous')
       fs.renameSync(live, held)
       fs.renameSync(backup, live)

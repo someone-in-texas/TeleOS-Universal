@@ -90,6 +90,14 @@ The [snapshot reader](../src/updates/github.cjs) also has a separate file operat
 
 Each response must match the expected size and Git blob ID. This operation has a separate budget of 256 requests and 48 MiB in total within the snapshot lifetime. The tree reader's 12 MiB single-file limit still applies. Metadata checks, controller reviews and preview refreshes never request a game export.
 
+## Direct repository exports
+
+A [direct review](../src/updates/repository.cjs) starts with a selected public GitHub URL and either a game or a controller. The initial review reads the default branch, verifies the root declaration and uses that revision unless the package follows published releases. In that case the highest eligible stable tag must agree with the head on identity and release policy. Review binds the branch tip, exact commit, numeric owner and repository, declaration, manifest and complete export. Controllers get only `Controller.xml`. Games use the same offline, file and size checks as a shop export.
+
+[Approval](../src/updates/public-package.cjs) is separate from shop trust and per-listing decisions. The reader repeats the selection for transfer and verifies the source after staging. A new default branch cannot redirect a later update. The installed policy decides eligibility until activation. The next declaration can change the policy only after review. A direct export also requires forward history, including when a commit changes without a new version label.
+
+A library with a direct installation uses receipt format 3, which can also hold shop receipts with their original digests. The launch registration for a direct game includes the receipt digest and no listing or shop. Inventory requires the matching channel, version, source, marker and manifest. The [exchange checks](../tests/replace-export.test.cjs) cover both channels, the original game storage, prior mappings and recovery after a failed registry write. These operations stay in the selected development library. They never adopt a separate checkout or an older console installation.
+
 ## Shop markers
 
 The [channel helper](../native/channels.c) uses only OS APIs and a C11 compiler. It runs as the current user. It reads a channel, creates a new empty marker in a fresh empty staging directory or exchanges two marked folders. It accepts no package bytes, scripts or network addresses. The [host](../src/host/channels.cjs) checks the helper against an explicitly selected local build, rejects links and verifies the directory identities again after use.

@@ -3,9 +3,8 @@ const path = require('node:path')
 const { directory, folders, info, readDirect, readLocked } = require('../packages/files.cjs')
 const { beginExport, fillExport, publish, discard } = require('../packages/install.cjs')
 const { claimExport } = require('../updates/public-package.cjs')
-const { reviewPin } = require('../updates/approvals.cjs')
 const { manifestFor } = require('../updates/manifest.cjs')
-const { exportReceipt, reserveReceipt } = require('../updates/receipts.cjs')
+const { channelOf, reviewExport, exportReceipt, reserveReceipt } = require('../updates/receipts.cjs')
 const { unused } = require('./library.cjs')
 const { packageJob } = require('./shop-copy.cjs')
 
@@ -37,14 +36,15 @@ function destination(library, release, staged) {
 // Activation consumes exactly one reviewed download and one final consent.
 // There is no branch here for replacements or executable controller files.
 async function activateExport(download, event, { library, catalog, signal, active, verify, confirm }) {
-  const { files, hashes, plan } = claimExport(download)
+  const { files, hashes, plan, recheck } = claimExport(download)
   const { release } = plan
+  const channel = channelOf(release)
   const { kind, id, digest } = release
   const manifest = manifestFor(kind)
   const mapping = kind === 'controller'
   const live = () => !signal.aborted && active() === true
   check(live() && plan.replacing === undefined && event.release === release && hashes[manifest] === digest)
-  const review = reviewPin(event)
+  const review = reviewExport(event)
   const { root, name } = destination(library, release)
   const origin = directory(root)
   const channels = library.channels
@@ -55,7 +55,7 @@ async function activateExport(download, event, { library, catalog, signal, activ
   check(live())
   let stage = beginExport(root, name, manifest, dir => {
     directory(root, origin)
-    channels.mark(dir)
+    channels.mark(dir, channel)
   })
   let publishing = false, undo
   try {
@@ -69,9 +69,11 @@ async function activateExport(download, event, { library, catalog, signal, activ
     }
     const receipt = exportReceipt(event, content)
     check(live() && await verify() === true && live())
+    if (channel === 'repository') await recheck()
+    check(live())
     publishing = true
     const folder = publish(stage, () => {
-      check(live() && library.channels === channels && channels.read(stage.target) === 'pinned')
+      check(live() && library.channels === channels && channels.read(stage.target) === channel)
       directory(root, origin)
       check(destination(library, release, stage.target).root === root)
       if (mapping) {

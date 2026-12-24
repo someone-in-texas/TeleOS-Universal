@@ -3,7 +3,8 @@ const path = require('node:path')
 const { directory, info, readDirect, readLocked } = require('../packages/files.cjs')
 const { location } = require('../packages/installed.cjs')
 const { identity, recheck, tree } = require('../packages/tree.cjs')
-const { receipts, receiptKey } = require('../updates/receipts.cjs')
+const { matchesReceipt } = require('./game-copies.cjs')
+const { channelOf, receipts, receiptKey } = require('../updates/receipts.cjs')
 const { releaseInfo, manifestFor, limitFor } = require('../updates/manifest.cjs')
 const { noOtherCopy } = require('./library.cjs')
 const { packageJob } = require('./shop-copy.cjs')
@@ -19,6 +20,7 @@ async function verifiedCopy(library, installed, signal) {
   const { storage, home, channels } = library
   const { id, kind, digest: manifest, folder: name } = installed
   const key = receiptKey(installed)
+  const channel = channelOf(installed)
   const game = kind === 'game'
   const root = game ? storage.cartridgeFolder() : storage.controllerFolder()
   const origin = directory(root)
@@ -28,9 +30,7 @@ async function verifiedCopy(library, installed, signal) {
   const source = location(view)
   const original = game && library.copies.records().get(id)
   check(source?.folder === folder && source.manifest === manifest && !view.external &&
-    channels?.exchange && (game ? original?.pin === key && original.manifest === manifest &&
-      original.digest === installed.content && original.shop === installed.shopKey &&
-      original.source === installed.listing : view.bundled === false))
+    channels?.exchange && (game ? matchesReceipt(original, installed) : view.bundled === false))
   const runtime = original?.runtime
   let records
   function current() {
@@ -39,14 +39,12 @@ async function verifiedCopy(library, installed, signal) {
     check(library.channels === channels && receiptKey(receipts(storage).get(id)) === key)
     directory(root, origin)
     directory(folder, stat)
-    check(channels.read(folder) === 'pinned' && !info(path.join(folder, '.git')))
+    check(channels.read(folder) === channel && !info(path.join(folder, '.git')))
     const all = [...home.games, ...home.profiles].filter(item => item.id === id)
     check(all.length === 1 && all[0] === view && !library.local.records().some(row => row.id === id) &&
       !home.missingGames?.some(item => item.id === id) && noOtherCopy(storage, id, folder))
     const copy = library.copies.records().get(id)
-    check(game ? copy?.pin === key && copy.runtime === runtime && copy.manifest === manifest &&
-      copy.digest === installed.content && copy.shop === installed.shopKey &&
-      copy.source === installed.listing : !copy)
+    check(game ? matchesReceipt(copy, installed) && copy.runtime === runtime : !copy)
     if (records) recheck(records)
     signal.throwIfAborted()
   }
@@ -56,7 +54,7 @@ async function verifiedCopy(library, installed, signal) {
   const bytes = game ? readDirect(file, limitFor(kind)) :
     readLocked(folder, { [entry]: manifest }, 65536).get(entry)
   const declaration = releaseInfo(kind, bytes)
-  check(declaration.id === id && declaration.version === installed.version && declaration.digest === manifest &&
+  check(declaration.id === id && (declaration.version ?? null) === installed.version && declaration.digest === manifest &&
     declaration.network === installed.network && (declaration.policy ?? null) === installed.policy &&
     (declaration.minimum ?? null) === installed.minimum)
   if (game) {
@@ -68,7 +66,7 @@ async function verifiedCopy(library, installed, signal) {
   function recovered(backup) {
     directory(root, origin)
     directory(backup, stat)
-    check(channels.read(backup) === 'pinned')
+    check(channels.read(backup) === channel)
     if (game) {
       check(tree(backup, { strict: true, byteLimit: 48 * 1024 ** 2 }).digest === installed.content)
     } else readLocked(backup, { [entry]: manifest }, 65536)

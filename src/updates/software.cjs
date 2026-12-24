@@ -199,7 +199,9 @@ class SoftwareUpdates {
         try {
           if (item.pin) result = await this.#pinned(item, verified, signal, active)
           else {
-            const service = this.repository({ source: item.source, kind: item.kind }, signal)
+            const request = { source: item.source, kind: item.kind }
+            if (item.tag) request.approved = { ...item.tag, version: item.version }
+            const service = this.repository(request, signal)
             result = await checkUpdate(item, service, { ...history(this.data, item), hostVersion: this.version, signal })
           }
         } catch { /* Keep paths, response bodies and transport errors out of the UI. */ }

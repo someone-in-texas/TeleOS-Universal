@@ -14,9 +14,20 @@ const digest = value => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value
 const maximum = 128
 
 function validRecord(entry) {
-  return !!entry && (Object.hasOwn(entry, 'pin') ? Object.keys(entry).length === 7 && digest(entry.pin)
-    : Object.keys(entry).length === 6) && gameID(entry.id) && portable(entry.id) &&
-    [entry.shop, entry.source, entry.manifest, entry.digest, entry.runtime].every(digest)
+  if (!entry || !gameID(entry.id) || !portable(entry.id) ||
+      ![entry.manifest, entry.digest, entry.runtime].every(digest)) return false
+  const keys = Object.keys(entry).length
+  if (Object.hasOwn(entry, 'direct')) return keys === 5 && digest(entry.direct)
+  return digest(entry.shop) && digest(entry.source) &&
+    (Object.hasOwn(entry, 'pin') ? keys === 7 && digest(entry.pin) : keys === 6)
+}
+
+function matchesReceipt(copy, record) {
+  if (!validRecord(copy) || record.id !== copy.id || record.kind !== 'game' ||
+      record.digest !== copy.manifest || record.content !== copy.digest) return false
+  const key = receiptKey(record)
+  if (record.channel === 'repository') return copy.direct === key
+  return copy.pin === key && record.shopKey === copy.shop && record.listing === copy.source
 }
 
 // Receipts outlive the shop, which can be edited, moved or removed. A
@@ -64,22 +75,24 @@ class GameCopies {
     for (const current of ledger.values()) this.manifest(current)
   }
 
-  // The pinned receipt and the Home registration share one settings
+  // The installation receipt and the Home registration share one settings
   // write, immediately before making the staged manifest visible.
-  withExport(pin, runtime, previous) {
-    if (!previous) this.available(pin.id)
+  withExport(record, runtime, previous) {
+    if (!previous) this.available(record.id)
     const ledger = this.records()
-    if (previous) check(previous.id === pin.id && ledger.get(pin.id)?.pin === receiptKey(previous))
-    const copy = { id: pin.id, shop: pin.shopKey, source: pin.listing, manifest: pin.digest,
-      digest: pin.content, runtime, pin: receiptKey(pin) }
-    check(pin.kind === 'game' && validRecord(copy))
-    ledger.set(pin.id, copy)
+    if (previous) check(previous.channel === record.channel && matchesReceipt(ledger.get(record.id), previous))
+    const key = receiptKey(record)
+    const fields = record.channel === 'repository' ? { direct: key } :
+      { shop: record.shopKey, source: record.listing, pin: key }
+    const copy = { id: record.id, manifest: record.digest, digest: record.content, runtime, ...fields }
+    check(matchesReceipt(copy, record))
+    ledger.set(record.id, copy)
     const entries = [...ledger.values()]
     return { version: 1, entries, checksum: hash(JSON.stringify(entries)) }
   }
 
   remember(record) {
-    check(validRecord(record) && !record.pin)
+    check(validRecord(record) && !record.pin && !record.direct)
     this.available(record.id)
     this.manifest(record)
     const entries = [...this.records().values(), record]
@@ -113,4 +126,4 @@ class GameCopies {
   }
 }
 
-module.exports = { GameCopies, records, receipt }
+module.exports = { GameCopies, records, receipt, matchesReceipt }

@@ -10,6 +10,8 @@ const { replaceExport } = require('../src/runtime/replace-export.cjs')
 const { previousCopy } = require('../src/runtime/recovery.cjs')
 const { receipts, receiptKey } = require('../src/updates/receipts.cjs')
 const { reviewPin } = require('../src/updates/approvals.cjs')
+const { reviewRepository } = require('../src/updates/repository.cjs')
+const { repository } = require('./repository.cjs')
 const { tree } = require('../src/packages/tree.cjs')
 const { inventory } = require('../src/updates/inventory.cjs')
 const { channels } = require('../src/host/channels.cjs')
@@ -27,13 +29,18 @@ function backups(h) {
     .map(name => path.join(h.root, name))
 }
 
-async function ready(t, controller) {
+async function fixture(t, controller) {
   const h = await exported(t, controller)
   if (build) {
     const scratch = path.join(h.base, 'helper')
     fs.mkdirSync(scratch)
     Object.assign(h.channels, channels(path.resolve(__dirname, '..'), build, scratch))
   }
+  return h
+}
+
+async function ready(t, controller) {
+  const h = await fixture(t, controller)
   const installed = await h.install()
   h.reopen()
   const original = fs.readFileSync(h.file)
@@ -214,6 +221,104 @@ for (const controller of [false, true]) {
         assert.equal(fs.readFileSync(file, 'utf8'), 'keep')
       }
       preserved()
+    }
+  })
+}
+
+for (const controller of [false, true]) {
+  const kind = controller ? 'mapping' : 'game'
+
+  test('UPD-04 direct ' + kind + ' registration, same-version update and recovery stay independent of shops', async t => {
+    const h = await fixture(t, controller)
+    const api = repository({ controller })
+    const first = await api.request()
+    const installed = await h.install({ confirm: review =>
+      review.fingerprint === reviewRepository(first.event).fingerprint }, first.download, first.event)
+    assert.equal(installed.channel, 'repository')
+    assert.equal(h.channels.read(h.target), 'repository')
+    assert.equal(installed.shopKey, undefined)
+    assert.equal(h.storage.values.shopReceipts.format, 3)
+    h.reopen()
+    const scan = () => inventory(h.library, () => { throw new Error('No shop request allowed') })
+    const original = scan()
+    const [item] = original.items
+    assert.ok(original.current(item))
+    assert.equal(item.source, api.item.source)
+    assert.equal(item.branch, 'main')
+    assert.equal(item.direct, receiptKey(installed))
+    assert.equal(item.pin, undefined)
+    assert.equal(item.xmlOnly, controller)
+    assert.equal(item.upstream, 'https://github.com/example/elsewhere')
+    const progress = path.join(h.storage.gameFolder(installed.id), 'test.txt')
+    fs.writeFileSync(progress, 'intact')
+    const manifest = Buffer.from(api.bytes.toString().replace(controller ? 'Field Pad' : 'Example',
+      controller ? 'Field Pad 2' : 'Example 2'))
+    const next = repository({ installed, manifest })
+    const { event, download } = await next.request()
+    const target = await verifiedCopy(h.library, installed, h.stop.signal)
+    const result = await replaceExport(download, event, installed, target, {
+      library: h.library, catalog: h.profiles, signal: h.stop.signal,
+      active: () => true, verify: async () => true,
+      confirm: review => review.fingerprint === reviewRepository(event, installed).fingerprint
+    })
+    assert.equal(result.folder, installed.folder)
+    assert.equal(result.version, installed.version)
+    assert.notEqual(result.commit, installed.commit)
+    assert.ok(!original.current(item))
+    h.reopen()
+    const checked = scan()
+    const [current] = checked.items
+    assert.ok(checked.current(current))
+    assert.equal(current.key, item.key)
+    assert.notEqual(current.binding, item.binding)
+    assert.equal(current.previous, item.version)
+    const previous = previousCopy(h.library, current)
+    assert.equal(h.channels.read(previous), 'repository')
+    assert.deepEqual(fs.readFileSync(path.join(previous, api.name)), api.bytes)
+    assert.deepEqual(fs.readFileSync(h.file), manifest)
+    assert.equal(fs.readFileSync(progress, 'utf8'), 'intact')
+    if (controller) {
+      assert.deepEqual(fs.readdirSync(h.target), ['Controller.xml'])
+      assert.equal(h.home.profiles[0].name, 'Field Pad 2')
+    } else {
+      const copy = h.library.copies.records().get(item.id)
+      assert.ok(copy.direct && !copy.pin && !copy.shop && !copy.source)
+      assert.equal(copy.direct, receiptKey(result))
+      assert.equal(h.library.open(item.id).metadata.id, item.id)
+      assert.equal(h.home.games[0].title, 'Example 2')
+    }
+    const { values } = h.storage
+    delete values.shopReceipts
+    delete values.shopReceiptsInitialized
+    assert.ok(!checked.current(current))
+    const missing = scan()
+    assert.deepEqual(missing.items, [])
+    assert.equal(missing.issues.length, 1)
+  })
+
+  test('UPD-01 preserve the previous direct ' + kind + ' after a last-minute change or registry failure', async t => {
+    const h = await fixture(t, controller)
+    const first = await repository({ controller }).request()
+    const installed = await h.install({}, first.download, first.event)
+    h.reopen()
+    const initial = structuredClone(h.storage.values)
+    for (const failure of ['tag', 'storage']) {
+      let stale = false
+      const next = repository({ installed, recheck() { if (stale) throw new Error('Tag moved') } })
+      const { event, download } = await next.request()
+      const target = await verifiedCopy(h.library, installed, h.stop.signal)
+      if (failure === 'storage') {
+        h.library.storage = { ...h.storage, write() { throw new Error('Save failed') } }
+      }
+      await assert.rejects(replaceExport(download, event, installed, target, {
+        library: h.library, catalog: h.profiles, signal: h.stop.signal,
+        active: () => true, verify: async () => { stale = failure === 'tag'; return true }, confirm: () => true
+      }), failure === 'tag' ? /Tag moved/ : /Save failed/)
+      assert.equal(backups(h).length, failure === 'tag' ? 0 : 1)
+      h.reopen()
+      assert.deepEqual(h.storage.values, initial)
+      assert.deepEqual(receipts(h.storage).get(installed.id), installed)
+      assert.equal(h.channels.read(h.target), 'repository')
     }
   })
 }

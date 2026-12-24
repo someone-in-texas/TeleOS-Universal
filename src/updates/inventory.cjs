@@ -4,7 +4,9 @@ const { createHash } = require('node:crypto')
 const { directory, info, readDirect } = require('../packages/files.cjs')
 const { githubSource } = require('../packages/identity.cjs')
 const { location } = require('../packages/installed.cjs')
-const { receipts, receiptBook, receiptKey } = require('./receipts.cjs')
+const { matchesReceipt } = require('../runtime/game-copies.cjs')
+const { receipts, receiptBook, receiptKey, channelOf } = require('./receipts.cjs')
+const { fromReceipt } = require('./repository.cjs')
 const { checkRoute, catalogKey } = require('./approvals.cjs')
 const { releaseInfo, limitFor, manifestFor } = require('./manifest.cjs')
 
@@ -29,7 +31,7 @@ function inventory(library, lookup) {
   // different update channel. Read both even when the shelf is empty.
   const grants = new Map(library.local.records().map(record => [record.id, record]))
   const copies = library.copies.records()
-  const { book: pinned, recovery } = receiptBook(storage)
+  const { book, recovery } = receiptBook(storage)
   const items = [], issues = [], checks = new WeakMap()
   const listings = new WeakMap()
   let remaining = 32 * 1024 ** 2
@@ -46,9 +48,15 @@ function inventory(library, lookup) {
         issues.push(name + ' · Manage this checkout locally.')
         return
       }
-      const receipt = pinned.get(id)
-      const route = receipt && lookup?.(id)
-      if ((receipt || copies.get(id)?.pin) && !route) {
+      const receipt = book.get(id)
+      const channel = receipt ? channelOf(receipt) : 'direct'
+      const managed = channel === 'repository'
+      const route = channel === 'pinned' ? lookup?.(id) : undefined
+      if (copies.get(id)?.direct && !managed) {
+        issues.push(name + ' · Check the original repository receipt.')
+        return
+      }
+      if ((channel === 'pinned' || copies.get(id)?.pin) && !route) {
         issues.push(name + ' · Check for updates in the original shop.')
         return
       }
@@ -58,18 +66,21 @@ function inventory(library, lookup) {
         issues.push(name + ' · Use the update channel helper to check this folder.')
         return
       }
-      const channel = receipt ? 'pinned' : 'direct'
-      if (library.channels.read(folder) !== channel) {
-        issues.push(name + ' · This copy needs its original shop for updates.')
+      const marker = library.channels.read(folder)
+      if (marker !== channel) {
+        issues.push(name + (managed || marker === 'repository' ? ' · Check the original repository receipt.' :
+          ' · This copy needs its original shop for updates.'))
         return
       }
       const token = game ? (view.external ? grants.get(id)?.fingerprint : copies.get(id)?.runtime) : manifest
       const saved = receipt && receiptKey(receipt)
       let pin
       if (receipt) {
-        checkRoute(route.spec, { ...route, installed: receipt })
         check(receipt.kind === kind && receipt.digest === manifest && !view.external &&
           folder === path.join(game ? scope : storage.controllerFolder(), receipt.folder))
+      }
+      if (route) {
+        checkRoute(route.spec, { ...route, installed: receipt })
         pin = Object.freeze({ shopKey: receipt.shopKey, catalog: catalogKey(route.revision),
           source: route.revision.source, commit: receipt.commit, offered: route.spec.commit,
           subdirectory: receipt.subdirectory ?? undefined })
@@ -79,13 +90,14 @@ function inventory(library, lookup) {
         const copy = current ? library.copies.records().get(id) : copies.get(id)
         if (receipt) {
           if (current) {
-            const active = lookup(id)
-            check(receiptKey(receipts(storage).get(id)) === saved && catalogKey(active.revision) === pin.catalog &&
-              active.spec === route.spec && active.listing === route.listing)
+            check(receiptKey(receipts(storage).get(id)) === saved)
+            if (route) {
+              const active = lookup(id)
+              check(catalogKey(active.revision) === pin.catalog && active.spec === route.spec && active.listing === route.listing)
+            }
           }
-          check(game ? copy?.pin === saved && copy.digest === receipt.content && copy.shop === receipt.shopKey &&
-            copy.source === receipt.listing : !copy)
-        } else if (current) check(!copy?.pin && !receipts(storage).has(id))
+          check(game ? matchesReceipt(copy, receipt) : !copy)
+        } else if (current) check(!copy?.pin && !copy?.direct && !receipts(storage).has(id))
         if (game) {
           check(home.games.includes(view) && !home.missingGames?.some(m => m.id === id))
           if (view.external) {
@@ -106,15 +118,20 @@ function inventory(library, lookup) {
       remaining -= bytes.length
       const item = releaseInfo(kind, bytes)
       check(item.id === id && item.digest === manifest && item.title === name && item.upstream === upstream)
-      if (receipt) check(item.version === receipt.version && (item.policy ?? null) === receipt.policy &&
+      if (receipt) check((item.version ?? null) === receipt.version && (item.policy ?? null) === receipt.policy &&
         (item.minimum ?? null) === receipt.minimum && item.network === receipt.network)
       const identity = [kind, id, githubSource(source).identity]
-      if (receipt) identity.push(receipt.shopKey, receipt.listing, receipt.branch)
+      if (managed) identity.push('repository', receipt.owner, receipt.repository, receipt.branch)
+      else if (receipt) identity.push(receipt.shopKey, receipt.listing, receipt.branch)
       const key = hash(identity)
       const fields = [scope, key, folder, token, manifest]
+      if (managed) fields.push(saved)
       if (pin) fields.push(saved, pin.catalog, pin.offered)
-      const origin = receipt && { pin, owner: receipt.owner, repository: receipt.repository,
-        branch: receipt.branch, commit: receipt.commit, tag: receipt.tag, previous: recovery.get(id)?.version }
+      const previous = recovery.get(id)?.version
+      const origin = managed ? { ...fromReceipt(receipt), direct: saved, previous,
+        xmlOnly: receipt.xmlOnly, installedDigest: manifest } : receipt && {
+        pin, owner: receipt.owner, repository: receipt.repository,
+        branch: receipt.branch, commit: receipt.commit, tag: receipt.tag, previous }
       const value = Object.freeze({ ...item, source, key, binding: hash(fields), ...origin })
       items.push(value)
       if (route) listings.set(value, route.spec)
