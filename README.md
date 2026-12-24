@@ -50,6 +50,10 @@ The smoke command starts a hidden sandboxed page, exercises the status button tw
 
 Use `npm run build -- all` for the six deterministic application payloads and `npm run smoke -- --built` to exercise the current native payload. See the [target and packaging matrix](docs/targets.md) and [architecture decision](docs/architecture.md). A payload is a development input to the launcher. No installer or release is published.
 
+## Inspect a cartridge
+
+Run `npm run cartridge:check -- vendor/contract/fixtures/Bench` or supply a folder or its `cartridge.xml`. The [local checker](docs/resources.md#local-cartridge-validation) reads the declaration and its resources without executing a game, installing software or starting Electron.
+
 ## Play a reviewed offline cartridge
 
 ```sh

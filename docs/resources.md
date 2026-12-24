@@ -62,6 +62,19 @@ npm run build -- all --orbit
 
 `--orbit` checks the [sixteen locked files](../reference/mac/orbit.json), including LICENSE and NOTICE. It stages the original shop, Orbit Relay and Orbit Pad in a separate `orbit/` directory. This option is independent of `--bundle` and `--theme`. It does not change the production selection, install a package or run any of the example code during a build.
 
+## Local cartridge validation
+
+```sh
+npm run cartridge:check -- vendor/contract/fixtures/Bench
+npm run cartridge:check -- vendor/contract/fixtures/Bench/cartridge.xml
+```
+
+The [project reader](../src/packages/project.cjs) examines one selected project. It reports the schema, ID, players, version, declared network and timing modes, log, any minimum version, file count, bytes and a SHA-256 snapshot identity. A valid declaration can describe an online game or require a future host. This command grants no approval. It executes no project scripts, reads no existing library, follows no repository links and never changes the selected folder. Invalid input returns 64.
+
+Keep public runtime files together under the declared site root. A root of `.` includes visible web assets under the project itself. Keep private material out of both the site and any declared developer log mount. The reader includes recognized web code, data, fonts, media and shader files, plus the manifest, declared cover and an available log source. It skips hidden entries, dependency folders, reserved library names and some sensitive filenames. These exclusions cannot identify every private file.
+
+The development reader limits a snapshot to 256 MiB, 128 MiB per asset, 4,096 directory entries and 64 path components. It checks ordinary files and directories only. Avoid links, ambiguous case or Unicode spellings and URL punctuation in names. Moving the folder or changing modification times preserves its identity. The hash covers sorted relative names and exact bytes. Tests in [project.test.cjs](../tests/project.test.cjs) cover scope, links, folder selection, relocation and changed contents.
+
 ## Offline shop validation
 
 Run the first command directly from a fresh checkout. Supply a folder or the exact `TeleOS-Shop.xml` file. The shortcuts in the last two commands require the Orbit export and staged official bundle respectively.

@@ -11,6 +11,7 @@
   "scripts": {
     "targets": "node tools/targets.cjs",
     "test": "node --test \"tests/*.test.cjs\"",
+    "cartridge:check": "node tools/validate.cjs --validate-cartridge",
     "shop:check": "node tools/validate.cjs --validate-shop",
     "controller:check": "node tools/validate.cjs --validate-controller",
     "start": "node tools/run.cjs",

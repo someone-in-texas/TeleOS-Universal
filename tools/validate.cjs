@@ -4,6 +4,7 @@ const { createHash } = require('node:crypto')
 const { directory, local, portable, readDirect } = require('../src/packages/files.cjs')
 const { check } = require('../src/packages/xml.cjs')
 const { readShop } = require('../src/packages/shop.cjs')
+const { project } = require('../src/packages/project.cjs')
 const { personalProfile } = require('../src/input/manifest.cjs')
 const { Profiles } = require('../src/input/profiles.cjs')
 
@@ -89,7 +90,24 @@ function profileSummary(args) {
   return lines
 }
 
+function gameSummary(args) {
+  check(args.length === 1 && args[0] && !args[0].startsWith('-'))
+  const { game, files, total, fingerprint } = project(path.resolve(args[0]))
+  const { id, info, metadata, log, network, minimum, policy } = game
+  const { title, version, minPlayers, maxPlayers } = info
+  const players = minPlayers === maxPlayers ? count(maxPlayers, 'player') : minPlayers + '–' + maxPlayers + ' players'
+  return [
+    [title, id, version && 'v' + version].filter(Boolean).join(' · '),
+    [players, network, metadata.managed ? 'managed' : 'cooperative', log ? 'developer log' : 'no log'].join(' · '),
+    [minimum && 'Requires TeleOS ' + minimum, policy && policy + ' policy'].filter(Boolean).join(' · '),
+    count(files.size, 'file') + ' · ' + total + ' bytes',
+    'Snapshot SHA-256 ' + fingerprint,
+    'Valid cartridge schema 1 · no game code executed'
+  ].filter(Boolean)
+}
+
 function validate(mode, args) {
+  if (mode === '--validate-cartridge') return gameSummary(args)
   if (mode === '--validate-shop') return shopSummary(args)
   if (mode === '--validate-controller') return profileSummary(args)
   throw new Error('Unknown validation mode')

@@ -58,9 +58,9 @@ function folders(root, limit = 128) {
     Buffer.compare(Buffer.from(a), Buffer.from(b)))
 }
 
-function readDirect(file, limit) {
+function readDirect(file, limit, allowEmpty = false) {
   const stat = local(file)
-  assertDirect(stat?.isFile() && stat.nlink === 1n && stat.size > 0n && stat.size <= limit)
+  assertDirect(stat?.isFile() && stat.nlink === 1n && (allowEmpty || stat.size > 0n) && stat.size <= limit)
   const flags = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0) | (fs.constants.O_NONBLOCK || 0)
   const fd = fs.openSync(file, flags)
   try {
