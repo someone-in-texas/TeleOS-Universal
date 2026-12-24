@@ -560,3 +560,43 @@ test('UPD-02 approved CLI use keeps public identity checks, request limits and r
     access.disable()
   }
 })
+
+test('UPD-10 direct login uses only verified API blob IDs and never signs a shop request', async () => {
+  const { GitHubAccess, signedReader } = require('../src/host/github-cli.cjs')
+  const signal = new AbortController().signal
+  const name = 'File with spaces.txt'
+  const content = Buffer.from('verified')
+  const tree = require('../src/checks/public-source.cjs').publicTree(new Map([['cartridge.xml', bytes], [name, content]]))
+  const options = { kind: 'game', source }
+  const replies = [json(repository), json(ref), json({ sha: tip, tree: { sha: tree.root } }),
+    json({ sha: tree.root, tree: tree.entries(), truncated: false }), { value: bytes }]
+  for (const reply of [{ value: content }, { value: Buffer.from('modified') },
+    { value: content, statusCode: 302, headers: { location: 'https://raw.githubusercontent.com/example/one/' } }]) {
+    const { send, requests } = transport([...replies, reply, json(repository), json(ref)])
+    const login = new GitHubAccess(() => Buffer.from('fixture'), send)
+    await login.enable(signal)
+    let stale
+    assert.equal(signedReader(send, source), false)
+    await login.withRepository(source, login.approval, signal, async (reader, current) => {
+      stale = reader
+      assert.ok(signedReader(reader, source))
+      assert.throws(() => signedReader(reader, source + '2'))
+      await assert.rejects(shopSnapshot({ source }, current, reader))
+      await assert.rejects(publicSnapshot({ source, kind: 'game', pin: tip }, current, reader))
+      assert.equal(requests.length, 0)
+      const selection = await repositorySnapshot(options, current, reader)
+      await assert.rejects(selection.gameFile('unlisted'))
+      if (reply.value === content && !reply.statusCode) {
+        assert.deepEqual(await selection.gameFile(name), content)
+        await selection.recheck()
+        assert.equal(requests.length, 8)
+      } else {
+        await assert.rejects(selection.gameFile(name))
+        assert.equal(requests.length, 6)
+      }
+    })
+    assert.throws(() => signedReader(stale, source))
+    assert.equal(requests[5].path, '/repos/example/one/git/blobs/' + tree.file(name).sha)
+    assert.ok(requests.every(req => req.hostname === 'api.github.com' && req.headers.Authorization === 'Bearer fixture'))
+  }
+})

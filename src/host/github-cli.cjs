@@ -7,6 +7,16 @@ const { githubSource } = require('../packages/identity.cjs')
 
 const unavailable = 'GitHub CLI access is unavailable. Check your github.com login or turn access off.'
 const windows = process.platform === 'win32'
+const readers = new WeakMap()
+
+// A renderer-provided flag, a stored declaration or an arbitrary injected
+// transport cannot promote a read to authenticated access.
+function signedReader(send, source) {
+  const grant = readers.get(send)
+  if (!grant) return false
+  check(grant.source === source && !grant.signal.aborted)
+  return true
+}
 
 function check(condition) {
   if (!condition) throw new Error(unavailable)
@@ -156,6 +166,7 @@ class GitHubAccess {
             }
           }, done)
         }
+        readers.set(send, { source, signal })
         const result = await run(send, signal)
         signal.throwIfAborted()
         return result
@@ -178,4 +189,4 @@ function developerLogin(env, enabled, home, exec) {
   }
 }
 
-module.exports = { cliOptions, developerLogin, GitHubAccess }
+module.exports = { cliOptions, developerLogin, GitHubAccess, signedReader }

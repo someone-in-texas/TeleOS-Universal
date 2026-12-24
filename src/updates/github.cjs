@@ -1,5 +1,6 @@
 'use strict'
 const https = require('node:https')
+const { signedReader } = require('../host/github-cli.cjs')
 const { imagePath } = require('../packages/listing.cjs')
 const { githubSource, updatePolicy } = require('../packages/identity.cjs')
 const { catalog } = require('../packages/catalog.cjs')
@@ -210,6 +211,7 @@ async function publicSnapshot(spec, cancellation, send = https.request) {
     verifiedTag({ name, commit }, previous, version)
     receiptTag = Object.freeze({ name, commit })
   }
+  check(!signedReader(send, source))
   const api = connection(source, cancellation, send, true)
   const expected = bound ? { owner, repository, branch } : undefined
   const head = await api.branch(undefined, expected)
@@ -289,6 +291,7 @@ function reviewedSelection({ api, access, discovered, current, releases, tag, br
 // discovers the policy from its tip, then reads the release's own tree.
 // Reopening a subscription always starts from its saved policy and IDs.
 async function shopSnapshot({ source, current }, cancellation, send = https.request) {
+  check(!signedReader(send, source))
   if (current) {
     identity(current)
     check(current.source === source && updatePolicy(current.policy, current.version))
@@ -363,11 +366,16 @@ function treeAccess(api, send, kind, head, commit, exportable, allowArtwork = fa
     async gameFile(name) {
       check(kind === 'game' && exportable)
       const tree = await index()
-      const { size } = tree.file(name)
+      const { size, sha } = tree.file(name)
       check(++files <= 256 && size <= remaining)
       remaining -= size
-      const path = '/' + githubSource(source).slug + '/' + commit + '/' + name.split('/').map(encodeURIComponent).join('/')
-      const data = await receive(send, path, true, size, api.signal, true)
+      // Authenticated imports read by object ID. Keep the token and
+      // repository name on the API origin throughout the transfer.
+      const signed = signedReader(send, source)
+      const { slug } = githubSource(source)
+      const path = signed ? '/repos/' + slug + '/git/blobs/' + sha :
+        '/' + slug + '/' + commit + '/' + name.split('/').map(encodeURIComponent).join('/')
+      const data = await receive(send, path, true, size, api.signal, !signed)
       return tree.verify(name, data)
     },
 
