@@ -183,6 +183,55 @@ test('build all six payloads offline, check every selected byte and preserve alt
   assert.notEqual(build('windows-ia32').status, 0)
 })
 
+test('BUILD-02 create shared parents once and verify staged resources before publishing', t => {
+  const base = fs.mkdtempSync(path.join(scratch().temp, 'build tree-'))
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }))
+  const result = python('-c', [String.raw`
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+sys.dont_write_bytecode = True
+sys.path[:0] = ['tools', 'vendor']
+import payload
+
+root = Path(sys.argv[1])
+dest = root / "assembled"
+plan = SimpleNamespace(sources=(), content=b"manifest", files={"A/one.txt": b"1", "A/two.txt": b"2"})
+files = {"resources/" + name: data for name, data in plan.files.items()}
+files.update({"resources/manifest.json": plan.content, "app/NOTICE": b"Notice"})
+def refused(action):
+    try:
+        action()
+    except (ValueError, FileExistsError):
+        return
+    raise AssertionError("expected an invalid build to be refused")
+
+for name in ["../escape", "A/../escape", "A//name", "A:stream", "A%20B", "A", "A/one.txt/two"]:
+    refused(lambda: payload.output_tree({**files, "resources/" + name: b"other"}))
+
+# A pre-existing parent, even an empty one, is never reused for new output.
+existing = root / "existing"
+(existing / "resources").mkdir(parents=True)
+refused(lambda: payload.write_tree(existing, payload.output_tree(files)))
+assert not list((existing / "resources").iterdir())
+refused(lambda: payload.publish(root, dest, plan, {**files, "resources/A/two.txt": b"3"}))
+
+write = payload.write_tree
+def damage(folder, tree):
+    write(folder, tree)
+    if folder.parent == root:
+        (folder / "resources/A/one.txt").write_bytes(b"3")
+
+payload.write_tree = damage
+refused(lambda: payload.publish(root, dest, plan, files))
+assert not dest.exists() and not list(root.glob(".assembling-*"))
+payload.write_tree = write
+payload.publish(root, dest, plan, files)
+assert all((dest / name).read_bytes() == data for name, data in files.items())
+`, base], { cwd: root })
+  assert.equal(result.status, 0, result.stderr)
+})
+
 // Reuse must verify the tree against the source without creating a second
 // payload or taking the paths and checksums from the existing index.
 function verifyReuse(cwd, target, dir, build) {

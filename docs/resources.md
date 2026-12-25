@@ -62,7 +62,9 @@ Only `--download` requests resources. The shared staging tool prepares `out/offi
 
 ## Repeat a build
 
-The builder derives the output name from the selected source files, resources and notices on every run. When the directory already exists, it compares the complete directory and each file against those inputs, including `build.json` and `NOTICES.txt`. A match avoids writing a second copy. Extra entries, changes and links stop the build and leave the existing directory in place. Review the difference before choosing a fresh checkout.
+The [builder](../tools/payload.py) derives the output name from the selected source files, resources and notices on every run. For a new build it creates each folder once in a private staging directory. It checks the resource selection against the bundle plan and verifies every file, including `build.json` and `NOTICES.txt`, before moving the directory into place.
+
+For a repeat build it applies the same checks to the existing directory. A match avoids writing a second copy. Extra entries, changes and links stop the build and leave the existing directory in place. Review the difference before choosing a fresh checkout.
 
 ## Check the distribution notices
 

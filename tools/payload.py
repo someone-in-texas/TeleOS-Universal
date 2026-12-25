@@ -103,16 +103,41 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def verify_output(folder, payload):
-    """Compare the exact names and bytes, including notices and the build index."""
-    from contract.safety import check, link_or_reparse, regular_file
+def output_tree(payload):
+    """Validate the paths once, before creating anything in the staging folder."""
+    from contract.safety import check, safe
     expected = {}
     for path, data in payload.items():
         parts = path.split("/")
+        if parts[0] in ("resources", "presentation", "orbit"):
+            safe("/".join(parts[1:]))
         directory = expected
+        for name in parts:
+            check(name not in ("", ".", "..") and "\\" not in name and ":" not in name,
+                  "invalid build path component")
         for name in parts[:-1]:
             directory = directory.setdefault(name, {})
+            check(isinstance(directory, dict), "build file used as a directory")
+        check(parts[-1] not in directory and isinstance(data, bytes), "conflicting build entry")
         directory[parts[-1]] = data
+    return expected
+
+
+def write_tree(folder, entries):
+    """Create every directory and file exclusively, including shared parents."""
+    for name, item in entries.items():
+        target = folder / name
+        if isinstance(item, dict):
+            target.mkdir()
+            write_tree(target, item)
+        else:
+            with target.open("xb") as stream:
+                stream.write(item)
+
+
+def verify_output(folder, expected):
+    """Compare the exact names and bytes, including notices and the build index."""
+    from contract.safety import check, link_or_reparse, regular_file
 
     def visit(directory, entries):
         before = directory.lstat()
@@ -163,30 +188,30 @@ def application():
 
 
 def publish(base, dest, plan, payload):
-    from contract import bundle
-    from contract.safety import real_directory
+    from contract.safety import check, real_directory
     real_directory(base)
     if any(dest == source or dest in source.parents or source in dest.parents for source in plan.sources):
         raise ValueError("output overlaps input")
     if dest.resolve() != dest or dest.is_symlink():
         raise ValueError("linked destination")
+    selected = {"resources/" + name: data for name, data in plan.files.items()}
+    selected["resources/manifest.json"] = plan.content
+    check({k: v for k, v in payload.items() if k.startswith("resources/")} == selected,
+          "resource selection differs from build payload")
+    expected = output_tree(payload)
     if os.path.lexists(dest):
         try:
-            verify_output(dest, payload)
+            verify_output(dest, expected)
         except (ValueError, OSError) as error:
             raise ValueError("existing output differs, preserved for review") from error
         return
     folder = Path(tempfile.mkdtemp(dir=base, prefix=".assembling-"))
     try:
-        bundle.stage(plan, folder / "resources")
-        for name, data in payload.items():
-            if name.startswith("resources/"):
-                continue
-            target = folder / name
-            target.parent.mkdir(parents=True, exist_ok=True)
-            with target.open("xb") as stream:
-                stream.write(data)
-        verify_output(folder, payload)
+        # The reviewed selection and its manifest are already in the
+        # payload. Verify the complete build together before publication.
+        real_directory(folder)
+        write_tree(folder, expected)
+        verify_output(folder, expected)
         if os.path.lexists(dest):
             raise ValueError("destination appeared during staging")
         folder.rename(dest)
