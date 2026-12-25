@@ -28,7 +28,7 @@ python3 -I tools/check_preview.py EXTRACTED_FOLDER INVENTORY_SHA256
 python3 -I tools/check_preview.py EXTRACTED_FOLDER INVENTORY_SHA256 --smoke
 ```
 
-The first command compares each file, rejects additional entries and checks the approved link destinations without launching the app. The second also runs the hidden console with a disposable home on a matching desktop. It waits for process exit before deleting the temporary home and rechecks the package afterward. It has a 90-second time limit. Confirm the actual native desktop and architecture independently as described in the [test matrix](targets.md). A translated process, static check or completed cross-build earns no native pass.
+The first command compares each file, rejects additional entries and checks the approved link destinations without launching the app. The second also runs the hidden console with a disposable home on a matching desktop. It waits for process exit before deleting the temporary home and rechecks the package afterward. The console has a 90-second time limit. Current previews also get a 30-second check that the badge command refuses a permanent change in the test environment and removes its temporary profile. Confirm the actual native desktop and architecture independently as described in the [test matrix](targets.md). A translated process, static check or completed cross-build earns no native pass.
 
 4. For an interactive check on that desktop, open the matching entry below. The uncompressed folder includes its runtime and game. It can start offline without a Node or Python installation. Linux still needs a compatible desktop, libraries and a working Chromium sandbox. If the OS blocks a preview, record the failure and leave system protections in place.
 

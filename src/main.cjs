@@ -13,6 +13,7 @@ app.enableSandbox()
 const target = host()
 const preview = portable.verifyPreview(app.getAppPath(), target, process.execPath, process.argv)
 const badge = preview && require('./console/mark-command.cjs').previewRequest(app.getAppPath(), process.argv)
+if (badge) app.disableHardwareAcceleration()
 const smoke = process.argv.includes('--smoke')
 const play = process.argv.includes('--play')
 const consoleMode = !badge && (!!preview || process.argv.includes('--console'))
@@ -126,7 +127,15 @@ app.whenReady().then(async () => {
   if (badge) {
     const { previewMark } = require('./console/mark-command.cjs')
     const data = process.env.TELEOS_PREVIEW_CHECK === '1' ? null : appData
-    return app.exit(await previewMark(app.getAppPath(), target.id, preview, data, badge))
+    const code = await previewMark(app.getAppPath(), target.id, preview, data, badge)
+    // app.exit returns the CLI status immediately. Retire the temporary
+    // Chromium profile explicitly instead of relying on the quit event.
+    try {
+      fs.rmSync(home, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 })
+    } catch {
+      console.error('Could not remove the temporary command profile.')
+    }
+    return app.exit(code)
   }
   if (consoleMode) return require('./console/desktop.cjs').runConsole(target, store, smoke, fail, login, scope)
   if (storage) {

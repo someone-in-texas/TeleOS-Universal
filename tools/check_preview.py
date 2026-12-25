@@ -110,6 +110,18 @@ def smoke(root, target, *, mac_app=False):
         sessions = list(Path(folder).glob("universal-*/console-v1"))
         check(len(sessions) == 1 and not (sessions[0] / "running").exists() and
               not list(Path(folder).rglob("TeleOS Universal Preview/console-v1")), "unexpected profile after exit")
+        resources = root / ("Contents/Resources" if mac_app else "resources")
+        if (resources / "app/src/console/mark-command.cjs").is_file():
+            # The preview-check environment must refuse a permanent mark.
+            # Check cleanup before the parent retires the disposable home.
+            refused = subprocess.run([str(root / entry), "--mark-unread", report["id"]],
+                                     env=env, cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                     stderr=subprocess.PIPE, timeout=30)
+            check(refused.returncode == 64 and b"Marked " not in refused.stdout and
+                  b"Could not remove the temporary command profile" not in refused.stderr and
+                  list(Path(folder).glob("universal-*")) == [sessions[0].parent] and
+                  not list(Path(folder).rglob("TeleOS Universal Preview/console-v1")),
+                  "unexpected write or temporary profile from the badge command")
         print("TELEOS_CONSOLE", json.dumps(report, sort_keys=True))
     check(not os.path.lexists(folder), "unable to retire the test home")
 
