@@ -170,6 +170,8 @@ Open **Discover → Manage Shops** in a normal window. Select the Game Gallery o
 
 GitHub receives the public repository names and revision requests. Universal uses anonymous requests to check the catalog, shop media and changed pins. A verified newer catalog becomes the offline copy. **Stop Checking**, leaving the panel or losing focus cancels an unfinished manual check. The last accepted catalog remains available if the next check fails.
 
+The shelf shows when the last check succeeded. If a refresh fails, look for **Showing saved catalog**. During that session Discover hides the Gallery’s **Official** badge until a check succeeds, even if the catalog hasn’t changed. Canceling a check keeps the previous status. Your trust and install choices stay in place.
+
 Daily checks start off for each shop. Enabling them starts a check now. A subsequent attempt waits at least 24 hours and runs only on Home, after a short delay. Turn them off here even when offline. Changed source lists pause the schedule until you turn it off and approve the new list. [The schedule](updates.md#game-gallery) is independent of game trust and Settings → Updates.
 
 ### Public previews

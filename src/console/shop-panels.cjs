@@ -12,9 +12,18 @@ const done = row('back', 'Done')
 const onOff = value => value ? 'On' : 'Off'
 const detail = parts => parts.filter(Boolean).join('  ·  ')
 
+function catalogInfo(menu, shop) {
+  if (!shop) return {}
+  const { checked, stale = false } = menu.catalogChecks?.freshness(shop) ?? {}
+  const official = shop === menu.shops.gallery && !stale
+  return { checked, stale: stale || (shop.channel === 'local' && !!shop.saved), official,
+    lights: official && gallerySeed(shop)?.commit === seed.commit }
+}
+
 function selector(menu) {
   const pages = menu.shops, store = pages.current
-  const { data, index, stores } = pages
+  const { data, stores } = pages
+  const index = stores.indexOf(store)
   const wishlist = row('wishlist', 'Wishlist', String(data.wishlist.size))
   const manage = row('shops', 'Manage Shops')
   const selector = { pad: menu.pad, suspended: menu.suspended, readOnly: data.readOnly, total: stores.length }
@@ -25,11 +34,12 @@ function selector(menu) {
   const start = Math.max(0, Math.min(index - 1, stores.length - 3))
   const reminders = data.arrivals(store).length
   const unread = !!reminders || data.state(store).reminder
+  const visible = stores.slice(start, start + 3).map(s => ({ name: s.name, version: s.version,
+    channel: s.channel, ...catalogInfo(menu, s), unread: s === store ? unread : data.unread(s),
+    logo: s.art.logo, background: s.art.background }))
   return { title: store.name, detail: store.publisher, text: store.description, selector: {
-    ...selector, start, index, count, unread, art: store.art, reminders, lights: gallerySeed(store)?.commit === seed.commit,
-    stores: stores.slice(start, start + 3).map(s => ({ name: s.name, version: s.version,
-      channel: s.channel, saved: s.saved, official: s === pages.gallery, unread: s === store ? unread : data.unread(s),
-      logo: s.art.logo, background: s.art.background }))
+    ...selector, start, index, count, unread, art: store.art, reminders, lights: visible[index - start].lights,
+    stores: visible
   }, rows: [...stores.map((shop, i) => row('store-' + i, shop.name)), row('enterShop', 'Enter shop'),
     row('notifications', 'Get notified about updates', onOff(!data.state(store).quiet), data.readOnly),
     row('markShop', unread ? 'Mark as read' : 'Mark as unread', '', data.readOnly),
@@ -82,8 +92,7 @@ function browse(menu, layer, choosing = false) {
   return { title: wishlist ? 'Wishlist' : current.name, detail: wishlist ? 'Saved in this library' : current.publisher,
     shop: { cards, total, selected, start, shelf, pad: menu.pad, readOnly: data.readOnly, wishlist, choosing,
       ...(!wishlist && { ...shopHeader(menu), shelves: shelves.map(item => item.name),
-        version: current.version, channel: current.channel, saved: current.saved, refresh,
-        lights: gallerySeed(current)?.commit === seed.commit }) },
+        version: current.version, refresh }) },
     rows: choosing ? shelves.map(({ name }, i) => row('collection-' + i, name)) :
       [...Array.from({ length: total }, (_, i) => row('item-' + i, 'Listing ' + (i + 1))),
         ...(!total && refresh ? [row('checkShop', 'Refresh…')] : []), row('back', 'Back')] }
@@ -132,9 +141,9 @@ function installs(menu, item, local, status) {
 }
 
 function shopHeader(menu) {
-  const { current, gallery } = menu.shops
+  const { current } = menu.shops
   const { name, art } = current
-  return { name, art, official: current === gallery, pad: menu.pad,
+  return { name, art, channel: current.channel, ...catalogInfo(menu, current), pad: menu.pad,
     music: menu.shopTrack ? !menu.shopMuted : null }
 }
 
@@ -329,6 +338,7 @@ function management(menu, layer) {
   const sample = kind === 'example'
   return { title: 'Manage Shops', detail: entry?.name, text: instructions, rows: [...rows, done],
     manager: { start, index, total: list.length, pad: menu.pad, capacity, warning,
+      ...catalogInfo(menu, shop), channel: shop?.channel,
       sources: list.slice(start, start + 4).map(s => ({
         key: s.button, name: s.entry.name, logo: s.shop?.art?.logo, missing: !s.shop
       })),

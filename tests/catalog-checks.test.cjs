@@ -135,6 +135,49 @@ test('SHOP-04 opening checks from a shelf cannot grant consent and publication r
   assert.equal(checks.status, 'Off')
 })
 
+test('SHOP-04 the last accepted shelf stays available until a fresh check, even across cancellation', async t => {
+  const { checks, menu, store, send, storage } = setup(t)
+  store.shop = { ...shop, art: {}, shelves: [{ name: 'One', ids: [item.id] }] }
+  menu.home.shops = [store.shop]
+  store.checked = day
+  send('shop')
+  send('select')
+  const shelf = () => menu.view().panel.shop
+  const check = async mode => {
+    send('click-checkShop')
+    send('click-catalogOnce')
+    store.refresh = async options => {
+      if (mode === 'cancel') await new Promise(resolve => options.signal.addEventListener('abort', resolve))
+      if (mode !== 'same') throw new Error('Offline')
+      store.checked = options.now()
+      return false
+    }
+    send('click-' + menu.layer.action)
+    assert.equal(menu.layer.focus, 'catalogStop')
+    if (mode === 'cancel') send('select')
+    await checks.finished
+    send('back')
+    assert.equal(shelf().cards[0].label, 'One')
+  }
+  assert.equal(shelf().checked, day)
+  const previous = structuredClone(storage.values)
+  await check('cancel')
+  assert.equal(shelf().checked, day)
+  await check('fail')
+  assert.equal(shelf().stale, true)
+  assert.equal(shelf().checked, undefined)
+  await check('cancel')
+  assert.equal(shelf().stale, true)
+  assert.deepEqual(storage.values, previous)
+  await check('same')
+  assert.equal(shelf().stale, false)
+  assert.equal(shelf().checked, 2 * day)
+  store.checked = Number.MAX_SAFE_INTEGER
+  assert.equal(shelf().checked, undefined)
+  store.blocked = true
+  assert.equal(shelf().stale, true)
+})
+
 test('SHOP-04 a stale review, pad, new source or lost focus cannot authorize a transfer', async t => {
   const { checks, menu, calls, send, host, store } = setup(t)
   menu.show('catalogChecks')
@@ -187,12 +230,14 @@ test('SHOP-16 a daily check waits for Home, pauses in menus and throttles failed
   await checks.finished
   assert.equal(attempts, 1)
   assert.match(checks.message, /unchanged/)
+  assert.deepEqual(checks.freshness(shop), { stale: true })
   tick(day - 1)
   assert.equal(attempts, 1)
   tick(1)
   await checks.finished
   assert.equal(attempts, 2)
   store.shop = { ...shop, items: {} }
+  assert.equal(checks.freshness(store.shop), undefined)
   assert.equal(checks.status, 'Sources changed')
   tick(day * 2)
   assert.equal(attempts, 2)
@@ -265,6 +310,20 @@ function multiple(t) {
     store: key => stores.find(store => store.key === key) }
   return { ...h, stores, calls }
 }
+
+test('SHOP-16 a failed scheduled check marks only its exact subscription', async t => {
+  const { checks, stores, tick } = multiple(t)
+  const failing = stores[2]
+  failing.refresh = async () => { throw new Error('Offline') }
+  checks.sync()
+  tick(1500)
+  await checks.finished
+  assert.deepEqual(checks.freshness(failing.shop), { stale: true })
+  assert.deepEqual(checks.freshness(stores[1].shop), { checked: stores[1].checked })
+  assert.equal(checks.freshness({ ...failing.shop }), undefined)
+  failing.instance = 'replacement'
+  assert.deepEqual(checks.freshness(failing.shop), { checked: failing.checked })
+})
 
 test('SHOP-16 one Home pass checks two oldest approved shops and shares one four-listing budget', async t => {
   const { menu, checks, calls, tick, send, stores, storage } = multiple(t)

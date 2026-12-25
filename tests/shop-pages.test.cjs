@@ -218,6 +218,33 @@ test('SHOP-05 shelf choices persist when moving, switching shops and reopening D
   assert.equal(step(menu, 'click-item-999').focus, 'item-8')
 })
 
+test('SHOP-05 the footer tracks the last check with named times and gives warnings priority', () => {
+  const source = fs.readFileSync(path.resolve(__dirname, '../src/console/ui/shops.js'), 'utf8')
+  const { refreshLabel, catalogMessage } = vm.runInNewContext(source + '\n({ refreshLabel, catalogMessage })',
+    { setText(node, text) { node.textContent = text } })
+  const now = 172800000
+  const locale = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
+  for (const [minutes, value, unit] of [[0, 0, 'second'], [2, -2, 'minute'], [90, -1, 'hour'],
+    [1440, -1, 'day'], [-1440, 1, 'day'], [20160, -2, 'week'], [43200, -1, 'month'], [525600, -1, 'year']]) {
+    assert.equal(refreshLabel(now - minutes * 60000, now), 'Refreshed ' + locale.format(value, unit))
+  }
+  const node = { dataset: {}, classList: { toggle(name, value) { node[name] = value } } }
+  catalogMessage(node, { checked: now })
+  assert.equal(node.dataset.checked, String(now))
+  catalogMessage(node, { checked: now, stale: true })
+  assert.equal(node.dataset.checked, undefined)
+  assert.ok(node.stale)
+  assert.equal(node.textContent, 'Showing saved catalog')
+  catalogMessage(node, { checked: now, stale: true }, 'Check permissions')
+  assert.equal(node.dataset.checked, undefined)
+  assert.ok(!node.stale)
+  assert.equal(node.textContent, 'Check permissions')
+  catalogMessage(node, { official: true })
+  assert.equal(node.textContent, 'Included catalog')
+  catalogMessage(node, { channel: 'example' })
+  assert.equal(node.textContent, 'Offline example')
+})
+
 test('SHOP-05 collection chooser keeps the listing on cancel, bounds jumps and restores each cursor', () => {
   const menu = make()
   assert.equal(step(menu, 'shop', 'click-collections').key, 'shop')

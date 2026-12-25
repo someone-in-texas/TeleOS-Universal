@@ -34,6 +34,19 @@ class CatalogChecks {
     if (store?.shop === shop) return store
   }
 
+  // Keep refresh failures local to this subscription and session. A failed
+  // listing preview, a canceled check or a previous membership doesn't count.
+  freshness(shop) {
+    const store = this.forShop(shop)
+    if (!store) return
+    const state = this.#states.get(store)
+    if (store.blocked || (state?.failed && state.instance === store.instance && state.shop === shop)) {
+      return { stale: true }
+    }
+    const { checked } = store
+    if (Number.isSafeInteger(checked) && checked > 0 && checked <= 8640000000000000) return { checked }
+  }
+
   get store() {
     const { menu } = this.host
     const panel = menu.layers.findLast(layer => ['listing', 'browseShop', 'shops'].includes(layer.key))
@@ -55,6 +68,7 @@ class CatalogChecks {
     }
     if (!state.review || state.shop !== store.shop) {
       state.shop = store.shop
+      state.failed = false
       state.review = sourceReview(store.shop, store.revision)
     }
     return state
@@ -264,7 +278,10 @@ class CatalogChecks {
     state.message = 'Checking the ' + title + '…'
     let changed
     try { changed = await store.refresh(options) } catch {
-      if (options.active()) state.message = 'Couldn’t verify the ' + title + '. Your catalog is unchanged.'
+      if (options.active()) {
+        state.failed = true
+        state.message = 'Couldn’t verify the ' + title + '. Your catalog is unchanged.'
+      }
       return
     }
     if (changed) {
@@ -272,6 +289,7 @@ class CatalogChecks {
       this.previews.clear()
     }
     if (!options.active()) return
+    state.failed = false
     state.message = 'The ' + title + (changed ? ' has been updated.' : ' is up to date.')
     if (automatic && state.schedule.matches(this.#state(store).review)) {
       await this.previews.warm(store.shop, options, budget)

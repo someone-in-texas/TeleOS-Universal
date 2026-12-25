@@ -42,6 +42,8 @@ function tick() {
   clearTimeout(clockTimer)
   const now = new Date()
   $('#clock').textContent = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(now)
+  const message = layer.querySelector('.shopMessage[data-checked]')
+  if (message) setText(message, refreshLabel(Number(message.dataset.checked), now.getTime()))
   clockTimer = setTimeout(tick, 60000 - now.getTime() % 60000 + 10)
 }
 document.addEventListener('visibilitychange', tick)

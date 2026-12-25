@@ -104,6 +104,20 @@ async function verifyCatalog(desktop, paint, keys, changed) {
   assert.equal(requests.at(-1).source.previous, next)
   assert.match(checks.message, /unchanged/)
   assert.equal(menu.shops.gallery, current)
+  assert.ok(menu.shops.trust.trusted(current))
+  await send('back')
+  assert.ok(menu.view().panel.manager.stale)
+  await send('click-discover')
+  await until(contents, function savedTile() {
+    return !document.querySelector('.shopBadge') && [...document.querySelectorAll('.storeCard')]
+      .some(tile => tile.textContent.includes('Test Shelf') && tile.textContent.includes('Saved catalog'))
+  })
+  await send('click-store-0')
+  await until(contents, function offlineShelf() {
+    return document.querySelector('.shopMessage.stale')?.textContent === 'Showing saved catalog' &&
+      !document.querySelector('.shopBadge, .galleryLights') && !!document.querySelector('.customArt .shopCard')
+  })
+  await send('click-checkShop')
   checks.reader = null
   const home = openHome(desktop.root, menu.target)
   const copies = new LocalShops(home, storage)

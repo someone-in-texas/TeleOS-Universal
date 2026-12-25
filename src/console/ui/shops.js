@@ -227,11 +227,32 @@ function collectionList({ shelves, shelf }) {
 }
 
 function shopOrigin(shop) {
+  if (shop.stale) return 'Saved catalog'
   if (shop.official) return 'Official Gallery'
   if (shop.channel === 'example') return 'Offline example'
   if (shop.channel === 'public') return 'Public GitHub shop'
-  if (shop.channel === 'local') return shop.saved ? 'Saved catalog' : 'Local project'
+  if (shop.channel === 'local') return 'Local project'
   return 'Included catalog'
+}
+
+function refreshLabel(checked, now = Date.now()) {
+  const minutes = (checked - now) / 60000
+  const [unit, size] = [['year', 525600], ['month', 43200], ['week', 10080], ['day', 1440],
+    ['hour', 60], ['minute', 1], ['second', 0]].find(([, size]) => Math.abs(minutes) >= size)
+  const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
+  return 'Refreshed ' + relative.format(size ? Math.trunc(minutes / size) : 0, unit)
+}
+
+function catalogMessage(node, shop, hint) {
+  const stale = !hint && shop.stale
+  node.classList.toggle('stale', !!stale)
+  if (shop.checked && !hint && !stale) {
+    node.dataset.checked = String(shop.checked)
+    setText(node, refreshLabel(shop.checked))
+  } else {
+    delete node.dataset.checked
+    setText(node, hint || (stale ? 'Showing saved catalog' : shop.official ? 'Included catalog' : shopOrigin(shop)))
+  }
 }
 
 function shopPanel(panel) {
@@ -248,8 +269,11 @@ function shopPanel(panel) {
   if (shop.music !== null) bar.append(musicControl(shop.music, true))
   const hints = element('div', 'shopHints')
   hints.classList.toggle('pad', pad)
-  hints.append(element('span', 'shopMessage', readOnly ? 'Saved shop preferences unavailable' :
-    [shopOrigin(shop), shop.version && 'v' + shop.version].filter(Boolean).join('  ·  ')))
+  const message = element('span', 'shopMessage')
+  message.title = [shopOrigin(shop), shop.version && 'v' + shop.version,
+    shop.checked && new Date(shop.checked).toLocaleString()].filter(Boolean).join('  ·  ')
+  catalogMessage(message, shop, readOnly && 'Saved shop preferences unavailable')
+  hints.append(message)
   if (total) {
     const wish = button('details', '', 'wish pill', true)
     wish.append(icon('heart'))
@@ -478,7 +502,10 @@ function managerHelp(layer, { manager, rows, focus }) {
   const hint = adding && manager.capacity && item.value === manager.capacity ? manager.capacity + ' shops' :
     item?.value || (focus === 'removePublicShop' || focus === 'removeGallery' ?
       'Removes trust, pad approvals and automatic checks.' : '')
-  setText(layer.querySelector('.shopMessage'), hint)
+  const source = manager.sources[manager.index - manager.start]
+  const message = layer.querySelector('.shopMessage')
+  if (source && !source.missing) catalogMessage(message, manager, hint)
+  else setText(message, hint)
 }
 
 function wishPanel({ shop, title, detail }) {
@@ -544,6 +571,7 @@ function shopStory(panel) {
   const { store, listing, frame, page: text } = panel
   const { page, view, bar } = market(store.art, store.name)
   page.classList.add('shopStory')
+  page.classList.toggle('customArt', !store.official && store.channel !== 'example')
   const heading = bar.firstChild
   if (frame) {
     heading.textContent = panel.title

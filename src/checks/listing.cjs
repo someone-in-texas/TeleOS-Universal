@@ -105,6 +105,11 @@ async function verifyPreviews(desktop, { paint, changed }) {
   assert.equal(storage.values.galleryPreviews.entries.length, 4)
   await send('shop')
   await send('click-store-0')
+  await until(contents, function checkedShelf() {
+    const message = document.querySelector('.shopMessage[data-checked]')
+    return message?.textContent.startsWith('Refreshed ') && !message.classList.contains('stale') &&
+      !!document.querySelector('.shopBadge')
+  })
   await send('click-item-0')
   assert.equal(menu.shops.selected, item)
   assert.equal(menu.shops.card.screenshots.length, 0)
