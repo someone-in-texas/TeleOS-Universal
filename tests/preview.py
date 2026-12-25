@@ -1,6 +1,7 @@
 """Exercise the two output formats with inert bytes, offline on any build host."""
 from io import BytesIO
 from pathlib import Path
+import json
 import os
 import stat
 import subprocess
@@ -9,11 +10,13 @@ from struct import pack_into
 import tempfile
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile, ZipInfo
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from archives import MACHINES, MATRIX
+import preview_pads as pads
 from check_preview import verify, temporary_root
 from preview_layout import Layout, NAMES, digest, framework_link, MAC, permissions, DEFAULT, player_files, COMMAND
 from portable import publish, file_digest
@@ -63,6 +66,65 @@ def miniature(target):
 
 
 class Tests(unittest.TestCase):
+    def test_controller_inputs(self):
+        # Stand-in executables are inert machine headers. An actual SDL
+        # command is never run in the packaging suite.
+        with tempfile.TemporaryDirectory(dir=temporary_root(), prefix="Pad build-") as work, \
+                patch.dict(pads.LOCK, {"licenseSha256": digest(b"notice")}):
+            root = Path(work)
+            sources = {}
+            for name in pads.INPUTS:
+                source = root / name
+                source.parent.mkdir(exist_ok=True, parents=True)
+                source.write_bytes(b"input")
+                sources[name] = digest(b"input")
+            for target in MATRIX["targets"]:
+                system = target["platform"]
+                with ZipFile(BytesIO(sample(target))) as sample_zip:
+                    header = sample_zip.read(MACHINES[system][0])
+                binary = "teleos-pad.exe" if system == "win32" else "teleos-pad"
+                for mode in ("virtual", "devices"):
+                    info = {"format": 1, "mode": mode, "target": target["id"], "sdl": pads.LOCK["version"],
+                            "sources": sources, "binary": digest(header), "license": digest(b"notice")}
+                    contents = (json.dumps(info, sort_keys=True, indent=2) + "\n").encode()
+                    key = digest(contents)
+                    out = root / "out" / ("pads-" + key)
+                    out.mkdir(parents=True)
+                    (out / "helper.json").write_bytes(contents)
+                    (out / "LICENSE.txt").write_bytes(b"notice")
+                    (out / binary).write_bytes(header)
+
+                    def select():
+                        return pads.selected(target, mode, key, root=root)
+
+                    self.assertEqual(select(), {"host/pads/" + binary: header, "host/pads/LICENSE.txt": b"notice",
+                                                "host/pads/helper.json": contents})
+                    self.assertIn(b"host/pads/LICENSE.txt", pads.notice(mode))
+                    other = next(t for t in MATRIX["targets"] if t["platform"] == system and t["arch"] != target["arch"])
+                    with self.assertRaisesRegex(ValueError, "architecture"):
+                        pads.selected(other, mode, key, root=root)
+                    with self.assertRaises(ValueError):
+                        pads.selected(target, "devices" if mode == "virtual" else "virtual", key, root=root)
+                    for value in ("", key[:16], "../" + key, key.upper(), None):
+                        with self.assertRaises(ValueError):
+                            pads.selected(target, mode, value, root=root)
+                    alien = out / "extra"
+                    alien.write_bytes(b"unselected")
+                    with self.assertRaises(ValueError):
+                        select()
+                    alien.unlink()
+                    for file in (out / binary, out / "helper.json", out / "LICENSE.txt", root / pads.INPUTS[-1]):
+                        saved = file.read_bytes()
+                        file.write_bytes(saved + b"wrong")
+                        with self.assertRaises(ValueError):
+                            select()
+                        file.write_bytes(saved)
+                    os.link(out / binary, root / "another")
+                    with self.assertRaises(ValueError):
+                        select()
+                    (root / "another").unlink()
+                    self.assertEqual((out / "helper.json").read_bytes(), contents)
+
     def test_mac_launcher(self):
         self.assertIn(b'--mark-unread', COMMAND)
         if os.name != "posix":
