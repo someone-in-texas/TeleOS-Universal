@@ -127,9 +127,17 @@ function storageBase(appDir, home, disposable, scope) {
 
 // A relocated preview uses a distinct marked folder outside the package.
 // Never create or inspect that folder during a disposable runtime check.
-function previewBase(appData, root) {
+function previewBase(appData, root, existing = false) {
   const name = 'TeleOS Universal Preview'
-  separateProject(path.join(appData, name), root)
+  const folder = path.join(appData, name)
+  separateProject(folder, root)
+  if (existing) {
+    direct(appData)
+    if (!fileInfo(folder)) return
+    direct(folder)
+    requireSafe(read(path.join(folder, 'owner'), 128) === marker)
+    return folder
+  }
   return claim(appData, name)
 }
 

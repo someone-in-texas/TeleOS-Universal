@@ -12,9 +12,10 @@ const { electron } = require('../targets.json')
 app.enableSandbox()
 const target = host()
 const preview = portable.verifyPreview(app.getAppPath(), target, process.execPath, process.argv)
+const badge = preview && require('./console/mark-command.cjs').previewRequest(app.getAppPath(), process.argv)
 const smoke = process.argv.includes('--smoke')
 const play = process.argv.includes('--play')
-const consoleMode = !!preview || process.argv.includes('--console')
+const consoleMode = !badge && (!!preview || process.argv.includes('--console'))
 const storage = smoke && process.argv.includes('--storage')
 const scope = !preview && (consoleMode || storage || play)
   ? require('./runtime/cartridge.cjs').profileScope(app.getAppPath(), target.id) : undefined
@@ -120,8 +121,13 @@ function fail(error) {
 app.whenReady().then(async () => {
   assert.equal(process.versions.electron, electron)
   if (smoke && app.runningUnderARM64Translation) throw new Error('Translated binary, native test unavailable')
-  if (smoke && process.platform === 'darwin') app.dock.hide()
+  if ((smoke || badge) && process.platform === 'darwin') app.dock.hide()
   Menu.setApplicationMenu(null)
+  if (badge) {
+    const { previewMark } = require('./console/mark-command.cjs')
+    const data = process.env.TELEOS_PREVIEW_CHECK === '1' ? null : appData
+    return app.exit(await previewMark(app.getAppPath(), target.id, preview, data, badge))
+  }
   if (consoleMode) return require('./console/desktop.cjs').runConsole(target, store, smoke, fail, login, scope)
   if (storage) {
     const phase = process.argv.includes('--reopen') ? 'reopen' : process.argv.includes('--read') ? 'read' : 'write'

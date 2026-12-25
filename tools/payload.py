@@ -89,7 +89,7 @@ APP_FILES = (
     "src/photos/bloom.cjs", "src/photos/instant.cjs", "src/photos/worker.cjs", "src/photos/store.cjs",
     "src/photos/capture.cjs", "src/photos/gallery.cjs",
     "src/console/history.cjs", "src/console/storage.cjs", "src/console/unread.cjs",
-    "src/input/frames.cjs", "src/input/motor.cjs",
+    "src/console/mark-command.cjs", "src/input/frames.cjs", "src/input/motor.cjs",
     "src/runtime/log-overlay.cjs", "src/runtime/choosers.cjs", "src/runtime/downloads.cjs",
     "src/runtime/view.cjs", "src/runtime/reader.cjs", "src/runtime/network.cjs",
     "src/runtime/desktop.cjs", "src/runtime/session.cjs", "src/runtime/verify.cjs",

@@ -23,7 +23,13 @@ case "$0" in
   */*) cd -P -- "${0%/*}" ;;
   *) exit 64 ;;
 esac
-if [ "$#" -ne 0 ] && { [ "$#" -ne 1 ] || [ "$1" != "--smoke" ]; }; then exit 64; fi
+case "$#" in
+  0) ;;
+  1) [ "$1" = "--smoke" ] || exit 64 ;;
+  2) [ "$1" = "--mark-unread" ] && [ "${#2}" -le 120 ] || exit 64
+     case "$2" in ''|[!a-z]*|*[!a-z0-9.-]*) exit 64 ;; esac ;;
+  *) exit 64 ;;
+esac
 exec "$PWD/Electron.app/Contents/MacOS/Electron" "$PWD/resources/app" "$@"
 """
 

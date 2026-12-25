@@ -3,6 +3,7 @@ from io import BytesIO
 from pathlib import Path
 import os
 import stat
+import subprocess
 import sys
 from struct import pack_into
 import tempfile
@@ -14,7 +15,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from archives import MACHINES, MATRIX
 from check_preview import verify, temporary_root
-from preview_layout import Layout, NAMES, digest, framework_link, MAC, permissions, DEFAULT, player_files
+from preview_layout import Layout, NAMES, digest, framework_link, MAC, permissions, DEFAULT, player_files, COMMAND
 from portable import publish, file_digest
 from notice_index import notice_index, GENERATED, GALLERY
 
@@ -62,6 +63,32 @@ def miniature(target):
 
 
 class Tests(unittest.TestCase):
+    def test_mac_launcher(self):
+        self.assertIn(b'--mark-unread', COMMAND)
+        if os.name != "posix":
+            return
+        with tempfile.TemporaryDirectory(dir=temporary_root(), prefix="Mac launcher-") as folder:
+            root = Path(folder)
+            launcher = root / NAMES["darwin"]
+            launcher.write_bytes(COMMAND)
+            exe = root / "Electron.app/Contents/MacOS/Electron"
+            exe.parent.mkdir(parents=True)
+            exe.write_bytes(b"#!/bin/sh\nprintf '%s\\n' \"$@\"\n")
+            exe.chmod(0o700)
+            def run(*args):
+                return subprocess.run(["/bin/sh", str(launcher), *args], stdout=subprocess.PIPE,
+                                      stderr=subprocess.PIPE, cwd=folder, timeout=5, text=True)
+            for args in [[], ["--smoke"], ["--mark-unread", "demo.circuit-1"]]:
+                result = run(*args)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.splitlines(), [str(root / "resources/app"), *args])
+            for args in [["--mark-unread"], ["--mark-unread", ""], ["--mark-unread", "demo", "--smoke"],
+                         ["--mark-unread", "--no-sandbox"], ["--mark-unread", "../path"],
+                         ["--play", "demo"], ["--mark-unread", "x" * 121], ["--mark-unread", "demo; exit 0"]]:
+                result = run(*args)
+                self.assertEqual(result.returncode, 64)
+                self.assertEqual(result.stdout, "")
+
     def test_runtime(self):
         for target in MATRIX["targets"]:
             data = sample(target)

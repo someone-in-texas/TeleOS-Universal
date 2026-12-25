@@ -10,6 +10,7 @@ const { selection } = require('../tools/mark-unread.cjs')
 const { History } = require('../src/console/history.cjs')
 const { openStorage, requestMark, existingBase } = require('../src/console/storage.cjs')
 const { mark, request } = require('../src/console/unread.cjs')
+const { previewRequest } = require('../src/console/mark-command.cjs')
 
 const game = { id: 'example.workshop', title: 'Workshop', version: '1' }
 const other = { id: 'example.place', title: 'Place', version: '2' }
@@ -38,6 +39,22 @@ test('CART-08 playtest selection accepts one ID and only explicit resource argum
     [flag, id, id], [flag, id, '--bundle'], [flag, id, '--bundle', '../official'], [flag, id, '--root', 'x=abc'],
     [flag, id, '--bundle', 'official', '--profile', 'minimal'], [flag, id, '--controllers', 'wrong'],
     [flag, id, '--profile', '../custom.local.json']]) assert.equal(selection(args), undefined)
+})
+
+test('CART-08 a standalone command cannot supply another library, helper or launch option', () => {
+  const app = '/verified preview/resources/app'
+  const flag = '--mark-unread', id = game.id
+  for (const lead of [['preview'], ['electron', app]]) {
+    const parse = (...args) => previewRequest(app, [...lead, ...args])
+    assert.equal(parse(), undefined)
+    assert.equal(parse('--smoke'), undefined)
+    assert.deepEqual(parse(flag, id), { id })
+    for (const args of [[flag], [flag, '../game'], [flag, id, 'other'], [flag, id, '--smoke'],
+      ['--smoke', flag, id], ['--MARK-UNREAD', id], [flag + '=' + id], [flag, id, '--profile', 'minimal'],
+      [flag, '--no-sandbox'], ['/other/app', flag, id], ['--channels', 'helper', flag, id]]) {
+      assert.deepEqual(parse(...args), {})
+    }
+  }
 })
 
 test('CART-08 an active session commits each mark and returns only installed IDs for misses', async t => {

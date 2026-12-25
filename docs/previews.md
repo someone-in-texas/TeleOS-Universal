@@ -40,6 +40,19 @@ The first command compares each file, rejects additional entries and checks the 
 
 The interactive preview uses a separate [per-user store](console.md#data-and-limits). Close it before testing another copy. A previous executable can remain in place. Preserve the data separately and check schema compatibility before switching builds. Removing a preview never requires deleting a library, changing a shortcut or stopping another application.
 
+## After a playtest
+
+If you tested a game for the player in this preview, select **Mark as Unread** in Game Details to restore the blue dot. You can also run the appropriate command from the extracted folder. Use the cartridge ID from `cartridge.xml`. The example uses Signal Bench.
+
+| Desktop | Command |
+| --- | --- |
+| Linux | `./TeleOS-Universal --mark-unread example.bench` |
+| Windows PowerShell | `.\TeleOS-Universal.exe --mark-unread example.bench` |
+| Mac archive | `./TeleOS-Universal.command --mark-unread example.bench` |
+| Locally signed app on Mac | `"./TeleOS Universal Preview.app/Contents/MacOS/TeleOS Universal Preview" --mark-unread example.bench` |
+
+Run a preview normally at least once before using this command. It uses only the preview’s library on this account. A running console handles the request itself. The command exits without opening a game or a window. It returns 0 for a confirmed mark, 64 for an unknown ID or incorrect arguments and 74 if the write cannot be confirmed. Windows may show no terminal output. Check the dot on Home. A [checkout playtest](authoring.md#after-a-playtest) uses a separate library and command.
+
 ## What the checks establish
 
 The [layout builder](../tools/preview_layout.py) verifies the upstream archive hash, native machine header, version and notices before reading the runtime. Windows and Linux follow the [manual Electron layout](https://www.electronjs.org/docs/latest/tutorial/application-distribution) under `resources/app`. The stock demo archive is omitted. Mac retains the original Electron bundle and uses a small shell launcher for the adjacent app. Only the expected internal framework aliases are allowed. Use the [distribution checklist](resources.md#check-the-distribution-notices) and `resources/NOTICES.txt` to locate the application license, notices for every selected resource and the runtime licenses.

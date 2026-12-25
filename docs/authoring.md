@@ -70,7 +70,7 @@ Use the disposable checks above when possible. If you tested a new version in th
 npm run cartridge:unread -- example.bench
 ```
 
-Use the exact `id` from the opening `<cartridge>` tag in `cartridge.xml`. For Comet Run in the official bundle, use `npm run cartridge:unread -- teleos.comet-run --bundle official`. For a [custom preview](resources.md#preview-a-fork-on-home), repeat the same `--profile` and `--root` arguments you used to play. The usual and custom libraries stay separate. Use the on-screen action for a standalone preview.
+Use the exact `id` from the opening `<cartridge>` tag in `cartridge.xml`. For Comet Run in the official bundle, use `npm run cartridge:unread -- teleos.comet-run --bundle official`. For a [custom preview](resources.md#preview-a-fork-on-home), repeat the same `--profile` and `--root` arguments you used to play. The usual and custom libraries stay separate. For a [standalone preview](previews.md#after-a-playtest), run its own executable.
 
 The [command](../tools/mark-unread.cjs) checks the selected build offline. An open console sets the badge itself and confirms the write. When the console is closed, the command takes the same library lock and checks the installed games. It leaves the player’s saves, activity and Home order alone. Playing the marked build clears the dot.
 
