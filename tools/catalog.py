@@ -3,10 +3,6 @@ from contract import manifests
 from contract.safety import sha
 
 
-def number(value):
-    return int(value, 16 if value.startswith("0x") else 10)
-
-
 def profile(raw):
     xml = manifests.parse(raw, "controller")
     result = {key: xml.get(key) for key in ("id", "name", "version", "driver", "layout")}
@@ -17,7 +13,7 @@ def profile(raw):
         result[key] = mapping.attrib if mapping is not None else {}
     device = xml.find("device")
     if device is not None:
-        result["device"] = {key: number(value) if key in ("vendorID", "productID") else value
+        result["device"] = {key: manifests.parse_number(value, key) if key in ("vendorID", "productID") else value
                             for key, value in device.attrib.items()}
     report = xml.find("report")
     if report is not None:
@@ -30,9 +26,10 @@ def profile(raw):
                 elif key == "invert":
                     field[key] = value == "true"
                 else:
-                    field[key] = number(value)
+                    field[key] = manifests.parse_number(value, key)
             fields.append(field)
-        result["report"] = {"id": number(report.get("id")), "bytes": number(report.get("bytes")),
+        result["report"] = {"id": manifests.parse_number(report.get("id"), "id"),
+                            "bytes": manifests.parse_number(report.get("bytes"), "bytes"),
                             "fields": fields}
     return result
 

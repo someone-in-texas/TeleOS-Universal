@@ -31,6 +31,40 @@ test('standalone offline stage verifies all vendored bytes and refuses tampering
   assert.match(bad.stderr, /differ from the reviewed lock/)
 })
 
+test('PAD-01 through PAD-04 bundled mappings preserve the personal reader fields and original digest', () => {
+  const { xml } = require('./mac-profiles.cjs')
+  const { personalProfile } = require('../src/input/manifest.cjs')
+  const { Profiles } = require('../src/input/profiles.cjs')
+  const result = python('tests/profile_bundle.py', [], { input: JSON.stringify(xml) })
+  assert.equal(result.status, 0, result.stderr)
+  const catalog = JSON.parse(result.stdout)
+  assert.equal(catalog.length, xml.length)
+  let admitted = 0, padded = 0
+  for (const [index, item] of catalog.entries()) {
+    const bytes = Buffer.from(xml[index])
+    let installed
+    try { installed = personalProfile(bytes) } catch (error) {
+      assert.ok(error.constructor === Error || error.constructor === RangeError)
+      assert.equal(item, null, 'Bundle must reject invalid profile ' + (index + 1))
+      continue
+    }
+    if (!item) {
+      // Personal imports trim attributes. Build inputs require exact spelling.
+      assert.match(xml[index], /=" |="[^"]* "/)
+      padded++
+      continue
+    }
+    admitted++
+    const { id, name, version, driver, layout, manifest, matches, buttons = {}, axes = {} } = installed
+    const expected = { id, name, version, driver, layout, manifest, matches, buttons, axes }
+    if (installed.device) Object.assign(expected, { device: installed.device, report: installed.report })
+    assert.deepEqual(item, expected, 'Catalog entry ' + (index + 1))
+    const profile = new Profiles([item]).entries[0]
+    assert.equal(profile.gamepadID, new Profiles().addPersonal(installed).gamepadID)
+  }
+  assert.deepEqual({ admitted, padded }, { admitted: 1019, padded: 8 })
+})
+
 test('AGENT-04 public selection requires explicit downloads and keeps approvals and prior output intact', () => {
   scratch()
   const plan = python('tools/official.py', ['--list'])

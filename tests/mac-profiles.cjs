@@ -184,3 +184,4 @@ function check(live = false) {
 
 if (require.main === module) console.log(JSON.stringify(check(true)))
 module.exports = () => check()
+module.exports.xml = Object.freeze(xml)

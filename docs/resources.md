@@ -148,6 +148,8 @@ The Mac reader accepts a sign after a hexadecimal prefix. Universal now reads th
 
 The [recorded checks](../reference/mac/README.md#run-the-recorded-mac-comparisons) replay this comparison and the shop catalog cases below on every test host.
 
+For a fork, `node --test tests/resources.test.cjs` also checks the [bundle reader](../tools/catalog.py). In this set, 1,019 profiles passed staging with the same fields and XML digest as personal imports. The other eight valid imports had extra spaces in attribute values. Remove that padding before bundling. A bundle can contain up to 256 controller matches in total. Repeated rules conflict even when a name uses two equivalent spellings of an accent.
+
 ### Compare shop catalogs
 
 With the same source export, run `node tests/mac-shops.cjs`. This [offline comparison](../tests/mac-shops.cjs) gives each reader identical shop XML. No shop is contacted and no package is downloaded. Both readers accepted 254 catalogs with matching fields and rejected the other 255 on Apple Silicon. The checks cover the 256 KiB limit, 4,096 XML nodes, 32 collections, 512 placements, 128 sources, eight screenshots, numeric identities, access pages and repeated entries.

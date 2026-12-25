@@ -107,10 +107,15 @@ def policy(root, version, policy):
               and not match[2].endswith((".", ".git")), "invalid GitHub repository")
 
 
+def parse_number(value, name):
+    # ControllerProfile reads the sign after the optional radix prefix.
+    # Cartridge callers separately require decimal digits.
+    check(re.fullmatch(r"[+-]?[0-9]{1,8}|0[xX][+-]?[A-Fa-f0-9]{1,6}", value), "invalid number " + name)
+    return int(value[2:], 16) if value[:2].lower() == "0x" else int(value, 10)
+
+
 def number(node, name, low, high, default=None):
-    value = node.get(name, str(default))
-    check(re.fullmatch(r"-?[0-9]{1,8}|0x[A-Fa-f0-9]{1,6}", value), "invalid number " + name)
-    n = int(value, 16 if value.startswith("0x") else 10)
+    n = parse_number(node.get(name, str(default)), name)
     check(low <= n <= high, "out of range " + name)
     return n
 
@@ -218,12 +223,24 @@ def report(node):
             used[i] |= mask
 
 
+def controller_label(value, limit=120):
+    # Counting NFC code points gives a conservative limit for Swift
+    # characters without rewriting the text that goes to the device.
+    normalized = unicodedata.normalize("NFC", value)
+    check(0 < len(normalized) <= limit and len(value.encode()) <= 4 * limit, "invalid controller label")
+    return normalized
+
+
 def controller(root, files, identities):
     identity = identifier(root.get("id"), True)
     version, driver, name = root.get("version"), root.get("driver"), root.get("name", "")
     builtin = BUILTINS.get(identity) == sha(files[MANIFEST["controller"]])
     check(len(identity) <= 96 and (builtin or not identity.startswith("teleos.")), "reserved profile")
-    check(0 < len(name) <= 64 and len(name.encode()) <= 240 and "/" not in safe(name), "bad controller name")
+    controller_label(name, 64)
+    check(len(name.encode()) <= 240 and "/" not in safe(name), "bad controller name")
+    # The game-facing label is limited to 160 UTF-16 code units.
+    prefix = 10 if driver == "hid" else 0
+    check(len(name.encode("utf-16-le")) <= (160 - prefix) * 2, "controller name exceeds the frame limit")
     check(version and len(version) <= 24 and root.get("layout") in ("standard", "switch"), "profile fields")
     check(builtin or driver in ("gamecontroller", "hid"), "unapproved driver")
     controls = "buttons axes" if driver == "gamecontroller" else "device" if builtin else "device report"
@@ -231,11 +248,16 @@ def controller(root, files, identities):
           "match repository minimumTeleOSVersion " + controls, "match")
     policy(root, version, root.get("updatePolicy"))
     matches = root.findall("match")
+    count = sum(key[0] in ("vendor", "category") for key in identities)
+    check(count + len(matches) <= 256, "too many controller matches across profiles")
+    pending = set()
     for match in matches:
         shape(match, "vendor category")
-        key = tuple(match.attrib.items())
-        check(len(key) == 1 and len(key[0][1]) <= 120 and key not in identities, "ambiguous match")
-        identities.add(key)
+        check(len(match.attrib) == 1, "expected one vendor or category per match")
+        kind, value = next(iter(match.attrib.items()))
+        key = (kind, controller_label(value))
+        check(key not in identities and key not in pending, "ambiguous match")
+        pending.add(key)
     if driver == "gamecontroller":
         check(matches, "missing controller match")
         for tag, labels in (("buttons", BUTTONS + ["capture"]), ("axes", AXES)):
@@ -258,14 +280,15 @@ def controller(root, files, identities):
         check(device is not None, "missing device")
         shape(device, "vendorID productID product transport usage")
         key = (number(device, "vendorID", 1, 65535), number(device, "productID", 0, 65535),
-               device.get("product", ""), device.get("transport"))
-        check(0 < len(key[2]) <= 120 and key[3] in ("USB", "Bluetooth", "Bluetooth Low Energy")
+               controller_label(device.get("product", "")), device.get("transport"))
+        check(key[3] in ("USB", "Bluetooth", "Bluetooth Low Energy")
               and device.get("usage") in ("gamepad", "joystick") and key not in identities,
               "invalid or duplicate device identity")
-        identities.add(key)
+        pending.add(key)
         if not builtin:
             check(root.find("report") is not None, "missing HID report")
             report(root.find("report"))
+    identities.update(pending)
     return identity, version
 
 
