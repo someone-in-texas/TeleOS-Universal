@@ -136,6 +136,81 @@ test('empty, unreadable or removed photos leave navigable states', async () => {
   assert.equal(gallery.selected, undefined)
 })
 
+test('PHOTO-04 a failed scan recovers missing tiles and a late failure cannot reopen Gallery', async () => {
+  const tile = Promise.withResolvers(), first = Promise.withResolvers(), second = Promise.withResolvers()
+  let busy = false
+  const calls = []
+  const { gallery, photos } = fixture(6, ({ id }) => {
+    calls.push(id)
+    return calls.length === 1 ? tile.promise : Buffer.from(id)
+  })
+  await gallery.open()
+  const request = gallery.photos.request
+  gallery.photos.request = async (kind, input) => {
+    if (kind !== 'index') return request(kind, input)
+    if (busy) return second.promise
+    busy = true
+    return first.promise
+  }
+  const scan = gallery.command('refresh')
+  tile.resolve(Buffer.from('obsolete'))
+  await turn()
+  assert.deepEqual(calls, [photos[0].id])
+  first.reject(new Error('Interrupted scan'))
+  await scan
+  await turn()
+  assert.deepEqual(calls.slice(1), photos.map(p => p.id))
+  assert.deepEqual(gallery.view().tiles.map(t => gallery.media.get(t.image).toString()), calls.slice(1))
+  const late = gallery.command('refresh')
+  gallery.close()
+  second.reject(new Error('Folder unavailable'))
+  await late
+  assert.equal(gallery.active, false)
+  assert.equal(gallery.message, '')
+  assert.equal(gallery.media.size, 0)
+  assert.equal(gallery.queue.length, 0)
+})
+
+test('PHOTO-05 retry a pending filter if Refresh fails, whichever request finishes first', async () => {
+  for (const refreshFirst of [false, true]) {
+    const stale = Promise.withResolvers(), retry = Promise.withResolvers(), index = Promise.withResolvers()
+    let renders = 0
+    const { gallery, send, photos } = fixture(1, ({ effect, limit }) => {
+      if (effect !== 'Sepia' || limit !== 4096) return Buffer.from('other')
+      return ++renders === 1 ? stale.promise : retry.promise
+    })
+    await gallery.open()
+    await send('select', 'select')
+    const original = gallery.large
+    const request = gallery.photos.request
+    gallery.photos.request = (kind, input) => kind === 'index' ? index.promise : request(kind, input)
+    const refreshing = gallery.command('refresh')
+    if (!refreshFirst) {
+      stale.resolve(Buffer.from('stale'))
+      await turn()
+      assert.equal(gallery.canSave, false)
+    }
+    index.reject(new Error('Folder unavailable'))
+    await refreshing
+    if (refreshFirst) stale.resolve(Buffer.from('stale'))
+    await turn()
+    assert.equal(renders, 2)
+    assert.equal(gallery.large, original)
+    assert.equal(gallery.canSave, false)
+    await send('select')
+    assert.equal(photos.length, 1)
+    retry.resolve(Buffer.from('new'))
+    await turn()
+    assert.equal(gallery.media.get(gallery.large).toString(), 'new')
+    assert.match(gallery.message, /Refresh/)
+    assert.equal(gallery.rendering, false)
+    assert.equal(gallery.canSave, true)
+    await send('select')
+    assert.equal(photos.length, 2)
+    assert.equal(photos[1].parentID, photos[0].id)
+  }
+})
+
 test('keep only the last displayed frame while a newer filter renders and never save it', async () => {
   const pending = new Map()
   const { gallery, send, photos } = fixture(2, ({ effect, limit }) => {

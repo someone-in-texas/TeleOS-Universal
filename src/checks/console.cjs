@@ -512,6 +512,46 @@ async function galleryLayout(desktop, mode) {
   }
 }
 
+// Interrupt a filter preview with a failed refresh. Use the real photo
+// worker again for the replacement preview and the saved copy.
+async function interruptedPreview(desktop) {
+  const { contents, gallery } = desktop
+  const source = gallery.photos
+  const delayed = Promise.withResolvers()
+  const previous = gallery.large
+  let pending = false
+  gallery.photos = {
+    request(kind, data) {
+      if (kind === 'index') throw new Error('Test scan unavailable')
+      if (kind === 'preview' && !pending && data.effect === 'Twilight') {
+        pending = true
+        return delayed.promise
+      }
+      return source.request(kind, data)
+    }
+  }
+  try {
+    await desktop.dispatch('details')
+    assert.ok(pending && gallery.rendering)
+    await desktop.dispatch('refresh')
+    await until(contents, function interrupted() {
+      return document.querySelector('.photoMessage')?.textContent.includes('Refresh') &&
+        !!document.querySelector('.mainPhoto[aria-busy="true"] img') &&
+        !!document.querySelector('.albumActions [data-action="select"]:disabled')
+    })
+    assert.equal(gallery.large, previous)
+  } finally {
+    gallery.photos = source
+    if (pending) delayed.reject(new Error('Superseded preview'))
+  }
+  await until(contents, function recovered() {
+    return document.querySelector('.effectName')?.textContent === 'Twilight' &&
+      !!document.querySelector('.mainPhoto[aria-busy="false"] img') &&
+      !!document.querySelector('.albumActions [data-action="select"]:enabled')
+  }, 10000)
+  assert.ok(gallery.canSave && gallery.large !== previous)
+}
+
 async function verifyGallery(desktop, gameShot) {
   const { gallery, contents, menu } = desktop
   assert.equal(desktop.openPhotoFolder, null)
@@ -589,11 +629,11 @@ async function verifyGallery(desktop, gameShot) {
   await desktop.dispatch('details')
   await until(contents, function compare() {
     return document.querySelector('.effectName')?.textContent === 'Before' &&
+      !!document.querySelector('.mainPhoto[aria-busy="false"] img') &&
       !!document.querySelector('.photoFrame [aria-label="Next filter"]') &&
       !!document.querySelector('.albumActions [data-action="select"]:disabled')
   })
-  await desktop.dispatch('details')
-  await changed(function save() { return gallery.canSave })
+  await interruptedPreview(desktop)
   await desktop.dispatch('select')
   assert.equal(gallery.items.length, 7)
   assert.equal(gallery.selected.originalID, gameShot.id)

@@ -64,6 +64,7 @@ class Gallery {
   }
 
   async refresh() {
+    if (!this.active) return
     const revision = ++this.revision
     this.indexing = true
     this.message = ''
@@ -75,7 +76,11 @@ class Gallery {
       this.skipped = result.skipped
       this.arrange(result.photos, this.selected?.id)
     } catch {
-      if (revision === this.revision) this.message = 'Couldn’t read MyPhotos. Refresh to try again.'
+      if (revision !== this.revision) return
+      this.message = 'Couldn’t read MyPhotos. Refresh to try again.'
+      // Starting a scan invalidated the requests for the old index.
+      // Keep its displayed frame and request any missing previews again.
+      this.prepare(true)
     } finally {
       if (revision === this.revision) {
         this.indexing = false
@@ -148,7 +153,7 @@ class Gallery {
     try {
       while (this.active && this.queue.length) {
         const request = this.queue.shift()
-        if (this.names.has(request.key)) continue
+        if (request.revision !== this.revision || this.names.has(request.key)) continue
         const current = () => this.active && request.revision === this.revision && this.wanted.has(request.key)
         try {
           const data = await this.photos.request('preview', request)
