@@ -257,7 +257,20 @@ async function verifyControllers(desktop) {
   desktop.power.receive({ kind: 'desktop' })
   assert.equal(desktop.power.warnings.current, null)
   await desktop.dispatch('hover-game')
+  await desktop.dispatch('details')
+  await desktop.dispatch('hover-revealGame')
+  assert.equal(menu.layer.focus, 'revealGame')
   await readyForPad()
+  tap(1, 0)
+  await until(contents, function changedInput() {
+    return document.querySelector('[data-id="revealGame"]')?.disabled &&
+      document.activeElement.dataset.id === 'play'
+  })
+  assert.equal(menu.layer.key, 'details')
+  assert.equal(menu.phase, 'home')
+  assert.ok(!desktop.live)
+  tap(1, 1)
+  await changed(() => !menu.layer, 'dismiss details')
   assert.equal(menu.focus, 'game')
   const pulses = []
   controllers.inspectMotor = event => {

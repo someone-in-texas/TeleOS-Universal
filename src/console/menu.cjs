@@ -94,10 +94,12 @@ class ConsoleMenu {
       (!['local', 'public'].includes(this.shop.channel) && this.mutedShops.has(this.shop.id))
   }
   get recording() { return this.layer?.key === 'keys' && this.layer.recording }
-  get items() {
+  get rows() {
     if (this.layer?.key === 'stats') return statControls(this.layer)
-    return this.layer ? describe(this, this.layer).rows.filter(row => !row.disabled) : []
+    return this.layer ? describe(this, this.layer).rows : []
   }
+
+  get items() { return this.rows.filter(row => !row.disabled) }
 
   view() {
     const { entryHash, ...selected } = this.home.game || {}
@@ -246,6 +248,27 @@ class ConsoleMenu {
     } else if (!library) {
       this.point(choices[clamp(choices.indexOf(this.focus) + (action === 'left' ? -1 : 1), choices.length - 1)])
     }
+  }
+
+  // A new input method can disable the row under the pointer. A vertical
+  // step starts there. Select must wait for a second press on a new row.
+  recoverFocus(command) {
+    const { layer, rows } = this
+    const at = rows.findIndex(row => row.key === layer.focus)
+    if (at >= 0 && !rows[at].disabled) return false
+    const enabled = row => !row.disabled
+    if (at >= 0 && (command === 'up' || command === 'down')) {
+      const above = rows.slice(0, at).findLast(enabled)
+      const below = rows.slice(at + 1).find(enabled)
+      layer.focus = (command === 'up' ? above || below : below || above)?.key
+      return true
+    }
+    layer.focus = rows.find(enabled)?.key
+    if (command === 'select') {
+      // If the game disappeared, the log error has only a Back button.
+      return !(layer.key === 'logError' && layer.focus === 'back')
+    }
+    return command === 'left' || command === 'right'
   }
 
   movePanel(action) {
@@ -541,7 +564,7 @@ class ConsoleMenu {
       this.point(cards[clamp(index, cards.length - 1)])
       return
     }
-    if (layer && !this.items.some(item => item.key === layer.focus)) layer.focus = this.items[0]?.key
+    if (layer && this.recoverFocus(command)) return command === 'select' ? 'refocus' : undefined
     if (layer?.key === 'stats' && /^day-\d{1,2}$/.test(command)) {
       const dates = describe(this, layer).calendar.data
       this.selectDate(dates[Number(command.slice(4))]?.key)

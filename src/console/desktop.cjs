@@ -782,6 +782,7 @@ class Desktop {
     if (pad && key === 'down' && !previous) this.controllers.hub.release()
     if (pad && previous?.key === 'order' && menu.layer !== previous) this.controllers.hub.release()
     switch (effect) {
+      case 'refocus': return this.present()
       case 'play': return this.play()
       case 'resume': return this.play(undefined, menu.suspendedID)
       case 'switch': return this.switchGame()

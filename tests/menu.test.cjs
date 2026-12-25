@@ -264,6 +264,45 @@ test('HOME-03 Add Game follows the active input and goes straight to Discover fr
   assert.equal(menu.layer.focus, 'shop')
 })
 
+test('HOME-08 switching to a pad cannot activate a replacement for a desktop row', () => {
+  for (const [panel, key, replacement] of [
+    ['details', 'revealGame', 'play'], ['add', 'manual', 'shop'],
+    ['types', 'importProfile', 'profile-0'], ['types', 'openProfiles', 'profile-0']
+  ]) {
+    const menu = build()
+    menu.show(panel)
+    assert.equal(menu.point(key), true)
+    assert.equal(menu.action('select', true), 'refocus')
+    assert.equal(menu.layer.key, panel)
+    assert.equal(menu.layer.focus, replacement)
+    assert.equal(menu.items.some(item => item.key === key), false)
+    if (panel === 'details') assert.equal(menu.action('select', true), 'play')
+  }
+  const values = {}
+  const welcome = build('macos-arm64', values)
+  assert.equal(welcome.point('getMac'), true)
+  assert.equal(welcome.action('select', true), 'refocus')
+  assert.equal(welcome.layer.key, 'welcome')
+  assert.equal(welcome.layer.focus, 'continue')
+  assert.equal(values.edition, undefined)
+  welcome.action('select', true)
+  assert.equal(values.edition, 'universal')
+})
+
+test('HOME-08 a first directional pad press starts at the actual desktop row', () => {
+  for (const [start, command, expected] of [
+    ['importProfile', 'up', 'profile-1'], ['importProfile', 'down', 'refreshTypes'],
+    ['openProfiles', 'up', 'refreshTypes'], ['openProfiles', 'down', 'refreshTypes']
+  ]) {
+    const menu = build()
+    menu.home.profiles = [...profiles, { ...profiles[0], id: 'example.two', name: 'Second Pad' }]
+    go(menu, 'controllers', 'click-types')
+    assert.equal(menu.point(start), true)
+    menu.action(command, true)
+    assert.equal(menu.layer.focus, expected)
+  }
+})
+
 test('HOME-08 and HOME-12 retain parent selection and require a deliberate confirmation', () => {
   const menu = build()
   menu.suspended = true
