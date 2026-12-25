@@ -462,6 +462,29 @@ async function homeAtSizes(desktop) {
   assert.ok(drift < .5, 'Shelf drift ' + drift + 'px')
 }
 
+async function shortcutFocus(desktop, command) {
+  const { contents, menu } = desktop
+  const tool = () => until(contents, function controllersButton() {
+    return document.activeElement.dataset.id === 'controllers' && !document.getElementById('home').inert
+  })
+  keys(contents, 'C')
+  await changed(function controllersKey() { return menu.layer?.key === 'controllers' })
+  keys(contents, 'Escape')
+  await tool()
+  keys(contents, 'G')
+  await changed(function libraryKey() { return menu.layer?.key === 'library' })
+  keys(contents, 'Escape')
+  await tool()
+  keys(contents, 'Y', command)
+  await changed(function statsMenu() { return menu.layer?.key === 'stats' })
+  keys(contents, ',', command)
+  await changed(function settingsMenu() { return menu.layer?.key === 'settings' })
+  keys(contents, 'Escape')
+  await tool()
+  keys(contents, 'Tab')
+  await until(contents, function backToGame() { return document.activeElement.dataset.id === 'game' })
+}
+
 async function homeLegends(desktop) {
   const { contents } = desktop
   await desktop.dispatch('down', true)
@@ -853,6 +876,7 @@ async function verifyConsole(desktop, stage) {
   await homeReceipts(desktop)
   await contrast(contents, 'Home')
   await homeLegends(desktop)
+  await shortcutFocus(desktop, command)
   await verifyCoverMenu(desktop)
   await verifyPower(desktop)
   await desktop.dispatch('gallery')

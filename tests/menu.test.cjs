@@ -17,6 +17,30 @@ function go(menu, ...keys) {
   return last
 }
 
+test('MENU-04 letters select a Home tool, while G and application shortcuts preserve the prior selection', () => {
+  const { shortcut } = require('../src/console/keys.cjs')
+  for (const mac of [true, false]) {
+    for (const prior of ['game', 'add', 'settings', 'library']) {
+      for (const [key, panel] of [['c', 'controllers'], ['v', 'gallery'], ['s', 'stats'], ['g', 'library']]) {
+        const menu = build(mac ? 'macos-arm64' : 'linux-x64', { edition: 'universal' })
+        menu.point(prior)
+        const action = shortcut({ code: 'Key' + key.toUpperCase(), key }, 'home', mac, menu)
+        assert.equal(action, panel)
+        menu.action(action)
+        assert.equal(menu.layer.key, panel)
+        menu.action('back')
+        assert.equal(menu.focus, key === 'g' ? prior : panel)
+        if (key === 'g') continue
+        menu.point(prior)
+        menu.action(panel, false, true)
+        assert.equal(menu.layer.key, panel)
+        menu.action('back')
+        assert.equal(menu.focus, prior)
+      }
+    }
+  }
+})
+
 test('MENU-04 screen reader Tab visits controller choices from either Home entry point', () => {
   const { shortcut } = require('../src/console/keys.cjs')
   for (const tool of [true, false]) {
@@ -25,7 +49,7 @@ test('MENU-04 screen reader Tab visits controller choices from either Home entry
     menu.wireless = {}
     const tab = (shift = false) => shortcut({ code: 'Tab', shift }, 'home', false, menu)
     if (tool) go(menu, tab(), 'select')
-    else go(menu, 'controllers')
+    else menu.action('controllers', false, true)
     assert.equal(menu.onTool, tool)
     assert.equal(menu.layer.focus, 'paired')
     menu.action(tab())
@@ -35,7 +59,7 @@ test('MENU-04 screen reader Tab visits controller choices from either Home entry
     menu.action('back')
     assert.equal(tab(), tool ? 'up' : 'down')
     menu.screenReader = false
-    menu.action('controllers')
+    menu.action('controllers', false, true)
     assert.equal(tab(), tool ? 'up' : 'down')
   }
 })

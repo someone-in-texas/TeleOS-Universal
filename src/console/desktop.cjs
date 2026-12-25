@@ -749,7 +749,7 @@ class Desktop {
     }
     if (command && key === 'log' && menu.phase === 'home') return this.openLog()
     if (command && ['controllers', 'gallery', 'stats', 'shop', 'settings', 'add', 'help', 'about', 'close'].includes(key)
-        && menu.layer) menu.shelf()
+        && menu.layer) menu.dismissPanels()
     if (this.gallery.active && menu.layer?.key === 'gallery' && key !== 'home') {
       menu.pad = pad
       if (await this.gallery.command(key) === 'exit') menu.back()
@@ -772,7 +772,7 @@ class Desktop {
       return this.present('select')
     }
     const previousToast = menu.toast
-    const effect = command && key === 'refresh' ? 'refresh' : menu.action(key, pad)
+    const effect = command && key === 'refresh' ? 'refresh' : menu.action(key, pad, command)
     if (menu.toast && previousToast !== menu.toast) this.toast(menu.toast)
     if (effect?.type === 'reorder') this.controllers.reorder(effect.from, effect.to)
     if (effect?.type === 'wireless') menu.wireless.action(effect.key)

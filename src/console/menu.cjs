@@ -166,9 +166,13 @@ class ConsoleMenu {
     if (this.focus !== 'library' && !this.onTool) this.focus = this.card
   }
 
-  shelf(id = this.home.game?.id) {
+  dismissPanels() {
     this.shops.close()
     this.layers = []
+  }
+
+  shelf(id = this.home.game?.id) {
+    this.dismissPanels()
     const index = Math.max(0, this.games.findIndex(game => game.id === id))
     this.point(this.cards[index])
     this.phase = 'home'
@@ -532,7 +536,7 @@ class ConsoleMenu {
     }
   }
 
-  action(command, pad = false) {
+  action(command, pad = false, fromMenu = false) {
     if (this.changing) return
     if (this.recording && !(pad && command === 'home')) {
       if (['back', 'home', 'click-bind-' + this.recording].includes(command)) return this.cancelRecording()
@@ -662,6 +666,9 @@ class ConsoleMenu {
     if (command === 'details' && this.card !== 'add') return this.show('details')
     if (['refresh', 'full'].includes(command) && !pad) return command
     if (['controllers', 'stats', 'settings', 'gallery', 'shop', 'library', 'add'].includes(command)) {
+      // C, S and V select a Home shortcut. G and application menu
+      // commands instead open a panel over the current selection.
+      if (!fromMenu && ['controllers', 'stats', 'gallery'].includes(command)) this.point(command)
       return this.activate(command)
     }
     if (['next', 'previous'].includes(command)) this.move(command === 'next' ? 'right' : 'left')
