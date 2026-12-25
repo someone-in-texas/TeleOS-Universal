@@ -12,7 +12,7 @@ async function snapshot(contents, name, rectangle) {
     'controllers', 'order', 'tester', 'battery', 'keysDefault', 'keys', 'reader', 'edge', 'types', 'import', 'localReview', 'longShelf',
     'consoleLog', 'settingsEnd', 'help', 'localShop', 'manageShop', 'copy', 'power', 'shutdown', 'catalogReview', 'catalogChecks',
     'updates', 'updateItem', 'updateReview', 'updateBadge', 'rankings', 'record', 'usb', 'wireless', 'developer',
-    'checkedListing', 'packageSource', 'padAccess', 'packageReview', 'packageChecked', 'trustedGame',
+    'checkedListing', 'shopLog', 'packageSource', 'padAccess', 'packageReview', 'packageChecked', 'trustedGame',
     'padGame', 'padConfirm', 'padSource', 'padUpdate', 'mappingUpdate', 'gameUpdate', 'shopOffer', 'updateShelf',
     'previousCopy', 'requiredVersion', 'starter', 'beacon', 'search', 'paired', 'player',
     'repositoryEntry', 'repositoryReview', 'repositoryUpdate', 'shopSource', 'publicShop', 'shopAccess', 'galleryAccess',

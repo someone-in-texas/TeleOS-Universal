@@ -321,6 +321,35 @@ test('SHOP-07 expose details, wrap previews, leave restricted actions out and re
   assert.equal(step(menu, 'back').focus, 'item-1')
 })
 
+test('SHOP-07 prefer the saved log, page it offline and return to the same listing action', () => {
+  const demo = shop('first', 2)
+  const [game, other] = Object.values(demo.items)
+  const longest = '👨‍👧'.repeat(75)
+  const notes = Array.from({ length: 8 }, (_, index) => 'Day ' + (index + 1))
+  game.preview = { log: longest + ' again\r\n\r\n' + notes.join('\n') + '\u2028End' }
+  other.preview = { log: 'Another developer' }
+  const menu = make([demo])
+  const panel = step(menu, 'shop', 'select', 'select')
+  assert.deepEqual(panel.rows.map(row => row.key), ['play', 'shopAbout', 'shopPreview', 'shopLog'])
+  assert.equal(menu.action('click-log'), undefined)
+  assert.equal(step(menu, 'down', 'right').focus, 'shopLog')
+  menu.action('select', true)
+  const first = menu.view().panel
+  assert.equal(first.title, 'Developer log')
+  assert.equal(first.page.total, 2)
+  assert.deepEqual(first.page.lines, [longest, 'again', '', ...notes])
+  menu.action('next', true)
+  assert.deepEqual(menu.view().panel.page.lines, ['End'])
+  assert.equal(step(menu, 'right', 'right').page.index, 1)
+  assert.equal(step(menu, 'previous').page.index, 0)
+  assert.equal(step(menu, 'back').focus, 'shopLog')
+  const next = step(menu, 'back', 'right', 'select')
+  assert.ok(!next.rows.some(row => row.key === 'play'))
+  assert.deepEqual(step(menu, 'click-shopLog').page.lines, ['Another developer'])
+  assert.equal(step(menu, 'select').focus, 'shopLog')
+  assert.equal(step(menu, 'click-shopLog', 'click-discover').focus, 'store-0')
+})
+
 test('SHOP-07 action rows, thumbnail choices and music keep independent cursors', () => {
   const menu = make()
   const panel = step(menu, 'shop', 'select', 'select')

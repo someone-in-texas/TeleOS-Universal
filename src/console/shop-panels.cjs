@@ -189,13 +189,13 @@ function listing(menu, layer) {
       ...(!local && item.access ? [row('site', site ? site.title + '…' : 'Developer site',
         !site ? 'Check address' : menu.desktopBlocked ? 'Windowed desktop only' : '', !site || menu.desktopBlocked)] : []),
       row('shopAbout', 'About'), ...(count ? [row('shopPreview', 'Previews', (layer.photo + 1) + ' / ' + count)] : []),
+      ...(item.preview?.log ? [row('shopLog', 'Dev log')] : game && local.hasLog ? [row('log', 'Dev log')] : []),
       ...(online || lookup ? [checks.busy ? row('catalogStop', 'Stop Checking') :
         row('catalogPreview', item.preview?.details ? 'Refresh Preview…' : 'Check Preview…',
           menu.desktopBlocked ? 'Windowed desktop only' : '', checks.blocked || !checks.reader ||
           (lookup && !lookup.commit && !menu.repositories?.reader) ||
           checks.previews.blocked || checks.previews.working || menu.home.localShops?.blocked ||
           menu.software.busy || menu.desktopBlocked)] : []),
-      ...(game && local.hasLog ? [row('log', 'Developer Log')] : []),
       ...buttons.filter(button => ['pkgApprove', 'pkgRevoke'].includes(button.key))] }
 }
 
@@ -224,7 +224,7 @@ const characters = new Intl.Segmenter('en', { granularity: 'grapheme' })
 function readingPages(lines) {
   const wrapped = []
   for (const text of lines.filter(Boolean)) {
-    for (const line of text.split(/\r\n?|\n/)) {
+    for (const line of text.split(/\r\n|[\n-\r\u0085\u2028\u2029]/u)) {
       const chars = Array.from(characters.segment(line), part => part.segment)
       if (!chars.length) wrapped.push('')
       for (let start = 0; start < chars.length;) {
@@ -244,8 +244,9 @@ function readingPages(lines) {
   return pages
 }
 
-function about(menu) {
+function shopReading(menu, action) {
   const item = menu.shops.card, info = item.details
+  if (action === 'shopLog') return readingPages([item.preview?.log])
   const local = installed(menu.home, item)
   const lines = [info?.developer && 'By ' + info.developer, item.description,
     item.note !== item.description && item.note, summary(item)]
@@ -274,7 +275,6 @@ function about(menu) {
     }
     if (item.preview) {
       lines.push('Saved public preview. Check the package again before installing.')
-      if (item.preview.log) lines.push('Developer Log', item.preview.log)
     } else lines.push('Repository unchecked. Review the source before installing.')
   } else lines.push('Shop folder  ·  ' + item.folder, 'Installs an independent local copy.')
   if (local) lines.push(...installation(menu, item, local))
@@ -381,7 +381,7 @@ function shopPanel(menu, layer) {
         frame: { ...item.screenshots[photo], index: photo, total: item.screenshots.length },
         rows: [done] }
     }
-    case 'shopAbout': return { title: pages.card.label, store: shopHeader(menu), page: {
+    case 'shopAbout': return { title: layer.heading || pages.card.label, store: shopHeader(menu), page: {
       index: layer.page, total: layer.count, lines: layer.pages[layer.page] }, rows: [done] }
     case 'trustReview': return { title: 'Trust this shop for games?', detail: layer.name,
       text: 'Anyone with a controller could install games and updates from this shop, including future listings, ' +
@@ -435,4 +435,4 @@ function shopPanel(menu, layer) {
   }
 }
 
-module.exports = { shopPanel, about }
+module.exports = { shopPanel, shopReading }

@@ -385,7 +385,16 @@ function fitShopText(layer) {
   for (const node of story.querySelectorAll('.listingAction span')) fitLabel(node, 76)
   for (const node of story.querySelectorAll('.listingTitle h3')) fitLabel(node, 66, true)
   for (const node of story.querySelectorAll('.readerHead h3')) fitLabel(node, 62)
-  for (const node of story.querySelectorAll('.shopText p')) fitLabel(node, 57)
+  for (const node of story.querySelectorAll('.shopText p')) {
+    node.style.removeProperty('--line-scale')
+    fitLabel(node, 57)
+    // Some fallback glyphs stop shrinking before the font does. Keep the
+    // reader's page breaks and scale just the remaining overlong lines.
+    const width = node.clientWidth
+    if (width && node.scrollWidth > width) {
+      node.style.setProperty('--line-scale', String((width - 1) / (node.scrollWidth + 1)))
+    }
+  }
   for (const node of story.querySelectorAll('.wishRow b')) fitLabel(node, 75, true)
   for (const node of story.querySelectorAll('.wishPublisher')) fitLabel(node, 80, true)
   for (const node of story.querySelectorAll('.managedSource b, .sourceIdentity h3, .sourceOrigin')) fitLabel(node, 70, true)
@@ -691,7 +700,8 @@ function shopListing(panel) {
   }
   const actions = element('div', 'listingActions')
   const symbols = { play: 'startGame', pkgInstall: 'update', pkgUpdate: 'update', reviewShop: 'update', site: 'compass',
-    shopAbout: 'information', shopPreview: 'photos', catalogPreview: 'cycle', catalogStop: 'stop', log: 'book',
+    shopAbout: 'information', shopPreview: 'photos', shopLog: 'book', log: 'book',
+    catalogPreview: 'cycle', catalogStop: 'stop',
     pkgRevoke: 'minusCircle', pkgApprove: 'pad' }
   for (const row of panel.rows) {
     const control = button(row.key, '', 'listingAction')

@@ -172,7 +172,8 @@ function accepted(line, phase) {
     (!orbit || (result.localInstall && result.xmlOnly && result.gameSwitch && result.relayTurns === 6)) &&
     (!theme || result.music) && (result.id === 'example.bench' ||
       (result.id === 'teleos.comet-run' && result.liveFlight && result.galleryTrust && result.catalogRefresh &&
-        result.featuredPreviews === 4 && result.listingPreview && result.pinnedGame === !!channelBuild &&
+        result.featuredPreviews === 4 && result.listingPreview && result.listingLogPages === 2 &&
+        result.pinnedGame === !!channelBuild &&
         result.pinnedController === !!channelBuild && !!result.pinnedUpdates === !!channelBuild &&
         !!result.shopOffers === !!channelBuild &&
         !!result.padInstalls === !!(channelBuild && controllerBuild)))
@@ -242,7 +243,7 @@ function preview() {
     'contrastSelector.png', 'forcedSelector.png', 'contrastShop.png', 'forcedShop.png', 'wishlist.png', 'emptyWishlist.png',
     'consoleLog.png', 'settingsEnd.png', 'help.png', 'localShop.png', 'manageShop.png', 'copy.png', 'developer.png', 'power.png', 'shutdown.png',
     'updates.png', 'updateItem.png', 'updateReview.png', 'updateBadge.png', 'rankings.png', 'record.png',
-    'catalogReview.png', 'catalogChecks.png', 'checkedListing.png', 'search.png', 'paired.png',
+    'catalogReview.png', 'catalogChecks.png', 'checkedListing.png', 'shopLog.png', 'search.png', 'paired.png',
     'packageSource.png', 'padAccess.png', 'packageReview.png', 'packageChecked.png', 'trustedGame.png',
     'finishMapping.png', 'finishGame.png',
     'padGame.png', 'padConfirm.png', 'padSource.png', 'padUpdate.png',
@@ -263,7 +264,7 @@ function preview() {
       'finishMapping.png', 'finishGame.png',
       'padGame.png', 'padConfirm.png', 'padSource.png', 'padUpdate.png',
       'mappingUpdate.png', 'gameUpdate.png', 'shopOffer.png', 'updateShelf.png', 'previousCopy.png', 'requiredVersion.png',
-      'catalogReview.png', 'catalogChecks.png', 'checkedListing.png'].includes(file) &&
+      'catalogReview.png', 'catalogChecks.png', 'checkedListing.png', 'shopLog.png'].includes(file) &&
         !fs.existsSync(source)) continue
     const stat = fs.lstatSync(source)
     if (fs.realpathSync(source) !== source || !stat.isFile() || stat.nlink !== 1) {

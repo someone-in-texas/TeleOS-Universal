@@ -71,8 +71,10 @@ function shopChecks(home, add, official) {
   check(required.every(key => home[key] === true) && home.developerLinks === 3)
   check(home.orbit === false && home.catalog === official && home.shopPreviews === official &&
     home.catalogRefresh === official)
-  if (official) check(home.galleryTrust === true && home.featuredPreviews === 4 && home.listingPreview === true)
-  else check(home.galleryTrust === undefined && home.featuredPreviews === undefined && home.listingPreview === undefined)
+  if (official) check(home.galleryTrust === true && home.featuredPreviews === 4 && home.listingPreview === true &&
+    home.listingLogPages === 2)
+  else check(home.galleryTrust === undefined && home.featuredPreviews === undefined && home.listingPreview === undefined &&
+    home.listingLogPages === undefined)
 
   add('SHOP-04', 'A simulated preview changed its branch. The console rejected it and kept the accepted shop and listing. A separate mapping preview retained the expected numeric repository ID. No live host was contacted.')
   add('SHOP-05', official
@@ -90,7 +92,7 @@ function shopChecks(home, add, official) {
   add('SHOP-14', 'Three developer pages displayed plain HTTPS addresses. A controller could not open the confirmation. Cancel was the default. Synthetic copy and open handlers kept all addresses local.')
   add('SHOP-15', 'A disposable local shop reopened and installed a controller with only its XML file. An installed game still ran after the shop was removed. Check interruption and stale approvals separately.')
   add('SHOP-16', official
-    ? 'After returning Home, four featured listings each supplied a manifest and cover. A separate request loaded a screenshot and log. A failed refresh preserved the cached preview. All responses were simulated.'
+    ? 'After returning Home, four featured listings each supplied a manifest and cover. A separate request loaded a screenshot and log. Two pages of saved text opened without another request. A failed refresh preserved the cached preview. All responses were simulated.'
     : 'After review, a single listing preview loaded a log from a simulated source without downloading game code. Check background refresh with the official selection.')
 }
 

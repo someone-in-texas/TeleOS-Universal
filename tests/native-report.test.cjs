@@ -40,7 +40,7 @@ function sample(target = 'linux-x64', official = false) {
     target, id, phase, temporaryRoot: true, indexedDB: true, domStorage: true
   }))
   if (official) {
-    Object.assign(home, { galleryTrust: true, featuredPreviews: 4, listingPreview: true })
+    Object.assign(home, { galleryTrust: true, featuredPreviews: 4, listingPreview: true, listingLogPages: 2 })
     game.mp3Decoded = true
     game.comet = { players: 4, pointer: true, resize: true, canvas: true, resourcesIntact: true,
       campaign: true, replay: true, courses: 14, stars: 42, upgrades: 12, ghosts: 14, ...expectedTour,
@@ -230,13 +230,14 @@ test('desktop observations distinguish the empty selector from the included Gall
     assert.match(text('SHOP-16'), official ? /four featured/ : /single listing/)
     for (const key of ['publicShop', 'publicRemoval', 'freshTrust', 'publicRefresh', 'publicPreview',
       'identityPreview', 'developerLinks', 'orbit', 'catalog', 'catalogRefresh', 'shopPreviews',
-      'galleryTrust', 'featuredPreviews', 'listingPreview']) {
+      'galleryTrust', 'featuredPreviews', 'listingPreview', 'listingLogPages']) {
       const home = { ...data.home }
       if (Object.hasOwn(home, key)) delete home[key]
       else home[key] = true
       assert.throws(() => report(host, { ...data, home }), /Incomplete/, key)
     }
-    for (const fields of [{ developerLinks: 2 }, { catalog: !official }, { orbit: true }, { featuredPreviews: 3 }]) {
+    for (const fields of [{ developerLinks: 2 }, { catalog: !official }, { orbit: true },
+      { featuredPreviews: 3 }, { listingLogPages: 1 }]) {
       assert.throws(() => report(host, { ...data, home: { ...data.home, ...fields } }), /Incomplete/)
     }
   }

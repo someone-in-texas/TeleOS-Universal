@@ -178,7 +178,9 @@ Daily checks start off for each shop. Enabling them starts a check now. A subseq
 
 ### Public previews
 
-On an eligible public listing, use **Check Preview…** to review one public repository in a normal window. **About** shows the version and any available developer excerpt. Open **Previews** for stills. **Refresh Preview…** repeats the check. Failing to fetch a new preview leaves any previous one available. The game never starts during a preview.
+On an eligible public listing, use **Check Preview…** to review one public repository in a normal window. **About** shows the version. Open **Previews** for stills or **Dev log** for the saved text excerpt. Turn pages with the arrows, brackets or shoulder buttons. Reading it works offline. If the listing has no excerpt, an installed game can offer its own developer log instead.
+
+**Refresh Preview…** repeats the check. Failing to fetch a new preview leaves any previous one available. The game never starts during a preview.
 
 If a shop links to a repository without specifying a commit, an explicit preview checks its default branch or published release. **About** shows the last checked commit. The shop remembers the verified package ID, owner and repository even if the publisher later removes the card. Returning to the shelf keeps the same listing selected. Existing bookmarks still work.
 

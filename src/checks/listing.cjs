@@ -65,7 +65,7 @@ function transport(shop, changes = new Map()) {
     const files = controller ? new Map([['Controller.xml', Buffer.from(mapping)], ['other.bin', Buffer.from('Unused')]]) :
       new Map([['cartridge.xml', Buffer.from(xml)], ['cover.png', cover], ['scene.png', scene],
       ['index.html', Buffer.from('<!doctype html><title>Example</title><p>Installation test ' + version + '</p>')],
-      ['notes.html', Buffer.from('<h1>A longer evening</h1><script>never()</script>')]])
+      ['notes.html', Buffer.from('<h1>A longer evening</h1><script>never()</script>' + (update?.notes ?? ''))]])
     return { head: revision, revision,
       index: () => publicTree(files),
       file(name) { reads.push(name); assert.ok(files.has(name)); return files.get(name) },
@@ -80,7 +80,22 @@ async function verifyPreviews(desktop, { paint, changed }) {
   const { storage, menu, contents } = desktop
   const checks = menu.catalogChecks
   const shop = menu.shops.gallery
-  const api = transport(shop)
+  const wide = '🎮'.repeat(75)
+  const excerpt = [
+    '· The last ferry used to leave just as the sun touched the water.',
+    'That gave you time to sketch the pier or the boats, but rarely both.',
+    'We added ten minutes of daylight and a bench at the end of the pier.',
+    'Sit down there and the clock will pause until you put away your sketchbook.',
+    'You can also hear the ferry bell from the dunes now.',
+    'If you play with the sound off, watch for a white light above the wheelhouse.',
+    'It blinks twice when the captain is ready to leave.',
+    'We kept the old sunset colors for the first trip and saved the new skies for the return journey.',
+    'Thanks to the two players who stayed on the beach to draw every boat in the harbor.',
+    'Their drawings gave us the idea for the new postcards.',
+    'You can find the first one under the blue umbrella beside the ticket office.',
+    wide, 'End of notes.'
+  ].join(' ')
+  const api = transport(shop, new Map([[games[0].id, { notes: '<p>' + excerpt + '</p>' }]]))
   const send = key => desktop.dispatch(key)
   const item = shop.items[games[0].id]
   assert.equal(galleryEntry(shop, { ...item }), undefined)
@@ -124,7 +139,7 @@ async function verifyPreviews(desktop, { paint, changed }) {
   await checks.finished
   assert.deepEqual(api.reads.slice(8), ['cartridge.xml', 'cover.png', 'scene.png', 'notes.html'])
   assert.equal(menu.layer.focus, 'shopPreview')
-  assert.equal(menu.shops.card.preview.log, 'A longer evening')
+  assert.equal(menu.shops.card.preview.log, 'A longer evening ' + excerpt)
   await until(contents, function checkedListing() {
     return document.querySelector('.listingTitle img')?.naturalWidth === 160 &&
       document.querySelector('.shopMessage')?.textContent.includes('Listing checked') &&
@@ -136,8 +151,33 @@ async function verifyPreviews(desktop, { paint, changed }) {
     return document.querySelector('.shopMedia img')?.naturalWidth === 320
   })
   await send('back')
+  const beforeLog = [api.requests.length, api.reads.length]
+  await send('click-shopLog')
+  const pages = menu.layer.pages
+  assert.equal(pages.length, 2)
+  assert.equal(pages[0].length, 11)
+  assert.ok(pages[1].includes(wide))
+  await until(contents, function previewLog() {
+    const panel = document.querySelector('.shopReader')
+    return panel?.querySelector('#panelTitle')?.textContent === 'Developer log' &&
+      panel.querySelector('.shopText')?.textContent.startsWith('A longer evening') &&
+      !panel.querySelector('script, iframe, a, webview')
+  })
+  await paint(contents, 'shopLog')
+  await send('next')
+  await until(contents, function lastPage() {
+    const lines = document.querySelector('.shopText')
+    if (!lines?.textContent.endsWith('End of notes.')) return false
+    const edge = lines.getBoundingClientRect().right
+    return Array.from(lines.children).every(line => line.scrollWidth <= line.clientWidth &&
+      line.getBoundingClientRect().right <= edge + 1)
+  })
+  await send('back')
+  assert.equal(menu.layer.focus, 'shopLog')
+  assert.ok(!desktop.live && !desktop.log)
+  assert.deepEqual([api.requests.length, api.reads.length], beforeLog)
   await send('click-shopAbout')
-  assert.match(menu.layer.pages.flat().join(' '), /A longer evening/)
+  assert.doesNotMatch(menu.layer.pages.flat().join(' '), /A longer evening/)
   await send('back')
   const saved = menu.shops.card
   api.fail()
@@ -147,6 +187,9 @@ async function verifyPreviews(desktop, { paint, changed }) {
   assert.equal(menu.shops.card, saved)
   assert.match(menu.layer.previewMessage, /Couldn’t verify/)
   checks.reader = null
+  await send('click-shopLog')
+  assert.deepEqual(menu.layer.pages, pages)
+  await send('back')
   await send('home')
   const media = new Map()
   const reopened = new PreviewShelf({ media }, storage)
@@ -155,7 +198,7 @@ async function verifyPreviews(desktop, { paint, changed }) {
   reopened.clear()
   assert.equal(media.size, 0)
   checks.schedule.save(null, Date.now())
-  return { featuredPreviews: 4, listingPreview: true }
+  return { featuredPreviews: 4, listingPreview: true, listingLogPages: pages.length }
 }
 
 module.exports = { listings: games.map(g => g.xml).join('') + listing, verifyPreviews, transport, games, pad, picture }

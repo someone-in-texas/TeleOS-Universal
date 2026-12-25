@@ -3,7 +3,7 @@ const { History, dateKey, summary, orders, validDay, shift } = require('./histor
 const { describe, periodNames, statControls } = require('./panels.cjs')
 const { Shortcuts, chordFor } = require('./shortcuts.cjs')
 const { ShopPages } = require('./shop-pages.cjs')
-const { about } = require('./shop-panels.cjs')
+const { shopReading } = require('./shop-panels.cjs')
 const { shopKey } = require('./wishlist.cjs')
 
 const slot = (name, index) => index === 0 ? name : name + '-' + index
@@ -489,9 +489,12 @@ class ConsoleMenu {
         this.shops.save(() => this.shops.data.mark(this.shop))
         return
       case 'wishlist': return this.shops.wishes()
-      case 'shopAbout': {
-        const pages = about(this)
-        return this.show('shopAbout', { page: 0, count: pages.length, pages })
+      case 'shopAbout':
+      case 'shopLog': {
+        const pages = shopReading(this, key)
+        if (!pages.length) return
+        const heading = key === 'shopLog' ? 'Developer log' : undefined
+        return this.show('shopAbout', { heading, page: 0, count: pages.length, pages })
       }
       case 'add': return this.show(this.pad ? 'shop' : 'add')
       default: return this.show(key)

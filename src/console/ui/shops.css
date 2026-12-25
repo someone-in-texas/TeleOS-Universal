@@ -353,8 +353,9 @@ svg.tileLogo { padding: 1.1rem }
 }
 .readerHead { height: 4.6rem }
 .readerHead h3 { font-size: calc(3.8rem * var(--fit, 1)); font-weight: 700; margin-right: auto }
-.shopText { display: grid; gap: .7rem; grid-template-columns: minmax(0, 1fr) }
+.shopText { display: grid; gap: .7rem; grid-template-columns: minmax(0, 1fr); overflow: clip }
 .shopText p {
+  width: calc(100% / var(--line-scale, 1)); transform: scale(var(--line-scale, 1)); transform-origin: left center;
   height: 3.2rem; white-space: pre; line-height: 3.2rem; overflow: hidden; text-overflow: ellipsis;
   font-size: calc(2.4rem * var(--fit, 1));
 }
