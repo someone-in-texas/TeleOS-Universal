@@ -195,7 +195,8 @@ function accepted(line, phase) {
     require('../src/checks/pads.cjs').verifiedPolls(result.polls) && result.startupError &&
     require('../src/checks/scheduling.cjs').verifiedSchedules(result.scheduling) &&
     result.offline && result.mode && result.syntheticPads && result.syntheticRumble && result.documentStart && result.reload && result.editing &&
-    result.cooperative && result.sourceLog && result.simulatedNetwork && result.fileGuard && result.fileInputs && result.fileExports &&
+    result.cooperative && result.sourceLog && result.readerLayout && result.simulatedNetwork &&
+    result.fileGuard && result.fileInputs && result.fileExports &&
     result.idIsolation && result.closeOrder && result.closeFallback?.milliseconds >= 1450 &&
     result.closeFallback.milliseconds <= 3000 && typeof result.closeFallback.closeWrite === 'boolean' &&
     (result.id === 'example.bench' ||

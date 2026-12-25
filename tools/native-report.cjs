@@ -169,7 +169,7 @@ function report({ target, revision, release, date, official, execution }, { prob
     require('../src/checks/pads.cjs').verifiedPolls(game.polls))
   check(require('../src/checks/api.cjs').verifiedBridge(game.bridge) &&
     game.fileGuard === true && game.fileInputs === true && game.fileExports === true &&
-    game.editing === true && game.sourceLog === true)
+    game.editing === true && game.sourceLog === true && game.readerLayout === true)
   const { milliseconds, closeWrite } = game.closeFallback
   check(Number.isInteger(milliseconds) && milliseconds >= 1450 && milliseconds <= 3000 && typeof closeWrite === 'boolean')
   check(Array.isArray(phases) && phases.length === 3 && phases.every((item, index) =>
@@ -200,7 +200,7 @@ function report({ target, revision, release, date, official, execution }, { prob
   const unavailable = probe.webgl2 === 'Unavailable' || game.rendering.webgl2Shader === 'unavailable' ||
     game.rendering.video.mp4 === 'unavailable'
   add('WEB-09', rendered, unavailable ? 'blocked' : status)
-  add('LOG-01', 'The game resumed after testing its separate developer log, navigation and storage isolation. Compare the visible reader and controls separately.')
+  add('LOG-01', 'The separate log used 1x, 1.5x, 2x and 3x zoom for simulated widths and scrolled by 55 percent of its viewport. Navigation and storage isolation preserved the game on resume. Compare visible windows separately.')
   add('LOG-02', 'The reader loaded source HTML and a mounted asset on first open and reload. A second matching bundle selected the compiled log. The game received 404 responses for reader-only files. Check visible link handling separately.')
   if (official) {
     add('BUILD-05', race(game, phases))

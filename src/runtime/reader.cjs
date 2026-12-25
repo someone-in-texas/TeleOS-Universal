@@ -99,7 +99,9 @@ class LogReader {
   }
 
   resize(width) {
-    if (!this.closed && !this.failure) this.contents.setZoomFactor(logZoom(width))
+    if (this.closed || this.failure) return
+    const zoom = logZoom(width)
+    if (Math.abs(this.contents.getZoomFactor() - zoom) > .001) this.contents.setZoomFactor(zoom)
   }
 
   async follow(url) {

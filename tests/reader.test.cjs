@@ -58,6 +58,25 @@ function fixture() {
   return { calls, contents, reader, frame, event }
 }
 
+test('LOG-01 resize only when the reader scale changes and never after retirement', () => {
+  const { reader, contents } = fixture()
+  const changes = []
+  let zoom = 1
+  contents.getZoomFactor = () => zoom
+  contents.setZoomFactor = value => { changes.push(value); zoom = value }
+  for (const width of [800, 1440, 1441, 2160, 2161, 4320, 5000, 1440]) reader.resize(width)
+  assert.deepEqual(changes, [1.5, 3, 1])
+  // Navigation can reset Chromium's scale before a repeated resize.
+  zoom = 2
+  reader.resize(1440)
+  assert.deepEqual(changes, [1.5, 3, 1, 1])
+  contents.getZoomFactor = () => assert.fail('retired reader')
+  reader.failed()
+  reader.resize(2160)
+  reader.close()
+  reader.resize(2880)
+})
+
 test('reader binds links to a live reader document and retires only once', async () => {
   const { calls, contents, reader, frame, event } = fixture()
   await reader.load()

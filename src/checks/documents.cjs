@@ -139,7 +139,7 @@ async function exercise(window, open) {
   await require('./files.cjs').fileExports(window, open, fixture('example.downloads', '1'))
   return { rendering, bridge, scheduling, syntheticPads: true, syntheticRumble: true, documentStart: true, reload: true,
     cooperative: true, idIsolation: true, startupError: true, polls,
-    closeOrder: true, closeFallback, editing: true, sourceLog: true, simulatedNetwork: true,
+    closeOrder: true, closeFallback, editing: true, sourceLog: true, readerLayout: true, simulatedNetwork: true,
     fileGuard: true, fileInputs: true, fileExports: true }
 }
 

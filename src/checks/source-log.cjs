@@ -4,7 +4,42 @@ const { once } = require('node:events')
 const { LogOverlay } = require('../runtime/log-overlay.cjs')
 const { reviewedGame } = require('../runtime/package.cjs')
 const { deadline } = require('../runtime/session.cjs')
-const { read } = require('./renderer.cjs')
+const { read, until } = require('./renderer.cjs')
+
+// Use a synthetic document so layout and scroll checks never change a game.
+async function readerLayout(overlay) {
+  const { reader } = overlay
+  const { contents } = reader
+  const width = overlay.view.getBounds().width
+  let baseline
+  for (const [virtualWidth, expected] of [[850, 1], [2160, 1.5], [2880, 2], [4500, 3], [1440, 1]]) {
+    reader.resize(virtualWidth)
+    assert.ok(Math.abs(contents.getZoomFactor() - expected) <= .001)
+    const scale = await read(contents, async function applied(cssWidth) {
+      for (let i = 0; i < 12; i++) {
+        await new Promise(requestAnimationFrame)
+        if (Math.abs(innerWidth - cssWidth) <= 2) return devicePixelRatio
+      }
+      return null
+    }, width / expected)
+    assert.ok(scale > 0, 'Missing reader layout at ' + expected)
+    baseline ??= scale
+    assert.ok(Math.abs(scale / baseline - expected) < .01)
+  }
+  overlay.resize()
+  await read(contents, async function scrollRoom() {
+    document.body.style.height = '350vh'
+    window.scrollTo(0, 0)
+    await new Promise(requestAnimationFrame)
+    await new Promise(requestAnimationFrame)
+  })
+  await reader.handle('down')
+  await until(contents, function readerDown() {
+    return innerHeight > 0 && Math.abs(scrollY - innerHeight * .55) < 2
+  })
+  await reader.handle('up')
+  await until(contents, function readerUp() { return scrollY < 2 })
+}
 
 // A development log can reference a source path whose compiled output
 // carries a content hash. Serve the source HTML in the reader only.
@@ -46,6 +81,7 @@ async function sourceLog(window, open) {
     const { contents } = reader.reader
     try {
       for (let i = 0; i < 2; i++) {
+        if (source && i === 0) await readerLayout(reader)
         if (i) await reader.reader.handle('details')
         assert.ok(!failure)
         const state = await read(contents, async function log() {
