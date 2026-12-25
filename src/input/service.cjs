@@ -11,13 +11,16 @@ function environment(profile, flag, platform = process.platform, stat = fs.lstat
   }
   for (const key of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'CFFIXED_USER_HOME',
     'TMPDIR', 'TEMP', 'TMP', 'XDG_CACHE_HOME', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME']) env[key] = profile
-  // A minimal Linux desktop can ship libudev without a device manager.
-  // SDL's initial scan still finds pads, but no udev events arrive later.
-  // Leave the normal driver choice alone if the directory is inaccessible.
-  if (platform === 'linux' && flag === '--devices') {
+  // Minimal Linux desktops can have libudev without a device manager.
+  // Joystick and HIDAPI hotplug use different SDL discovery settings.
+  const reader = flag === '--devices-reports' || flag === '--devices-switch'
+  if (platform === 'linux' && (flag === '--devices' || reader)) {
     try {
-      if (!stat('/run/udev', { throwIfNoEntry: false })) env.SDL_JOYSTICK_DISABLE_UDEV = '1'
-    } catch { /* Keep SDL defaults. */ }
+      if (!stat('/run/udev', { throwIfNoEntry: false })) {
+        if (reader) env.SDL_HIDAPI_UDEV = '0'
+        else env.SDL_JOYSTICK_DISABLE_UDEV = '1'
+      }
+    } catch { /* Keep SDL defaults if the directory is inaccessible. */ }
   }
   return env
 }

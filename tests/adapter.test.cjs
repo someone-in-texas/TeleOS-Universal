@@ -104,33 +104,43 @@ test('PAD-17 output is a bounded device command with no path or string interpola
   assert.equal(env.SteamVirtualGamepadInfo, undefined)
 })
 
-test('PAD-08 Linux hotplug falls back only for the device stream on systems missing udev', () => {
-  const key = 'SDL_JOYSTICK_DISABLE_UDEV'
-  const previous = process.env[key]
-  process.env[key] = '0'
+test('PAD-08 Linux hotplug falls back separately for live joystick and HID streams without udev', () => {
+  const joystick = 'SDL_JOYSTICK_DISABLE_UDEV'
+  const hid = 'SDL_HIDAPI_UDEV'
+  const before = [process.env[joystick], process.env[hid]]
+  const defaults = [undefined, undefined]
+  const hints = env => [env[joystick], env[hid]]
+  const denied = () => { throw Object.assign(new Error(), { code: 'EACCES' }) }
+  const present = () => ({})
+  let probes = 0
+  const missing = (file, options) => {
+    ++probes
+    assert.equal(file, '/run/udev')
+    assert.deepEqual(options, { throwIfNoEntry: false })
+  }
   try {
-    let probes = 0
-    const missing = (file, options) => {
-      ++probes
-      assert.equal(file, '/run/udev')
-      assert.deepEqual(options, { throwIfNoEntry: false })
+    process.env[joystick] = '0'
+    process.env[hid] = '1'
+    for (const flag of ['--devices', '--devices-reports', '--devices-switch']) {
+      const fallback = flag === '--devices' ? ['1', undefined] : [undefined, '0']
+      assert.deepEqual(hints(environment('probe', flag, 'linux', missing)), fallback)
+      for (const stat of [denied, present]) {
+        assert.deepEqual(hints(environment('probe', flag, 'linux', stat)), defaults)
+      }
+      for (const platform of ['win32', 'darwin']) {
+        assert.deepEqual(hints(environment('probe', flag, platform, missing)), defaults)
+      }
     }
-    assert.equal(environment('probe', '--devices', 'linux', missing)[key], '1')
-    assert.equal(probes, 1)
-    assert.equal(environment('probe', '--devices', 'linux', () => ({}))[key], undefined)
-    const denied = () => { throw Object.assign(new Error(), { code: 'EACCES' }) }
-    assert.equal(environment('probe', '--devices', 'linux', denied)[key], undefined)
-    for (const flag of ['--virtual', '--devices-reports', '--devices-switch', '--devices-list', undefined]) {
-      assert.equal(environment('probe', flag, 'linux', missing)[key], undefined)
+    for (const flag of ['--virtual', '--virtual-reports', '--virtual-switch', '--devices-list', undefined]) {
+      assert.deepEqual(hints(environment('probe', flag, 'linux', missing)), defaults)
     }
-    for (const platform of ['win32', 'darwin']) {
-      assert.equal(environment('probe', '--devices', platform, missing)[key], undefined)
-    }
-    assert.equal(probes, 1)
-    assert.equal(process.env[key], '0')
+    assert.equal(probes, 3)
+    assert.deepEqual(hints(process.env), ['0', '1'])
   } finally {
-    if (previous === undefined) delete process.env[key]
-    else process.env[key] = previous
+    for (const [index, key] of [joystick, hid].entries()) {
+      if (before[index] === undefined) delete process.env[key]
+      else process.env[key] = before[index]
+    }
   }
 })
 
