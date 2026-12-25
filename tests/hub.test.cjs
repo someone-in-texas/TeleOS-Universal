@@ -325,6 +325,48 @@ test('PAD-09 a guest has one four-second Home shortcut and seven-second hint coo
   assert.equal(hub.move(1, 0), false)
 })
 
+test('PAD-09 navigation after a hint expires keeps the original seven-second cooldown', () => {
+  for (const change of ['desktop', 'pointer', 'accepted', 'disconnect']) {
+    const { hub, at, press, send, hints, drop, add } = fixture()
+    const tap = token => { press(token, 15); send(token) }
+    tap(1)
+    tap(2)
+    at(4100)
+    if (change === 'desktop' || change === 'pointer') hub.desktop(change === 'pointer')
+    if (change === 'accepted') tap(2)
+    if (change === 'disconnect') { drop(2); add(2) }
+    at(5400)
+    tap(1)
+    at(6999)
+    tap(2)
+    assert.deepEqual(hints.filter(index => index !== null), [1], change)
+    at(7000)
+    tap(2)
+    assert.deepEqual(hints.filter(index => index !== null), [1, 1], change)
+  }
+})
+
+test('PAD-09 clearing a live hint or entering play lets a new guest request through', () => {
+  for (const elapsed of [3999, 4100]) {
+    const { hub, at, press, send, hints, show } = fixture()
+    press(1, 15)
+    send(1)
+    press(2, 15)
+    send(2)
+    at(elapsed)
+    if (elapsed < 4000) {
+      hub.desktop(false)
+      at(5100)
+      press(1, 15)
+      press(2, 15)
+    } else {
+      show({ playing: true, count: 1 })
+      send(2, { axes: [.55, 0, 0, 0] })
+    }
+    assert.deepEqual(hints, [1, null, 1])
+  }
+})
+
 test('PAD-09 a different controller leaving keeps the shortcut on the requesting seat', () => {
   for (const other of [1, 3]) {
     const { add, drop, send, at, actions, paints, nudge } = delayedHint()

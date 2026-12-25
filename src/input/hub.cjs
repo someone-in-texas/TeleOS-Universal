@@ -185,7 +185,7 @@ class ControllerHub {
   }
 
   release(first = 0, { keepHint = false } = {}) {
-    if (!keepHint) this.clearHint()
+    if (!keepHint) this.clearHint({ reset: true })
     for (const player of this.players.slice(first)) {
       player?.gate.suppress()
       player?.motor?.stop()
@@ -225,9 +225,11 @@ class ControllerHub {
     this.callbacks.hint?.(index, shown)
   }
 
-  clearHint() {
+  clearHint({ reset = false } = {}) {
     this.#pendingHint = undefined
-    this.hints.clear()
+    // Navigation dismisses a live prompt. After it fades, leave the
+    // per-seat cooldown intact until a session or input reset.
+    if (reset || this.now() < this.hintUntil) this.hints.clear()
     if (this.hintSeat === undefined) return
     this.hintSeat = undefined
     this.callbacks.hint?.(null)
@@ -308,7 +310,7 @@ class ControllerHub {
     this.active = false
     this.stop()
     for (const { link } of this.devices.values()) link?.close()
-    this.clearHint()
+    this.clearHint({ reset: true })
     this.seats = new Seats()
     this.devices.clear()
     this.publish()
