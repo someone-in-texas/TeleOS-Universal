@@ -30,7 +30,7 @@ function plain(input, area, mac, menu) {
     // Orca can use arrows for reading. Let Tab move within the open
     // panel regardless of which Home button opened it.
     if (panel === 'logError' || (panel && menu.screenReader)) return input.shift ? 'up' : 'down'
-    return menu?.onTool ? 'up' : 'down'
+    return menu?.onTool || menu?.focus === 'library' ? 'up' : 'down'
   }
   if (panel === 'gallery') {
     if (code === 'PageUp') return 'previous'

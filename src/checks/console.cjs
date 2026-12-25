@@ -477,7 +477,8 @@ async function homeLegends(desktop) {
       Math.abs(key.clientWidth - key.clientHeight) < 2
   })
   await paint(contents, 'allGames')
-  await desktop.dispatch('up', true)
+  keys(contents, 'Tab')
+  await until(contents, function restoreTool() { return document.activeElement.dataset.id === 'controllers' })
   await desktop.dispatch('up', true)
   for (let i = 0; i < desktop.menu.games.length; i++) await desktop.dispatch('right', true)
   await until(contents, function padDiscover() {

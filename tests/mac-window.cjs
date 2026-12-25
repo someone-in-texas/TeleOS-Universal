@@ -7,15 +7,19 @@ const { spawnFixtureSync } = require('./fixture-input.cjs')
 const { readDirect } = require('../src/packages/files.cjs')
 const { readers } = require('./mac-readers.cjs')
 
+function windowSource() {
+  const file = path.resolve(__dirname, '../.local/inputs/wheel/Sources/TeleOS/ConsoleWindow.swift')
+  const bytes = readDirect(file, 32768)
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),
+    'd91644c3499aefe2d7e64274b86230e9dace58f8d24c94e94b456197bc1e4396')
+  return bytes.toString('utf8')
+}
+
 // Compile a verified part of ConsoleWindow against synthetic event fields.
 // Neither comparison instantiates AppKit or inspects the desktop.
 function windowCheck(fixture, first, after, inputs) {
   return readers(({ home, env, compile }) => {
-    const file = path.resolve(__dirname, '../.local/inputs/wheel/Sources/TeleOS/ConsoleWindow.swift')
-    const bytes = readDirect(file, 32768)
-    assert.equal(createHash('sha256').update(bytes).digest('hex'),
-      'd91644c3499aefe2d7e64274b86230e9dace58f8d24c94e94b456197bc1e4396')
-    const source = bytes.toString('utf8')
+    const source = windowSource()
     const start = source.indexOf(first)
     const end = source.indexOf(after, start)
     assert.ok(start >= 0 && end > start)
@@ -31,4 +35,4 @@ function windowCheck(fixture, first, after, inputs) {
   })
 }
 
-module.exports = { windowCheck }
+module.exports = { windowCheck, windowSource }

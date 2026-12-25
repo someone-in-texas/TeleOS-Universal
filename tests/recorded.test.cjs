@@ -11,6 +11,10 @@ test('HOME-07 reproduce desktop and first-player priority across play and seat c
   assert.deepEqual(require('./mac-priority.cjs')(), { decisions: 2800, accepted: 2128 })
 })
 
+test('HOME-02 and MENU-04 restore the shortcut or cover across two Home moves', () => {
+  assert.deepEqual(require('./mac-focus.cjs')(), { starts: 56, paths: 6776 })
+})
+
 test('MENU-04 reproduce typed character actions on Home and in five panels', () => {
   assert.deepEqual(require('./mac-menu-keys.cjs')(), { characters: 104, comparisons: 624 })
 })

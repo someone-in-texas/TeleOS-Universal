@@ -22,6 +22,13 @@
       "sha256": "8967f49fbb9d1cd45514549ec12cac50e4c70daee3e713e369b44a139000ddfe"
     }
   },
+  "focus": {
+    "inputs": "84d9ffb7892344036ede2d25c1a2f22f68107b84cc1b6785ea7be7b0ae8e9b2f",
+    "paths": {
+      "rows": 6776,
+      "sha256": "9e161f20aebb36f5570af67df471c31ef5d89899b2b5b7233a6c91185c659e00"
+    }
+  },
   "wheel": {
     "inputs": "c264d8f5dd071506353f20a07c107c0dfc14adb0a94633ad2a5a4c73ccd90456",
     "home": {

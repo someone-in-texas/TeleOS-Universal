@@ -1,23 +1,13 @@
 'use strict'
 const assert = require('node:assert/strict')
-const path = require('node:path')
-const { createHash } = require('node:crypto')
+const { sources } = require('./mac-navigation.cjs')
 const { checkResults } = require('./recorded.cjs')
 const { compare } = require('./mac-readers.cjs')
-const { readDirect } = require('../src/packages/files.cjs')
 const { ControllerHub } = require('../src/input/hub.cjs')
 const { neutral } = require('../src/input/gate.cjs')
 
-function verified(name, digest) {
-  const file = path.resolve(__dirname, '../.local/inputs/navigation/Sources/TeleOS/Home', name)
-  const bytes = readDirect(file, 32768)
-  assert.equal(createHash('sha256').update(bytes).digest('hex'), digest)
-  return bytes.toString('utf8')
-}
-
 function insertPriority(template) {
-  const navigation = verified('Navigation.swift', 'bda74aa906381f1a662a7805fb685299fc4cc16fc0fa712bd3435828ad98b119')
-  const home = verified('Console.swift', 'c5a2297515bb31f4fe1d9ec3b39bb4e272f9bb596d41a45d25a1901c81ffa9a1')
+  const { navigation, home } = sources()
   const start = navigation.indexOf('struct NavigationPriority {')
   const end = navigation.indexOf('\n@MainActor', start)
   const reset = home.split('\n').filter(line => line.includes('if state != oldValue'))

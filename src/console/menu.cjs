@@ -223,9 +223,11 @@ class ConsoleMenu {
       if (this.cards.includes(key)) {
         this.card = key
         if (key !== 'add') this.home.game = this.games[this.cards.indexOf(key)]
-      }
-      else if (tools.includes(key)) this.lastTool = key
-      else if (key !== 'library') return false
+      } else if (key === 'library') {
+        // Remember the row we left. A pointer can skip the shortcut
+        // row entirely, even if it visited a tool earlier.
+        if (this.focus !== key) this.lastTool = this.onTool ? this.focus : tools[0]
+      } else if (!tools.includes(key)) return false
       this.focus = key
     }
     return true
