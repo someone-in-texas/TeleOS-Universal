@@ -149,8 +149,9 @@ async function verifyStatistics(desktop, { keys, paint, pointer, changed }) {
       return [grid.querySelectorAll('.weekday[aria-hidden="true"]').length,
         grid.querySelectorAll('.date[aria-label]').length,
         document.querySelector('.statLegend').getAttribute('aria-hidden'),
+        document.querySelector('#statTotal').closest('[aria-live]') === null,
         document.querySelector('#statHelp').textContent.includes('Tab reaches the period buttons and ranked games.')]
-    }), [7, 42, 'true', true])
+    }), [7, 42, 'true', true, true])
     keys(contents, 'Tab')
     keys(contents, 'Tab', ['shift'])
     await until(contents, function focusDate() { return document.activeElement.matches('.date.current') })

@@ -232,6 +232,8 @@ Play Stats opens to today if you have played, or to this month otherwise. Use ar
 
 Tab and Shift+Tab move between the selected date, period buttons, ranked games and header controls. The calendar uses one tab stop. Press Enter or Space on a ranked game to show only its history. Page Up and Page Down scroll the list, moving focus with the page if you’re already on a game. Each game’s accessible name includes its time and share of the total. In the monthly view, a screen reader uses the calendar’s month heading. Day and All time keep their own headings above the totals.
 
+With Orca, move between months with the bracket keys. Listen for the focused date, the game filter and the selected period’s total. In Browse mode, Orca may use **T** for table navigation. To jump to today from the selected date, press **Shift+Tab** four times through Next month, Previous month and Home (or Back) to **Today**, then press **Enter**.
+
 From a game's details or All Games, open Play Stats for the total, number of days and first, last and most played dates. **View Calendar** opens the busiest day, choosing the later date in a tie. Back returns to the record.
 
 The calendar splits sessions at local midnight. Recorded days stay fixed through time zone changes. Time includes a foreground game’s menus and excludes loading, Home, logs, inactive windows, native file dialogs and suspension. Time checkpoints run about every 20 seconds and on transitions.

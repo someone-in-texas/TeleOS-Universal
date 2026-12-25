@@ -457,7 +457,8 @@ function playTotals(calendar) {
   // sentence with full units and leave the compact layout unchanged.
   const spoken = element('span', 'statSpeech', calendar.period + ', ' + calendar.spoken + (count ? ', ' + detail : ''))
   spoken.id = 'statTotal'
-  spoken.setAttribute('aria-live', 'polite')
+  // The date takes focus on a new selection and describes the total.
+  // A live region would announce the same total again after every move.
   const heading = element('h3', '', calendar.selected)
   // The calendar already announces this heading in the monthly view.
   if (calendar.selected === calendar.month) heading.setAttribute('aria-hidden', 'true')
@@ -546,7 +547,7 @@ function statPanel(panel) {
     hint.append(element('kbd', '', keys), ' ', action)
     legend.append(hint, ' ')
   }
-  view.append(header, layout, legend, help)
+  view.append(header, help, layout, legend)
   return view
 }
 
