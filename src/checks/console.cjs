@@ -653,10 +653,30 @@ async function verifyGallery(desktop, gameShot) {
       !!document.querySelector('[aria-label="Next page"]:enabled')
   })
   await paint(contents, 'albumPad')
+  const source = gallery.photos
+  gallery.photos = {
+    request(kind, data) {
+      if (kind === 'index') throw new Error('Test scan unavailable')
+      return source.request(kind, data)
+    }
+  }
+  try {
+    await desktop.dispatch('refresh')
+  } finally {
+    gallery.photos = source
+  }
   await desktop.dispatch('next', true)
   assert.equal(gallery.page, 1)
   await desktop.dispatch('previous', true)
   assert.equal(gallery.page, 0)
+  await desktop.dispatch('hover-photo-1')
+  assert.equal(gallery.cursor, 0)
+  await desktop.dispatch('motion')
+  await desktop.dispatch('hover-photo-1')
+  await until(contents, function scanWarning() {
+    return document.querySelectorAll('.photoTile')[1]?.classList.contains('current') &&
+      document.querySelector('.albumActions .photoMessage')?.textContent.includes('Refresh')
+  })
   await desktop.dispatch('back')
   assert.equal(menu.layer, undefined)
   assert.equal(gallery.media.size, 0)

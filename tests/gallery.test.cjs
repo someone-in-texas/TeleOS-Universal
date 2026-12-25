@@ -171,6 +171,68 @@ test('PHOTO-04 a failed scan recovers missing tiles and a late failure cannot re
   assert.equal(gallery.queue.length, 0)
 })
 
+test('PHOTO-04 moving around a grid preserves the failed scan warning until a refresh or a new view', async () => {
+  const { gallery, send } = fixture(7)
+  await gallery.open()
+  const request = gallery.photos.request
+  gallery.photos.request = (kind, input) => kind === 'index'
+    ? Promise.reject(new Error('Folder unavailable'))
+    : request(kind, input)
+  await send('refresh')
+  const warning = gallery.message
+  assert.match(warning, /Refresh/)
+  for (const key of ['hover-photo-0', 'hover-photo-1', 'right', 'down', 'next', 'down', 'previous', 'details']) {
+    await send(key)
+    assert.equal(gallery.message, warning, key)
+  }
+  assert.equal(gallery.cursor, 0)
+  await send('click-photo-2')
+  assert.equal(gallery.mode, 'viewer')
+  assert.equal(gallery.cursor, 2)
+  assert.equal(gallery.message, '')
+  await send('back', 'refresh')
+  assert.equal(gallery.message, warning)
+  gallery.photos.request = request
+  await send('refresh')
+  assert.equal(gallery.message, '')
+})
+
+test('PHOTO-04 moving within one page or wrapping to the same photo does not reread a failed preview', async () => {
+  const sizes = []
+  const { gallery, send } = fixture(1, ({ limit }) => {
+    sizes.push(limit)
+    throw new Error('Unreadable photo')
+  })
+  await gallery.open()
+  await send('hover-photo-0', 'down', 'hover-photo-0', 'click-photo-0')
+  assert.equal(gallery.mode, 'viewer')
+  await send('right', 'left', 'next', 'previous')
+  assert.deepEqual(sizes, [768, 4096])
+  assert.match(gallery.message, /Return to the grid/)
+  await send('back', 'refresh')
+  assert.deepEqual(sizes, [768, 4096, 768, 768])
+  assert.match(gallery.message, /Refresh/)
+})
+
+test('PHOTO-05 clicking the current filter keeps a copy error and returns from Before when comparing', async () => {
+  const { gallery, send } = fixture(1)
+  await gallery.open()
+  const request = gallery.photos.request
+  gallery.photos.request = (kind, input) => kind === 'copy'
+    ? Promise.reject(new Error('Full disk'))
+    : request(kind, input)
+  await send('select', 'select', 'select')
+  assert.match(gallery.message, /save a copy/)
+  await send('click-filter-0')
+  assert.match(gallery.message, /save a copy/)
+  await send('details')
+  assert.ok(gallery.comparing)
+  await send('click-filter-0')
+  assert.ok(!gallery.comparing)
+  assert.ok(gallery.canSave)
+  assert.equal(gallery.message, '')
+})
+
 test('PHOTO-05 retry a pending filter if Refresh fails, whichever request finishes first', async () => {
   for (const refreshFirst of [false, true]) {
     const stale = Promise.withResolvers(), retry = Promise.withResolvers(), index = Promise.withResolvers()

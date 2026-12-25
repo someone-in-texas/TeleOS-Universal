@@ -94,7 +94,7 @@ class Gallery {
     this.cursor = this.items.findIndex(item => item.id === id)
     if (this.cursor < 0) {
       this.cursor = 0
-      this.grid()
+      if (this.mode !== 'grid') this.grid()
     }
     this.prepare(keepPreview)
   }
@@ -165,7 +165,8 @@ class Gallery {
         } catch {
           if (!current()) continue
           if (request.limit === previewSize) this.finishPreview(undefined)
-          this.message = 'Couldn’t open this photo. Return to the grid and refresh.'
+          if (request.limit === tileSize) this.message ||= 'Couldn’t load a thumbnail. Refresh Gallery to try again.'
+          else this.message = 'Couldn’t open this photo. Return to the grid and refresh.'
           this.clean = false
         }
         this.repaint()
@@ -191,9 +192,11 @@ class Gallery {
   }
 
   focus(index) {
-    if (index < 0 || index >= this.items.length) return
+    if (index < 0 || index >= this.items.length || index === this.cursor) return
+    const page = this.page
     this.cursor = index
-    this.message = ''
+    if (this.mode !== 'grid') this.message = ''
+    else if (this.page === page) return
     this.prepare()
   }
 
@@ -254,10 +257,11 @@ class Gallery {
       if (/^(click|hover)-photo-[0-5]$/.test(key)) {
         const index = Number(key.at(-1))
         if (!this.visible[index]) return
-        this.focus(this.page * pageSize + index)
-        if (key.startsWith('click-')) key = 'select'
-      }
-      if (key === 'select') this.mode = 'viewer'
+        const cursor = this.page * pageSize + index
+        if (key.startsWith('hover-')) return this.focus(cursor)
+        this.cursor = cursor
+      } else if (key !== 'select') return
+      this.mode = 'viewer'
     } else if (this.mode === 'viewer') {
       if (key === 'back') this.grid()
       else if (sideways) return this.focus(wrap(this.cursor + step, this.items.length))
@@ -272,7 +276,9 @@ class Gallery {
         if (!this.comparing) return this.save()
         this.comparing = false
       } else if (sideways || /^click-filter-[0-7]$/.test(key)) {
-        this.effect = sideways ? wrap(this.effect + step, filters.length) : Number(key.at(-1))
+        const effect = sideways ? wrap(this.effect + step, filters.length) : Number(key.at(-1))
+        if (effect === this.effect && !this.comparing) return
+        this.effect = effect
         this.comparing = false
       } else return
     }
