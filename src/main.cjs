@@ -119,24 +119,27 @@ function fail(error) {
   app.exit(1)
 }
 
-app.whenReady().then(async () => {
-  assert.equal(process.versions.electron, electron)
-  if (smoke && app.runningUnderARM64Translation) throw new Error('Translated binary, native test unavailable')
-  if ((smoke || badge) && process.platform === 'darwin') app.dock.hide()
-  Menu.setApplicationMenu(null)
-  if (badge) {
-    const { previewMark } = require('./console/mark-command.cjs')
-    const data = process.env.TELEOS_PREVIEW_CHECK === '1' ? null : appData
-    const code = await previewMark(app.getAppPath(), target.id, preview, data, badge)
-    // app.exit returns the CLI status immediately. Retire the temporary
-    // Chromium profile explicitly instead of relying on the quit event.
+assert.equal(process.versions.electron, electron)
+if (badge) {
+  // Start before ready. On Linux, exiting from the ready handler races
+  // Chromium's creation of userData, leaving an empty profile behind.
+  // Only a request to an open console needs to wait for a reply.
+  const { previewMark } = require('./console/mark-command.cjs')
+  const data = process.env.TELEOS_PREVIEW_CHECK === '1' ? null : appData
+  if (process.platform === 'darwin') app.whenReady().then(() => app.dock.hide())
+  previewMark(app.getAppPath(), target.id, preview, data, badge).then(code => {
+    // Early exit can skip the quit event.
     try {
       fs.rmSync(home, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 })
     } catch {
       console.error('Could not remove the temporary command profile.')
     }
-    return app.exit(code)
-  }
+    app.exit(code)
+  }).catch(fail)
+} else app.whenReady().then(async () => {
+  if (smoke && app.runningUnderARM64Translation) throw new Error('Translated binary, native test unavailable')
+  if (smoke && process.platform === 'darwin') app.dock.hide()
+  Menu.setApplicationMenu(null)
   if (consoleMode) return require('./console/desktop.cjs').runConsole(target, store, smoke, fail, login, scope)
   if (storage) {
     const phase = process.argv.includes('--reopen') ? 'reopen' : process.argv.includes('--read') ? 'read' : 'write'
