@@ -60,6 +60,10 @@ The [helper](../tools/official.py) reads 79 public files (about 21.4 MiB) from [
 
 Only `--download` requests resources. The shared staging tool prepares `out/official` and the helper places the optional theme under `.local/inputs/home`. Both are ignored. Existing matching selections are reused. If an existing folder differs, inspect it and preserve any work. A separate fresh checkout is a safe way to retry. The offline `--check` verifies both selections. Repeat the last command to play. For developers with a local reference, the [manual export](#build-with-a-reviewed-cartridge) below produces the same inputs.
 
+## Repeat a build
+
+The builder derives the output name from the selected source files, resources and notices on every run. When the directory already exists, it compares the complete directory and each file against those inputs, including `build.json` and `NOTICES.txt`. A match avoids writing a second copy. Extra entries, changes and links stop the build and leave the existing directory in place. Review the difference before choosing a fresh checkout.
+
 ## Check the distribution notices
 
 Every application payload has a `NOTICES.txt` beside `build.json`. In a standalone preview look under `resources/`. The [index builder](../tools/notice_index.py) checks the selected application paths, every package, the notice references, the media pins and the separate Gallery notice. An unaccounted file, missing notice or changed resource stops packaging. For a file-by-file audit, compare the hashes in `build.json` and the resource manifest with the trusted inputs. For the outer runtime also compare the complete [preview inventory](previews.md).

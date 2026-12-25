@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { command } = require('./build-command.cjs')
+const { command, python } = require('./build-command.cjs')
 const { createHash } = require('node:crypto')
 const path = require('node:path')
 const fs = require('node:fs')
@@ -148,6 +148,7 @@ test('build all six payloads offline, check every selected byte and preserve alt
   assert.notEqual(build(target.id, '--theme').status, 0)
   assert.equal(build(target.id).status, 0)
   const dir = path.join(cwd, 'out', folders.find(s => s.startsWith(target.id)))
+  verifyReuse(cwd, target.id, dir, build)
   const sample = path.join(cwd, 'out/sample')
   fs.cpSync(path.join(dir, 'resources'), sample, { recursive: true })
   assert.equal(build(target.id, '--bundle', 'sample').status, 0)
@@ -180,6 +181,55 @@ test('build all six payloads offline, check every selected byte and preserve alt
   assert.equal(fs.readFileSync(changed, 'utf8'), 'preserve me')
   assert.notEqual(build('windows-ia32').status, 0)
 })
+
+// Reuse must verify the tree against the source without creating a second
+// payload or taking the paths and checksums from the existing index.
+function verifyReuse(cwd, target, dir, build) {
+  const result = python('-c', [`
+import sys, pathlib
+sys.path.insert(0, str(pathlib.Path("tools").resolve()))
+sys.dont_write_bytecode = True
+import payload
+def unexpected(*args, **kwargs):
+    raise AssertionError("unexpected staging")
+payload.tempfile.mkdtemp = unexpected
+payload.build(sys.argv[1])
+`, target], { cwd })
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(path.resolve(cwd, result.stdout.trim()), dir)
+  const refuse = () => {
+    const rejected = build(target)
+    assert.notEqual(rejected.status, 0)
+    assert.match(rejected.stderr, /existing output differs, preserved for review/)
+  }
+  const extra = path.join(dir, 'app', 'empty')
+  fs.mkdirSync(extra)
+  refuse()
+  assert.ok(fs.statSync(extra).isDirectory())
+  fs.rmdirSync(extra)
+  const notice = path.join(dir, 'NOTICES.txt')
+  const hardlink = path.join(cwd, 'linked notice')
+  fs.linkSync(notice, hardlink)
+  refuse()
+  assert.equal(fs.statSync(hardlink).ino, fs.statSync(notice).ino)
+  fs.unlinkSync(hardlink)
+  const index = path.join(dir, 'build.json')
+  const original = fs.readFileSync(index)
+  fs.appendFileSync(index, ' ')
+  refuse()
+  assert.equal(fs.readFileSync(index, 'utf8'), original.toString() + ' ')
+  const text = fs.readFileSync(notice)
+  const replacement = Buffer.alloc(text.length, 65)
+  const declared = JSON.parse(original)
+  declared.files['NOTICES.txt'] = createHash('sha256').update(replacement).digest('hex')
+  fs.writeFileSync(index, JSON.stringify(declared, null, 2) + '\n')
+  fs.writeFileSync(notice, replacement)
+  refuse()
+  assert.deepEqual(fs.readFileSync(notice), replacement)
+  fs.writeFileSync(notice, text)
+  fs.writeFileSync(index, original)
+  assert.equal(build(target).status, 0)
+}
 
 // Exercise the packaged layout on every OS without executing or signing
 // a binary. Native verification belongs to the Mac development builder.

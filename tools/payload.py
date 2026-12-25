@@ -1,6 +1,8 @@
 """Assemble just the reviewed application directory and fixture data."""
 import hashlib
 import json
+import os
+import stat
 from pathlib import Path
 import shutil
 import sys
@@ -101,38 +103,101 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def contents(folder):
-    files = {}
-    for file in folder.rglob("*"):
-        if file.is_symlink() or file.resolve() != file:
-            raise ValueError("unexpected link in build output")
-        if file.is_dir():
-            continue
-        if not file.is_file() or file.stat().st_nlink != 1:
-            raise ValueError("unexpected file in build output")
-        files[file.relative_to(folder).as_posix()] = digest(file.read_bytes())
-    return files
+def verify_output(folder, payload):
+    """Compare the exact names and bytes, including notices and the build index."""
+    from contract.safety import check, link_or_reparse, regular_file
+    expected = {}
+    for path, data in payload.items():
+        parts = path.split("/")
+        directory = expected
+        for name in parts[:-1]:
+            directory = directory.setdefault(name, {})
+        directory[parts[-1]] = data
+
+    def visit(directory, entries):
+        before = directory.lstat()
+        check(stat.S_ISDIR(before.st_mode) and not link_or_reparse(before)
+              and directory.resolve() == directory, "unexpected link in build output")
+        # Walk just the expected tree. Do not open unrelated or oversized
+        # files, or descend into an unexpected directory or junction.
+        remaining = set(entries)
+        with os.scandir(directory) as children:
+            for child in children:
+                check(child.name in remaining, "unexpected build output entry")
+                remaining.remove(child.name)
+        check(not remaining, "missing build output entry")
+        for name, item in entries.items():
+            child = directory / name
+            if isinstance(item, dict):
+                visit(child, item)
+            else:
+                check(regular_file(child, limit=len(item)) == item, "build output differs")
+        after = directory.lstat()
+        check(not link_or_reparse(after) and os.path.samestat(before, after)
+              and before.st_mtime_ns == after.st_mtime_ns, "build output changed during review")
+
+    visit(folder, expected)
 
 
-def stage_extra(name, destination):
+def extra_files(name):
     from contract.safety import check, checked_files, read_json
     check(name in ("home", "orbit"), "unknown optional selection")
     pin = read_json(PROJECT / "reference/mac" / (name + ".json"))
     check(pin["revision"] == "fc3e814f16f52e65c06a2c87944fab8f150630aa", "unreviewed resource revision")
     files = checked_files(PROJECT / ".local/inputs" / name, pin["files"])
     check({"LICENSE", "NOTICE"}.issubset(files), "missing resource notices")
-    for relative, data in files.items():
-        dest = destination / relative
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        with dest.open("xb") as stream:
-            stream.write(data)
-    return pin["files"]
+    return files, pin["files"]
+
+
+def application():
+    from contract.safety import regular_file
+    files = {}
+    for name in APP_FILES:
+        source = PROJECT / name
+        if source.resolve() != source:
+            raise ValueError("invalid application file")
+        files["app/" + name] = regular_file(source)
+    for name in ("game", "reader"):
+        files[f"app/src/runtime/{name}-preload.cjs"] = compile_preload(PROJECT, name)
+    return files
+
+
+def publish(base, dest, plan, payload):
+    from contract import bundle
+    from contract.safety import real_directory
+    real_directory(base)
+    if any(dest == source or dest in source.parents or source in dest.parents for source in plan.sources):
+        raise ValueError("output overlaps input")
+    if dest.resolve() != dest or dest.is_symlink():
+        raise ValueError("linked destination")
+    if os.path.lexists(dest):
+        try:
+            verify_output(dest, payload)
+        except (ValueError, OSError) as error:
+            raise ValueError("existing output differs, preserved for review") from error
+        return
+    folder = Path(tempfile.mkdtemp(dir=base, prefix=".assembling-"))
+    try:
+        bundle.stage(plan, folder / "resources")
+        for name, data in payload.items():
+            if name.startswith("resources/"):
+                continue
+            target = folder / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with target.open("xb") as stream:
+                stream.write(data)
+        verify_output(folder, payload)
+        if os.path.lexists(dest):
+            raise ValueError("destination appeared during staging")
+        folder.rename(dest)
+    finally:
+        if folder.exists():
+            shutil.rmtree(folder)
 
 
 def build(target_id, label=None, theme=False, orbit=False, *, profile=None, roots=()):
     revision = verify()
     sys.path.insert(0, str(VENDOR))
-    from contract import bundle
     from cartridges import metadata, preview, selection
     if (profile is not None and (label is not None or orbit)) or (roots and profile is None):
         raise ValueError("use --root with --profile and omit the bundle label and --orbit")
@@ -145,54 +210,36 @@ def build(target_id, label=None, theme=False, orbit=False, *, profile=None, root
     if base.resolve() != base or (base / ".git").exists() or (base / ".git").is_symlink():
         raise ValueError("output must stay in project")
     base.mkdir(exist_ok=True)
-    folder = Path(tempfile.mkdtemp(dir=base, prefix=".assembling-"))
-    try:
-        for name in APP_FILES:
-            source, dest = PROJECT / name, folder / "app" / name
-            if source.resolve() != source or not source.is_file():
-                raise ValueError("invalid application file")
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_bytes(source.read_bytes())
-        for name in ("game", "reader"):
-            (folder / f"app/src/runtime/{name}-preload.cjs").write_bytes(compile_preload(PROJECT, name))
-        plan = selection(PROJECT, label) if profile is None else preview(PROJECT, profile, roots)
-        catalog = metadata(plan)
-        contents_json = (json.dumps(catalog, sort_keys=True, indent=2) + "\n").encode()
-        if max(len(plan.content), len(contents_json)) > 2 * 1024**2:
-            raise ValueError("resource index exceeds the runtime limit")
-        (folder / "app/catalog.json").write_bytes(contents_json)
-        bundle.stage(plan, folder / "resources")
-        extras = {}
-        if theme:
-            extras["presentation"] = stage_extra("home", folder / "presentation")
-        if orbit:
-            extras["orbit"] = stage_extra("orbit", folder / "orbit")
-        files = contents(folder)
-        index = notice_index(files, plan, APP_FILES, extras)
-        with (folder / "NOTICES.txt").open("xb") as stream:
-            stream.write(index)
-        files["NOTICES.txt"] = digest(index)
-        manifest = {"format": 1, "target": target, "electron": matrix["electron"],
-                    "contract": revision, "files": files}
-        if profile is not None:
-            manifest["profilePreview"] = digest(plan.content)
-        data = (json.dumps(manifest, sort_keys=True, indent=2) + "\n").encode()
-        if len(data) > 2 * 1024**2:
-            raise ValueError("application index exceeds the runtime limit")
-        (folder / "build.json").write_bytes(data)
-        dest = base / (target_id + "-" + digest(data)[:16])
-        if dest.resolve() != dest:
-            raise ValueError("linked destination")
-        if dest.exists():
-            if not dest.is_dir() or contents(dest) != contents(folder):
-                raise ValueError("existing output differs, preserved for review")
-        else:
-            folder.rename(dest)
-        print(dest.relative_to(PROJECT).as_posix())
-        return dest
-    finally:
-        if folder.exists():
-            shutil.rmtree(folder)
+    # Always derive the address from reviewed inputs. An existing manifest
+    # cannot select files, grant trust or replace source verification.
+    payload = application()
+    plan = selection(PROJECT, label) if profile is None else preview(PROJECT, profile, roots)
+    catalog = (json.dumps(metadata(plan), sort_keys=True, indent=2) + "\n").encode()
+    if max(len(plan.content), len(catalog)) > 2 * 1024**2:
+        raise ValueError("resource index exceeds the runtime limit")
+    payload["app/catalog.json"] = catalog
+    payload.update(("resources/" + name, data) for name, data in plan.files.items())
+    payload["resources/manifest.json"] = plan.content
+    extras = {}
+    for enabled, key, name in ((theme, "presentation", "home"), (orbit, "orbit", "orbit")):
+        if enabled:
+            contents, extras[key] = extra_files(name)
+            payload.update((key + "/" + path, data) for path, data in contents.items())
+    files = {name: digest(data) for name, data in payload.items()}
+    payload["NOTICES.txt"] = notice_index(files, plan, APP_FILES, extras)
+    files["NOTICES.txt"] = digest(payload["NOTICES.txt"])
+    manifest = {"format": 1, "target": target, "electron": matrix["electron"],
+                "contract": revision, "files": files}
+    if profile is not None:
+        manifest["profilePreview"] = digest(plan.content)
+    data = (json.dumps(manifest, sort_keys=True, indent=2) + "\n").encode()
+    if len(data) > 2 * 1024**2:
+        raise ValueError("application index exceeds the runtime limit")
+    payload["build.json"] = data
+    dest = base / (target_id + "-" + digest(data)[:16])
+    publish(base, dest, plan, payload)
+    print(dest.relative_to(PROJECT).as_posix())
+    return dest
 
 
 if __name__ == "__main__":
