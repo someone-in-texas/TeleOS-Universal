@@ -65,6 +65,29 @@ async function packages(t, load) {
     pad: shop.items['example.test-pad'] }
 }
 
+test('SHOP-15 local shop validation does not load public catalog or desktop services', () => {
+  const dependencies = new Set([require.cache[require.resolve('../src/runtime/shop-project.cjs')]])
+  for (const unit of dependencies) {
+    for (const child of unit.children) dependencies.add(child)
+  }
+  const src = path.resolve(__dirname, '../src')
+  const files = [...dependencies].map(unit => path.relative(src, unit.filename).split(path.sep).join('/'))
+  assert.ok(files.includes('packages/shop.cjs'))
+  assert.deepEqual(files.filter(file => /^(host|console|updates)\//.test(file)), [])
+})
+
+test('SHOP-15 present the same local catalog after a fresh worker starts and the source reopens', async t => {
+  const { base, project } = fixture(t)
+  const { folder, file, art } = project('Lantern')
+  const library = path.join(base, 'Library')
+  fs.mkdirSync(library)
+  const initial = snapshot({ library, value: file })
+  const reopen = { library, value: folder, previous: initial.record, reopen: true }
+  assert.deepEqual(await loadProject(reopen), initial)
+  fs.writeFileSync(art, 'unreadable artwork')
+  await assert.rejects(loadProject(reopen))
+})
+
 test('SHOP-15 validate the live listing and its presentation again at activation, including a late edit', async t => {
   const { library, shop, game, pad, folder, art, logo, file } = await packages(t, loadProject)
   const live = await library.check(shop, undefined, game)

@@ -6,7 +6,8 @@ const { check } = require('../packages/xml.cjs')
 const { selection, separateProject } = require('../packages/files.cjs')
 const { identity, recheck } = require('../packages/tree.cjs')
 const { subscription } = require('../packages/subscription.cjs')
-const { presentShop } = require('./shops.cjs')
+const { readShop } = require('../packages/shop.cjs')
+const { projectShop } = require('./shop-view.cjs')
 
 const name = 'TeleOS-Shop.xml'
 const hash = data => createHash('sha256').update(data).digest('hex')
@@ -32,7 +33,7 @@ function snapshot({ library, value, previous, reopen = false, observe = false })
   const xml = reopen ? Buffer.from(previous.xml, 'base64') : live
   const saved = !live || !live.equals(xml)
   const resources = new Map(), media = new Map()
-  const shop = presentShop({
+  const catalog = readShop({
     get(file, max) {
       const bytes = file === name ? xml : input.get(file, max)
       const digest = hash(bytes)
@@ -40,7 +41,8 @@ function snapshot({ library, value, previous, reopen = false, observe = false })
       resources.set(file, digest)
       return bytes
     }
-  }, media, 'local', previous)
+  })
+  const shop = projectShop(catalog, media, 'local', previous)
   const record = subscription(folder, shop, xml, previous)
   shop.key = record.key
   shop.saved = saved
