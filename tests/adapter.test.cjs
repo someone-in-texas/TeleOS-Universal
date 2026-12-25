@@ -104,6 +104,36 @@ test('PAD-17 output is a bounded device command with no path or string interpola
   assert.equal(env.SteamVirtualGamepadInfo, undefined)
 })
 
+test('PAD-08 Linux hotplug falls back only for the device stream on systems missing udev', () => {
+  const key = 'SDL_JOYSTICK_DISABLE_UDEV'
+  const previous = process.env[key]
+  process.env[key] = '0'
+  try {
+    let probes = 0
+    const missing = (file, options) => {
+      ++probes
+      assert.equal(file, '/run/udev')
+      assert.deepEqual(options, { throwIfNoEntry: false })
+    }
+    assert.equal(environment('probe', '--devices', 'linux', missing)[key], '1')
+    assert.equal(probes, 1)
+    assert.equal(environment('probe', '--devices', 'linux', () => ({}))[key], undefined)
+    const denied = () => { throw Object.assign(new Error(), { code: 'EACCES' }) }
+    assert.equal(environment('probe', '--devices', 'linux', denied)[key], undefined)
+    for (const flag of ['--virtual', '--devices-reports', '--devices-switch', '--devices-list', undefined]) {
+      assert.equal(environment('probe', flag, 'linux', missing)[key], undefined)
+    }
+    for (const platform of ['win32', 'darwin']) {
+      assert.equal(environment('probe', '--devices', platform, missing)[key], undefined)
+    }
+    assert.equal(probes, 1)
+    assert.equal(process.env[key], '0')
+  } finally {
+    if (previous === undefined) delete process.env[key]
+    else process.env[key] = previous
+  }
+})
+
 test('PAD-18 ordinary output is throttled before it can prevent an urgent stop', async () => {
   const messages = []
   const service = Object.assign(Object.create(PadService.prototype), {

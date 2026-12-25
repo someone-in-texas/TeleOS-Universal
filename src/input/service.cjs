@@ -1,15 +1,24 @@
 'use strict'
 const { spawn } = require('node:child_process')
 const path = require('node:path')
+const fs = require('node:fs')
 const { Protocol, simulate, vibration } = require('./protocol.cjs')
 
-function environment(profile) {
+function environment(profile, flag, platform = process.platform, stat = fs.lstatSync) {
   const env = {}
   for (const key of ['SystemRoot', 'WINDIR', 'LANG', 'LC_ALL']) {
     if (process.env[key]) env[key] = process.env[key]
   }
   for (const key of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'CFFIXED_USER_HOME',
     'TMPDIR', 'TEMP', 'TMP', 'XDG_CACHE_HOME', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME']) env[key] = profile
+  // A minimal Linux desktop can ship libudev without a device manager.
+  // SDL's initial scan still finds pads, but no udev events arrive later.
+  // Leave the normal driver choice alone if the directory is inaccessible.
+  if (platform === 'linux' && flag === '--devices') {
+    try {
+      if (!stat('/run/udev', { throwIfNoEntry: false })) env.SDL_JOYSTICK_DISABLE_UDEV = '1'
+    } catch { /* Keep SDL defaults. */ }
+  }
   return env
 }
 
@@ -18,7 +27,7 @@ class HelperProcess {
     this.stream = stream
     const cwd = path.dirname(binary)
     const child = this.child = spawn(binary, [flag], {
-      cwd, stdio: ['pipe', 'pipe', 'ignore'], env: environment(cwd), windowsHide: true
+      cwd, stdio: ['pipe', 'pipe', 'ignore'], env: environment(cwd, flag), windowsHide: true
     })
     const fail = () => {
       if (this.closing) return
