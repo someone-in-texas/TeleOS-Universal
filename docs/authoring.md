@@ -72,6 +72,10 @@ File inputs and download links are available only in a window. If a button opens
 
 When a control changes purpose, set or remove `data-teleos-windowed` on the control. Changing a CSS class alone can leave the previous button state in place. Check the transition into fullscreen and back, including any controls the game already disabled. The [host checks file requests](architecture.md) independently.
 
+## Find a controller name
+
+When authoring a controller profile, you can [list connected controllers](controllers.md#list-controller-identities) on your own desktop and copy a matching XML line into `Controller.xml`. Making a game or checking a profile works without this step.
+
 ## Check one project
 
 ```sh

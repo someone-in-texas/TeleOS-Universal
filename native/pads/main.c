@@ -1,5 +1,5 @@
 /* Optional SDL gamepad service. Only the host speaks this protocol.
- * The separate USB input service has its own entry point and protocol. */
+ * The report readers and identity listing have separate entry points. */
 #define SDL_MAIN_HANDLED
 #include "report_filter.h"
 #include <SDL3/SDL.h>
@@ -20,6 +20,7 @@
 #endif
 
 enum { LIMIT = 16, AXES = 6, BUTTONS = 16, MAX_LINE = 1024, RULES = 256, NAME_BYTES = 480 };
+int list_controllers(const char *mode);
 typedef struct {
     SDL_Gamepad *gamepad;
     SDL_JoystickID id;
@@ -348,7 +349,8 @@ int main(int argc, char **argv)
     if (argc != 2) return 2;
     const bool reports = !strcmp(argv[1], "--" MODE "-reports");
     const bool wireless = !strcmp(argv[1], "--" MODE "-switch");
-    if (!reports && !wireless && strcmp(argv[1], "--" MODE) != 0) return 2;
+    const bool list = !strcmp(argv[1], "--" MODE "-list");
+    if (!reports && !wireless && !list && strcmp(argv[1], "--" MODE) != 0) return 2;
 #ifdef _WIN32
     if (_setmode(0, _O_BINARY) == -1 || _setmode(1, _O_BINARY) == -1) return 1;
 #else
@@ -356,6 +358,16 @@ int main(int argc, char **argv)
 #endif
     SDL_SetMainReady();
     if (reports || wireless) return run_reports(input, wireless);
+    if (list) {
+        if (!SDL_SetHint(SDL_HINT_HIDAPI_ENUMERATE_ONLY_CONTROLLERS, "1") ||
+            !SDL_Init(SDL_INIT_GAMEPAD)) return 1;
+#ifdef VIRTUAL_ONLY
+        if (!attach(&fixtures[0], 1, 0)) return 1;
+#endif
+        const int result = list_controllers(MODE);
+        SDL_Quit();
+        return result;
+    }
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
     if (!SDL_Init(SDL_INIT_GAMEPAD)) return 1;
     int result = pump();

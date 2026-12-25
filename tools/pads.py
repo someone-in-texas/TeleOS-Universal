@@ -18,7 +18,7 @@ from archives import ROOT, MATRIX, MACHINES, machine
 LOCK = json.loads((ROOT / "reference/sdl.json").read_text())
 INPUTS = ("reference/sdl.json", "tools/pads.py", "tools/archives.py",
           "native/pads/CMakeLists.txt", "native/pads/main.c", "native/pads/reports.c",
-          "native/pads/report_filter.c", "native/pads/report_filter.h")
+          "native/pads/report_filter.c", "native/pads/report_filter.h", "native/pads/identities.c")
 
 
 def require(condition, message):

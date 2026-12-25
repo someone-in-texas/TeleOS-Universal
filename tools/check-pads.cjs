@@ -14,6 +14,14 @@ const { host } = require('./targets.cjs')
 async function check(profile, id) {
   const config = prepare('virtual', id, profile)
   assert.throws(() => verify('devices', id))
+  const listing = require('./controller-list.cjs').identities(config)
+  assert.equal(listing[0], 'SDL gamepads (1)')
+  assert.ok(listing.includes('<match vendor="TeleOS Test Controller"/>'))
+  assert.ok(listing.includes('HID gamepads and joysticks (2)'))
+  assert.ok(listing.includes('<device product="Demo &quot;Pad&quot; &amp; &lt;Stick&gt;" vendorID="0xf00d" ' +
+    'productID="0x0007" transport="USB" usage="gamepad"/>'))
+  assert.ok(listing.at(-1).startsWith('Practice Stick · f00d:0007 · joystick · Confirm Bluetooth'))
+  assert.doesNotMatch(listing.join('\n'), /keyboard/i)
   require('./check-reports.cjs').checkReports(config, profile)
   await require('./check-reports.cjs').checkHandoff(config)
   // Only a virtual binary reaches these malformed input checks.

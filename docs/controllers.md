@@ -98,6 +98,23 @@ The optional [report reader](../native/pads/reports.c) also has an input-only mo
 
 SDL groups Bluetooth Classic and Low Energy. This mode cannot authorize direct output. It never sends commands to a controller. The virtual helper checks both identities, altered layouts, wrong bus and usage, mixed protocols, reconnects and report sizes. Only the virtual build accepts simulated device events.
 
+## List controller identities
+
+When writing a personal mapping, you can ask for a one-time list of controllers on your development desktop. Use your own equipment, check any OS prompts yourself and keep the output local. Device names may contain personal details.
+
+```sh
+python3 -I tools/pads.py devices
+npm run controller:list -- DEVICES_BUILD_ID
+```
+
+Replace `DEVICES_BUILD_ID` with the full digest printed by the first command. The [listing tool](../tools/controller-list.cjs) checks the local build and runs its own copy in a temporary folder. It does not launch the console. SDL and the OS may probe hardware during discovery. The [helper](../native/pads/identities.c) requests names and properties only. It never starts the input loop or requests vibration, pairing or reports. It leaves out the path and serial number fields.
+
+* For a gamepad, use an exact `<match>` from the first list. The vendor rule uses the [joystick name](https://wiki.libsdl.org/SDL3/SDL_GetJoystickNameForID) and the category rule uses the [gamepad name](https://wiki.libsdl.org/SDL3/SDL_GetGamepadNameForID). Prefer a distinctive name. A generic category can match several controllers. Check the spelling on every host you support.
+* For a [USB profile](#usb-input), use the `<device>` line from the [HID list](https://wiki.libsdl.org/SDL3/SDL_hid_enumerate). A controller can appear in both lists. Its identity does not tell you the report layout. Use the manufacturer's documentation to map the report.
+* SDL [groups Bluetooth transports](https://wiki.libsdl.org/SDL3/SDL_hid_bus_type). Confirm Classic or Low Energy separately. A Bluetooth hint or an incomplete identity cannot be pasted as a device element. The listing does not enable another reader.
+
+Each list shows at most 32 entries. An empty list can also mean the OS withheld access. If you already know the mapping, skip discovery. The [offline validator](#input-report-checks) needs no hardware. The virtual test in `tools/check-pads.cjs` uses synthetic names, a USB gamepad, a Bluetooth joystick and an excluded keyboard.
+
 ## Personal profiles
 
 In a normal window, open **Controllers → Controller Types → Import Controller…** with a keyboard or mouse. Choose a local Controller.xml, up to 64 KiB. On Mac the [file picker](https://www.electronjs.org/docs/latest/api/dialog#dialogshowopendialogwindow-options) also accepts the containing folder. Review the name, version and ID before selecting Import. A bad mapping can interfere with input. Use Cancel to leave the library alone.

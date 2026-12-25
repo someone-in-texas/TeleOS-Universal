@@ -15,6 +15,7 @@
     "cartridge:check": "node tools/validate.cjs --validate-cartridge",
     "shop:check": "node tools/validate.cjs --validate-shop",
     "controller:check": "node tools/validate.cjs --validate-controller",
+    "controller:list": "node tools/controller-list.cjs --list-controllers",
     "checkout:smoke": "node tests/checkouts.cjs",
     "start": "node tools/run.cjs",
     "smoke": "node tools/run.cjs --smoke",

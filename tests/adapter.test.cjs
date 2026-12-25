@@ -126,7 +126,7 @@ test('native build refuses a damaged archive before invoking a compiler and neve
   const root = path.resolve(__dirname, '..')
   for (const name of ['targets.json', 'reference/sdl.json', 'tools/archives.py', 'tools/pads.py',
     'native/pads/main.c', 'native/pads/CMakeLists.txt', 'native/pads/reports.c',
-    'native/pads/report_filter.c', 'native/pads/report_filter.h']) {
+    'native/pads/report_filter.c', 'native/pads/report_filter.h', 'native/pads/identities.c']) {
     fs.mkdirSync(path.dirname(path.join(cwd, name)), { recursive: true })
     fs.copyFileSync(path.join(root, name), path.join(cwd, name))
   }
