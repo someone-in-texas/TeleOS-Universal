@@ -86,7 +86,7 @@ test('PHOTO-05 Neon Glow keeps alternating halo samples on both axes at the mini
 
 test('PHOTO-05 Neon Glow follows thin stripes as the radius grows above its minimum', () => {
   // Green samples from synthetic images processed by the pinned PhotoStore.
-  // Test both orientations and the change from two to four repeating phases.
+  // Test both orientations and changes in phase and grid spacing.
   const stripes = (x, y) => {
     const bright = x % 79 === 12 || x % 53 === 32
     const red = x % 83 < 39 ? 242 : 102
@@ -99,7 +99,11 @@ test('PHOTO-05 Neon Glow follows thin stripes as the radius grows above its mini
     [823, [[261, 6], [228, 8]]],
     [834, [[578, 25], [228, 23]]],
     [1021, [[600, 28], [999, 14]]],
-    [1151, [[208, 11], [741, 42]]]
+    [1151, [[208, 11], [741, 42]]],
+    [1152, [[1074, 7], [223, 1]]],
+    [1368, [[380, 0], [1061, 24]]],
+    [1440, [[379, 11], [120, 27]]],
+    [1920, [[1171, 20], [1013, 17]]]
   ]) {
     const across = render(image(length, 47, stripes), 'Neon Glow')
     const down = render(image(47, length, (x, y) => stripes(y, x)), 'Neon Glow')
@@ -107,6 +111,24 @@ test('PHOTO-05 Neon Glow follows thin stripes as the radius grows above its mini
       assert.ok(Math.abs(pixel(across, x, 23)[1] - expected) <= 4, `column ${x} of ${length}`)
       assert.ok(Math.abs(pixel(down, 23, x)[1] - expected) <= 4, `row ${x} of ${length}`)
     }
+  }
+})
+
+test('PHOTO-05 translucent stripes keep their glow across row boundaries and the last partial band', () => {
+  const stripes = image(35, 1441, (_, y) => {
+    if (y % 91 === 0) return [255, 238, 26, 255]
+    if (y % 37 === 15) return [161, 29, 43, 173]
+    return [0, 43, 143, (y % 131) * 2 % 256]
+  })
+  const glow = render(stripes, 'Neon Glow')
+  for (const [row, red, green, blue, alpha] of [
+    [254, 44, 13, 141, 255], [255, 64, 46, 141, 255], [256, 80, 64, 142, 255],
+    [1023, 28, 0, 134, 248], [1024, 0, 0, 135, 248], [1440, 31, 0, 94, 147]
+  ]) {
+    const i = 4 * (row * glow.width + 17)
+    const channels = [red, green, blue]
+    assert.ok(channels.every((v, j) => Math.abs(glow.rgba[i + j] - v) <= 3), `color at row ${row}`)
+    assert.ok(Math.abs(glow.rgba[i + 3] - alpha) <= 1, `opacity at row ${row}`)
   }
 })
 

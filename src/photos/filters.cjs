@@ -108,7 +108,17 @@ function neon({ width, height, rgba }, out, sigma) {
     const i = 4 * (x + y * width)
     const right = x === width - 1 ? i : i + 4
     const down = y === height - 1 ? 0 : 4 * width
-    for (let c = 0; c < 3; c++) edge[c] = edgePower(rgba, i, right, down, c)
+    // Captures are usually opaque. Check all four corners once so that
+    // a transparent neighbor still gets the premultiplied calculation.
+    if ((rgba[i + 3] & rgba[right + 3] & rgba[i + down + 3] & rgba[right + down + 3]) === 255) {
+      for (let c = 0; c < 3; c++) {
+        const a = light[rgba[i + c]] - light[rgba[right + down + c]]
+        const b = light[rgba[right + c]] - light[rgba[i + down + c]]
+        edge[c] = a * a + b * b
+      }
+    } else {
+      for (let c = 0; c < 3; c++) edge[c] = edgePower(rgba, i, right, down, c)
+    }
     const value = luma(edge[0], edge[1], edge[2])
     for (let c = 0; c < 3; c++) edge[c] = 3.2 * (1.9 * edge[c] - .9 * value)
     edge[3] = rgba[i + 3] / 255
@@ -120,10 +130,22 @@ function neon({ width, height, rgba }, out, sigma) {
       outline(x, y, edge)
       blurred(x, y, halo)
       const i = (x + y * width) * 4
-      const a = edge[3], b = glow(a, halo[3])
+      const a = edge[3]
+      const level = luma(light[rgba[i]], light[rgba[i + 1]], light[rgba[i + 2]])
+      // At full opacity both layers cover the pixel. The screen blend
+      // reduces to a single expression and encode clamps it to sRGB.
+      if (a === 1) {
+        out[i + 3] = 255
+        for (let c = 0; c < 3; c++) {
+          const base = 1.55 * light[rgba[i + c]] - .55 * level - .13
+          const layer = glow(edge[c], halo[c])
+          out[i + c] = encode(base + layer - base * layer)
+        }
+        continue
+      }
+      const b = glow(a, halo[3])
       const alpha = a + b - a * b
       out[i + 3] = clamp(255 * alpha)
-      const level = luma(light[rgba[i]], light[rgba[i + 1]], light[rgba[i + 2]])
       for (let c = 0; c < 3; c++) {
         const base = a * (1.55 * light[rgba[i + c]] - .55 * level - .13)
         const value = screen(base, a, glow(edge[c], halo[c]), b)
