@@ -60,6 +60,37 @@ test('MENU-04 scope Home, reader and panel commands to the appropriate keyboard 
   assert.equal(check('KeyH', 'home', 'stats'), undefined)
 })
 
+test('LOG-01 F6 moves once between log and controls without taking game or document keys', () => {
+  for (const mac of [true, false]) {
+    const held = new Map(), actions = []
+    const reader = new EventEmitter(), toolbar = new EventEmitter()
+    const run = action => actions.push(action)
+    let editing = false
+    routeKeys(reader, mac, () => editing ? null : 'reader', run, { held })
+    routeKeys(toolbar, mac, () => 'toolbar', run, { held })
+    const send = (target, props = {}) => {
+      let consumed = false
+      target.emit('before-input-event', { preventDefault() { consumed = true } },
+        { code: 'F6', type: 'keyDown', ...props })
+      return consumed
+    }
+    assert.ok(send(reader))
+    assert.ok(send(toolbar, { isAutoRepeat: true }))
+    assert.ok(send(toolbar, { type: 'keyUp' }))
+    assert.ok(send(toolbar, { shift: true }))
+    assert.ok(send(reader, { type: 'keyUp' }))
+    assert.equal(send(reader, { control: true }), false)
+    assert.equal(send(reader, { isComposing: true }), false)
+    assert.equal(send(toolbar, { code: 'Tab' }), false)
+    assert.equal(send(toolbar, { code: 'Enter' }), false)
+    assert.equal(send(reader, { code: 'Tab' }), false)
+    editing = true
+    assert.equal(send(reader), false)
+    for (const area of ['home', 'game']) assert.equal(shortcut({ code: 'F6' }, area, mac), undefined)
+    assert.deepEqual(actions, ['logFocus', 'logFocus'])
+  }
+})
+
 test('MENU-07 consume releases and repeats across focus changes, even while editing or recording', () => {
   const held = new Map()
   const home = new EventEmitter(), game = new EventEmitter()

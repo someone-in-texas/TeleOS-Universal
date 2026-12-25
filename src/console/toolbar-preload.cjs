@@ -23,6 +23,7 @@ if (process.sandboxed && process.contextIsolated && process.isMainFrame &&
       generation = number
       const reader = state.mode === 'reader'
       nav.className = state.mode
+      nav.setAttribute('aria-label', reader ? 'Developer Log controls' : 'Console')
       nav.hidden = false
       home.title = reader ? 'Return to Home' : 'Suspend game and open Home (' + state.hint + ')'
       home.setAttribute('aria-label', home.title)
@@ -34,7 +35,14 @@ if (process.sandboxed && process.contextIsolated && process.isMainFrame &&
       find('span').hidden = !reader || !state.loading
       find('#reload').hidden = !reader
       find('#play').hidden = !reader
-      find('#play').textContent = state.resume ? '▶  Resume' : '▶  Play'
+      const label = state.resume ? 'Resume' : 'Play'
+      find('#play').textContent = '▶  ' + label
+      find('#play').setAttribute('aria-label', label)
+    })
+    ipcRenderer.on('toolbar:focus', (_, number) => {
+      if (generation === number && nav.className === 'reader' && !nav.hidden) {
+        home.focus({ preventScroll: true, focusVisible: true })
+      }
     })
     nav.addEventListener('click', event => {
       const button = event.target.closest('button')

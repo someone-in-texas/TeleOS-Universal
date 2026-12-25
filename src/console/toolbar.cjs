@@ -6,7 +6,7 @@ const { barURL, toolbarCommand, showView, detachView } = require('./window.cjs')
 const { fitView } = require('../runtime/view.cjs')
 
 // This view shares Home's fixed resource map. It is never part of a game
-// or reader document. Keep keyboard focus in the underlying guest.
+// or reader document. F6 moves between the log and its controls.
 class Toolbar {
   constructor(desktop) {
     this.host = desktop
@@ -122,6 +122,15 @@ class Toolbar {
     clearTimeout(this.timer)
     this.visible = false
     showView(this.host, this.view, false)
+  }
+
+  switchFocus(source) {
+    const reader = this.host.log?.reader
+    if (!this.visible || this.mode !== 'reader' || !reader || reader.closed || this.guest !== reader) return
+    if (source === this.contents) return reader.contents.focus()
+    if (source !== reader.contents) return
+    this.contents.focus()
+    this.contents.send('toolbar:focus', this.generation)
   }
 
   async activate(action) {

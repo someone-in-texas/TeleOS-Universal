@@ -15,6 +15,7 @@ const repeatable = new Set(['left', 'right', 'up', 'down'])
 function plain(input, area, mac, menu) {
   const { code, alt, meta, control } = input
   if (meta || control || alt) return
+  if (code === 'F6' && (area === 'reader' || area === 'toolbar')) return 'logFocus'
   if (area === 'reader') return logKey(input, mac)
   if (area === 'toolbar' && code === 'Escape') return 'back'
   if (code === 'Home') return 'home'

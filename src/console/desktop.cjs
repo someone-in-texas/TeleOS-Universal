@@ -150,6 +150,7 @@ class Desktop {
     }
     routeKeys(contents, menu.mac, scope, (key, command) => this.run(() => {
       if (!scope()) return
+      if (key === 'logFocus') return this.toolbar.switchFocus(contents)
       if (area === 'home' && key === 'select' && !command && menu.phase === 'home') {
         // The display may have a different focused button after a screen
         // reader command. Never fall back to a previously selected action.

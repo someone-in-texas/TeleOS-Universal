@@ -666,6 +666,16 @@ async function verifyLogBar(desktop) {
   assert.deepEqual(await read(bar, function barSize() { return [innerWidth, innerHeight] }),
     [desktop.bounds().reader.width, desktop.bounds().reader.height])
   await paint(bar, 'reader', toolbar.view.getBounds())
+  keys(reader.contents, 'F6')
+  await until(bar, function logHome() {
+    return document.querySelector('nav').getAttribute('aria-label') === 'Developer Log controls' &&
+      document.activeElement.id === 'home' && document.getElementById('play').getAttribute('aria-label') === 'Resume'
+  })
+  keys(bar, 'Tab')
+  await until(bar, function logReload() { return document.activeElement.id === 'reload' })
+  keys(bar, 'Tab')
+  await until(bar, function logResume() { return document.activeElement.id === 'play' })
+  keys(bar, 'F6', ['shift'])
   await pointer(reader.contents, function historyEntry() {
     window.beforeReload = true
     const link = document.createElement('a')
