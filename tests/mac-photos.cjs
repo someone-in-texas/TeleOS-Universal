@@ -177,8 +177,9 @@ function compare() {
   console.log(JSON.stringify(report))
   // Regression budgets for these samples, never a declaration of parity.
   for (const group of [report.opaque, report.translucent]) {
-    for (const [effect, { mean, alpha }] of Object.entries(group.errors)) {
-      const budget = effect === 'Instant' ? 4 : effect === 'Neon Glow' ? 1 : .75
+    for (const [effect, { mean, peak, alpha }] of Object.entries(group.errors)) {
+      if (effect === 'Instant') assert.ok(peak <= 15, 'Instant peak channel difference exceeds 15')
+      const budget = effect === 'Instant' ? 1.5 : effect === 'Neon Glow' ? 1 : .75
       assert.ok(mean <= budget, effect + ' mean channel difference exceeds ' + budget)
       const allowance = group === report.translucent && ['Neon Glow', 'Pixel'].includes(effect) ? 2 : 0
       assert.ok(alpha <= allowance, effect + ' alpha difference exceeds ' + allowance)

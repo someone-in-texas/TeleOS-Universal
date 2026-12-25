@@ -85,7 +85,7 @@ APP_FILES = (
     "src/console/ui/controllers.css", "src/console/ui/controllers.js",
     "src/console/notice.cjs", "src/console/notice-preload.cjs", "src/console/ui/notice.html", "src/console/ui/notice.css",
     "src/photos/format.cjs", "src/photos/png.cjs", "src/photos/pixels.cjs", "src/photos/filters.cjs",
-    "src/photos/bloom.cjs", "src/photos/worker.cjs", "src/photos/store.cjs",
+    "src/photos/bloom.cjs", "src/photos/instant.cjs", "src/photos/worker.cjs", "src/photos/store.cjs",
     "src/photos/capture.cjs", "src/photos/gallery.cjs",
     "src/console/history.cjs", "src/console/storage.cjs", "src/input/frames.cjs", "src/input/motor.cjs",
     "src/runtime/log-overlay.cjs", "src/runtime/choosers.cjs", "src/runtime/downloads.cjs",

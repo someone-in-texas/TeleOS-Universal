@@ -116,7 +116,32 @@ test('PHOTO-05 Halftone uses rotated dots at pixel centers and the Mac paper col
 
 test('PHOTO-05 Instant lifts black, warms midtones and keeps saturated primaries distinct', () => {
   compare('Instant', [[31, 24, 48], [243, 252, 255], [209, 95, 102], [188, 223, 161],
-    [76, 74, 188], [190, 165, 160], [81, 103, 146]], 5)
+    [76, 74, 188], [190, 165, 160], [81, 103, 146]], 3)
+})
+
+test('PHOTO-05 Instant follows the neutral ramp and independent changes in each channel', () => {
+  // An independent 8×4 synthetic strip saved by the pinned Mac PhotoStore.
+  const gradients = image(8, 4, (x, y) => {
+    const v = x * 32 + 13
+    return [...[[v, v, v], [v, 41, 83], [65, v, 173], [205, 109, v]][y], 255]
+  })
+  const expected = [
+    [39, 31, 58], [46, 47, 87], [108, 104, 121], [168, 150, 150],
+    [201, 177, 170], [214, 196, 192], [228, 218, 215], [238, 239, 240],
+    [49, 49, 119], [50, 49, 121], [84, 56, 123], [128, 68, 126],
+    [163, 80, 128], [184, 92, 132], [199, 102, 134], [211, 108, 136],
+    [94, 69, 170], [91, 75, 169], [108, 107, 170], [138, 145, 175],
+    [159, 168, 174], [175, 187, 181], [189, 208, 195], [196, 223, 203],
+    [212, 141, 82], [214, 146, 103], [215, 146, 124], [217, 151, 150],
+    [217, 154, 164], [220, 162, 179], [217, 156, 184], [216, 154, 194]
+  ]
+  const result = render(gradients, 'Instant')
+  const errors = expected.flatMap((color, index) => {
+    const actual = pixel(result, index % 8, Math.floor(index / 8))
+    return actual.map((value, i) => Math.abs(value - color[i]))
+  })
+  assert.ok(Math.max(...errors) <= 6)
+  assert.ok(errors.reduce((total, n) => total + n, 0) / errors.length <= 1.5)
 })
 
 test('PHOTO-05 Pixel samples coverage with color at each block center', () => {

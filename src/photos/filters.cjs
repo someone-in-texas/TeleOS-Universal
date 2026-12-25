@@ -35,39 +35,7 @@ function sepia(input, t, a, b, c, d, e) {
   return encode(.08 * light[input] + .92 * tone)
 }
 
-// Approximate Instant with smooth color mixing and exposure curves. The
-// coefficients are a least-squares fit on synthetic RGB and shadow swatches
-// and a grayscale ramp. No image data or external lookup tables are needed.
-// Each row gives black, RGB, squares, cross terms, exposure and tone weights.
-const film = [
-  [31.5, -112.1, -59.6, 31.1, -19.9, 33.2, -36.3, 73.8, 26.2, 14.9,
-    97.5, 105, -94.2, -30.2, 77.9, 25, 57.1, 23.9, -9.8, -85.9, 100.6],
-  [24.1, 3.2, -17.7, 56.4, 29, 81.6, -26, 31, 11.4, 35.1,
-    -36.1, -40.1, 105, -59.4, 64.2, 15.7, 135.3, 87.8, -133.2, -104.7, -9.3],
-  [48, 17.3, 53.3, 105.8, 3.1, 88.5, -.4, 21, 5.9, -19,
-    1.7, -9.1, -50.1, -60.8, 61.7, -97.3, 99.6, 87.8, -31.1, -83.4, 9.1]
-]
-
-function response(value) {
-  const cube = value * value * value
-  return cube / (cube + .35 ** 3)
-}
-
-function instant(rgba, i, out) {
-  const r = rgba[i] / 255, g = rgba[i + 1] / 255, b = rgba[i + 2] / 255
-  const level = Math.sqrt(luma(light[rgba[i]], light[rgba[i + 1]], light[rgba[i + 2]]))
-  const tone = response(level), gray = response(luma(r, g, b))
-  for (let c = 0; c < 3; c++) {
-    const v = rgba[i + c] / 255, w = film[c]
-    const color = w[0] + w[1] * r + w[2] * g + w[3] * b +
-      w[4] * r * r + w[5] * g * g + w[6] * b * b +
-      w[7] * r * g + w[8] * r * b + w[9] * g * b
-    const exposure = response(.75 * v + .25 * level) * (w[10] + w[11] * r + w[12] * g + w[13] * b)
-    const adjustment = tone * (w[14] + w[18] * v) + gray * (w[15] + w[17] * v) +
-      response(v) * (w[16] + w[19] * level) + w[20] * level
-    out[i + c] = clamp(color + exposure + adjustment)
-  }
-}
+const instant = require('./instant.cjs').createInstant(linear, luma, clamp)
 
 // Compare both diagonals of a 2×2 footprint in each color channel. Keep
 // values above 1 through the tint so the strongest edges turn white.
@@ -225,7 +193,7 @@ function render(image, effect) {
         break
       }
       case 'Instant':
-        instant(rgba, i, out)
+        instant(r, g, b, out, i)
         break
     }
   }
