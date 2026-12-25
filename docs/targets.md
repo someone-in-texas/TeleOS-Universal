@@ -1,5 +1,19 @@
 # Native verification and packaging
 
+## Preview status
+
+Start with the [source setup](../README.md#how-to-install) and a temporary library. Signal Bench exercises Home and resume without a controller or a shop account. The preview keeps its [local data](console.md#data-and-limits) in this checkout.
+
+| Desktop | What has been checked | What still needs a physical machine |
+| --- | --- | --- |
+| Windows on x64 and ARM64 | Application files for both CPUs and selected tests with Windows tools under Wine and CPU emulation | Launch and play on Windows, NTFS installs and recovery, device access and display changes |
+| Linux on x64 and ARM64 | Console, game and storage checks in an ARM64 guest and with x64 translation | Graphics including WebGL 2, audio, controller hotplug, sleep and display changes on each CPU |
+| macOS | Development runs on Apple Silicon | Intel execution and distribution checks. [TeleOS for Mac](https://github.com/someone-in-texas/TeleOS-for-Mac) remains the recommended Mac edition. |
+
+No target has completed parity review. Keep the sandbox enabled. If a check stops, record the failing step and the environment before retrying.
+
+## Development targets
+
 Target IDs in [targets.json](../targets.json) are inputs to the build and smoke commands. Inspect with `npm run targets`. Use a native Node 24 toolchain (minimum 22.12), Python 3.9+ and an interactive desktop. Use `py -3` instead of `python3` on Windows. No VM, container daemon, paid runner or signing credential is required for development.
 
 | Target | Role | Provisional test floor | Build on any development host | Test only on the named native desktop |

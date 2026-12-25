@@ -2,11 +2,14 @@
 
 [Official website · teleos.games](https://teleos.games/)
 
-Turn a Windows or Linux PC into a living-room console. Pick a game, press Home to take a break, then jump back in where you left off. You can also make a game with HTML, CSS and JavaScript and play it on the same console.
+> [!IMPORTANT]
+> **Development preview** for Windows and Linux on x64 and ARM64. Run it from source in a separate folder. There’s no public installer yet, and all four targets still need [testing on physical PCs](docs/targets.md#preview-status).
+
+TeleOS turns a PC into a living-room console. Pick a game, press Home to take a break, then jump back in where you left off. You can also make a game with HTML, CSS and JavaScript and play it on the same console.
 
 [**How to install**](#how-to-install) · [**Make Your First Game**](#make-your-first-game)
 
-**Development preview.** Universal targets Windows and Linux on both x64 and ARM64. These targets still need verification on physical PCs. There is no public installer yet. The steps below run the preview from source with **Signal Bench**, an offline game for trying the controls.
+Start with **Signal Bench**, the included offline game. You only need a keyboard to try it. [Comet Run and the Game Gallery](#build-options) are optional.
 
 **On a Mac?** [TeleOS for Mac](https://github.com/someone-in-texas/TeleOS-for-Mac#how-to-install) is the official, recommended edition. You can also test Universal on Intel Macs and Apple Silicon. This is unofficial. On first launch, choose **Get TeleOS for Mac** or **Continue with Universal**. You can dismiss the notice. Universal remembers your choice in its own profile.
 
@@ -162,6 +165,8 @@ Games decide what progress to save. Suspending keeps your place only while the c
 The interactive preview keeps settings, history and game data in [`.local/console-v1/`](docs/console.md#data-and-limits) inside this checkout. **Git doesn't back up that folder.** Close the console before backing it up. Keep your own game projects safe separately. Universal leaves TeleOS for Mac libraries alone.
 
 ## More
+
+**Tried the preview?** When reporting a problem, include your OS, CPU, the revision you tried, what you did and what happened. Mention whether you used a physical PC, a virtual machine or emulation. Remove personal paths, account details and game data before sharing anything.
 
 [Console guide](docs/console.md) · [Build options and tests](docs/development.md) · [Optional Comet Run and Game Gallery resources](docs/resources.md) · [Contributing to Universal](AGENTS.md)
 
