@@ -10,6 +10,11 @@ const root = path.resolve(__dirname, '..')
 const args = process.argv.slice(2)
 const { build, takeProfile } = require('./build.cjs')
 const selection = takeProfile(args)
+const linked = args.includes('--linked')
+if (linked) {
+  if (!args.includes('--console')) throw new Error('Use --linked only with the checkout console')
+  args.splice(args.indexOf('--linked'), 1)
+}
 if (selection && (!args.includes('--console') ||
     args.some(value => value.startsWith('--') && !['--console', '--smoke', '--theme', '--screen-reader'].includes(value)))) {
   throw new Error('Use --profile only with the checkout console, optional --theme and no helpers')
@@ -101,6 +106,7 @@ for (const key of Object.keys(process.env)) {
 process.env.electron_config_cache = cache
 process.env.TMPDIR = process.env.TEMP = process.env.TMP = temp
 const appFolder = built ? build(target, bundle, theme, orbit, selection) : root
+if (linked) require('./linked-build.cjs').linkedBuild(target, appFolder)
 const expected = selection && JSON.parse(fs.readFileSync(path.join(appFolder, 'catalog.json'), 'utf8'))
 const electron = require('electron')
 const profile = fs.mkdtempSync(path.join(temp, 'universal-'))

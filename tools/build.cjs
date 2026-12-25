@@ -53,14 +53,20 @@ function build(target, bundle, theme = false, orbit = false, profile, quiet = fa
 if (require.main === module) {
   const input = process.argv.slice(2)
   const profile = takeProfile(input)
-  const flags = input.filter(value => value === '--theme' || value === '--orbit')
+  const flags = input.filter(value => ['--theme', '--orbit', '--linked'].includes(value))
   const args = input.filter(value => !flags.includes(value))
   const id = args.shift()
+  const linked = flags.includes('--linked')
+  if (linked && id && id !== host().id) throw new Error('Use --linked only for this computer')
   if (new Set(flags).size !== flags.length || (args.length && (args.length !== 2 || args[0] !== '--bundle'))) {
-    throw new Error('Provide a target ID or all with optional --bundle LABEL or --profile NAME, --theme and --orbit')
+    throw new Error('Use one target or all with optional --bundle LABEL or --profile NAME, --theme, --orbit or local --linked')
   }
   for (const target of id === 'all' ? validate() : [id ? select(id) : host()]) {
-    build(target, args[1], flags.includes('--theme'), flags.includes('--orbit'), profile)
+    const app = build(target, args[1], flags.includes('--theme'), flags.includes('--orbit'), profile)
+    if (linked) {
+      require('./linked-build.cjs').linkedBuild(target, app, true)
+      console.log('Development build linked to this checkout.')
+    }
   }
 }
 module.exports = { build, takeProfile }

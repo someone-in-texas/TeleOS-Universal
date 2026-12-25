@@ -24,6 +24,22 @@ Run `python3 -I tools/resources.py stage --profile fork --out sample` in a fresh
 
 To [preview a fork on Home](resources.md#preview-a-fork-on-home), try `npm run console:smoke -- --profile minimal` for a controller-only bundle. Custom source profiles use separate libraries. The standard checks below continue to use the pinned bundles.
 
+## Link a development build to this checkout
+
+Ordinary play and personal game projects need no link. To check that the local development build still belongs to the intended checkout, use the following commands on the target computer.
+
+```sh
+npm run build -- --linked
+npm run console:smoke -- --linked
+npm run console -- --linked
+```
+
+Supply the same resource selection to each command, for example `--profile minimal` or `--bundle official --theme`. The test still runs in a disposable library. The interactive command uses the usual library for this checkout and selection.
+
+The [development record](../tools/linked-build.cjs) stays under `.local/linked-<digest>/link.json`. It contains the target, full build digest, intended `MyCartridges` path and a local HEAD value when available. The note records a commit ID from a direct Git directory. It makes no claim about local edits. Some worktrees and unsupported ref formats have no value. Universal skips remote addresses and never follows a Git directory pointer or runs Git for this check.
+
+At launch Universal derives these values again. It compares the record byte for byte without using its contents to choose a directory, command or package. After moving a checkout, switching revisions or changing the build, inspect the selection and repeat the linked build step. If an existing record differs, review it first. The command preserves it. Ordinary portable builds omit the record and carry no local library. Keep the entire `.local` folder private.
+
 ## Run both console checks
 
 Use `npm run console:smoke` for the hidden Signal Bench run. Each `Console check` line names the next step and the elapsed time since the first check. If the launcher times out, note the last step and the options you used. Only a complete summary and a successful exit confirm the run. [Stage the official selection and optional presentation assets](resources.md) before trying the second variant.
