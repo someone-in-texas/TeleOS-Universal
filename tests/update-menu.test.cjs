@@ -29,6 +29,38 @@ function setup(t, github) {
   return { ...fixture, host, menu, manager, copies, calls, press }
 }
 
+test('UPD-02 describe installed versions and the scope of each check before approval', t => {
+  const { menu, calls, press } = setup(t)
+  const option = key => menu.view().panel.rows.find(row => row.key === key)
+  assert.match(menu.view().panel.detail, /^Check GitHub/)
+  assert.match(option('updCheck').detail, /games and controllers/)
+  assert.equal(option('updDaily').detail, 'Check approved game and controller sources daily on Home.')
+  assert.match(option('updLogin').detail, /Start with the GitHub CLI option/)
+  const entries = menu.view().panel.rows.filter(row => row.packageKind)
+  assert.deepEqual(entries.map(row => [row.packageKind, row.detail, row.value, row.offer, row.notice]), [
+    ['game', 'Game  ·  1.0', 'Installed', false, false],
+    ['controller', 'Controller  ·  1.0', 'Installed', false, false]
+  ])
+  press('click-updItem-0', true)
+  press('click-updMute', true)
+  press('back', true)
+  assert.equal(option('updItem-0').detail, 'Game  ·  1.0  ·  Muted')
+  assert.match(menu.view().panel.detail, /mouse or keyboard/)
+  assert.deepEqual(calls, [])
+})
+
+test('UPD-02 show previous check time, progress and changed-source warnings without combining permissions', t => {
+  const { menu, calls } = setup(t)
+  const software = menu.software
+  software.data.last = Date.now()
+  assert.match(menu.view().panel.detail, /^Last checked [^ ]+\. Open an item/)
+  software.data.automatic = ['removed source']
+  assert.match(menu.view().panel.text, /Sources changed/)
+  software.message = 'Checking Fly…'
+  assert.equal(menu.view().panel.detail, software.message)
+  assert.deepEqual(calls, [])
+})
+
 test('UPD-02 default to Cancel and discard review on focus, window, pad and library changes', t => {
   const { host, menu, manager, calls, press, library } = setup(t)
   const actions = new Set()

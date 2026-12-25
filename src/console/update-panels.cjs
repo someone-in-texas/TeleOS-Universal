@@ -2,12 +2,25 @@
 const { validNetwork } = require('../packages/identity.cjs')
 
 function summary(menu, software) {
-  const hint = menu.suspended ? 'You can check while your game is suspended.' :
-    menu.desktopBlocked ? 'Use a mouse or keyboard in a window to review sources.' :
-    software.loginEnabled ? 'Direct checks use your GitHub CLI login.' : 'Check public games and controllers.'
-  const checked = software.last == null ? 'No checks yet' : 'Last checked ' +
+  if (software.message) return software.message
+  const checked = software.last == null ? 'Check GitHub for new versions.' : 'Last checked ' +
     new Date(software.last).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-  return { detail: software.message || software.badge || hint, text: software.busy ? '' : checked }
+      .replace(/\s/g, '\u00a0') + '.'
+  const hint = menu.desktopBlocked ? 'Use a mouse or keyboard in a window to review sources.' :
+    menu.suspended ? 'You can check now. Close the suspended game before installing.' :
+      checked + ' Open an item to see when it alerts you.'
+  return [software.badge, hint].filter(Boolean).join('  ·  ')
+}
+
+function packageRow(row, item, state, index) {
+  const kind = item.kind === 'game' ? 'Game' : 'Controller'
+  const installed = item.version || item.commit?.slice(0, 7) || 'No version'
+  const reminder = state.muted ? 'Muted' : state.hidden ? 'Hidden on Home' :
+    state.issue && !state.needsLogin ? 'Check availability' : ''
+  const detail = [kind, installed, reminder].filter(Boolean).join('  ·  ')
+  const status = state.needsLogin ? 'Login required' : state.status
+  return { ...row('updItem-' + index, item.title, status), detail, packageKind: item.kind,
+    notice: state.visible, offer: !!state.pending }
 }
 
 function updatePanel(menu, layer, row) {
@@ -25,25 +38,27 @@ function updatePanel(menu, layer, row) {
     const rows = [
       ...(menu.recoveryReason === undefined ? [] :
         [row('updRecover', recovery, menu.recoveryReason, blocked || !!menu.recoveryReason)]),
-      check,
-      row('updDaily', 'Automatic checks', automatic ? 'On' : 'Off',
+      { ...check, detail: busy ? 'Stop this check and keep your previous reminders.' :
+        'Checks games and controllers that have a GitHub source.' },
+      { ...row('updDaily', 'Automatic checks', automatic ? 'On' : 'Off',
         blocked || busy || !!menu.checkingLogin || (!automatic && !software.canCheck(items))),
-      row('updLogin', menu.checkingLogin ? 'Cancel login check' : 'GitHub CLI access',
+        detail: 'Check approved game and controller sources daily on Home.' },
+      { ...row('updLogin', menu.checkingLogin ? 'Cancel login check' : 'GitHub CLI access',
         login === undefined ? 'Unavailable' : menu.checkingLogin ? 'Checking…' : login ? 'On' : 'Off',
-        blocked || login === undefined || (busy && !login))
+        blocked || login === undefined || (busy && !login)),
+        detail: login === undefined ? 'Start with the GitHub CLI option for private sources.' :
+          login ? 'Direct checks use your login. Shop checks stay anonymous.' :
+            'Use your existing login for private repositories.' }
     ]
-    items.forEach((item, index) => {
-      const state = software.detail(item)
-      const note = state.needsLogin ? 'Login required' : state.muted ? 'Muted' : state.hidden ? 'Hidden on Home' : state.status
-      rows.push({ ...row('updItem-' + index, item.title, note), packageKind: item.kind, notice: state.visible })
-    })
+    items.forEach((item, index) => rows.push(packageRow(row, item, software.detail(item), index)))
     if (issues.length) rows.push(row('updIssues', 'Managed Locally', String(issues.length)))
-    if (!items.length) rows.push(row('updHelp', 'Where are my updates?'))
+    if (!items.length && !busy) rows.push(row('updHelp', 'Where are my updates?'))
     rows.push(row('about', 'About TeleOS Universal'))
-    const notice = summary(menu, software)
-    if (menu.recoveryReason !== undefined) notice.detail = 'Finish recovery before installing another game or controller.'
-    if (software.changedSources && !busy) notice.text += '\nSources changed. Turn automatic checks off and on to review them again.'
-    return { title: 'Updates', ...notice, rows }
+    const detail = menu.recoveryReason !== undefined ? 'Finish recovery before installing another game or controller.' :
+      summary(menu, software)
+    const text = software.changedSources && !busy ?
+      'Sources changed. Turn automatic checks off and on to review them again.' : ''
+    return { title: 'Updates', detail, text, rows }
   }
 
   if (layer.key === 'updateReview' && layer.recovery) {

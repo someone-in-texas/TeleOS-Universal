@@ -32,7 +32,7 @@ test('HOME-03 open only a visible update count and return through Settings witho
   assert.equal(menu.layer.key, 'settings')
   go(menu, 'back', badge)
   assert.equal(menu.layer.key, 'updates')
-  assert.equal(menu.view().panel.detail, '2 updates')
+  assert.equal(menu.view().panel.detail, '2 updates  ·  Check GitHub for new versions. Open an item to see when it alerts you.')
   go(menu, 'back')
   assert.equal(menu.layer.focus, 'updates')
   go(menu, 'back')

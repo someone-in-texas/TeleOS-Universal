@@ -21,6 +21,19 @@ h2 { flex: 1; font-size: 3.4rem; font-weight: 700; line-height: 1.16; letter-spa
   grid-template-columns: minmax(0, 1fr);
 }
 .byline { color: var(--ice); font-weight: 630; font-size: 1.95rem }
+:is([data-panel="types"], [data-panel="order"], [data-panel="paired"],
+    [data-panel="player"], [data-panel="updates"]) .sheet { padding: 3.1rem }
+:is([data-panel="types"], [data-panel="order"], [data-panel="paired"],
+    [data-panel="player"], [data-panel="updates"]) .choices { padding-bottom: .7rem }
+:is([data-panel="types"], [data-panel="order"], [data-panel="paired"],
+    [data-panel="player"], [data-panel="controllers"], [data-panel="updates"]) .byline {
+  color: var(--mist); font-size: 1.75rem; font-weight: 500; line-height: 2.1rem;
+  letter-spacing: -.018em; text-wrap: balance; overflow-wrap: anywhere;
+}
+:is([data-panel="controllers"], [data-panel="paired"], [data-panel="order"],
+    [data-panel="player"], [data-panel="types"], [data-panel="updates"]) .choices {
+  grid-template-columns: minmax(0, 1fr);
+}
 .instructions, .sub { font-size: 1.85rem; color: var(--mist) }
 .developerAddress {
   font-size: 1.85rem; color: #def5ff; background: #04102f80;
@@ -35,6 +48,7 @@ h2 { flex: 1; font-size: 3.4rem; font-weight: 700; line-height: 1.16; letter-spa
   padding-inline: 1.8rem; font-weight: 630; font-size: 2.1rem; gap: 1.5rem; transition: background .11s;
 }
 .choice:hover:enabled { background: #ffffff19 }
+.choice.twoLines { min-height: 7.2rem }
 .choice .name { margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .choice img { height: 4.2rem; width: 4.2rem; border-radius: .7rem; object-fit: cover }
 .choice svg { width: 3.2rem; height: 2.5rem; color: var(--mist) }
@@ -62,8 +76,13 @@ h2 { flex: 1; font-size: 3.4rem; font-weight: 700; line-height: 1.16; letter-spa
 .volumeStep { height: 4.4rem; width: 4.4rem; color: var(--mist); border-radius: 50% }
 .volumeStep svg { width: 3rem; height: 3rem; stroke-width: 2.9 }
 .volumeStep:hover, .volumeStep:focus-visible { color: var(--ice); background: #73faff24 }
-.choice.hasUpdate :is(svg,.value) { color: var(--amber) }
-[data-panel^="update"] .sheet, [data-panel^="catalog"] .sheet { width: 77rem }
+[data-panel="settings"] .choice.hasUpdate :is(svg,.value) { color: var(--amber) }
+[data-panel="updateReview"] .sheet, [data-panel="updateItem"] .sheet, [data-panel^="catalog"] .sheet { width: 77rem }
+[data-panel="updates"] .choice .padDetail { font-size: 1.6rem; letter-spacing: -.01em }
+[data-panel="updates"] .choice .padLabel + .value { max-width: 46% }
+@media (prefers-contrast: no-preference) and (forced-colors: none) {
+  [data-panel="updates"] .choice:disabled { opacity: .72 }
+}
 [data-panel^="update"] .choice .value {
   max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }

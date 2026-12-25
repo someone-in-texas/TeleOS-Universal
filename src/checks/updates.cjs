@@ -80,7 +80,12 @@ async function verifyUpdates(desktop, { paint, changed, pointer }) {
   assert.ok(software.automatic && software.last)
   assert.equal(software.count, 2)
   await until(contents, function updates() {
-    return document.querySelectorAll('.choice.hasUpdate').length === 2 &&
+    const [game, pad] = document.querySelectorAll('.choice.hasUpdate')
+    return game?.querySelector('.padDetail')?.textContent === 'Game  ·  1' &&
+      game.querySelector('.value')?.textContent === '2.4 needs TeleOS 2.2' &&
+      pad?.querySelector('.padDetail')?.textContent === 'Controller  ·  2.1' &&
+      pad.querySelector('.value')?.textContent === 'Update to 2.2' &&
+      document.querySelectorAll('.choice.hasUpdate use[href="#availableUpdate"]').length === 2 &&
       document.querySelector('[data-id="updDaily"]')?.getAttribute('aria-pressed') === 'true'
   })
   await paint(contents, 'updates')
@@ -104,7 +109,14 @@ async function verifyUpdates(desktop, { paint, changed, pointer }) {
   assert.equal(software.count, 1)
   assert.ok(software.detail(software.items[0]).muted)
   await press('back')
-  assert.equal(menu.view().panel.detail, '1 update')
+  const summary = '1 update  ·  You can check now. Close the suspended game before installing.'
+  assert.equal(menu.view().panel.detail, summary)
+  await until(contents, function muted() {
+    const item = document.querySelector('[data-id="updItem-0"]')
+    return item?.querySelector('.padDetail')?.textContent === 'Game  ·  1  ·  Muted' &&
+      item.querySelector('use')?.getAttribute('href') === '#availableUpdate' &&
+      !item.classList.contains('hasUpdate') && document.querySelectorAll('.choice.hasUpdate').length === 1
+  })
   await press('click-updDaily')
   assert.ok(!software.automatic)
   await press('back')
@@ -136,7 +148,7 @@ async function verifyUpdates(desktop, { paint, changed, pointer }) {
     return { x: Math.round(x + width / 2), y: Math.round(y + height / 2) }
   })
   await changed(function list() { return menu.layer?.key === 'updates' })
-  assert.equal(menu.view().panel.detail, '1 update')
+  assert.equal(menu.view().panel.detail, summary)
   await press('back')
   assert.equal(menu.layer.key, 'settings')
   assert.equal(menu.layer.focus, 'updates')

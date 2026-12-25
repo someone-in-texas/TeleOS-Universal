@@ -75,10 +75,11 @@ function panelRows(panel) {
     types: 'layers', gallery: 'photos', stats: 'bars', gameStats: 'bars', shop: 'compass',
     settings: 'gear', add: 'plus', music: 'music', chimes: 'volume', full: 'expand', tvScale: 'television',
     fullAtLaunch: 'expand', reduced: 'motion', haptics: 'haptic', shops: 'shield', updates: 'update',
-    help: 'question', consoleLog: 'book', log: 'book', updCheck: 'update', updHelp: 'question',
+    help: 'question', consoleLog: 'book', log: 'book', updCheck: 'refresh', updHelp: 'information',
+    updIssues: 'folder', updRecover: 'caution', about: 'information',
     play: 'startGame', go: 'goHome', mark: 'envelope', revealGame: 'folder', close: 'stop',
     forgetGame: 'minusCircle', back: 'returnArrow', profileIssues: 'caution',
-    updDaily: 'calendar', updLogin: 'keys', updCopy: 'copy', updStop: 'stop', updInstall: 'update',
+    updDaily: 'calendar', updLogin: 'accessKey', updCopy: 'copy', updStop: 'stop', updInstall: 'update',
     updPrevious: 'folder', updOriginal: 'folder', updHide: 'visibility', updMute: 'bell',
     paired: 'pair', bluetooth: 'adjust', search: 'antenna', refreshPairs: 'refresh', order: 'swap',
     refreshTypes: 'refresh', openProfiles: 'folder', importProfile: 'importFile', lights: 'light',
@@ -95,7 +96,8 @@ function panelRows(panel) {
       box.setAttribute('aria-hidden', 'true')
       choice.append(box)
     } else if (row.packageKind) {
-      choice.append(icon(row.packageKind === 'game' ? 'television' : 'pad'))
+      choice.append(icon(row.offer ? 'availableUpdate' : row.packageKind === 'game' ? 'videoGame' : 'emptyPad'))
+      choice.title = [row.label, row.detail, row.value].join(' — ')
       choice.classList.toggle('hasUpdate', !!row.notice)
     } else if (Number.isInteger(row.seat)) {
       choice.dataset.seat = row.seat
@@ -356,7 +358,7 @@ function basicPanel(panel) {
     const body = element('div')
     if (panel.detail) {
       const detail = element('p', 'byline', panel.detail)
-      if (['paired', 'controllers', 'order', 'types'].includes(panel.key)) detail.setAttribute('role', 'status')
+      if (['paired', 'controllers', 'order', 'types', 'updates'].includes(panel.key)) detail.setAttribute('role', 'status')
       body.append(detail)
     }
     if (panel.address) {

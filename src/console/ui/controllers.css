@@ -3,24 +3,10 @@
 [data-seat="2"], .players b:nth-child(3) { --player: #30d367 }
 [data-seat="3"], .players b:nth-child(4) { --player: #ffda0a }
 .players b.connected { background: var(--player); box-shadow: 0 0 .9rem var(--player) }
-:is([data-panel="types"], [data-panel="order"], [data-panel="paired"], [data-panel="player"]) .sheet {
-  padding: 3.1rem;
-}
-:is([data-panel="types"], [data-panel="order"], [data-panel="paired"], [data-panel="player"]) .choices {
-  padding-bottom: .7rem;
-}
-:is([data-panel="types"], [data-panel="order"], [data-panel="paired"],
-    [data-panel="player"], [data-panel="controllers"]) .byline {
-  color: var(--mist); font-size: 1.75rem; font-weight: 500; line-height: 2.1rem;
-  letter-spacing: -.018em; text-wrap: balance; overflow-wrap: anywhere;
-}
 .choice:is([data-seat], [data-id^="profile-"]) > svg { height: 3.2rem }
 .choice:is([data-id^="light-"], [data-id^="sleep-"]) > svg { fill: currentColor }
 .choice[data-id="test"] > svg { height: 3rem }
 .choice .desktopHint { height: 2.25rem; width: 2.25rem; color: inherit }
-:is([data-panel="controllers"], [data-panel="paired"], [data-panel="order"],
-    [data-panel="player"], [data-panel="types"]) .choices { grid-template-columns: minmax(0, 1fr) }
-.choice.twoLines { min-height: 7.2rem }
 [data-panel="controllers"] .choice.twoLines { min-height: 5.3rem }
 .padHeader, .padTitle, .padDetail, .chargeBadge, .rumbleTag { display: flex; align-items: center; gap: 1.4rem }
 .padLabel { display: grid; gap: .3rem; min-width: 0; margin-right: auto; grid-template-columns: minmax(0, 1fr) }
