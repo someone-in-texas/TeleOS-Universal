@@ -31,16 +31,44 @@ async function installSounds() {
   for (const clip of Object.values(clips)) clip.loop = clip.muted = true
   await Promise.all(names.filter(name => name !== 'idle').map(name => clips[name].play()))
   clips.paused.pause()
-  window.addEventListener('teleos:suspend', () => clips.handler.pause(), { once: true })
+  const engines = Array.from({ length: 5 }, () => new AudioContext())
+  const [context, prior, handler, late, closing] = engines
+  await Promise.all(engines.map(engine => engine.resume()))
+  await prior.suspend()
+  let retries = 0
+  context.onstatechange = () => {
+    // Game code sometimes tries to recover automatically from a pause.
+    if (TeleOS.suspended && context.state === 'suspended' && retries++ === 0) {
+      context.resume().catch(() => {})
+    }
+  }
+  window.addEventListener('teleos:suspend', () => {
+    clips.handler.pause()
+    if (handler.state === 'running') handler.suspend().catch(() => {})
+  }, { once: true })
+  let focus = null
   // On return the bridge delivers focus and teleos:resume in the same task.
   function replaceOnReturn(event) {
-    if (!event.isTrusted) clips.focus.src = url
+    if (event.isTrusted) return
+    focus = [clips.music.paused, context.state === 'suspended', handler.state]
+    clips.focus.src = url
   }
   window.addEventListener('focus', replaceOnReturn)
   window.soundCheck = {
     music: clips.music,
-    state() { return [TeleOS.suspended, names.filter(name => !clips[name].paused)] },
-    change() {
+    context,
+    settled() {
+      return TeleOS.suspended
+        ? engines.every(engine => ['interrupted', 'closed'].includes(engine.state))
+        : context.state === 'running' && engines.every(engine => engine.state !== 'interrupted')
+    },
+    state() {
+      const playing = names.filter(name => !clips[name].paused)
+      return [TeleOS.suspended, playing, engines.map(engine => engine.state), retries, focus]
+    },
+    async change() {
+      if (late.state !== 'suspended') late.suspend().catch(() => {})
+      await closing.close()
       clips.latePause.pause()
       clips.replace.src = next
       clips.reload.load()
@@ -48,23 +76,28 @@ async function installSounds() {
       return Promise.all([clips.music, clips.replace, clips.idle].map(clip =>
         clip.play().then(() => 'played', error => error.name)))
     },
-    stop() {
+    async stop() {
       window.removeEventListener('focus', replaceOnReturn)
+      context.onstatechange = null
       for (const clip of Object.values(clips)) clip.pause()
       URL.revokeObjectURL(url)
       URL.revokeObjectURL(next)
+      await Promise.all(engines.filter(engine => engine.state !== 'closed').map(engine => engine.close()))
     }
   }
   return soundCheck.state()
 }
 
 function checkSounds(trace) {
+  const playing = ['music', 'handler', 'latePause', 'replace', 'reload', 'same', 'focus']
+  const held = Array(4).fill('interrupted')
   assert.deepEqual(trace, [
-    [false, ['music', 'handler', 'latePause', 'replace', 'reload', 'same', 'focus']],
-    [true, []],
+    [false, playing, ['running', 'suspended', 'running', 'running', 'running'], 0, null],
+    [true, [], [...held, 'interrupted'], 0, null],
     ['NotAllowedError', 'NotAllowedError', 'NotAllowedError'],
-    [true, []],
-    [false, ['music', 'latePause']]
+    [true, [], [...held, 'closed'], 0, null],
+    [false, ['music', 'latePause'], ['running', 'suspended', 'suspended', 'suspended', 'closed'],
+      0, [false, false, 'suspended']]
   ])
 }
 
@@ -72,16 +105,13 @@ async function media(game) {
   const { contents } = game
   const trace = [await read(contents, installSounds)]
   const state = () => read(contents, function tracks() { return soundCheck.state() })
-  await read(contents, async function engine() {
-    const context = soundCheck.context = new AudioContext()
-    await context.resume()
-  })
   await until(contents, function playing() {
     return soundCheck.music.currentTime > 0.03 && soundCheck.context.state === 'running'
   })
   await game.suspend()
+  assert.ok(contents.isAudioMuted())
   await until(contents, function stopped() {
-    return soundCheck.music.paused && soundCheck.context.state === 'suspended'
+    return soundCheck.music.paused && soundCheck.settled()
   })
   trace.push(await state())
   function time() { return [soundCheck.music.currentTime, soundCheck.context.currentTime] }
@@ -91,25 +121,24 @@ async function media(game) {
   assert.deepEqual(await read(contents, time), paused)
   trace.push(await state())
   await game.resume()
+  assert.equal(contents.isAudioMuted(), false)
   await until(contents, function restarted() {
-    return !soundCheck.music.paused && soundCheck.context.state === 'running'
+    return !soundCheck.music.paused && soundCheck.settled()
   })
   trace.push(await state())
   checkSounds(trace)
   const decoded = await read(contents, async function decode() {
-    const { context } = soundCheck
-    soundCheck.stop()
-    if (TeleOS.id === 'teleos.comet-run') {
+    try {
+      if (TeleOS.id !== 'teleos.comet-run') return null
       const response = await fetch('./audio/meteor.mp3')
-      const clip = await context.decodeAudioData(await response.arrayBuffer())
-      await context.close()
+      const clip = await soundCheck.context.decodeAudioData(await response.arrayBuffer())
       return clip.duration > 0 && clip.numberOfChannels > 0
+    } finally {
+      await soundCheck.stop()
     }
-    await context.close()
-    return null
   })
   assert.equal(decoded, game.metadata.id === 'teleos.comet-run' ? true : null)
-  return { mediaClock: true, mp3Decoded: decoded }
+  return { mediaClock: true, mediaInterruption: true, mp3Decoded: decoded }
 }
 
 module.exports = { media, installSounds, checkSounds }

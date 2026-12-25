@@ -26,7 +26,7 @@ function installMedia() {
   }
   const sources = new MutationObserver(replaced)
   const contexts = new Set()
-  const sleeping = new Set()
+  const interrupted = new Map()
   function track(element) {
     if (!refs.has(element)) {
       const ref = new WeakRef(element)
@@ -59,16 +59,36 @@ function installMedia() {
 
   const AudioEngine = window.AudioContext
   const suspend = AudioEngine?.prototype.suspend
+  const resume = AudioEngine?.prototype.resume
   function quiet(context) {
-    if (window.TeleOS.suspended && context.state === 'running') {
-      sleeping.add(context)
-      suspend.call(context).catch(() => {})
-    }
+    const previous = interrupted.get(context)
+    if (!previous && context.state !== 'running' && context.state !== 'suspended') return
+    const entry = { restart: previous?.restart ?? (context.state === 'running') }
+    interrupted.set(context, entry)
+    if (entry.restart) suspend.call(context).catch(() => {
+      if (interrupted.get(context) === entry) interrupted.delete(context)
+    })
   }
   if (AudioEngine) {
+    // A host interruption and a game's own pause mean different things.
+    // Some games automatically resume a 'suspended' context on statechange.
+    const state = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'state')
+    Object.defineProperty(AudioEngine.prototype, 'state', {
+      ...state,
+      get() {
+        const current = state.get.call(this)
+        return current === 'suspended' && interrupted.has(this) ? 'interrupted' : current
+      }
+    })
     AudioEngine.prototype.suspend = function () {
-      sleeping.delete(this)
+      const entry = interrupted.get(this)
+      if (entry && window.TeleOS.suspended) entry.restart = false
+      else interrupted.delete(this)
       return suspend.call(this)
+    }
+    AudioEngine.prototype.resume = function () {
+      interrupted.delete(this)
+      return resume.call(this)
     }
     window.AudioContext = new Proxy(AudioEngine, {
       construct(target, args, type) {
@@ -76,10 +96,11 @@ function installMedia() {
         const ref = new WeakRef(context)
         contexts.add(ref)
         context.addEventListener('statechange', () => {
-          if (context.state === 'closed') contexts.delete(ref)
-          else quiet(context)
+          if (context.state === 'closed') {
+            contexts.delete(ref)
+            interrupted.delete(context)
+          }
         })
-        quiet(context)
         return context
       }
     })
@@ -94,26 +115,36 @@ function installMedia() {
         if (player) track(player)
         else active.delete(ref)
       }
+      for (const ref of contexts) {
+        const context = ref.deref()
+        if (context) quiet(context)
+        else contexts.delete(ref)
+      }
     })
-    for (const ref of contexts) {
-      const context = ref.deref()
-      if (context) quiet(context)
-      else contexts.delete(ref)
-    }
   })
-  window.addEventListener('teleos:resume', () => {
-    if (window.TeleOS.suspended) return
+  // Restore playback at the bridge's synthetic focus event, before game
+  // listeners run. Ordinary window focus must never wake a game on Home.
+  window.addEventListener('focus', event => {
+    if (event.target !== window || event.isTrusted || window.TeleOS.suspended) return
     replaced(sources.takeRecords())
     sources.disconnect()
     for (const player of paused) {
       if (player.paused && !player.ended) player.play().catch(() => {})
     }
     paused.clear()
-    for (const context of sleeping) {
-      if (context.state !== 'closed') context.resume().catch(() => {})
+    for (const [context, entry] of interrupted) {
+      if (!entry.restart || context.state === 'closed') {
+        interrupted.delete(context)
+        continue
+      }
+      // WebKit can still report an interruption during focus. Do not
+      // report a game pause while waiting for the audio device to restart.
+      const done = () => {
+        if (interrupted.get(context) === entry) interrupted.delete(context)
+      }
+      resume.call(context).then(done, done)
     }
-    sleeping.clear()
-  })
+  }, true)
 }
 
 if (process.sandboxed && process.contextIsolated && process.isMainFrame &&

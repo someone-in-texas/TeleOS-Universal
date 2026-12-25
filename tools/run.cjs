@@ -191,6 +191,7 @@ function accepted(line, phase) {
       !rendering.audioGesture || !['pixels verified', 'unavailable'].includes(rendering.webgl2Shader) ||
       !['pixels verified', 'unavailable'].includes(rendering.video?.mp4)) return false
   return result.version === 1 && result.isolated && result.lifecycle && result.log && result.mediaClock &&
+    result.mediaInterruption === true &&
     require('../src/checks/api.cjs').verifiedBridge(result.bridge) &&
     require('../src/checks/pads.cjs').verifiedPolls(result.polls) && result.startupError &&
     require('../src/checks/scheduling.cjs').verifiedSchedules(result.scheduling) &&

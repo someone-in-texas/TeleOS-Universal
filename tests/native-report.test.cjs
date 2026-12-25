@@ -20,7 +20,7 @@ function sample(target = 'linux-x64', official = false) {
     persistent: false, documentStart: true, lifecycle: true, syntheticPads: true, simulatedNetwork: true,
     syntheticRumble: true, startupError: true, polls: [false, false, true, 0.65, false, false, 2, false, true],
     idIsolation: true, mode: true, closeOrder: true, closeFallback: { milliseconds: 1501, closeWrite: false },
-    cooperative: true, mediaClock: true, fileGuard: true, fileInputs: true, fileExports: true,
+    cooperative: true, mediaClock: true, mediaInterruption: true, fileGuard: true, fileInputs: true, fileExports: true,
     sourceLog: true, readerLayout: true, editing: true, bridge: [...require('../src/checks/api.cjs').expectedBridge],
     scheduling: [...require('../src/checks/scheduling.cjs').expectedSchedules],
     rendering, location: 'teleos://example.bench/private' }
@@ -112,6 +112,7 @@ test('unavailable shaders and video remain visible, including a missing final wr
   const observation = id => result.observations.find(item => item.id === id).observed
   assert.match(observation('WEB-09'), /Probe WebGL 2 unavailable.*shader unavailable.*MP4 unavailable/)
   assert.match(observation('WEB-05'), /absent/)
+  assert.match(observation('WEB-03'), /one of five Web Audio contexts restarted/)
 })
 
 test('refuse untrusted details, inconsistent targets, missing phases, timing and replay errors', () => {
@@ -146,6 +147,8 @@ test('refuse untrusted details, inconsistent targets, missing phases, timing and
     (_, data) => { data.game.scheduling.push('other') },
     (_, data) => { data.game.cooperative = false },
     (_, data) => { data.game.mediaClock = false },
+    (_, data) => { delete data.game.mediaInterruption },
+    (_, data) => { data.game.mediaInterruption = 'yes' },
     (_, data) => { data.phases.pop() },
     (_, data) => { data.phases.reverse() },
     (_, data) => { data.phases[1].id = 'example.bench' },

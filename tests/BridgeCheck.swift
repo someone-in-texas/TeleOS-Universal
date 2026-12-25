@@ -115,23 +115,35 @@ final class Probe: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         }
     }
 
-    // Mirror the ordering in GameSession. Let the page handle Home before
-    // WebKit pauses playback. Release playback before notifying the page.
+    private func mediaState() async throws -> String {
+        for _ in 0..<100 {
+            let state = try await evaluate("return soundCheck.settled() ? JSON.stringify(soundCheck.state()) : ''")
+            if !state.isEmpty { return state }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        return try await evaluate("return JSON.stringify(soundCheck.state())")
+    }
+
+    // GameSession sends each pair in order without waiting between calls.
+    // Observe synchronous handlers separately from the settled player state.
+    private func suspendMedia() {
+        web.evaluateJavaScript("window.__teleos?.suspend()", completionHandler: nil)
+        web.setAllMediaPlaybackSuspended(true, completionHandler: nil)
+    }
+
+    private func resumeMedia() {
+        web.setAllMediaPlaybackSuspended(false, completionHandler: nil)
+        web.evaluateJavaScript("window.__teleos?.resume([null,null,null,null])", completionHandler: nil)
+    }
+
     private func mediaTrace(_ initial: String) async throws -> String {
-        let state = "return JSON.stringify(soundCheck.state())"
-        _ = try await evaluate("__teleos.suspend(); return 'ok'")
-        await withCheckedContinuation { done in
-            web.setAllMediaPlaybackSuspended(true) { done.resume() }
-        }
-        let home = try await evaluate(state)
+        suspendMedia()
+        let home = try await mediaState()
         let requests = try await evaluate("return JSON.stringify(await soundCheck.change())")
-        let changed = try await evaluate(state)
-        await withCheckedContinuation { done in
-            web.setAllMediaPlaybackSuspended(false) { done.resume() }
-        }
-        _ = try await evaluate("__teleos.resume([null,null,null,null]); return 'ok'")
-        let resumed = try await evaluate(state)
-        _ = try await evaluate("soundCheck.stop(); return 'ok'")
+        let changed = try await mediaState()
+        resumeMedia()
+        let resumed = try await mediaState()
+        _ = try await evaluate("await soundCheck.stop(); return 'ok'")
         return "[" + [initial, home, requests, changed, resumed].joined(separator: ",") + "]"
     }
 
