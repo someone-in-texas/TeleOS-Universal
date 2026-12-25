@@ -6,6 +6,7 @@ import WebKit
 struct Fixture: Decodable {
     let bridge: String
     let html: String?
+    let media: Bool?
     let observe: String
     let assets: [String: Asset]?
 }
@@ -45,6 +46,7 @@ final class Site: NSObject, WKURLSchemeHandler {
 @MainActor
 final class Probe: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
     private let web: WKWebView
+    private var support: NSWindow?
     private let fixture: Fixture
     private let entry: String
     private var messages: [String] = []
@@ -53,7 +55,8 @@ final class Probe: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         self.fixture = fixture
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
-        config.mediaTypesRequiringUserActionForPlayback = .all
+        guard fixture.media != true || (fixture.assets == nil && fixture.html != nil) else { exit(8) }
+        config.mediaTypesRequiringUserActionForPlayback = fixture.media == true ? [] : .all
         if let assets = fixture.assets {
             config.setURLSchemeHandler(Site(assets), forURLScheme: "teleos")
             let pages = entries.filter { assets[$0] != nil }
@@ -66,6 +69,15 @@ final class Probe: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
             source: fixture.bridge, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         web = WKWebView(frame: NSRect(x: 0, y: 0, width: 640, height: 360), configuration: config)
         super.init()
+        if fixture.media == true {
+            // Detached web views can leave media at HAVE_NOTHING. The
+            // synthetic silent clip needs a window, which stays hidden.
+            let window = NSWindow(contentRect: web.frame, styleMask: .borderless, backing: .buffered, defer: false)
+            window.isRestorable = false
+            window.ignoresMouseEvents = true
+            window.contentView = web
+            support = window
+        }
         web.navigationDelegate = self
         config.userContentController.add(self, name: "consoleHost")
         if let html = fixture.html {
@@ -89,16 +101,52 @@ final class Probe: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         decisionHandler(local ? .allow : .cancel)
     }
 
+    private func evaluate(_ command: String) async throws -> String {
+        try await withCheckedThrowingContinuation { continuation in
+            web.callAsyncJavaScript(command, arguments: [:], in: nil, in: .page) { result in
+                switch result {
+                case .success(let value):
+                    guard let trace = value as? String else { exit(4) }
+                    continuation.resume(returning: trace)
+                case .failure(let error):
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
+    }
+
+    // Mirror the ordering in GameSession. Let the page handle Home before
+    // WebKit pauses playback. Release playback before notifying the page.
+    private func mediaTrace(_ initial: String) async throws -> String {
+        let state = "return JSON.stringify(soundCheck.state())"
+        _ = try await evaluate("__teleos.suspend(); return 'ok'")
+        await withCheckedContinuation { done in
+            web.setAllMediaPlaybackSuspended(true) { done.resume() }
+        }
+        let home = try await evaluate(state)
+        let requests = try await evaluate("return JSON.stringify(await soundCheck.change())")
+        let changed = try await evaluate(state)
+        await withCheckedContinuation { done in
+            web.setAllMediaPlaybackSuspended(false) { done.resume() }
+        }
+        _ = try await evaluate("__teleos.resume([null,null,null,null]); return 'ok'")
+        let resumed = try await evaluate(state)
+        _ = try await evaluate("soundCheck.stop(); return 'ok'")
+        return "[" + [initial, home, requests, changed, resumed].joined(separator: ",") + "]"
+    }
+
     func webView(_ view: WKWebView, didFinish navigation: WKNavigation!) {
         guard !web.configuration.websiteDataStore.isPersistent, web.url?.absoluteString == entry else { exit(3) }
-        let code = "return JSON.stringify(await (\(fixture.observe))())"
-        web.callAsyncJavaScript(code, arguments: [:], in: nil, in: .page) { result in
-            guard case .success(let value) = result, let trace = value as? String else { exit(4) }
-            let build = Bundle(for: WKWebView.self).object(forInfoDictionaryKey: "CFBundleVersion") as? String
-            let data: [String: Any] = ["trace": trace, "messages": self.messages, "build": build ?? "unknown"]
-            guard let output = try? JSONSerialization.data(withJSONObject: data) else { exit(5) }
-            FileHandle.standardOutput.write(output)
-            exit(0)
+        Task { @MainActor in
+            do {
+                var trace = try await evaluate("return JSON.stringify(await (\(fixture.observe))())")
+                if fixture.media == true { trace = try await mediaTrace(trace) }
+                let build = Bundle(for: WKWebView.self).object(forInfoDictionaryKey: "CFBundleVersion") as? String
+                let data: [String: Any] = ["trace": trace, "messages": messages, "build": build ?? "unknown"]
+                let output = try JSONSerialization.data(withJSONObject: data)
+                FileHandle.standardOutput.write(output)
+                exit(0)
+            } catch { exit(4) }
         }
     }
 

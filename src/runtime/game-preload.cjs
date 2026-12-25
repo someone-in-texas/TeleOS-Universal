@@ -15,9 +15,16 @@ function installMedia() {
   const media = HTMLMediaElement.prototype
   const play = media.play
   const pause = media.pause
+  const load = media.load
   const active = new Set()
   const refs = new WeakMap()
   const paused = new Set()
+  // A focus handler can replace src and return before 'emptied' fires.
+  // Watch only the players that Home would otherwise restart.
+  function replaced(records) {
+    for (const { target } of records) paused.delete(target)
+  }
+  const sources = new MutationObserver(replaced)
   const contexts = new Set()
   const sleeping = new Set()
   function track(element) {
@@ -25,20 +32,26 @@ function installMedia() {
       const ref = new WeakRef(element)
       active.add(ref)
       refs.set(element, ref)
+      // A source selection starts a new resource, even if its URL is the same.
+      element.addEventListener('emptied', () => paused.delete(element))
     }
     if (window.TeleOS.suspended && !element.paused) {
       paused.add(element)
+      sources.observe(element, { attributes: true, attributeFilter: ['src'] })
       pause.call(element)
     }
   }
   media.play = function () {
+    if (window.TeleOS.suspended && this instanceof HTMLMediaElement) {
+      return Promise.reject(new DOMException('Playback is suspended on Home.', 'NotAllowedError'))
+    }
     const start = play.call(this)
     track(this)
     return start
   }
-  media.pause = function () {
+  media.load = function () {
     paused.delete(this)
-    return pause.call(this)
+    return load.call(this)
   }
   document.addEventListener('play', event => {
     if (event.target instanceof HTMLMediaElement) track(event.target)
@@ -72,11 +85,16 @@ function installMedia() {
     })
   }
   window.addEventListener('teleos:suspend', () => {
-    for (const ref of active) {
-      const player = ref.deref()
-      if (player) track(player)
-      else active.delete(ref)
-    }
+    // WebKit suspends playback after the game's synchronous Home handlers.
+    // A track the game paused for itself must stay stopped on return.
+    queueMicrotask(() => {
+      if (!window.TeleOS.suspended) return
+      for (const ref of active) {
+        const player = ref.deref()
+        if (player) track(player)
+        else active.delete(ref)
+      }
+    })
     for (const ref of contexts) {
       const context = ref.deref()
       if (context) quiet(context)
@@ -84,6 +102,9 @@ function installMedia() {
     }
   })
   window.addEventListener('teleos:resume', () => {
+    if (window.TeleOS.suspended) return
+    replaced(sources.takeRecords())
+    sources.disconnect()
     for (const player of paused) {
       if (player.paused && !player.ended) player.play().catch(() => {})
     }

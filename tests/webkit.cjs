@@ -121,8 +121,14 @@ async function compare() {
     hashes.push(check(metadata, data.trace, data.messages))
   }
   const scheduling = await schedules()
+  const { installSounds, checkSounds } = require('../src/checks/media.cjs')
+  const sounds = execute({ id: 'example.managed', maxPlayers: 1, managed: true }, {
+    media: true, html: '<!doctype html><title>Silent playback</title>', observe: installSounds.toString()
+  })
+  checkSounds(sounds.trace)
+  assert.deepEqual(sounds.messages, [])
   const comet = official ? await campaign() : undefined
-  console.log(JSON.stringify({ arch: process.arch, webkit, bridge: hashes, scheduling, frames: 'synthetic', comet }))
+  console.log(JSON.stringify({ arch: process.arch, webkit, bridge: hashes, scheduling, media: 'verified', frames: 'synthetic', comet }))
 }
 
 compare().finally(() => {
