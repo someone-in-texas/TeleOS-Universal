@@ -115,7 +115,7 @@ Personal copies come first in folder order, then the included game and remembere
 
 Universal never searches a home directory, nearby projects or another edition’s library. For a collection elsewhere, use **Find Games in a Folder…**.
 
-Only one document can be suspended. Its badge stays on its cover when you select another game. From Settings, press Home to select the suspended cover again. With no suspended game, Home selects the first cover. Press Home or Escape on the shelf to resume. Starting a different title requires Close & Play. Cancel keeps the running document and returns to the original panel. The host checks the requested package before closing the first game, then waits for its renderer to retire before launching the second. Unsaved progress can be lost on close. If the suspended game's files disappear, you can still resume the existing session.
+Only one document can be suspended. Its badge stays on its cover when you select another game. From Settings, press Home to select the suspended cover again. With no suspended game, Home selects the first cover. Press Home or Escape on the shelf to resume. Starting a different title requires Close & Play. Cancel keeps your game suspended. From a shop listing, Cancel restores that listing. From Game Details or All Games, it returns to your previous selection on Home. The host checks the requested package before closing the first game, then waits for its renderer to retire before launching the second. Unsaved progress can be lost on close. If the suspended game's files disappear, you can still resume the existing session.
 
 ### Discover
 

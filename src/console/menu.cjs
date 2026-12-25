@@ -128,6 +128,9 @@ class ConsoleMenu {
   show(key, fields = {}) {
     this.cancelRecording()
     this.toast = ''
+    // Only a shop keeps its place under the close confirmation.
+    // Cancel elsewhere returns to the existing Home selection.
+    if ((key === 'confirmClose' || key === 'confirmSwitch') && !this.browsing) this.dismissPanels()
     const parent = this.layers.findIndex(layer => layer.key === key)
     if (parent >= 0) this.layers.length = parent
     const layer = { key, ...fields }

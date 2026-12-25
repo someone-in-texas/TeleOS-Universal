@@ -504,9 +504,10 @@ test('HOME-08 and HOME-12 retain parent selection and require a deliberate confi
   go(menu, 'back', 'details', 'click-close')
   assert.equal(menu.layer.focus, 'back')
   assert.equal(menu.action('select'), undefined)
-  assert.equal(menu.layer.key, 'details')
+  assert.equal(menu.layer, undefined)
+  assert.equal(menu.focus, 'game')
   assert.equal(menu.suspended, true)
-  assert.equal(go(menu, 'click-close', 'down', 'select'), 'close')
+  assert.equal(go(menu, 'details', 'click-close', 'down', 'select'), 'close')
   menu.shelf()
   assert.equal(go(menu, 'home'), 'play')
   menu.phase = 'loading'

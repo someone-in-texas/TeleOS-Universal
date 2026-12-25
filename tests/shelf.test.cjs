@@ -119,7 +119,7 @@ test('HOME-09, HOME-10 All Games sorts within the panel and keeps the right pare
   assert.equal(menu.card, 'game-2')
 })
 
-test('HOME-12 cancel leaves the former title paused and the target highlighted', () => {
+test('HOME-12 canceling a library switch returns to the original Home selection and keeps the game paused', () => {
   const menu = build()
   const host = { menu, ready: true, active: true }
   menu.suspended = true
@@ -129,10 +129,18 @@ test('HOME-12 cancel leaves the former title paused and the target highlighted',
   assert.equal(menu.view().panel.title, 'Close Gamma to play Alpha?')
   assert.equal(menu.view().panel.focus, 'back')
   assert.equal(menu.action('select', true), undefined)
-  assert.equal(menu.layer.key, 'libraryGame')
-  assert.equal(menu.contextGame, alpha)
+  assert.equal(menu.layer, undefined)
+  assert.equal(menu.focus, 'game')
+  assert.equal(menu.contextGame, gamma)
   assert.equal(menu.pausedGame, gamma)
   assert.equal(menu.action('click-confirmSwitch'), undefined)
+  press(menu, 'right', 'details')
+  assert.equal(menu.contextGame, alpha)
+  menu.show('confirmSwitch', { gameID: alpha.id })
+  press(menu, 'back')
+  assert.equal(menu.layer, undefined)
+  assert.equal(menu.contextGame, alpha)
+  assert.equal(menu.pausedGame, gamma)
   menu.show('confirmSwitch', { gameID: alpha.id })
   assert.equal(press(menu, 'down', 'select'), 'switch')
 })
