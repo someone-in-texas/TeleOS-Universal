@@ -214,6 +214,8 @@ The library remembers each approved local game independently of its shop. A chan
 
 Play Stats opens to today if you have played, or to this month otherwise. Use arrows for days and weeks, brackets for months, T for today, Enter to cycle periods and I to change the game. Click a ranked game to focus on it, then click it again to show all games. Bars show each game's share of the selected period. The list includes played games you have removed. A renamed game keeps its history under its existing ID.
 
+Tab and Shift+Tab move between the selected date, period buttons, ranked games and header controls. The calendar uses one tab stop. Press Enter or Space on a ranked game to show only its history. Page Up and Page Down scroll the list, moving focus with the page if you’re already on a game. Each game’s accessible name includes its time and share of the total.
+
 From a game's details or All Games, open Play Stats for the total, number of days and first, last and most played dates. **View Calendar** opens the busiest day, choosing the later date in a tie. Back returns to the record.
 
 The calendar splits sessions at local midnight. Recorded days stay fixed through time zone changes. Time includes a foreground game’s menus and excludes loading, Home, logs, inactive windows, native file dialogs and suspension. Time checkpoints run about every 20 seconds and on transitions.

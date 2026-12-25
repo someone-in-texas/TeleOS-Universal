@@ -25,7 +25,9 @@ if (process.sandboxed && process.contextIsolated && process.isMainFrame && locat
         rendered = undefined
         editor = state.foreground && state.panel?.key === 'repository' && state.panel.editor
         render(state, cue)
-        selected = document.activeElement
+        // Only the calendar cursor cycles periods. Focus can remain on a
+        // ranking or a header button through an unrelated status update.
+        selected = state.panel?.key === 'stats' ? document.querySelector('.date.current') : document.activeElement
         if (state.foreground && state.phase === 'home') rendered = view
         const id = state.foreground && state.panel?.key === 'packagePad' && state.panel.padReady
         if (waiting === id) return

@@ -412,6 +412,8 @@ function monthGrid(calendar) {
     tile.classList.toggle('adjacent', !day.inMonth)
     tile.classList.toggle('today', day.today)
     tile.classList.toggle('current', day.key === calendar.cursor)
+    if (day.key === calendar.cursor) tile.setAttribute('aria-describedby', 'statFilter statTotal')
+    else tile.tabIndex = -1
     if (day.active) {
       tile.style.setProperty('--strength', day.strength)
       tile.append(element('span', '', day.time))
@@ -431,16 +433,22 @@ function playTotals(calendar) {
     periods.append(option)
   }
   const summary = element('div', 'playTotal')
+  summary.id = 'statTotal'
   summary.setAttribute('aria-live', 'polite')
   summary.append(element('h3', '', calendar.selected), element('strong', '', calendar.total))
   const byGame = calendar.period === 'Day'
   const count = byGame ? calendar.ranking.length : calendar.activeDays
   if (count) summary.append(element('span', 'sub', count + (byGame ? ' game' : ' day') + (count === 1 ? '' : 's')))
   const rankings = element('div', 'rankings')
+  rankings.setAttribute('role', 'group')
+  rankings.setAttribute('aria-label', 'Play time by game')
+  const percent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 })
   if (!count) rankings.append(element('p', 'sub', calendar.empty))
   for (const entry of calendar.ranking) {
     const row = button('rank-' + entry.index, '', 'rank', true)
     row.setAttribute('aria-pressed', String(calendar.filtered))
+    const share = entry.share < .001 ? 'less than ' + percent.format(.001) : percent.format(entry.share)
+    row.setAttribute('aria-label', entry.title + ', ' + entry.time + ', ' + share)
     row.title = calendar.filtered ? 'Show all games' : 'Show only ' + entry.title
     const track = element('span', 'track')
     const bar = element('span')
@@ -455,12 +463,41 @@ function playTotals(calendar) {
   return info
 }
 
+// Use one tab stop for the entire calendar. Arrow keys and controller
+// movements still belong to the host and change the selected date.
+function statsKey(event) {
+  if (event.altKey || event.metaKey || event.ctrlKey || event.isComposing) return
+  const view = event.currentTarget
+  if (event.key === 'Tab') {
+    event.preventDefault()
+    const order = [...view.querySelectorAll('button:enabled:not([tabindex="-1"])')]
+    const index = order.indexOf(document.activeElement)
+    const step = event.shiftKey ? -1 : 1
+    const next = index < 0 ? view.querySelector('.date.current') : order[(index + step + order.length) % order.length]
+    next?.focus()
+  } else if (event.key === 'PageDown' || event.key === 'PageUp') {
+    event.preventDefault()
+    const list = view.querySelector('.rankings')
+    const direction = event.key === 'PageDown' ? 1 : -1
+    const rows = [...list.querySelectorAll('.rank')]
+    const index = rows.indexOf(document.activeElement)
+    if (index < 0) list.scrollTop += direction * list.clientHeight * .85
+    else if (rows.length > 1) {
+      const stride = rows[1].offsetTop - rows[0].offsetTop
+      const step = Math.max(1, Math.floor(list.clientHeight / stride) - 1)
+      rows[Math.max(0, Math.min(rows.length - 1, index + direction * step))].focus()
+    }
+  }
+}
+
 function statPanel(panel) {
   const { calendar } = panel
   const view = element('div', 'stats')
+  view.addEventListener('keydown', statsKey)
   const header = titleBar(panel.title, false)
   header.prepend(icon('bars'))
   const filter = button('filter', '', 'statFilter')
+  filter.id = 'statFilter'
   filter.title = 'Cycle through games'
   filter.classList.toggle('filtered', calendar.filtered)
   filter.append(calendar.cover ? picture(calendar.cover) : icon(calendar.filtered ? 'pad' : 'grid'),
@@ -527,7 +564,10 @@ function panelRenderer(layer) {
     }
     if (panel.editor) return layer.contains(document.activeElement) ? document.activeElement : layer.querySelector('input')
     if (panel.gallery) return layer.querySelector('.album .current') || layer.querySelector('.album button:enabled')
-    if (panel.calendar) return layer.querySelector('.date.current')
+    if (panel.calendar) {
+      const active = document.activeElement
+      return layer.contains(active) && active.matches('button:enabled') ? active : layer.querySelector('.date.current')
+    }
     if (panel.selector) selectorHelp(layer, panel)
     if (panel.manager) managerHelp(layer, panel)
     if (panel.shop?.wishlist) {

@@ -132,6 +132,36 @@ async function verifyStatistics(desktop, { keys, paint, pointer, changed }) {
     await until(contents, function reset() {
       return document.querySelectorAll('.rank').length === 8 && document.querySelector('.rankings').scrollTop === 0
     })
+    assert.deepEqual(await read(contents, function calendarFocus() {
+      const cursor = document.activeElement
+      return [getComputedStyle(document.querySelector('#home')).visibility,
+        document.querySelectorAll('.date:not([tabindex="-1"])').length,
+        cursor.getAttribute('aria-describedby'), getComputedStyle(document.querySelector('#layer')).backdropFilter]
+    }), ['hidden', 1, 'statFilter statTotal', 'none'])
+    keys(contents, 'Tab')
+    keys(contents, 'Tab', ['shift'])
+    await until(contents, function focusDate() { return document.activeElement.matches('.date.current') })
+    for (let i = 0; i < 4; ++i) keys(contents, 'Tab')
+    await until(contents, function firstRank() {
+      return document.activeElement.matches('.rank:first-child') && document.activeElement.getAttribute('aria-label').includes('1h 30m')
+    })
+    for (let i = 0; i < 8; ++i) keys(contents, 'PageDown')
+    await until(contents, function lastRank() {
+      return document.activeElement.matches('.rank:last-child') && document.querySelector('.rankings').scrollTop > 0
+    })
+    keys(contents, 'Tab')
+    await until(contents, function wrapped() { return document.activeElement.matches('.statFilter') })
+    keys(contents, 'Tab', ['shift'])
+    for (let i = 0; i < 8; ++i) keys(contents, 'PageUp')
+    keys(contents, 'Tab')
+    await until(contents, function focusRemoved() { return document.activeElement.matches('.rank:nth-child(2)') })
+    desktop.present()
+    keys(contents, 'Return')
+    await changed(function activatedRank() { return menu.layer.filter === removed.id })
+    await until(contents, function focusedDay() { return document.activeElement.dataset.date === '2024-02-29' })
+    keys(contents, 'I')
+    await changed(function clearRank() { return !menu.layer.filter })
+    await until(contents, function allTitles() { return document.querySelectorAll('.rank').length === 8 })
     await click('[data-date="2024-02-25"]')
     await until(contents, function oneGame() {
       return document.activeElement.dataset.date === '2024-02-25' && document.querySelector('.playTotal .sub')?.textContent === '1 game'
@@ -145,6 +175,9 @@ async function verifyStatistics(desktop, { keys, paint, pointer, changed }) {
     await until(contents, function today() { return document.activeElement.matches('.date.current.today') })
     await send('back')
     assert.equal(menu.layer.focus, 'gameCalendar')
+    await until(contents, function behindRecord() {
+      return document.querySelector('.record') && document.querySelector('#layer').dataset.panel === 'gameStats'
+    })
     await send('back')
     assert.equal(menu.layer.focus, 'gameStats')
     await send('back')

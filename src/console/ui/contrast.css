@@ -43,6 +43,8 @@
   .photoTile.current::after { border-color: Highlight; forced-color-adjust: none }
   .date.today::after { background: ButtonText; forced-color-adjust: none }
   .periods button[aria-pressed="true"] { background: Highlight; color: HighlightText; forced-color-adjust: none }
+  .rank .track, .rank .track span { forced-color-adjust: none; background: GrayText }
+  .rank .track span { background: Highlight }
   button:disabled, .tools button:disabled { color: GrayText; opacity: 1 }
   .players b.connected, .seatLamps i.on, .chargeMeter .on, .charge b {
     background: ButtonText; forced-color-adjust: none;
