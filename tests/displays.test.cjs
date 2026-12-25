@@ -244,6 +244,40 @@ function detachDuringPlay(t, desktop = 'sway', output = main) {
   return { ...state, seen }
 }
 
+test('HOST-03 on Sway ask for fresh placement once when Home shrinks on a smaller output', t => {
+  function moving({ desktop = 'sway', phase = 'home', active = true, fits = false } = {}) {
+    const { host, window, watcher, power } = fixture(t, false, desktop)
+    const requests = []
+    host.active = active
+    host.menu = { phase }
+    window.isFocused = () => active
+    window.isVisible = () => true
+    // A compositor can decline the new size and repeat the same metrics.
+    window.getSize = () => fits ? [980, 680] : [1650, 928]
+    window.getContentSize = () => [1650, 900]
+    window.setSize = () => requests.push('resize')
+    window.hide = () => requests.push('hide')
+    window.show = () => requests.push('show')
+    const report = area => {
+      watcher.workArea(area.width, area.height)
+      watcher.settle()
+    }
+    report(tv)
+    assert.deepEqual(requests, [])
+    report(main)
+    power.emit('resume')
+    watcher.settle()
+    report(main)
+    return requests
+  }
+
+  assert.deepEqual(moving(), ['resize', 'hide', 'show', 'resize', 'resize'])
+  assert.deepEqual(moving({ fits: true }), [])
+  for (const options of [{ desktop: 'GNOME' }, { phase: 'playing' }, { active: false }]) {
+    assert.deepEqual(moving(options), ['resize', 'resize', 'resize'])
+  }
+})
+
 test('HOST-03 on Sway ask for fresh placement once after losing the full-screen output', t => {
   const { watcher, timers, power, seen } = detachDuringPlay(t, 'Wayland:Sway')
   // The full-screen callback runs before the old frame has returned.

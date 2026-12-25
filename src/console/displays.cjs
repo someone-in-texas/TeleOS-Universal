@@ -69,18 +69,21 @@ function fitSize(window, screen, area) {
   const size = initialSize(area)
   const nextWidth = Math.min(w, Math.max(minimum.width, Math.min(width, size.width + w - cw)))
   const nextHeight = Math.min(h, Math.max(minimum.height, Math.min(height, size.height + h - ch)))
-  if (nextWidth < w || nextHeight < h) window.setSize(nextWidth, nextHeight)
+  if (nextWidth < w || nextHeight < h) {
+    window.setSize(nextWidth, nextHeight)
+    return true
+  }
 }
 
-// Sway can restore a floating window at the coordinates of a disconnected
-// full-screen output. Only remap if that work area has disappeared. Keep
-// normal focus handling so a game suspends if the compositor drops focus.
+// Sway can keep an old floating position after a resize or removal.
+// A new mapping lets the compositor place the window. During play only
+// do this if the full-screen output disappeared. Preserve normal blur.
 function remap(host, screen, removedArea) {
   const { window } = host
   if (!host.active || !window.isFocused() || !window.isVisible() ||
       !['home', 'playing'].includes(host.menu.phase)) return
   const displays = screen.getAllDisplays()
-  if (!displays.length || displays.some(d => sameWorkArea(d, removedArea))) return
+  if (!displays.length || (removedArea && displays.some(d => sameWorkArea(d, removedArea)))) return
   window.hide()
   if (!window.isDestroyed()) window.show()
 }
@@ -111,7 +114,7 @@ function watchDisplays(host, screen, power, {
   const { window } = host
   const sway = !move && desktop.toLowerCase().split(':').includes('sway')
   let closed = false, dirty = false, waitingForFrame = false
-  let timer, area, removedArea
+  let timer, area, previousArea, removedArea
   function live() {
     return !closed && !host.ending && !window.isDestroyed()
   }
@@ -120,12 +123,17 @@ function watchDisplays(host, screen, power, {
     const missing = removedArea
     removedArea = undefined
     if (window.isMaximized()) return
+    // Do this at most once per move. A compositor can repeat the same
+    // metrics or decline the resize. Leave the initial placement alone.
+    const smaller = previousArea && (area.width < previousArea.width || area.height < previousArea.height)
+    previousArea = area
+    let resized
     // Screen APIs can be momentarily unavailable at wake or hot unplug.
     try {
       if (move) place(window, screen, saved)
-      else if (area) fitSize(window, screen, area)
+      else if (area) resized = fitSize(window, screen, area)
     } catch { /* Keep OS dimensions. */ }
-    if (missing) {
+    if (missing || (sway && smaller && resized && host.menu.phase === 'home')) {
       try { remap(host, screen, missing) } catch { /* Keep OS placement. */ }
     }
   }
