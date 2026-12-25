@@ -27,7 +27,7 @@ function takeProfile(args) {
   if (name) return { name, roots }
 }
 
-function build(target, bundle, theme = false, orbit = false, profile) {
+function build(target, bundle, theme = false, orbit = false, profile, quiet = false) {
   const root = path.resolve(__dirname, '..')
   const [python, ...prefix] = process.platform === 'win32' ? ['py', '-3'] : ['python3']
   const args = [...prefix, '-I', 'tools/payload.py', target.id]
@@ -44,9 +44,9 @@ function build(target, bundle, theme = false, orbit = false, profile) {
   if (theme) args.push('--theme')
   if (orbit) args.push('--orbit')
   const folder = execFileSync(python, args,
-    { cwd: root, timeout: 30000, encoding: 'utf8' }).trim()
+    { cwd: root, timeout: 30000, encoding: 'utf8', ...(quiet && { stdio: 'pipe' }) }).trim()
   if (!new RegExp('^out/' + target.id + '-[a-f0-9]{16}$').test(folder)) throw new Error('Invalid build directory')
-  console.log(target.id, 'application and reviewed resources staged in', folder)
+  if (!quiet) console.log(target.id, 'application and reviewed resources staged in', folder)
   return path.join(root, folder, 'app')
 }
 

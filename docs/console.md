@@ -87,6 +87,8 @@ A blue dot marks an unread update. Select a title to see its release, player cou
 
 All Games shows the first library issue under the sort control. **Refresh Library** checks all included games, reviewed local folders and the console's own `MyCartridges` directory. It shows up to four issues. In a [fork preview](resources.md#preview-a-fork-on-home), unplayed bundled games follow destination folder order. Entry pages up to 2 MiB contribute to the unread indicator. Every bundled entry is verified at launch regardless of size.
 
+After testing an update, [mark the game as unread](authoring.md#after-a-playtest) from Game Details or the command line. The active console remains the only writer. It watches its own library for a short-lived request containing a cartridge ID. A fresh lock identifies each session, so a later launch ignores old requests. The command waits up to five seconds for confirmation. If directory notifications are unavailable, use Game Details or run the command with the console closed.
+
 ### New games in MyCartridges
 
 After the console creates its library, you can put a project in its own visible folder under `.local/console-v1/MyCartridges/`. Keep checkouts and source projects elsewhere. Leave the library's `owner` file and any installed games in place. Use **All Games → Refresh Library → Review New Games…** or find the review list under **Add Manually**. Review one game at a time in a normal window. A new title can only run after approval. Removing it from Home leaves the files available for review.

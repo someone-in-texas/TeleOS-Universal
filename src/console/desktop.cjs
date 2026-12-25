@@ -254,6 +254,17 @@ class Desktop {
       menu.history.checkpoint()
       return this.updates.daily()
     }), 20000)
+    this.marks = this.storage.onMark(id => {
+      if (this.ending) return { status: 74 }
+      // A suspended game can outlive its files. Keep it reachable for
+      // Resume without treating its old session as an installed title.
+      const games = this.library.retained
+        ? menu.home.games.filter(game => game !== this.live?.revision)
+        : menu.home.games
+      const result = require('./unread.cjs').mark(menu.history, games, id)
+      if (!result.status && menu.phase === 'home') this.present()
+      return result
+    })
     if (!this.smoke) {
       showConsole(this)
       if (menu.settings.fullAtLaunch) await this.toggleFull()
@@ -879,6 +890,7 @@ class Desktop {
   async quit() {
     if (this.ending) return
     this.ending = true
+    this.marks?.close()
     this.menus.closeCover()
     this.displays?.save()
     this.displays?.close()

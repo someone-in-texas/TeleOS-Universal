@@ -111,6 +111,14 @@ Choose **Full Screen** on Home. In **Settings**, try **TV scaling** and **Start 
 
 Game Details shows **New · Never played** until you play a game. A blue dot marks an unread update. Right-click a cover to open **Game Details**, read the [Developer Log](docs/console.md#window-and-log-controls) when available or choose **Mark as Unread**. During play, press **Ctrl+L** to read the game’s log.
 
+After a playtest, you or your agent can [restore the blue dot](docs/authoring.md#after-a-playtest) without reopening the game. Run this in the Universal checkout that you played from. Replace the last argument with the ID from your game’s `cartridge.xml`.
+
+```sh
+npm run cartridge:unread -- example.bench
+```
+
+The game keeps its saves, play time and position on Home.
+
 When Home shows an update count next to TeleOS, select it to [review available updates](docs/console.md#update-checks).
 
 ## Browse shops

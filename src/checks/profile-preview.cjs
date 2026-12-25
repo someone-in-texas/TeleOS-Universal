@@ -27,6 +27,15 @@ async function verifyProfile(desktop) {
   const games = menu.games
   assert.equal(games.length, bundledGames.length)
   assert.equal(menu.focus, games.length ? 'game' : 'add')
+  if (games.length) {
+    const first = games[0]
+    const { requestMark } = require('../console/storage.cjs')
+    assert.equal(menu.view().status.unread, false)
+    assert.deepEqual(await requestMark(home, first.id), { status: 0 })
+    await until(contents, function unread() { return !document.querySelector('.unread').hidden })
+    assert.deepEqual(menu.history.status(first), { unplayed: true, unread: true })
+    assert.deepEqual(menu.games.map(game => game.id), games.map(game => game.id))
+  }
   assert.deepEqual(await read(contents, function cards() {
     return Array.from(document.querySelectorAll('.shelf button'), node => [node.dataset.id, node.title])
   }), menu.cards.map((key, index) => [key, games[index]?.title ?? 'Add Game']))

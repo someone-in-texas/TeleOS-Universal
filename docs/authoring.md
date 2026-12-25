@@ -62,6 +62,20 @@ Change the routes in [circuit.js](../player/harbor/circuit.js) inside your own c
 
 To test the full path in a **disposable** console, use `npm run console:smoke -- --snapshot` in a prepared Universal checkout. The launcher creates a fresh starter under a temporary author workspace. The [desktop check](../src/checks/starter.cjs) compares the file fingerprint at review and after removal, plays through the three rounds, suspends and resumes, simulates disconnect and reconnect and retries the game. The regular check injects synthetic gamepad frames. With the [virtual controller service](controllers.md) it uses that service instead. Neither demonstrates a physical controller. A standalone preview omits the creator and its project.
 
+## After a playtest
+
+Use the disposable checks above when possible. If you tested a new version in the player’s usual Universal checkout with their permission, leave the update visible for them. Select **Mark as Unread** in Game Details or the cover’s context menu. You can also mark the game from that checkout without launching a window.
+
+```sh
+npm run cartridge:unread -- example.bench
+```
+
+Use the exact `id` from the opening `<cartridge>` tag in `cartridge.xml`. For Comet Run in the official bundle, use `npm run cartridge:unread -- teleos.comet-run --bundle official`. For a [custom preview](resources.md#preview-a-fork-on-home), repeat the same `--profile` and `--root` arguments you used to play. The usual and custom libraries stay separate. Use the on-screen action for a standalone preview.
+
+The [command](../tools/mark-unread.cjs) checks the selected build offline. An open console sets the badge itself and confirms the write. When the console is closed, the command takes the same library lock and checks the installed games. It leaves the player’s saves, activity and Home order alone. Playing the marked build clears the dot.
+
+The command reports success with status 0. A missing ID returns 64 and lists the available IDs. If you see no games, check the checkout and profile. Open the intended library at least once and approve any new local game in the console first. Status 74 means the write could not be confirmed. Check the dot in Game Details or close the console and try again. Leave the library lock in place.
+
 ## Mark controls that need a window
 
 File inputs and download links are available only in a window. If a button opens a picker or starts a download, mark the button too. Both editions recognize this attribute, including on controls inserted during play.

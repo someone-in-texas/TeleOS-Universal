@@ -147,11 +147,44 @@ function libraryID(root) {
   return binding(root).approvalScope
 }
 
+// A playtest command must not initialize a different library if the
+// requested profile has never run here.
+function existingBase(local, scope) {
+  direct(local)
+  let base = local
+  if (scope !== undefined) {
+    requireSafe(typeof scope === 'string' && /^[0-9a-f]{64}$/.test(scope))
+    base = path.join(local, 'profile-' + scope)
+    if (!fileInfo(base)) return
+    direct(base)
+    requireSafe(read(path.join(base, 'owner'), 128) === marker)
+  }
+  const root = path.join(base, 'console-v1')
+  if (!fileInfo(root)) return
+  binding(root)
+  return base
+}
+
+function requestMark(base, id) {
+  const root = path.join(base, 'console-v1')
+  const original = libraryID(root)
+  const lock = path.join(root, 'running')
+  const owner = read(lock, 64)
+  requireSafe(owner && /^[1-9]\d{0,8} [0-9a-f-]{36}$/.test(owner))
+  const sameLibrary = () => requireSafe(libraryID(root) === original)
+  function current() {
+    sameLibrary()
+    requireSafe(read(lock, 64) === owner)
+  }
+  return require('./unread.cjs').request(root, owner.split(' ')[1], current, id, { sameLibrary })
+}
+
 function openStorage(base) {
   const root = claim(base, 'console-v1')
   const { dev, ino, approvalScope } = binding(root)
   const lock = path.join(root, 'running')
-  const ownership = process.pid + ' ' + randomUUID()
+  const session = randomUUID()
+  const ownership = process.pid + ' ' + session
   const state = path.join(root, 'state.json')
   const previous = read(lock)
   if (previous !== null) {
@@ -160,7 +193,7 @@ function openStorage(base) {
     // own marked lock if its former process is conclusively gone.
     try {
       process.kill(Number(previous.split(' ')[0]), 0)
-      throw new Error('This developer console is already running')
+      throw Object.assign(new Error('This developer console is already running'), { code: 'CONSOLE_RUNNING' })
     } catch (error) {
       if (error.code !== 'ESRCH') throw error
       requireSafe(read(lock) === previous)
@@ -168,7 +201,7 @@ function openStorage(base) {
     }
   }
   fs.writeFileSync(lock, ownership, { flag: 'wx', mode: 0o600 })
-  let closed = false
+  let closed = false, listener
   function active() {
     direct(root)
     const info = fs.lstatSync(root, { bigint: true })
@@ -177,11 +210,18 @@ function openStorage(base) {
   }
   function close() {
     if (closed) return
+    listener?.close()
     active()
     fs.unlinkSync(lock)
     closed = true
   }
   try {
+    function onMark(apply) {
+      active()
+      requireSafe(!listener && typeof apply === 'function')
+      listener = require('./unread.cjs').listen(root, session, active, apply)
+      return listener
+    }
     const settings = document(state, limit, active)
     const original = settings.current()
     const values = original === null ? { format: 1 } : JSON.parse(original)
@@ -242,11 +282,11 @@ function openStorage(base) {
     }
     function checkCurrent() { settings.current() }
     return Object.freeze({ values, write, checkCurrent, gameFolder, sessionRoot, photoFolder, controllerFolder, cartridgeFolder,
-      shops, galleryFolder, previewFolder, publicShopFolder, approvalScope, close })
+      shops, galleryFolder, previewFolder, publicShopFolder, approvalScope, onMark, close })
   } catch (error) {
     close()
     throw error
   }
 }
 
-module.exports = { storageBase, previewBase, openStorage, libraryID }
+module.exports = { storageBase, previewBase, openStorage, libraryID, existingBase, requestMark }
