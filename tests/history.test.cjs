@@ -164,6 +164,34 @@ test('CART-08 unread status is independent of history and uses the running revis
   assert.equal(summary(history.entry(game)).total, 100)
 })
 
+test('CART-08 a failed unread mark cannot surface at the next play checkpoint', () => {
+  const { history, advance } = clock()
+  history.start(game)
+  const running = history.playing.item
+  const write = history.storage.write
+  const refuse = () => { throw new Error('Write refused') }
+  history.storage.write = refuse
+  for (const item of [other, game]) {
+    const before = structuredClone(history.records)
+    assert.throws(() => history.markUnread(item), /Write refused/)
+    assert.deepEqual(history.records, before)
+  }
+  delete running.unread
+  assert.throws(() => history.markUnread(game), /Write refused/)
+  assert.equal(Object.hasOwn(running, 'unread'), false)
+  history.storage.write = write
+  history.markUnread(game)
+  history.storage.write = refuse
+  assert.throws(() => history.markUnread(game), /Write refused/)
+  history.storage.write = write
+  advance(50)
+  history.checkpoint()
+  assert.equal(history.records[game.id], running)
+  assert.equal(summary(running).total, 50)
+  assert.equal(running.unread, true)
+  assert.equal(Object.hasOwn(history.records, other.id), false)
+})
+
 test('HOME-09 eight stable library orders preserve the shelf on ties', () => {
   const { history, advance } = clock()
   const extra = { ...other, id: 'example.extra', title: 'Beta' }

@@ -121,9 +121,21 @@ class History {
 
   markUnread(game) {
     const item = this.entry(game)
+    const recorded = Object.hasOwn(this.records, game.id)
+    const flagged = Object.hasOwn(item, 'unread')
+    const previous = item.unread
     item.unread = true
     this.records[game.id] = item
-    this.storage.write()
+    try {
+      this.storage.write()
+    } catch (error) {
+      // The active play timer may still refer to this exact record.
+      // A rejected mark must not leak into the next checkpoint.
+      if (!recorded) delete this.records[game.id]
+      else if (!flagged) delete item.unread
+      else item.unread = previous
+      throw error
+    }
   }
 
   start(game) {
