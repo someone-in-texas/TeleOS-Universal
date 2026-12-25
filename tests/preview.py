@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from archives import MACHINES, MATRIX
 import preview_helpers as helpers
 import preview_pads as pads
-from check_preview import verify, temporary_root
+from check_preview import console_output, verify, temporary_root
 from preview_layout import Layout, NAMES, digest, framework_link, MAC, permissions, DEFAULT, player_files, COMMAND
 from portable import publish, file_digest
 from notice_index import notice_index, GENERATED, GALLERY
@@ -67,6 +67,30 @@ def miniature(target):
 
 
 class Tests(unittest.TestCase):
+    def test_console_diagnostics(self):
+        command = ["preview", "--smoke"]
+        partial = (b"Console check +0.0s  Home, game and Gallery\r\n"
+                   b"Console check +76.2s  Public shops\r\n"
+                   b"Console check +87.9s  Private Name\n"
+                   b"Console check +88.1s  Shutdown\x1b[0m\n"
+                   b"Console check +89.")
+        with patch("check_preview.subprocess.run") as run:
+            run.return_value.stdout = b"complete report"
+            self.assertEqual(console_output("preview", "scratch", {}), b"complete report")
+            run.assert_called_once_with(command, env={}, cwd="scratch", stdin=subprocess.DEVNULL,
+                                        stdout=subprocess.PIPE, timeout=90, check=True)
+            for error, message in [
+                (subprocess.TimeoutExpired(command, 90, output=partial),
+                 "Console smoke test timed out after 90 seconds. Public shops started at +76.2s."),
+                (subprocess.CalledProcessError(1, command, output=partial),
+                 "Console smoke test exited with status 1. Public shops started at +76.2s."),
+                (subprocess.TimeoutExpired(command, 90), "Console smoke test timed out after 90 seconds."),
+            ]:
+                run.side_effect = error
+                with self.assertRaises(ValueError) as raised:
+                    console_output("preview", "scratch", {})
+                self.assertEqual(str(raised.exception), message)
+
     def test_controller_inputs(self):
         # Stand-in executables are inert machine headers. An actual SDL
         # command is never run in the packaging suite.

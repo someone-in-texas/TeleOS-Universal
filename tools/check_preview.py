@@ -81,6 +81,32 @@ def temporary_root():
     return parent
 
 
+# Only report known stage names. Raw process output can include local paths,
+# guest messages or terminal control characters.
+CHECKS = {
+    "Home, game and Gallery", "Input reports", "Wireless profiles", "Virtual controllers",
+    "Example installs", "Local games", "Play Stats", "Shop management", "Update checks",
+    "Catalog", "Repositories", "Public shops", "Shutdown",
+}
+
+
+def console_output(program, folder, env):
+    try:
+        return subprocess.run([str(program), "--smoke"], env=env, cwd=folder,
+                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, timeout=90, check=True).stdout
+    except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as error:
+        if isinstance(error, subprocess.TimeoutExpired):
+            message = f"Console smoke test timed out after {error.timeout} seconds."
+        else:
+            message = f"Console smoke test exited with status {error.returncode}."
+        for line in reversed((error.stdout or b"").splitlines()):
+            match = re.fullmatch(rb"Console check \+([0-9]{1,4}\.[0-9])s  ([A-Za-z, ]{1,40})", line)
+            if match and match[2].decode("ascii") in CHECKS:
+                message += f" {match[2].decode('ascii')} started at +{match[1].decode('ascii')}s."
+                break
+        raise ValueError(message) from None
+
+
 def smoke(root, target, *, mac_app=False):
     arch = {"arm64": "arm64", "aarch64": "arm64", "amd64": "x64", "x86_64": "x64"}.get(platform.machine().lower())
     check(target["platform"] == sys.platform and target["arch"] == arch and sys.maxsize > 2 ** 32,
@@ -98,10 +124,9 @@ def smoke(root, target, *, mac_app=False):
     with tempfile.TemporaryDirectory(dir=temporary_root(), prefix="preview-") as folder:
         env = {key: os.environ[key] for key in keep if key in os.environ}
         env.update({key: folder for key in home}, TELEOS_PREVIEW_CHECK="1")
-        process = subprocess.run([str(root / entry), "--smoke"], env=env, cwd=folder,
-                                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, timeout=90, check=True)
+        output = console_output(root / entry, folder, env)
         tag = b"TELEOS_CONSOLE "
-        reports = [json.loads(line[len(tag):]) for line in process.stdout.splitlines() if line.startswith(tag)]
+        reports = [json.loads(line[len(tag):]) for line in output.splitlines() if line.startswith(tag)]
         check(len(reports) == 1, "missing console result")
         report = reports[0]
         check(report["target"] == target["id"] and report["id"] in ("example.bench", "teleos.comet-run") and
