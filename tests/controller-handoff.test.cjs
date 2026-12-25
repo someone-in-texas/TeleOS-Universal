@@ -32,6 +32,19 @@ test('PAD-09 and LOG-01 Home from a player hint leaves the log for the requested
   assert.equal(menu.focus, 'gallery')
 })
 
+test('LOG-01 shoulders navigate the reader even with a shop under it', async () => {
+  const { desktop, menu, controllers } = fixture()
+  menu.show('shop')
+  assert.equal(menu.browsing, true)
+  const received = []
+  desktop.dispatch = key => received.push(key)
+  for (const key of ['previous', 'next']) await controllers.action(key, 1, 2)
+  assert.deepEqual(received, ['left', 'right'])
+  desktop.log = null
+  for (const key of ['previous', 'next']) await controllers.action(key, 1, 2)
+  assert.deepEqual(received.slice(2), ['previous', 'next'])
+})
+
 test('PAD-09 recheck the window and connection after dismissing the reader', async () => {
   for (const interruption of ['replace', 'inactive', 'sheet', 'transition', 'quit', 'newLog', 'review']) {
     const { desktop, menu, controllers, actions } = fixture()

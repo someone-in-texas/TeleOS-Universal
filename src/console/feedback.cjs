@@ -2,9 +2,10 @@
 
 // The shop, calendar and photo browser have their own shoulder actions.
 // Other surfaces use shoulders like a horizontal step on the D-pad.
-function padCommand(menu, key) {
+function padCommand(menu, key, reading = false) {
   if (key !== 'next' && key !== 'previous') return key
-  if (menu.browsing || ['stats', 'gallery'].includes(menu.layer?.key)) return key
+  // A shop can stay open under the log to restore the listing on exit.
+  if (!reading && (menu.browsing || ['stats', 'gallery'].includes(menu.layer?.key))) return key
   return key === 'next' ? 'right' : 'left'
 }
 

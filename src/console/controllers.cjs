@@ -242,7 +242,7 @@ class Controllers {
       this.reorder(index, 0)
       desktop.present('select')
     } else {
-      await desktop.dispatch(padCommand(menu, key), true, false, { index, token })
+      await desktop.dispatch(padCommand(menu, key, !!desktop.log), true, false, { index, token })
     }
 
     const cue = response?.()
