@@ -15,6 +15,13 @@
       "sha256": "b2b711a77975df1ad34b3ed903d82b8fb3bf660d918740cdaaf31dc4c4cfa9b0"
     }
   },
+  "priority": {
+    "inputs": "5dd7a256257e415a57188c07dbb42084c4af204921bc35e1dee0d5b7440b6481",
+    "accepted": {
+      "rows": 2480,
+      "sha256": "838c6b247da46d66091f5c9922bd3e09a5443cac5c75de0eaa007b8080e8999b"
+    }
+  },
   "wheel": {
     "inputs": "c264d8f5dd071506353f20a07c107c0dfc14adb0a94633ad2a5a4c73ccd90456",
     "home": {

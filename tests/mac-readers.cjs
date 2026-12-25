@@ -78,9 +78,10 @@ function readers(run) {
 
 // Feed the same synthetic data to a pure Swift check and its JS peer.
 // Only run this with a checked-in harness and the verified source export.
-function compare(name, data) {
+function compare(name, data, prepare = source => source) {
   return readers(({ home, env, compile }) => {
-    const exe = compile(fs.readFileSync(path.join(__dirname, name + 'Check.swift')))
+    const source = fs.readFileSync(path.join(__dirname, name + 'Check.swift'), 'utf8')
+    const exe = compile(prepare(source))
     const result = spawnFixtureSync(exe, [], {
       env, cwd: home, input: JSON.stringify(data), encoding: 'utf8',
       timeout: 30000, killSignal: 'SIGKILL', stdio: ['pipe', 'pipe', 'inherit']

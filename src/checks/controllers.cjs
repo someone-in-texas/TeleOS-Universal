@@ -450,6 +450,11 @@ async function verifyControllers(desktop) {
   assert.equal(game.suspended, true)
   assert.equal(await read(game.contents, function interrupted() { return testEffect }), false)
   await changed(() => controllers.lastOutput.low === 0, 'stop on Home')
+  // Player 2 can navigate immediately after suspending Player 1's game.
+  tap(1, 12)
+  await focus('seat-2')
+  tap(1, 11)
+  await focus('seat-1')
   tap(2, 5)
   await changed(() => !menu.layer && menu.suspended, 'suspended game')
   tap(2, 5)

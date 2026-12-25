@@ -212,6 +212,53 @@ test('HOME-07 desktop cancels repeats, Capture stays reserved and promotion bypa
   assert.equal(actions.length, 4)
 })
 
+test('HOME-07 a canceled launch or quick return from play clears earlier input priority', () => {
+  for (const phase of ['loading', 'playing']) {
+    for (const pad of [false, true]) {
+      const { hub, show, press, send, actions, hints, at } = fixture()
+      if (pad) {
+        press(1, 0)
+        send(1)
+        assert.deepEqual(actions.pop(), ['select', 0, 1])
+      } else hub.desktop(false)
+      at(50)
+      show({ panel: phase, playing: phase === 'playing' })
+      at(345)
+      show({ panel: null, playing: false, usingPad: true })
+      at(404)
+      press(2, 13)
+      assert.deepEqual(actions, [['down', 1, 2]])
+      assert.deepEqual(hints, [])
+    }
+  }
+})
+
+test('HOME-07 changing seats preserves the first seat’s original deadline', () => {
+  for (const swap of [false, true]) {
+    const { hub, show, press, send, add, drop, actions, at } = fixture()
+    press(1, 0)
+    send(1)
+    at(600)
+    show({ panel: 'order', usingPad: true })
+    if (swap) assert.ok(hub.move(1, 0))
+    else {
+      drop(1)
+      press(2, 13)
+      send(2)
+      assert.deepEqual(actions.pop(), ['down', 1, 2])
+      add(3)
+    }
+    const second = hub.seats.slots[1]
+    at(1999)
+    press(second, 13)
+    send(second)
+    assert.deepEqual(actions, [['select', 0, 1]])
+    at(2000)
+    press(second, 13)
+    assert.deepEqual(actions.at(-1), ['down', 1, second])
+  }
+})
+
 test('PAD-09 a guest has one four-second Home shortcut and seven-second hint cooldown', () => {
   const { hub, show, send, at, actions, hints } = fixture()
   show({ playing: true, count: 1 })

@@ -93,7 +93,6 @@ class ControllerHub {
     if (previous >= 0) {
       // A replacement in this seat cannot use its predecessor's shortcut.
       if (this.hintSeat === previous) this.clearHint()
-      if (previous === 0) this.priority.firstUntil = -Infinity
       this.publish()
     }
     const index = this.seats.remove(token)
@@ -125,13 +124,17 @@ class ControllerHub {
 
   move(from, to) {
     if (this.consent || !this.active || this.playing || this.panel !== 'order' || !this.seats.move(from, to)) return false
-    this.priority.firstUntil = -Infinity
     this.release()
     return true
   }
 
   context({ active, playing, count, panel, usingPad, haptics, lights = true }) {
     if (this.#shutdown) return
+    // Like Mac, reset navigation priority on play state changes. Opening
+    // a panel, moving controllers or refilling a seat stays within Home.
+    if (this.playing !== playing || (this.panel === 'loading') !== (panel === 'loading')) {
+      this.priority = new NavigationPriority()
+    }
     const transition = this.active !== active || this.playing !== playing || this.panel !== panel
     if (transition || !usingPad) this.consent?.cancel()
     const first = Math.min(this.count, count)

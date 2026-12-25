@@ -230,6 +230,17 @@ Run `node tests/mac-shortcuts.cjs` with the same export. The [shortcut compariso
 
 The comparison uses in-memory bindings. Test text composition, remapped keyboard layouts and actual menu commands on the target desktop. Universal ignores composition events while recording, including Delete and Escape.
 
+### Compare Home input priority
+
+Export the pinned Home files into a separate empty folder on the same development Mac. Use the validation sources prepared above.
+
+```sh
+mkdir .local/inputs/navigation && git -C "$PUBLIC_MAC" archive fc3e814f16f52e65c06a2c87944fab8f150630aa -- LICENSE NOTICE Sources/TeleOS/Home/Navigation.swift Sources/TeleOS/Home/Console.swift | tar -xf - -C .local/inputs/navigation
+node tests/mac-priority.cjs
+```
+
+The [priority comparison](../tests/mac-priority.cjs) verifies both file digests before compiling the Mac timing rule and the reset from the play state observer. It compares 2,480 synthetic navigation decisions across player numbers, promotion, focus changes, seat changes and trips into and out of a game. The ordinary test suite uses the recorded outcomes and needs no Swift tools or controllers.
+
 ### Compare cartridge requests
 
 With the same source export, run `node tests/mac-assets.cjs` on a Mac. The [request check](../tests/mac-assets.cjs) runs the pinned Swift cartridge and asset readers on a temporary game. Universal serves the same bytes from a memory snapshot. It compares bodies, status, content headers, HTML policy, range handling and rejected requests. A thrown Swift error maps to an empty 403 or 404 response. The first Apple Silicon run covered 152 requests, including empty files, GET, HEAD, single decoding, overflow, leading zeros and invalid origins.
