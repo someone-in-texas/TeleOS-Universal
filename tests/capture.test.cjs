@@ -32,6 +32,70 @@ test('PHOTO-01 uses the live game, never the selected or suspended title on Home
   assert.equal(origin(menu, '0', false, game), undefined)
 })
 
+async function joined(scale, { height = 612, readScale = async () => scale, crop = true } = {}) {
+  const width = 1087, top = 71
+  const pixels = size => Math.ceil(size * scale)
+  const rows = pixels(top)
+  const page = { ...image, getSize: () => ({ width: pixels(width), height: pixels(height - top) }) }
+  const cuts = []
+  function band(h) {
+    return {
+      ...image, getSize: () => ({ width: pixels(width), height: h }),
+      toPNG: () => Buffer.from(String(h)),
+      crop(box) {
+        if (!crop) throw new Error('unavailable')
+        cuts.push(box)
+        return band(box.height)
+      }
+    }
+  }
+  const header = {
+    contents: { capturePage: async () => band(rows) }, rect: { width, height: top }, generation: 2, readScale
+  }
+  const contents = { capturePage: async () => page }
+  const target = () => ({ contents, header, rect: { width, height: height - top }, serial: 1 })
+  const writes = []
+  const gate = new Capture({ request: async (_, data) => { writes.push(data) } }, '0', target, () => {})
+  await gate.take()
+  assert.equal(writes.length, 1)
+  assert.deepEqual(writes[0].bytes, page.toPNG())
+  return { cuts, height: page.getSize().height + Number(writes[0].header.toString()) }
+}
+
+test('PHOTO-01 a Log photo has the same pixel height as Home at fractional display scales', async () => {
+  for (const scale of [1.25, 1.5, 1.75]) {
+    const result = await joined(scale)
+    assert.equal(result.height, 612 * scale)
+    assert.deepEqual(result.cuts, [{ x: 0, y: 0, width: Math.ceil(1087 * scale), height: Math.ceil(71 * scale) - 1 }])
+  }
+  for (const scale of [1, 2, 3]) assert.deepEqual(await joined(scale), { cuts: [], height: 612 * scale })
+  assert.deepEqual(await joined(1.5, { height: 611 }), { cuts: [], height: 917 })
+})
+
+test('PHOTO-01 keep both original images when scale or rounding cannot be confirmed', async () => {
+  const unchanged = { cuts: [], height: 919 }
+  for (const readScale of [() => 1.75, () => NaN, () => Promise.reject(new Error('closing'))]) {
+    assert.deepEqual(await joined(1.5, { readScale }), unchanged)
+  }
+  assert.deepEqual(await joined(1.5, { crop: false }), unchanged)
+})
+
+test('PHOTO-02 drop a Log photo if a display change arrives while measuring the toolbar', async () => {
+  let serial = 1
+  const page = { ...image, getSize: () => ({ width: 1631, height: 812 }) }
+  const bar = { ...image, getSize: () => ({ width: 1631, height: 107 }) }
+  const header = { contents: { capturePage: () => bar }, rect: { width: 1087, height: 71 }, generation: 1,
+    readScale() { serial++; return 1.5 } }
+  const contents = { capturePage: () => page }
+  const target = () => ({ contents, serial, header, rect: { width: 1087, height: 541 } })
+  const writes = [], notices = []
+  const gate = new Capture({ request: () => writes.push(true) }, '0', target, text => notices.push(text))
+  await gate.take()
+  assert.equal(serial, 2)
+  assert.deepEqual(writes, [])
+  assert.deepEqual(notices, [])
+})
+
 test('PHOTO-02 discard a stale reader header even if the page itself stays open', async () => {
   let generation = 1
   const contents = { capturePage: async () => image }

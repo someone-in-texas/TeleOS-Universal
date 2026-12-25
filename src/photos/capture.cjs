@@ -3,6 +3,28 @@ const { dimensions } = require('./format.cjs')
 const { inspect } = require('./png.cjs')
 const { decode } = require('./pixels.cjs')
 
+// Chromium rounds the toolbar and reader up to whole pixels separately.
+// If that adds a row, take it from the toolbar's bottom padding so the
+// page stays intact and the combined image matches a single Home frame.
+async function fitHeader(image, bar, rect, header) {
+  if (!rect || !header.rect || rect.width !== header.rect.width) return bar
+  const { width, height } = bar.getSize()
+  const page = image.getSize()
+  if (width !== page.width || height < 2 || width % rect.width === 0) return bar
+  try {
+    const scale = await header.readScale()
+    if (!Number.isFinite(scale) || scale <= 0) return bar
+    const pixels = size => Math.ceil(size * scale)
+    if (pixels(rect.width) !== width || pixels(rect.height) !== page.height ||
+        pixels(header.rect.height) !== height ||
+        pixels(rect.height + header.rect.height) !== page.height + height - 1) return bar
+    const trimmed = bar.crop({ x: 0, y: 0, width, height: height - 1 })
+    const size = trimmed.getSize()
+    if (!trimmed.isEmpty() && size.width === width && size.height === height - 1) return trimmed
+  } catch { /* Keep both frames if scale or cropping is unavailable. */ }
+  return bar
+}
+
 // Build the receipt from the same owned frames after the write succeeds.
 // Decode only the small, resized PNG. The receipt gets no file or game URL.
 function thumbnail(image, header) {
@@ -121,6 +143,10 @@ class Capture {
     }
     if (!unchanged()) return
     if (image.isEmpty() || bar?.isEmpty()) throw new Error('Empty capture')
+    if (bar) {
+      bar = await fitHeader(image, bar, rect, header)
+      if (!unchanged()) return
+    }
     const { width, height } = image.getSize()
     dimensions(width, height + (bar?.getSize().height || 0))
     const record = await this.photos.request('capture', { bytes: image.toPNG(), header: bar?.toPNG(),

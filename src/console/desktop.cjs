@@ -374,7 +374,12 @@ class Desktop {
       const bar = this.toolbar
       if (!bar.visible || bar.guest !== log.reader || bar.mode !== 'reader') return
       result.rect = rect(log.view)
-      result.header = { contents: bar.contents, rect: rect(bar.view), generation: bar.generation }
+      result.header = {
+        contents: bar.contents, rect: rect(bar.view), generation: bar.generation,
+        // Read the scale from our toolbar. The log has its own page zoom.
+        readScale: () => deadline(bar.contents.executeJavaScriptInIsolatedWorld(1001,
+          [{ code: 'window.devicePixelRatio' }]), 500, 'Toolbar scale unavailable')
+      }
     }
     return result
   }

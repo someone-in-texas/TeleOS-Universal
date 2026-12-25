@@ -58,6 +58,8 @@ Use a fresh development checkout and run `npm run console` with the starter sele
 3. Return to Home with Ctrl+Enter (Command+Return on Mac). Check the suspended badge and resume. Send another pulse. Look for **Pulse 2**. Leave full screen and confirm the title, Home control and game are reachable.
 4. If the test setup permits it, disconnect the secondary display during play. Record whether the desktop moved the window, whether play paused on a focus change and where audio went. Resume if needed. The next pulse should be **Pulse 3**. Reconnect and check both screens again.
 
+In a window, try a fractional display scale such as 125%, 150% or 175%. Capture Home with Signal Bench selected. Without resizing, press **L**, wait for the Developer Log and capture again. Compare both PNG dimensions. The toolbar should appear above the entire page. When Chromium rounds each part up separately, the [capture code](../src/photos/capture.cjs) can remove one extra row from the toolbar padding. If it cannot confirm the scale, it keeps both images intact.
+
 Open Gallery from Home and inspect the capture for missing edges and overlays. Note the saved image dimensions, desktop scale and window mode. Keep screenshots and display identifiers private. Repeat in a fresh session on each desktop, including X11 and Wayland separately on Linux. The hidden report cannot establish these observations.
 
 ## Reproducible build boundary
