@@ -17,6 +17,29 @@ function go(menu, ...keys) {
   return last
 }
 
+test('MENU-04 screen reader Tab visits controller choices from either Home entry point', () => {
+  const { shortcut } = require('../src/console/keys.cjs')
+  for (const tool of [true, false]) {
+    const menu = build('linux-arm64')
+    menu.screenReader = true
+    menu.wireless = {}
+    const tab = (shift = false) => shortcut({ code: 'Tab', shift }, 'home', false, menu)
+    if (tool) go(menu, tab(), 'select')
+    else go(menu, 'controllers')
+    assert.equal(menu.onTool, tool)
+    assert.equal(menu.layer.focus, 'paired')
+    menu.action(tab())
+    assert.equal(menu.layer.focus, 'types')
+    menu.action(tab(true))
+    assert.equal(menu.layer.focus, 'paired')
+    menu.action('back')
+    assert.equal(tab(), tool ? 'up' : 'down')
+    menu.screenReader = false
+    menu.action('controllers')
+    assert.equal(tab(), tool ? 'up' : 'down')
+  }
+})
+
 test('LOG-01 retry a log from its original row and keep the suspended game selected', () => {
   for (const [command, pad] of [['select', true], ['click-log', false], ['details', true], ['log', false]]) {
     const menu = build()

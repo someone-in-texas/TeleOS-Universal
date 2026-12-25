@@ -68,6 +68,7 @@ class Desktop {
     this.root = app.getAppPath()
     this.catalog = galleryStore(subscriptions, storage)
     this.menu = new ConsoleMenu(home, storage, target.id)
+    this.menu.screenReader = this.screenReader
     const work = smoke ? { width: 1152, height: 648 } : initialSize(require('electron').screen.getPrimaryDisplay().workAreaSize)
     // Offscreen surfaces can include the parent frame (37 px on Weston).
     // Only the hidden check needs its outer and content sizes to match.

@@ -8,6 +8,8 @@ Turn on the screen reader before opening Universal. When the desktop reports an 
 
 With Orca on Home, listen for the selected game’s name and player count. In focus mode, press **I** to open Game Details. Listen for Play Game or Resume Game. Press **Escape** to return to the selected game. **Shift+F10** opens its cover menu. Close the menu with **Escape**. Press **Ctrl+Shift+S** to take a screenshot. After “Screenshot saved,” press **V** for Gallery and check the title, time and effect. **Escape** returns to Home.
 
+In Linux screen reader mode, try **Tab** from a game cover and **Enter** on Controllers. Use **Tab** to move down the list and **Shift+Tab** to move back up. The same keys work if you opened Controllers with **C**. Press **Escape** to return to Home.
+
 Press **Enter** to play. **Ctrl+Enter** suspends the game and moves focus back to its cover. The game’s hidden controls should disappear. Resuming returns to the same game document.
 
 With the suspended game selected on Home, press **Backspace** to open the close confirmation. **Cancel** has focus first. Press **Escape** to keep the session. To discard unsaved progress, press **Tab** and listen for **Close Game** before pressing **Enter**. In Orca’s Browse mode, the arrow keys can move the reading cursor while Cancel stays selected.
