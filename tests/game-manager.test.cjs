@@ -44,6 +44,30 @@ function setup(t) {
   return { host, storage, library, manager, menu, result, send, shown, folder, file, id, page, xml }
 }
 
+test('CART-08 a library refresh remembers the first approved revision and notices a later same-day edit', async t => {
+  const { menu, storage, send, library, id, file, page, xml } = setup(t)
+  const lastPlayed = new Date(2024, 1, 29, 22, 40).getTime()
+  const record = storage.values.records[id] = { title: 'Planets', lastPlayed, days: {} }
+  fs.writeFileSync(file, xml.replace('<runtime', '<updated>2024-02-29</updated><runtime'))
+  await send('click-chooseGame')
+  assert.ok(!Object.hasOwn(record, 'revision'))
+  await send('click-' + menu.layer.action)
+  const original = menu.contextGame
+  assert.equal(original.id, id)
+  assert.equal(typeof record.revision, 'string')
+  assert.equal(menu.history.status(original).unread, false)
+  const first = record.revision
+  fs.appendFileSync(page, '<p>Second edit</p>')
+  library.refresh()
+  await send('add', 'click-manual', 'click-missing-0', 'click-reviewAgain')
+  assert.equal(menu.layer.key, 'localReview')
+  await send('click-' + menu.layer.action)
+  assert.equal(menu.contextGame.id, id)
+  assert.notEqual(menu.contextGame.entryHash, original.entryHash)
+  assert.equal(menu.history.status(menu.contextGame).unread, true)
+  assert.deepEqual(record, { title: 'Planets', lastPlayed, days: {}, revision: first })
+})
+
 test('HOME-13 desktop review has no path, defaults to Cancel and binds only the latest choice', async t => {
   for (const os of ['win32', 'darwin', 'linux']) {
     const { properties, filters } = pickerOptions(os, true)

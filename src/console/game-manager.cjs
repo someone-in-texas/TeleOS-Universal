@@ -18,6 +18,7 @@ function folderOptions(platform) {
 // a single-use action tied to the current layer, never the registration.
 class GameManager {
   #pending
+  #observed
   #sequence = 0
 
   constructor(host, choose, reveal) {
@@ -54,6 +55,10 @@ class GameManager {
 
   sync() {
     const { menu } = this.host
+    if (this.#observed !== menu.home.games) {
+      menu.history.rememberRevisions(menu.home.games)
+      this.#observed = menu.home.games
+    }
     if (this.current(menu.layer)) return
     this.cancel()
     if (['localReview', 'forgetGame'].includes(menu.layer?.key)) menu.back()

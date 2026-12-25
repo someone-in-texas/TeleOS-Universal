@@ -50,6 +50,10 @@ test('STAT-01 through STAT-03 reproduce split days, ordering, calendars and rank
   assert.equal(process.env.TZ, zone)
 })
 
+test('CART-08 reproduce recorded play dates, manual marks and revision changes', () => {
+  assert.deepEqual(require('./mac-unread.cjs')(), { revisions: 10, rows: 700, comparisons: 7700 })
+})
+
 test('CART-01 and CART-08 reproduce folder discovery, shelf order and bounded entry digests', () => {
   assert.deepEqual(require('./mac-library.cjs')(), { scans: 7, shelves: 245 })
 })

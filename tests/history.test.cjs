@@ -170,6 +170,53 @@ test('CART-08 unread status is independent of history and uses the running revis
   assert.equal(summary(history.entry(game)).total, 100)
 })
 
+test('CART-08 baseline compares local calendar days without awarding a play or changing a manual badge', () => {
+  const day = new Date(2024, 1, 29, 0, 1).getTime()
+  const records = {}
+  const titles = [game, other, ...['later', 'never', 'manual', 'totals'].map(id => ({ ...game, id: 'example.' + id }))]
+    .map(title => ({ ...title, updated: '2024-02-29' }))
+  const [same, prior, later, never, manual, totals] = titles
+  prior.updated = '2024-02-28'
+  later.updated = '2024-03-01'
+  for (const title of [same, prior, later, manual]) records[title.id] = { title: title.title, days: {}, lastPlayed: day }
+  records[prior.id].revision = null
+  records[manual.id].unread = true
+  records[totals.id] = { title: totals.title, days: { '2024-02-27': 1500 } }
+  const before = structuredClone(records)
+  let saves = 0
+  const storage = { values: { records }, write() { saves++ } }
+  const history = new History(storage)
+  assert.deepEqual(titles.map(title => history.status(title).unread), [false, false, true, false, true, false])
+  assert.deepEqual(records, before)
+  history.rememberRevisions(titles)
+  history.rememberRevisions(titles)
+  assert.equal(saves, 1)
+  const expected = structuredClone(before)
+  for (const title of [same, prior]) {
+    assert.equal(typeof records[title.id].revision, 'string')
+    expected[title.id].revision = records[title.id].revision
+  }
+  assert.deepEqual(records, expected)
+  const reopened = new History(storage)
+  assert.equal(reopened.status({ ...same, entryHash: 'patched' }).unread, true)
+  assert.equal(reopened.status({ ...prior, version: '2' }).unread, true)
+  assert.equal(reopened.status(later).unread, true)
+  assert.equal(reopened.status(manual).unread, true)
+  assert.equal(reopened.playing, null)
+})
+
+test('CART-08 a refused baseline write restores missing and null revision fields together', () => {
+  const records = {}
+  for (const title of [game, other]) records[title.id] = {
+    title: title.title, days: {}, lastPlayed: new Date(2026, 4, 1).getTime()
+  }
+  records[game.id].revision = null
+  const before = structuredClone(records)
+  const history = new History({ values: { records }, write() { throw new Error('External change') } })
+  assert.throws(() => history.rememberRevisions([game, other]), /External change/)
+  assert.deepEqual(records, before)
+})
+
 test('CART-08 a failed unread mark cannot surface at the next play checkpoint', () => {
   const { history, advance } = clock()
   history.start(game)

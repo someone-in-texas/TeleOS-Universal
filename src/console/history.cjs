@@ -68,6 +68,16 @@ function revision(game) {
   return JSON.stringify([game.version, game.updated, game.entryHash])
 }
 
+function lastDay(item) {
+  if (!Number.isFinite(item.lastPlayed)) return
+  const date = new Date(item.lastPlayed)
+  if (Number.isFinite(date.getTime())) return dateKey(date)
+}
+
+function newerDate(game, day) {
+  return !!(day && game.updated && game.updated > day)
+}
+
 function recordDay(entry, elapsed, end) {
   if (!Number.isFinite(elapsed) || elapsed <= 0 || !Number.isFinite(end)) return
   let cursor = end - elapsed
@@ -122,8 +132,32 @@ class History {
 
   status(game) {
     const item = this.entry(game)
-    return { unplayed: item.lastPlayed == null,
-      unread: item.unread || (item.revision !== null && item.revision !== revision(game)) }
+    const updated = item.revision == null ? newerDate(game, lastDay(item)) : item.revision !== revision(game)
+    return { unplayed: item.lastPlayed == null, unread: !!item.unread || updated }
+  }
+
+  // Where only a last-played date exists, the first known revision
+  // becomes the baseline unless the game is already marked or newer.
+  // Batch the change on library refresh. Rendering a menu never writes.
+  rememberRevisions(games) {
+    const touched = []
+    try {
+      for (const game of games) {
+        const item = field(this.records, game.id)
+        if (!item || item.revision != null || item.unread) continue
+        const day = lastDay(item)
+        if (!day || newerDate(game, day)) continue
+        touched.push([item, Object.hasOwn(item, 'revision'), item.revision])
+        item.revision = revision(game)
+      }
+      if (touched.length) this.storage.write()
+    } catch (error) {
+      for (const [item, present, value] of touched) {
+        if (present) item.revision = value
+        else delete item.revision
+      }
+      throw error
+    }
   }
 
   markUnread(game) {

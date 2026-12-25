@@ -146,6 +146,13 @@
       "sha256": "fbf6bc0fef375d804d6a43b76d35cd7789ed1c1f2f8730340e37740a50db25f5"
     }
   },
+  "unread": {
+    "inputs": "e8c2b7b9102cac172c64e7fa484010d11bdb21a43659d9aaf22dd800bfbcca3c",
+    "decisions": {
+      "rows": 700,
+      "sha256": "111d1faac3aeef1d720c81592372044844fd528281589ae08d7d5d7c9ea410d6"
+    }
+  },
   "library": {
     "inputs": "6e53d6c1ef4dbc6b4a5a1a33db35b8d0fd348fc618db25dbb818fef63eb17a6d",
     "scans": {

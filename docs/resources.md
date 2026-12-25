@@ -207,6 +207,8 @@ With the same source export, run `node tests/mac-history.cjs` on a Mac. The [com
 
 The comparison covers eight library orders, 70 six-week grids, 210 summaries and 22 duration labels. The inputs include tied durations, unknown dates and numeric titles. This exercises calculations independently from the window focus and keyboard tests. It opens no existing library, saves or preferences.
 
+Run `node tests/mac-unread.cjs` with that same export to [compare unread badges](../tests/mac-unread.cjs). Ten editions of a synthetic cartridge and seven last-played dates or states give 700 pairs of revisions, each with 11 decisions. The test covers a leap day, manual marks, repeated reads, rolling back a game and changes to entry pages at the 2 MiB limit. The [Swift harness](../tests/UnreadCheck.swift) keeps badge preferences in memory. The [offline suite](../tests/recorded.test.cjs) compares the Universal results with the recorded decisions.
+
 ### Compare keyboard shortcuts
 
 Run `node tests/mac-shortcuts.cjs` with the same export. The [shortcut comparison](../tests/mac-shortcuts.cjs) checks the six Mac defaults and 10,944 individual assignments. It compares the message, resulting label and command owner for each logical chord. A combining accent exposed a difference in the printable character check. Both implementations now accept that single character and still require a single UTF-16 unit after conversion to lowercase.
