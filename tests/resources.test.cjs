@@ -65,6 +65,33 @@ test('PAD-01 through PAD-04 bundled mappings preserve the personal reader fields
   assert.deepEqual({ admitted, padded }, { admitted: 1019, padded: 8 })
 })
 
+test('AGENT-04 the offline public input check refuses a linked destination', t => {
+  const cwd = fs.mkdtempSync(path.join(scratch().temp, 'public link-'))
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }))
+  for (const rel of ['vendor', 'contract.lock.json', 'reference/mac/home.json',
+    'tools/resources.py', 'tools/official.py', 'tools/cartridges.py', 'tools/catalog.py']) {
+    fs.cpSync(path.join(root, rel), path.join(cwd, rel), { recursive: true })
+  }
+  const check = () => python('tools/official.py', ['--check'], { cwd })
+  const missing = check()
+  assert.equal(missing.status, 1)
+  assert.match(missing.stderr, /missing selection/)
+
+  // Junctions exercise real reparse points on Windows without symlink privileges.
+  const keep = path.join(cwd, 'keep')
+  const link = path.join(cwd, '.local', 'inputs')
+  fs.mkdirSync(keep)
+  fs.mkdirSync(path.dirname(link))
+  fs.symlinkSync(keep, link, 'junction')
+  assert.ok(fs.lstatSync(link).isSymbolicLink(), 'The filesystem did not create the directory link')
+  assert.equal(fs.realpathSync(link), fs.realpathSync(keep))
+  const linked = check()
+  assert.equal(linked.status, 1)
+  assert.match(linked.stderr, /directory is aliased or missing|linked directory/)
+  assert.deepEqual(fs.readdirSync(keep), [])
+  assert.equal(fs.existsSync(path.join(cwd, 'out')), false)
+})
+
 test('AGENT-04 public selection requires explicit downloads and keeps approvals and prior output intact', () => {
   scratch()
   const plan = python('tools/official.py', ['--list'])

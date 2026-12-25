@@ -4,6 +4,7 @@ import http.client
 from io import BytesIO
 import json
 from pathlib import Path
+import stat
 import sys
 import tempfile
 import time
@@ -116,7 +117,7 @@ class PublicInputs(unittest.TestCase):
         self.assertEqual(prepare(official.download), 8)
         self.assertEqual(prepare(), 0)
 
-    def test_reject_nested_repositories_and_links_before_fetch(self):
+    def test_reject_nested_repositories_and_reparse_points_before_fetch(self):
         prepare = self.prepare_fixture()
         local = self.root / ".local"
         local.mkdir()
@@ -124,15 +125,21 @@ class PublicInputs(unittest.TestCase):
         with self.assertRaises(ValueError):
             prepare(self.fail)
         (local / ".git").unlink()
-        original = self.root / "keep"
-        original.mkdir()
-        try:
-            (local / "inputs").symlink_to(original, target_is_directory=True)
-        except (OSError, NotImplementedError):
-            return
-        with self.assertRaises(ValueError):
+        # Keep normal directory resolution and vary only the Windows attribute.
+        # The CLI test also creates and verifies a real directory link.
+        inputs = local / "inputs"
+        inputs.mkdir()
+        lstat = Path.lstat
+
+        def attributes(path):
+            info = lstat(path)
+            if path == inputs:
+                return Mock(st_mode=info.st_mode, st_file_attributes=stat.FILE_ATTRIBUTE_REPARSE_POINT)
+            return info
+
+        with patch.object(Path, "lstat", attributes), self.assertRaisesRegex(ValueError, "linked directory"):
             prepare(self.fail)
-        self.assertFalse(list(original.iterdir()))
+        self.assertFalse(list(inputs.iterdir()))
 
     def test_failed_transfer_leaves_no_partial_selection(self):
         prepare = self.prepare_fixture()
