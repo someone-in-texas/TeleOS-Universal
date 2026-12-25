@@ -7,7 +7,8 @@ const { spawnSync } = require('node:child_process')
 const { personalProfile } = require('../src/input/manifest.cjs')
 const { Profiles } = require('../src/input/profiles.cjs')
 const { InputSources } = require('../src/input/sources.cjs')
-const { usbProfile, USBProtocol } = require('../src/input/usb.cjs')
+const { usbProfile } = require('../src/input/usb.cjs')
+const { ReportProtocol } = require('../src/input/report-service.cjs')
 
 const xml = readFileSync(join(__dirname, '../vendor/contract/fixtures/Pad/Controller.xml'), 'utf8')
 const pad = personalProfile(Buffer.from(xml))
@@ -20,7 +21,7 @@ function setup() {
   const emit = event => events.push(event)
   const sources = new InputSources(home.inputProfiles, emit)
   const selected = usbProfile(home, pad.manifest)
-  const wire = new USBProtocol('virtual', '3.4.22', selected, sources)
+  const wire = new ReportProtocol('virtual', '3.4.22', selected, sources)
   const send = data => wire.read(Buffer.from(data), emit)
   return { send, wire, events }
 }

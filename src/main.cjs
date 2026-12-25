@@ -20,7 +20,7 @@ const scope = !preview && (consoleMode || storage || play)
   ? require('./runtime/cartridge.cjs').profileScope(app.getAppPath(), target.id) : undefined
 if (scope) {
   assert.ok(consoleMode && !storage && !play && !process.argv.some(value =>
-    /^--(?:snapshot|channels|power|controllers|virtual-controllers|bluetooth|usb-profile)(?:=|$)/.test(value)),
+    /^--(?:snapshot|channels|power|controllers|virtual-controllers|bluetooth|usb-profile|switch-input)(?:=|$)/.test(value)),
   'Profile previews use the checkout console without native helpers')
 }
 if (consoleMode && !smoke && target.platform === 'linux' &&

@@ -1,5 +1,5 @@
 'use strict'
-const { openSwitch, switchProfile } = require('./switch.cjs')
+const { openSwitch, listenSwitch, switchProfile } = require('./switch.cjs')
 
 // Count OS aliases and direct endpoints per input profile. A fallback
 // label is only a grouping key. It can never open a direct connection.
@@ -18,9 +18,10 @@ class InputSources {
 
   constructor(profiles, send, now = () => performance.now(), selected = null) {
     this.#profiles = profiles
+    const choices = selected && new Set(Array.isArray(selected) ? selected : [selected])
     const enabled = profiles.entries.filter(item =>
       (item.reader || (item.bundled && ['switch-pro', 'horipad'].includes(item.driver))) &&
-      (!selected || selected === item))
+      (!choices || choices.has(item)))
     this.#enabled = new Map(enabled.map(item => [item.id, item]))
     this.#send = send
     this.#now = now
@@ -120,11 +121,20 @@ class InputSources {
     return this.#reader(switchProfile(input), key, bytes => input.read(bytes), input, write)
   }
 
+  accepts(profile) {
+    return !this.#closed && !!profile && this.#enabled.get(profile.id) === profile
+  }
+
+  listen(profile, descriptor, key) {
+    const input = listenSwitch(this.#profiles, profile, descriptor)
+    if (input) return this.#reader(profile, key, bytes => input.read(bytes), input)
+  }
+
   // Preserve a working OS connection until the first real input frame.
   // A battery or subcommand reply alone never displaces it.
   #reader(profile, key, decode, wireless, write) {
     if (this.#closed || this.#direct.size >= 16 || !Number.isInteger(key) || key < 0 || key > 64) return
-    if (!profile || this.#enabled.get(profile.id) !== profile) return
+    if (!this.accepts(profile)) return
     const { id, gamepadID, switchLayout } = profile
     const endpoint = { id, token: Symbol(), active: false }
     this.#direct.add(endpoint)
@@ -137,7 +147,7 @@ class InputSources {
           if (!sample.frame) return true
           endpoint.active = true
           this.#reconcile(id, -Infinity)
-          const name = wireless ? 'wireless-' : 'reported-'
+          const name = wireless ? 'wireless-' + id + '-' : 'reported-'
           this.#send({ kind: 'add', token: endpoint.token, key: key ? name + key : 0,
             profile: { gamepadID, switchLayout }, wireless, write, rumble: false })
         }

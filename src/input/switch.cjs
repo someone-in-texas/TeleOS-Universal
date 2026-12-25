@@ -8,6 +8,7 @@ const { hat, stick } = require('./reports.cjs')
 
 const layoutHash = '421dbc392ea406cd864c602acb17e9e5fb24e2d764b61ae80a4f0c60b6252ac8'
 const verified = new WeakMap()
+const passive = new WeakSet()
 const factory = Object.freeze([0x3d, 0x60, 0, 0, 18])
 const user = Object.freeze([0x10, 0x80, 0, 0, 22])
 const blocks = Object.freeze({ factory, user })
@@ -27,6 +28,20 @@ function openSwitch(profiles, device, descriptor) {
 }
 
 function switchProfile(input) { return verified.get(input) }
+
+// The SDL reader checks a fixed product and layout. Its Bluetooth bus
+// classification also covers LE. Never give this connection an output path.
+function listenSwitch(profiles, profile, descriptor) {
+  if (!(profiles instanceof Profiles) || !profiles.entries.includes(profile)) return
+  const input = openSwitch(profiles, profile.device, descriptor)
+  if (switchProfile(input) !== profile) return
+  passive.add(input)
+  return input
+}
+
+function outputProfile(input) {
+  if (!passive.has(input)) return switchProfile(input)
+}
 
 function simple(bytes) {
   const bits = bytes[1] | bytes[2] << 8
@@ -97,6 +112,7 @@ class SwitchInput {
     if (bytes.byteLength === 12 && bytes[0] === 0x3f) return { frame: simple(bytes) }
     if (bytes.byteLength !== 49) return
     if (bytes[0] === 0x21) {
+      if (passive.has(this)) return
       const command = bytes[14]
       const accepted = !!(bytes[13] & 128)
       if (accepted) this.#power = battery(bytes[2])
@@ -115,4 +131,4 @@ class SwitchInput {
   }
 }
 
-module.exports = { openSwitch, switchProfile, blocks }
+module.exports = { openSwitch, listenSwitch, switchProfile, outputProfile, blocks }

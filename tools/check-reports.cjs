@@ -9,7 +9,8 @@ const { InputSources } = require('../src/input/sources.cjs')
 const { ControllerHub } = require('../src/input/hub.cjs')
 const { personalProfile } = require('../src/input/manifest.cjs')
 const { Profiles } = require('../src/input/profiles.cjs')
-const { USBService, usbProfile } = require('../src/input/usb.cjs')
+const { usbProfile } = require('../src/input/usb.cjs')
+const { ReportService } = require('../src/input/report-service.cjs')
 const { sample } = require('../src/checks/switch.cjs')
 
 // Exercise the native descriptor and packet filters only in the virtual
@@ -122,7 +123,7 @@ async function checkHandoff(config) {
   const hub = new ControllerHub({ changed: kind => events.push(kind), output: () => assert.fail() })
   const inputs = new InputSources(profiles, event => hub.event(event))
   const os = new PadService({ ...config, profiles: system }, event => inputs.system(event), fail)
-  const reports = new USBService(config, mapping, inputs, fail)
+  const reports = new ReportService(config, mapping, inputs, fail)
   hub.context({ active: true, playing: true, count: 1, panel: 'playing' })
   async function until(check) {
     for (let i = 0; i < 500 && !failed; i++) {

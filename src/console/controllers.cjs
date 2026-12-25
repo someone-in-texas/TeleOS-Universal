@@ -4,12 +4,15 @@ const { app } = require('electron')
 const { prepare } = require('../../tools/pads.cjs')
 const { ControllerHub } = require('../input/hub.cjs')
 const { PadService } = require('../input/service.cjs')
-const { USBService, usbProfile } = require('../input/usb.cjs')
+const { usbProfile } = require('../input/usb.cjs')
+const { ReportService } = require('../input/report-service.cjs')
 const { InputSources } = require('../input/sources.cjs')
 const { Notice } = require('./notice.cjs')
 const { padCommand, feedback } = require('./feedback.cjs')
 
 class Controllers {
+  readers = new Map()
+
   constructor(desktop) {
     this.desktop = desktop
     this.hub = new ControllerHub({
@@ -35,12 +38,13 @@ class Controllers {
     this.config = config
     this.overlay = new Notice(desktop, 'player')
     config.profiles = desktop.menu.home.inputProfiles
-    const selection = process.argv.find(arg => arg.startsWith('--usb-profile='))
-    if (selection) {
+    const usb = process.argv.find(arg => arg.startsWith('--usb-profile='))
+    const wireless = process.argv.includes('--switch-input')
+    if (usb || wireless) {
       if (desktop.smoke) throw new Error('Hardware input disabled during checks')
-      try { this.selectUSB(selection.slice('--usb-profile='.length)) } catch {
+      try { this.selectReports(usb?.slice('--usb-profile='.length), wireless) } catch {
         this.mode = null
-        desktop.toast('USB profile unavailable. Check the installed mapping and restart.')
+        desktop.toast('Controller profile unavailable. Check the selected mappings and restart.')
         return
       }
     }
@@ -60,7 +64,7 @@ class Controllers {
       else this.hub.event(event)
     }, () => this.failed())
     if (!await this.service.started) return
-    if (this.sources) await this.openUSB()
+    if (this.sources) await this.openReports()
     if (!this.mode) return
     this.changed('ready')
     this.repeat = setInterval(() => {
@@ -70,27 +74,44 @@ class Controllers {
     }, 16)
   }
 
-  selectUSB(digest) {
+  selectReports(digest, wireless) {
     if (this.sources || this.hub.devices.size ||
-        this.config.mode !== (this.desktop.smoke ? 'virtual' : 'devices')) throw new Error('Invalid USB mode')
+        this.config.mode !== (this.desktop.smoke ? 'virtual' : 'devices')) throw new Error('Invalid report mode')
     const home = this.desktop.menu.home
-    this.mapping = usbProfile(home, digest)
-    this.selection = { id: this.mapping.id, digest }
-    this.sources = new InputSources(home.inputProfiles, event => this.hub.event(event), undefined, this.mapping)
+    const selected = wireless ? home.inputProfiles.entries.filter(profile =>
+      profile.bundled && ['horipad', 'switch-pro'].includes(profile.driver)) : []
+    if (wireless && !selected.length) throw new Error('No bundled Switch profile')
+    if (digest !== undefined) selected.push(usbProfile(home, digest))
+    if (!selected.length) throw new Error('No report profile selected')
+    this.mappings = selected
+    this.usbDigest = digest
+    this.sources = new InputSources(home.inputProfiles, event => this.hub.event(event), undefined, selected)
   }
 
-  async openUSB() {
-    if (!this.sources || this.reports || !this.mode) throw new Error('Invalid USB request')
-    this.reports = new USBService(this.config, this.mapping, this.sources, () => {
-      this.desktop.menu.usbProfile = null
-      if (this.desktop.ending) return
-      if (this.desktop.smoke) return this.desktop.fail(new Error('Virtual USB reader stopped'))
-      this.desktop.toast('USB reader unavailable. Using standard gamepad input.')
-      this.desktop.present()
-    })
-    if (!await this.reports.started || !this.mode) return false
-    this.desktop.menu.usbProfile = this.selection
-    return true
+  async openReports() {
+    if (!this.sources || this.readers.size || !this.mode) throw new Error('Invalid report request')
+    const { desktop } = this
+    const active = desktop.menu.switchInputs = new Set()
+    const started = await Promise.all(this.mappings.map(async mapping => {
+      const { id } = mapping
+      const usb = mapping.driver === 'hid'
+      let failed = false
+      const reader = new ReportService(this.config, mapping, this.sources, () => {
+        failed = true
+        if (usb) desktop.menu.usbProfile = null
+        else active.delete(id)
+        if (desktop.ending || !this.mode) return
+        if (desktop.smoke) return desktop.fail(new Error('Virtual report reader stopped'))
+        desktop.toast((usb ? 'USB' : 'Switch') + ' reader unavailable. Using standard gamepad input.')
+        desktop.present()
+      })
+      this.readers.set(id, reader)
+      if (!await reader.started || failed || !this.mode || desktop.ending) return false
+      if (usb) desktop.menu.usbProfile = { id, digest: this.usbDigest }
+      else active.add(id)
+      return true
+    }))
+    return started.every(Boolean)
   }
 
   failed() {
@@ -100,9 +121,10 @@ class Controllers {
     desktop.menu.wireless?.sync()
     this.mode = null
     desktop.menu.usbProfile = null
+    desktop.menu.switchInputs?.clear()
     this.hub.clear()
     this.sources?.close()
-    this.reports?.close()
+    for (const reader of this.readers.values()) reader.close()
     desktop.menu.controllersChanged(this.hub.describe(), null)
     if (desktop.smoke) return desktop.fail(new Error('Controller service stopped'))
     desktop.toast('Controller input stopped. Keyboard and mouse are still available.')
@@ -219,7 +241,8 @@ class Controllers {
     this.overlay?.close()
     this.hub.clear()
     this.sources?.close()
-    const results = await Promise.all([this.reports?.close(), this.service?.close()])
+    const readers = Array.from(this.readers.values(), reader => reader.close())
+    const results = await Promise.all([...readers, this.service?.close()])
     if (results.includes(false) && this.desktop.smoke) {
       throw new Error('Controller service did not shut down cleanly')
     }

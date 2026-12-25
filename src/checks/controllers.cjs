@@ -22,10 +22,11 @@ async function verifyUSB(desktop) {
   assert.ok(desktop.smoke && controllers.mode === 'virtual' && !desktop.live && !menu.layer)
   const index = menu.home.profiles.findIndex(profile => profile.id === 'demo.survey-pad')
   const mapping = menu.home.profiles[index]
-  controllers.selectUSB(mapping.manifest)
-  assert.equal(await controllers.openUSB(), true)
+  const wireless = menu.home.inputProfiles.entries.some(row => ['switch-pro', 'horipad'].includes(row.driver))
+  controllers.selectReports(mapping.manifest, wireless)
+  assert.equal(await controllers.openReports(), true)
   const send = key => desktop.dispatch(key)
-  const endpoint = controllers.reports
+  const endpoint = controllers.readers.get(mapping.id)
   const descriptor = Buffer.from('05010905a1018507050919012908750195088102050109397504950181428103' +
     '093009317510950281020933093409320935750895048102c0', 'hex')
   const rest = Buffer.from([7, 0, 8, 0, 0, 128, 0, 0, 128, 50, 32])
@@ -89,9 +90,51 @@ async function verifyUSB(desktop) {
   endpoint.simulate('close', 1)
   await until(game.contents, function dropped() { return navigator.getGamepads()[0] === null })
   assert.equal(hub.devices.size, 0)
+  const readers = wireless ? await verifySwitchInput(desktop, game) : 0
   await desktop.stop()
   desktop.toast('')
   desktop.present()
+  return readers
+}
+
+async function verifySwitchInput({ controllers, menu }, game) {
+  const { hub, readers } = controllers
+  let checked = 0
+  for (const pro of [true, false]) {
+    const { descriptor, profile } = sample(pro)
+    const endpoint = readers.get(profile.id)
+    if (!menu.home.inputProfiles.entries.some(mapping => mapping.id === profile.id)) continue
+    assert.ok(endpoint)
+    assert.ok(menu.switchInputs.has(profile.id))
+    const input = bytes => endpoint.simulate('input', 1, bytes)
+    endpoint.simulate('open', 1, descriptor)
+    input(reply(0x31, 0xb0))
+    input(full().subarray(0, 48))
+    input(Buffer.from('3f0000080080008000800080', 'hex'))
+    await until(game.contents, function switchInputReady() {
+      const pad = navigator.getGamepads()[0]
+      return pad?.switchLayout && !pad.buttons.some(button => button.pressed)
+    })
+    const pressed = full([3482, 614], [2048, 2048], 96)
+    pressed[3] = 4
+    input(pressed)
+    await until(game.contents, function directButton() {
+      const pad = navigator.getGamepads()[0]
+      return pad.buttons[0].pressed && pad.axes[0] === 1 && pad.axes[1] === 1
+    })
+    assert.deepEqual(await read(game.contents, function inputOnly() {
+      const pad = navigator.getGamepads()[0]
+      return [pad.id, pad.vibrationActuator, TeleOS.getRumbleCapabilities(0), 'address' in pad, 'report' in pad]
+    }), [pro ? '057e-2009-Pro Controller' : '0f0d-00f6-Lic Pro Controller', null, null, false, false])
+    assert.equal(hub.describe()[0].power.bars, 3)
+    assert.equal(hub.players[0].link, undefined)
+    input(full())
+    endpoint.simulate('close', 1)
+    await until(game.contents, function disconnected() { return navigator.getGamepads()[0] === null })
+    assert.equal(hub.devices.size, 0)
+    checked++
+  }
+  return checked
 }
 
 async function verifyWireless(desktop) {

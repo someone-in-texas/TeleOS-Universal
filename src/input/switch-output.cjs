@@ -1,5 +1,5 @@
 'use strict'
-const { switchProfile, blocks } = require('./switch.cjs')
+const { outputProfile, blocks } = require('./switch.cjs')
 const { effectValid } = require('./motor.cjs')
 
 // Rounded binary64 values of 2 ** (i / 32), for i = 0 through 31.
@@ -50,7 +50,7 @@ class SwitchPackets {
   #pro
 
   constructor(input) {
-    const profile = switchProfile(input)
+    const profile = outputProfile(input)
     if (!profile) throw new TypeError('Unverified controller')
     this.#pro = profile.driver === 'switch-pro'
   }

@@ -29,6 +29,9 @@ function statControls(layer) {
 }
 
 function inputStatus(menu, profile) {
+  if (menu.switchInputs?.has(profile.id)) {
+    return menu.controllerMode === 'virtual' ? 'Virtual Bluetooth input selected.' : 'Bluetooth input selected for this session.'
+  }
   if (menu.usbProfile?.id === profile.id) {
     if (menu.usbProfile.digest !== profile.manifest) return 'This mapping changed. Review it before restarting USB input.'
     return menu.controllerMode === 'virtual' ? 'Virtual USB test selected.' : 'Selected for USB input this session.'

@@ -1,6 +1,6 @@
 'use strict'
 const { randomUUID } = require('node:crypto')
-const { switchProfile } = require('./switch.cjs')
+const { outputProfile } = require('./switch.cjs')
 
 const direct = new WeakMap()
 
@@ -39,7 +39,7 @@ function menuEffect(cue, pro = false) {
 // A controller using SDL's ordinary rumble has no calibrated step table.
 class Motor {
   constructor(output, input) {
-    if (input !== undefined && switchProfile(input)?.driver !== 'switch-pro') {
+    if (input !== undefined && outputProfile(input)?.driver !== 'switch-pro') {
       throw new TypeError('Invalid direct motor')
     }
     this.output = output

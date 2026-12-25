@@ -24,6 +24,7 @@ const screenReader = args.includes('--screen-reader')
 const theme = args.includes('--theme')
 const orbit = args.includes('--orbit')
 const padFlag = smoke ? '--virtual-controllers' : '--controllers'
+const switchInput = args.includes('--switch-input')
 if (github && !args.includes('--channels')) throw new Error('GitHub CLI update checks require --channels BUILD_ID')
 let powerBuild
 if (consoleMode && args.includes('--power')) {
@@ -72,14 +73,16 @@ const targets = args.filter(s => !s.startsWith('--'))
 const [requested] = targets
 if (targets.length > 1 || new Set(args).size !== args.length ||
     args.some(a => a !== requested && !['--smoke', '--snapshot', '--built', '--play', '--storage', '--console',
-      '--screen-reader', '--theme', '--orbit'].includes(a)) ||
+      '--screen-reader', '--theme', '--orbit', '--switch-input'].includes(a)) ||
+    (switchInput && (!controllerBuild || smoke)) ||
     (screenReader && (!consoleMode || smoke || process.platform !== 'linux')) ||
     (snapshot && !smoke) || ((theme || orbit) && !consoleMode) || (storage && (!smoke || snapshot)) ||
     [storage, play, consoleMode].filter(Boolean).length > 1) {
   throw new Error('Usage: node tools/run.cjs [--smoke] [--snapshot] [--built] [--play | --storage | --console' +
     (process.platform === 'linux' && !smoke ? ' [--screen-reader]' : '') + ' [--theme] [--orbit] [--channels BUILD_ID' +
     (smoke ? '' : ' [--github-cli EXECUTABLE CONFIG_DIRECTORY]') + '] [--power BUILD_ID] [' +
-    padFlag + ' BUILD_ID' + (smoke ? '' : ' [--bluetooth BUILD_ID] [--usb-profile SHA256]') + ']] [--bundle label] [target]')
+    padFlag + ' BUILD_ID' + (smoke ? '' : ' [--bluetooth BUILD_ID] [--usb-profile SHA256] [--switch-input]') +
+    ']] [--bundle label] [target]')
 }
 verifyDependencies()
 const target = requested ? select(requested) : host()
@@ -121,6 +124,7 @@ if (powerBuild) options.push('--power=' + powerBuild)
 if (controllerBuild) options.push(padFlag + '=' + controllerBuild)
 if (bluetoothBuild) options.push('--bluetooth=' + bluetoothBuild)
 if (usbProfile) options.push('--usb-profile=' + usbProfile)
+if (switchInput) options.push('--switch-input')
 if (snapshot) options.push('--snapshot')
 if (storage) options.push('--storage')
 
@@ -148,7 +152,8 @@ function accepted(line, phase) {
     (powerBuild ? ['available', 'hidden'].includes(result.nativePower) : result.nativePower === 'off') &&
     ['repositioned', 'compositor'].includes(result.displayRecovery) && result.tvScaling &&
     result.usbReports === !!controllerBuild && typeof result.switchProfiles === 'boolean' &&
-    (!result.switchProfiles || controllerBuild) &&
+    [0, 1, 2].includes(result.switchReaders) && result.switchProfiles === (result.switchReaders === 2) &&
+    (!result.switchReaders || controllerBuild) && (!controllerBuild || bundle !== 'official' || result.switchReaders === 2) &&
     result.starterRounds === 3 && result.starterReconnect && result.localReview && result.localResume && result.localRemoval &&
     result.localSearch && result.personalGames && result.networkReview && result.longShelf && result.guide &&
     result.localShop && result.shopReopen && result.shopRemoval && result.independentCopy && result.localMapping &&

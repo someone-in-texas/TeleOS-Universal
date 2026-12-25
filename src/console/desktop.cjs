@@ -935,10 +935,11 @@ async function checkConsole(desktop, target) {
   const result = await check('Home, game and Gallery', checks.verifyConsole)
   result.virtualControllers = false
   result.usbReports = false
+  result.switchReaders = 0
   result.switchProfiles = false
   if (desktop.controllers.mode === 'virtual') {
     const pads = require('../checks/controllers.cjs')
-    await check('USB input', pads.verifyUSB)
+    result.switchReaders = await check('Input reports', pads.verifyUSB)
     result.usbReports = true
     result.switchProfiles = await check('Wireless profiles', pads.verifyWireless)
     await check('Virtual controllers', pads.verifyControllers)

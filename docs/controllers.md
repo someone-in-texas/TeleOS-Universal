@@ -15,7 +15,9 @@ The test binary uses SDL’s [virtual joystick driver](https://wiki.libsdl.org/S
 
 The console check imports an 11-byte HID mapping, starts the virtual USB reader and sends mixed-endian reports to the button tester and an unchanged game. It checks both calibrated triggers, the dead zone, the diagonal hat, reserved Home, a return to the same game and disconnection. Physical input stays disabled.
 
-With both reviewed Switch profiles in the bundle, this same check opens two simulated Bluetooth connections. It checks the one-bar warning and charging transition, then swaps players while a light readback is outstanding. From Player 2 it requests the current light pattern and puts that endpoint to sleep. A sleep reply keeps the player connected until actual removal. Look for `"switchProfiles":true` in the console result. A fork without those profiles skips this part and reports false.
+With both reviewed Switch profiles in the bundle, this same check sends synthetic controls through two native readers into the unmodified game. It checks the name, sticks, buttons, charge level, absence of a motor and removal. Look for `"switchReaders":2` in the console result.
+
+In a separate simulation with output support, the check covers the one-bar warning and charging transition, then swaps players while a light readback is outstanding. From Player 2 it requests the current light pattern and puts that endpoint to sleep. A sleep reply keeps the player connected until actual removal. Look for `"switchProfiles":true` in the result. A fork without those profiles skips this part and reports false.
 
 **Set Player Light** and **Disconnect Controller** require a verified output link. The current Switch links use simulated devices. Manual light requests work even if automatic restoration is off. A changed connection retires both controls. Personal mappings and ordinary SDL aliases do not gain Switch commands.
 
@@ -78,7 +80,19 @@ The [connection tests](../tests/switch-link.test.cjs) use a monotonic test clock
 
 The play check gives a simulated Pro its own connection-bound actuator. Through the page API it checks the 160 Hz and 320 Hz bands, plays one pair of advertised levels, checks a second pair at rounding boundaries, then declines an effect while it is active. The game loses the actuator and its stale handle cannot drive a replacement controller. An OS alias keeps the system capabilities.
 
-The desktop uses SDL for real Bluetooth controllers. These protocol checks do not access Bluetooth, request permissions, change pairing or operate a controller.
+These protocol checks do not access Bluetooth, request permissions, change pairing or operate a controller.
+
+## Switch input
+
+For an experimental direct input check, use a controller you have permission to access, already paired through your system settings. [Prepare the reviewed profiles](resources.md) and build the [device helper](#device-build-and-limits). In the matching development checkout, substitute the printed **devices** ID.
+
+```sh
+npm run console -- --bundle official --controllers BUILD_ID --switch-input
+```
+
+This selects the bundled Switch Pro Controller and Wireless HORIPAD mappings for one session. It can run alongside a separately selected USB profile. See **Controllers → Controller Types** for the selected mappings. Open **Test Buttons & Sticks** to check each controller. Keep a keyboard handy. To return to ordinary SDL handling, quit and omit `--switch-input` at the next start.
+
+If your system cannot supply the exact identity and layout, or access is denied, keep the current permissions. An ordinary OS alias stays available until the first matching direct input arrives. The direct connection replaces a matching alias and can show battery bars when full reports arrive. It may lose features provided by the OS driver, including rumble. Removing a direct connection allows the matching OS input to return after 350 ms. Check for duplicate players on systems that use different device names. Real hardware still needs testing on each target.
 
 The optional [report reader](../native/pads/reports.c) also has an input-only mode for the two bundled profiles. It enumerates one fixed vendor and product per process and requires a gamepad on the [SDL Bluetooth bus](https://wiki.libsdl.org/SDL3/SDL_hid_bus_type). It checks the exact product name, usage, transport and IDs again [on the open handle](https://wiki.libsdl.org/SDL3/SDL_hid_get_device_info). All 170 [descriptor bytes](https://wiki.libsdl.org/SDL3/SDL_hid_get_report_descriptor) must match. The reader accepts only simple and full input reports. It drops subcommand replies and clears the timer and unused motion bytes before sending controls to the host.
 

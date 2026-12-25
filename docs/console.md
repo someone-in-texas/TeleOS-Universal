@@ -315,6 +315,8 @@ On Apple Silicon each filter processed 1,028,802 opaque pixels. Six filters diff
 
 ## Controllers
 
+Developers with the official bundle can try [Switch input](controllers.md#switch-input) for the two included Bluetooth profiles. This optional reader provides input only. Use standard gamepad handling for ordinary SDL vibration.
+
 The [optional SDL helper](controllers.md) adds four player seats, Change Order, button and stick testing, reserved actions and ordinary dual rumble. The console works without it. Controller input is off by default. See the separate virtual test and explicit device opt-in before trying hardware.
 
 **Controllers → Controller Types** lists the bundled and personal mappings. Use **Import Controller…** here or directly from **Controllers** with a keyboard or mouse in a normal window. Choose **Choose Local…** or [**From GitHub…**](#add-from-github). The [profile review](controllers.md#personal-profiles) defaults to Cancel. Refresh repeats the scan and lists skipped profiles. Restart with the helper to apply changed aliases.

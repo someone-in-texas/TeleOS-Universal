@@ -5,7 +5,7 @@ const { Motor, menuEffect } = require('./motor.cjs')
 const { Seats } = require('./seats.cjs')
 const { ControllerConsent } = require('./consent.cjs')
 const { powerDown } = require('./shutdown.cjs')
-const { switchProfile } = require('./switch.cjs')
+const { switchProfile, outputProfile } = require('./switch.cjs')
 const { SwitchLink } = require('./switch-link.cjs')
 
 class ControllerHub {
@@ -51,7 +51,7 @@ class ControllerHub {
       proFeedback: fallback === 'teleos.switch-pro' || source?.driver === 'switch-pro',
       id: profile?.gamepadID ?? (switchLayout ? 'Switch Layout Controller' : 'Game Controller') }
     this.devices.set(token, player)
-    if (source && typeof write === 'function') {
+    if (outputProfile(wireless) && typeof write === 'function') {
       player.light = 'light-' + randomUUID()
       player.sleep = 'sleep-' + randomUUID()
       const link = player.link = new SwitchLink(wireless, write, {
