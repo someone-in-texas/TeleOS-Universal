@@ -209,6 +209,17 @@ The comparison covers eight library orders, 70 six-week grids, 210 summaries and
 
 Run `node tests/mac-unread.cjs` with that same export to [compare unread badges](../tests/mac-unread.cjs). Ten editions of a synthetic cartridge and seven last-played dates or states give 700 pairs of revisions, each with 11 decisions. The test covers a leap day, manual marks, repeated reads, rolling back a game and changes to entry pages at the 2 MiB limit. The [Swift harness](../tests/UnreadCheck.swift) keeps badge preferences in memory. The [offline suite](../tests/recorded.test.cjs) compares the Universal results with the recorded decisions.
 
+### Compare wheel navigation
+
+With the validator export above, also export the [pinned Mac window source](https://github.com/someone-in-texas/TeleOS-for-Mac/blob/fc3e814f16f52e65c06a2c87944fab8f150630aa/Sources/TeleOS/ConsoleWindow.swift#L297-L316) to a fresh folder.
+
+```sh
+mkdir .local/inputs/wheel && git -C "$PUBLIC_MAC" archive fc3e814f16f52e65c06a2c87944fab8f150630aa -- LICENSE NOTICE Sources/TeleOS/ConsoleWindow.swift | tar -xf - -C .local/inputs/wheel
+node tests/mac-wheel.cjs
+```
+
+The [wheel comparison](../tests/mac-wheel.cjs) checks the complete source digest before compiling the unchanged selection method with synthetic events. It compares 968 events each on Home, in Gallery and in Discover. It includes diagonal ties, direction changes and inertial scrolling. Check a real mouse and trackpad separately on every desktop.
+
 ### Compare keyboard shortcuts
 
 Run `node tests/mac-shortcuts.cjs` with the same export. The [shortcut comparison](../tests/mac-shortcuts.cjs) checks the six Mac defaults and 10,944 individual assignments. It compares the message, resulting label and command owner for each logical chord. A combining accent exposed a difference in the printable character check. Both implementations now accept that single character and still require a single UTF-16 unit after conversion to lowercase.

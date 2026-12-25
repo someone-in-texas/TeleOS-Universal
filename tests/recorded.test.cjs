@@ -7,6 +7,10 @@ test('PAD-07 and PAD-16 reproduce the recorded gate, seat and visibility decisio
   assert.deepEqual(require('./mac-input.cjs')(), { traces: 3010, moves: 300, masks: 64 })
 })
 
+test('HOME-06 reproduce the recorded Home, Gallery and Discover wheel decisions', () => {
+  assert.deepEqual(require('./mac-wheel.cjs')(), { events: 968, comparisons: 2904 })
+})
+
 test('UPD-05, UPD-06 and UPD-07 reproduce the recorded URL, trailer, version and tag results', () => {
   assert.deepEqual(require('./mac-identity.cjs')(), {
     urls: 1028, branches: 156, messages: 120, versions: 137, pairs: 14400, tags: 2466

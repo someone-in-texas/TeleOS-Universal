@@ -15,6 +15,21 @@
       "sha256": "b2b711a77975df1ad34b3ed903d82b8fb3bf660d918740cdaaf31dc4c4cfa9b0"
     }
   },
+  "wheel": {
+    "inputs": "c264d8f5dd071506353f20a07c107c0dfc14adb0a94633ad2a5a4c73ccd90456",
+    "home": {
+      "rows": 968,
+      "sha256": "0cdb317b5f382e49a74369cfabec2cdecd6ede714401fddeae7edb692fd10a09"
+    },
+    "gallery": {
+      "rows": 968,
+      "sha256": "cd63f21ebb400b5f40a6b5955a026deffc65def0cd5580e5dc60816fa72841f8"
+    },
+    "shop": {
+      "rows": 968,
+      "sha256": "ed905dd67bb6ec41fd4209b42a93aea54c698740032fea119a89ecca8c927028"
+    }
+  },
   "identity": {
     "inputs": "3e8b07679142ddfbc9ae63977d27a95ed3937aab6e1714809eb324b87e9403ab",
     "urls": {

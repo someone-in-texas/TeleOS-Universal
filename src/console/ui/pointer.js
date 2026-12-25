@@ -1,7 +1,12 @@
 'use strict'
 
-// DOM deltas have the opposite sign from AppKit scrolling deltas. Where
-// Chromium omits phase information, allow one step per continuous burst.
+// DOM deltas have the opposite sign from AppKit scrolling deltas.
+// Chromium identifies momentum directly. For events with neither
+// momentum nor phase information, allow one step per continuous burst.
+function inertial(event) {
+  return event.momentum === true || !!(event.momentumPhase && event.momentumPhase !== 'none')
+}
+
 function wheelNavigation() {
   let time = -Infinity, distance = 0, previous
   return function navigate(event, view) {
@@ -12,22 +17,29 @@ function wheelNavigation() {
     const { deltaX, deltaY, timeStamp, phase } = event
     const horizontal = Math.abs(deltaX) > Math.abs(deltaY)
     const amount = horizontal ? deltaX : deltaY
-    if (!amount || (event.momentumPhase && event.momentumPhase !== 'none')) return
+    if (inertial(event)) return
+    if (phase === 'began') distance = 0
+    if (!amount) return
     const next = amount > 0
     const direction = area === 'shelf' ? next ? 'wheelNext' : 'wheelPrevious'
       : area === 'shop' && !horizontal ? next ? 'down' : 'up'
         : next ? 'right' : 'left'
-    if (direction !== previous || phase === 'began' || timeStamp - time > 150) distance = 0
-    previous = direction
+    const phased = phase && phase !== 'none'
+    const deliberate = event.momentum === false || phased
+    // A continuous gesture can change dominant axis without reversing.
+    // Keep the direction boundary for older events with no phase data.
+    const group = deliberate ? area : direction
+    if (previous !== group || distance * amount < 0 || (!phased && timeStamp - time > 150)) distance = 0
+    previous = group
     time = timeStamp
     if (event.deltaMode || event.hasPreciseScrollingDeltas === false) {
       distance = 0
       return direction
     }
-    if (distance >= 50) return
-    distance += Math.abs(amount)
-    if (distance < 50) return
-    if (phase && phase !== 'none') distance = 0
+    if (Math.abs(distance) >= 50) return
+    distance += amount
+    if (Math.abs(distance) < 50) return
+    if (deliberate) distance = 0
     return direction
   }
 }
@@ -73,7 +85,7 @@ function pointerNavigation(press) {
   window.addEventListener('resize', reset)
   window.addEventListener('blur', reset)
   document.addEventListener('wheel', event => {
-    reset()
+    if (!inertial(event)) reset()
     const direction = wheel(event, state)
     if (direction) press(direction)
   }, { passive: false })

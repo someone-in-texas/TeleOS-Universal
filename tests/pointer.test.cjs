@@ -61,6 +61,19 @@ test('HOME-06 only a moving mouse can begin a dwell, and a reused card or contro
   assert.deepEqual(sent, ['hover-game-1', 'motion', 'hover-game-2'])
 })
 
+test('HOME-06 only deliberate scrolling interrupts an active hover', () => {
+  const { move, dwell, scroll, sent, events } = fixture()
+  move()
+  scroll(0, 99, { momentum: true })
+  dwell()
+  assert.deepEqual(sent, ['hover-game-1'])
+  events.pointerleave()
+  move()
+  scroll(0, 1, { momentum: false })
+  dwell()
+  assert.deepEqual(sent, ['hover-game-1'])
+})
+
 test('HOME-06 accumulated pixels, phase, direction changes, line ticks and inertial tails', () => {
   const { scroll, sent, rest } = fixture()
   scroll(0, 49)
@@ -80,6 +93,49 @@ test('HOME-06 accumulated pixels, phase, direction changes, line ticks and inert
   scroll(-50, 0, { phase: 'changed' })
   assert.deepEqual(sent, ['wheelPrevious', 'wheelPrevious', 'wheelNext', 'wheelNext', 'wheelNext',
     'wheelPrevious', 'wheelPrevious'])
+})
+
+test('HOME-06 Chromium momentum never advances the shelf or resets a partial gesture', () => {
+  const { scroll, sent } = fixture()
+  assert.equal(scroll(0, -200, { momentum: true }), true)
+  scroll(0, 49, { momentum: false })
+  scroll(-99, 0, { momentum: true })
+  assert.deepEqual(sent, [])
+  scroll(0, 1, { momentum: false })
+  scroll(0, 50, { momentum: false })
+  scroll(-51, 0, { momentum: true })
+  scroll(0, 100, { momentum: false })
+  assert.deepEqual(sent, ['wheelNext', 'wheelNext', 'wheelNext'])
+})
+
+test('HOME-06 a confirmed gesture starts over at 50 pixels and a new burst discards any remainder', () => {
+  const { scroll, sent, rest } = fixture()
+  scroll(0, -49, { momentum: false })
+  rest()
+  scroll(0, -1, { momentum: false })
+  scroll(0, 49, { momentum: false })
+  scroll(0, 100, { momentum: true })
+  assert.deepEqual(sent, [])
+  scroll(0, 1, { momentum: false })
+  scroll(0, -50, { momentum: false })
+  scroll(-49, 0, { momentum: false })
+  assert.deepEqual(sent, ['wheelNext', 'wheelPrevious'])
+  scroll(0, -1, { momentum: false })
+  assert.deepEqual(sent, ['wheelNext', 'wheelPrevious', 'wheelPrevious'])
+})
+
+test('HOME-06 Discover applies a signed gesture to its final dominant axis, including vertical ties', () => {
+  const { scroll, sent, show, rest } = fixture()
+  show({ panel: { key: 'browseShop' }, browsing: true })
+  scroll(0, -40, { phase: 'began' })
+  rest()
+  scroll(-10, 5, { phase: 'changed' })
+  scroll(40, 0, { phase: 'began' })
+  scroll(0, 0, { phase: 'began' })
+  scroll(10, 10, { phase: 'changed' })
+  assert.deepEqual(sent, ['left'])
+  scroll(40, 40, { phase: 'changed' })
+  assert.deepEqual(sent, ['left', 'down'])
 })
 
 test('HOME-06 respect panel navigation, zoom and ordinary vertical page scrolling', () => {

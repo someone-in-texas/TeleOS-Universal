@@ -321,6 +321,19 @@ async function verifyLocalGames(desktop, { keys, paint }) {
   assert.equal(menu.focus, menu.cards.at(-2))
   await wheel(contents, 50, -2)
   await until(contents, function addAgain() { return document.activeElement.dataset.id === 'add' })
+  const beforeWheel = desktop.navigation
+  assert.ok(await read(contents, function wheelBurst() {
+    for (const [deltaY, momentum] of [[-24, false], [102, true], [-26, false], [-50, false], [-100, true]]) {
+      const event = new WheelEvent('wheel', { cancelable: true, deltaY, momentum })
+      if (event.momentum !== momentum || document.dispatchEvent(event)) return false
+    }
+    return true
+  }))
+  await until(contents, function twoSteps() {
+    return document.activeElement === [...document.querySelectorAll('.game')].at(-2)
+  })
+  assert.equal(menu.focus, menu.cards.at(-3))
+  assert.equal(desktop.navigation, beforeWheel + 2)
   for (let i = 0; i < menu.cards.length; i++) await dispatch('left')
   await until(contents, function firstCard() {
     const node = document.querySelector('.game.current')
