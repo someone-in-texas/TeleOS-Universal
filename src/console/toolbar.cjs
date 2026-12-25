@@ -59,6 +59,9 @@ class Toolbar {
   }
 
   watchReader(reader) {
+    reader.contents.on('focus', () => {
+      if (this.guest === reader && !reader.closed) this.contents.send('toolbar:focus', this.generation, false)
+    })
     for (const name of ['did-start-loading', 'did-stop-loading', 'did-navigate-in-page']) {
       reader.contents.on(name, () => {
         if (this.guest === reader && !reader.closed) {
@@ -124,13 +127,20 @@ class Toolbar {
     showView(this.host, this.view, false)
   }
 
+  // Transfer focus explicitly when leaving the buttons. An offscreen
+  // reader may receive keys without an OS focus event.
+  focusReader(reader) {
+    this.contents.send('toolbar:focus', this.generation, false)
+    reader.contents.focus()
+  }
+
   switchFocus(source) {
     const reader = this.host.log?.reader
     if (!this.visible || this.mode !== 'reader' || !reader || reader.closed || this.guest !== reader) return
-    if (source === this.contents) return reader.contents.focus()
+    if (source === this.contents) return this.focusReader(reader)
     if (source !== reader.contents) return
     this.contents.focus()
-    this.contents.send('toolbar:focus', this.generation)
+    this.contents.send('toolbar:focus', this.generation, true)
   }
 
   async activate(action) {
@@ -147,7 +157,7 @@ class Toolbar {
     const history = reader.contents.navigationHistory
     if (action === 'back' && history.canGoBack()) history.goBack()
     if (action === 'reload') await reader.handle('details')
-    if (!reader.closed && this.guest === reader) reader.contents.focus()
+    if (!reader.closed && this.guest === reader) this.focusReader(reader)
   }
 
   close() {

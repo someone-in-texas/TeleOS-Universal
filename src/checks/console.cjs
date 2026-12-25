@@ -704,6 +704,7 @@ async function verifyLogBar(desktop) {
   keys(bar, 'Tab')
   await until(bar, function logResume() { return document.activeElement.id === 'play' })
   keys(bar, 'F6', ['shift'])
+  await until(bar, function leftToolbar() { return document.activeElement === document.body })
   await pointer(reader.contents, function historyEntry() {
     window.beforeReload = true
     const link = document.createElement('a')
@@ -722,12 +723,14 @@ async function verifyLogBar(desktop) {
     return { x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2) }
   })
   await until(reader.contents, function previous() { return window.beforeReload && !location.hash })
-  await until(bar, function top() { return document.getElementById('back').hidden })
+  await until(bar, function top() { return document.getElementById('back').hidden &&
+    document.activeElement === document.body })
   await pointer(bar, function reload() {
     const rect = document.getElementById('reload').getBoundingClientRect()
     return { x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2) }
   })
   await until(reader.contents, function reloaded() { return !window.beforeReload && document.readyState === 'complete' })
+  await until(bar, function afterReload() { return document.activeElement === document.body })
   await pointer(bar, function home() {
     const rect = document.getElementById('home').getBoundingClientRect()
     return { x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2) }

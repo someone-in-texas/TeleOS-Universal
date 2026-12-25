@@ -39,10 +39,10 @@ if (process.sandboxed && process.contextIsolated && process.isMainFrame &&
       find('#play').textContent = '▶  ' + label
       find('#play').setAttribute('aria-label', label)
     })
-    ipcRenderer.on('toolbar:focus', (_, number) => {
-      if (generation === number && nav.className === 'reader' && !nav.hidden) {
-        home.focus({ preventScroll: true, focusVisible: true })
-      }
+    ipcRenderer.on('toolbar:focus', (_, number, enter) => {
+      if (generation !== number || nav.className !== 'reader' || nav.hidden) return
+      if (enter) home.focus({ preventScroll: true, focusVisible: true })
+      else if (nav.contains(document.activeElement)) document.activeElement.blur()
     })
     nav.addEventListener('click', event => {
       const button = event.target.closest('button')
