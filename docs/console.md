@@ -8,7 +8,9 @@ Turn on the screen reader before opening Universal. When the desktop reports an 
 
 With Orca on Home, listen for the selected game’s name and player count. In focus mode, press **I** to open Game Details. Listen for Play Game or Resume Game. Press **Escape** to return to the selected game. **Shift+F10** opens its cover menu. Close the menu with **Escape**. Press **Ctrl+Shift+S** to take a screenshot. After “Screenshot saved,” press **V** for Gallery and check the title, time and effect. **Escape** returns to Home.
 
-Press **Enter** to play. **Ctrl+Enter** suspends the game and moves focus back to its cover. The game’s hidden controls should disappear. On Home, **Backspace** opens the close confirmation with Cancel selected. Use **Escape** to keep the session, or select Close Game to discard unsaved progress. With a button focused, **Enter** or **Space** activates that button. Resuming returns to the same game document.
+Press **Enter** to play. **Ctrl+Enter** suspends the game and moves focus back to its cover. The game’s hidden controls should disappear. Resuming returns to the same game document.
+
+With the suspended game selected on Home, press **Backspace** to open the close confirmation. **Cancel** has focus first. Press **Escape** to keep the session. To discard unsaved progress, press **Tab** and listen for **Close Game** before pressing **Enter**. In Orca’s Browse mode, the arrow keys can move the reading cursor while Cancel stays selected.
 
 With a game selected, **L** opens its Developer Log if available. On the included Signal Bench, **Tab** should announce the “Start the check” link. Press **F6** to move to the log controls. **Tab** or **Shift+Tab** moves between Home, Back (when available), Reload and Play or Resume. **Enter** activates the focused button. Press **F6** again to leave the buttons and return to the document. The toolbar clears its focused button when you leave it. **Escape** goes back or returns to Home. The log and the console toolbar use separate documents. Some desktop accessibility tools report focus in both at once.
 
@@ -381,7 +383,7 @@ The interactive host checks [Electron power events](https://www.electronjs.org/d
 
 The indicator turns amber at 15% and red below it while on battery. On Home the low battery reminder sits below the clock. During a discharge a lower percentage can trigger another warning. Connecting power resets the threshold.
 
-When several batteries run low, controller warnings appear before the next computer warning. A discharging controller at one bar or less, or 10% or less for models that report a percentage, gets a single alert until it recovers or charges. The player number and lights identify the controller. Alerts last four seconds. They should leave the game focused. The console rechecks queued readings before displaying them.
+When several batteries run low, controller warnings appear before the next computer warning. A discharging controller at one bar or less, or 10% or less for models that report a percentage, gets a single alert until it recovers or charges. The player number and lights identify the controller. The four seconds start when the alert appears. Moving between Home, a game and its Developer Log keeps the original dismissal time. The alert should leave keyboard focus where it was. The console rechecks queued readings before displaying them.
 
 The console check uses synthetic readings. With `--snapshot`, look for `hostAlert.png` at 14%. With the official profiles and [virtual controllers](controllers.md#native-development-test), also check `padAlert.png` and `playerHint.png` for Player 2 and two lavender lights. Verify real readings, window placement, focus and screen reader announcements on the target desktop.
 

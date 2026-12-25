@@ -2,7 +2,7 @@
 const { preferences, limitNavigation } = require('../host/isolation.cjs')
 const { wayland } = require('../host/linux-desktop.cjs')
 const { deadline } = require('../runtime/session.cjs')
-const { noticeFrame, showView, detachView } = require('./window.cjs')
+const { noticeFrame, homeVisible, showView, detachView } = require('./window.cjs')
 const { origin, entry } = require('./protocol.cjs')
 const page = origin + 'notice.html'
 
@@ -37,6 +37,10 @@ class Notice {
     this.parent.on('move', this.reposition)
     this.parent.on('resize', this.reposition)
     this.container.on('bounds-changed', this.reposition)
+  }
+
+  get usesHomeDocument() {
+    return !!this.host.screenReader && homeVisible(this.host)
   }
 
   get contents() {
@@ -114,7 +118,7 @@ class Notice {
     // An extra visible document switches Orca out of focus mode even if
     // it never gets the keyboard. Keep the receipt in the active Home page.
     const { host, kind } = this
-    const inHome = host.screenReader && !host.log && host.menu.phase === 'home'
+    const inHome = this.usesHomeDocument
     if (this.visible && this.inHome !== inHome) this.hide()
     const id = ++this.generation
     const info = { text, detail, seat, success, sound, kind,

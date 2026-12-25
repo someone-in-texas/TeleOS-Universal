@@ -68,8 +68,10 @@ class Power {
     const now = performance.now()
     const previous = warnings.current
     const next = warnings.update(active, host, desktop.controllers.hub.players, now)
-    if (next !== previous) {
-      clearTimeout(this.dismiss)
+    // Reader mode detaches Home while a game or log is visible. Move
+    // the warning with it and keep the original dismissal time.
+    if (next !== previous || (next && this.delivery?.home !== notice.usesHomeDocument)) {
+      if (next !== previous) clearTimeout(this.dismiss)
       if (!next) notice.hide()
       else this.presentWarning(next).catch(desktop.fail)
     }
@@ -78,15 +80,18 @@ class Power {
 
   async presentWarning(next) {
     const { desktop, notice, warnings } = this
+    const delivery = this.delivery = { home: notice.usesHomeDocument }
     const hint = batteryHint(next, desktop.menu.mac)
     const visible = await deadline(notice.show(hint), 4000, 'Battery warning delayed').catch(() => false)
-    if (notice.closed || desktop.ending || !warnings.shown(next, performance.now())) return
+    if (delivery !== this.delivery || notice.closed || desktop.ending || warnings.current !== next) return
+    const first = warnings.shown(next, performance.now())
     if (!visible) {
       notice.hide()
       if (desktop.smoke) throw new Error('Battery warning inaccessible')
       desktop.toast(hint.text + '  ·  ' + hint.detail)
       desktop.present()
     }
+    if (!first) return
     const expire = () => {
       if (desktop.ending || warnings.current !== next) return
       const left = next.until - performance.now()

@@ -102,6 +102,10 @@ function showView(host, view, visible, base = false) {
   if (!visible) detachView(host.window, view)
 }
 
+function homeVisible(host) {
+  return host.menu.phase !== 'playing' && !(host.screenReader && host.log)
+}
+
 function showDocuments(host) {
   const { screen, menu, live } = host
   const playing = menu.phase === 'playing'
@@ -110,8 +114,8 @@ function showDocuments(host) {
     if (menu.phase === 'loading') live.view.setVisible(false)
     else showView(host, live.view, playing, true)
   }
-  showView(host, screen, !playing && !(host.screenReader && host.log), true)
+  showView(host, screen, homeVisible(host), true)
 }
 
 module.exports = { minimum, initialSize, layout, noticeFrame, toolbarCommand, barURL, DisplayRequests,
-  showDocuments, showView, detachView }
+  homeVisible, showDocuments, showView, detachView }

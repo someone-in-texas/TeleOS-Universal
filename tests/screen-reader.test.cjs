@@ -53,6 +53,106 @@ test('HOME-05 reserve the screen reader override for a Linux interactive console
   }
 })
 
+function readerWarning(t, players = []) {
+  const { EventEmitter } = require('node:events')
+  const { Power } = require('../src/console/power.cjs')
+  const { showDocuments } = require('../src/console/window.cjs')
+  const host = workspace()
+  const home = [], inline = []
+  const parent = host.window
+  parent.contentView = Object.assign(new EventEmitter(), parent.contentView)
+  parent.getContentBounds = () => ({ x: 0, y: 0, width: 1440, height: 810 })
+  host.window = Object.assign(new EventEmitter(), parent)
+  host.active = true
+  host.controllers = { hub: { players } }
+  host.contents = {
+    isDestroyed: () => false, getURL: () => 'teleos-lab://home/index.html',
+    send(name, kind, info) {
+      assert.equal(name, 'notice:home')
+      assert.equal(kind, 'power')
+      home.push(info?.text)
+    }
+  }
+  const power = new Power(host)
+  t.after(() => power.close())
+  const { notice } = power
+  notice.ready = Promise.resolve()
+  notice.surface = {
+    webContents: {
+      isDestroyed: () => false, getURL: () => 'teleos-lab://home/notice.html',
+      isOffscreen: () => false, close() {},
+      send(name, info) {
+        assert.equal(name, 'notice:view')
+        inline.push(info?.text)
+      }
+    },
+    getBounds: () => ({}), setBounds() {}, setVisible(value) { this.visible = value }
+  }
+  if (!players.length) power.host = { kind: 'battery', percent: 12 }
+  function display(phase) {
+    host.menu.phase = phase === 'log' ? 'home' : phase
+    host.log = phase === 'log' ? {} : null
+    power.update()
+    showDocuments(host)
+  }
+  return { power, host, home, inline, display, children: parent.contentView.children }
+}
+
+test('HOST-07 follow the active document without restarting a warning in reader mode', async t => {
+  const { setImmediate: turn } = require('node:timers/promises')
+  const { power, host, home, inline, display, children } = readerWarning(t)
+  const text = 'Battery low · 12%'
+  const { surface } = power.notice
+  display('home')
+  await turn()
+  const until = power.warnings.current.until
+  assert.ok(Number.isFinite(until))
+  display('loading')
+  await turn()
+  assert.deepEqual(home, [text])
+  assert.ok(children.includes(host.screen) && !children.includes(surface))
+  for (const where of ['playing', 'log']) {
+    display(where)
+    display(where)
+    await turn()
+    assert.ok(!children.includes(host.screen) && children.at(-1) === surface)
+    assert.equal(surface.visible, true)
+    assert.equal(inline.at(-1), text)
+    assert.equal(home.at(-1), undefined)
+    display('home')
+    await turn()
+    assert.ok(children.includes(host.screen) && !children.includes(surface))
+    assert.equal(surface.visible, false)
+    assert.equal(home.at(-1), text)
+    assert.equal(power.warnings.current.until, until)
+  }
+  assert.deepEqual(inline, [text, undefined, text, undefined])
+  assert.deepEqual(home, [text, undefined, text, undefined, text])
+})
+
+test('HOST-08 a pending controller alert follows a quick return Home only once', async t => {
+  const { setImmediate: turn } = require('node:timers/promises')
+  const player = { token: 1, power: { status: 1, percent: 8 } }
+  const { power, home, inline, display, children } = readerWarning(t, [null, player])
+  const ready = Promise.withResolvers()
+  t.after(() => ready.resolve())
+  power.notice.ready = ready.promise
+  display('playing')
+  display('home')
+  await turn()
+  assert.deepEqual(home, ['Player 2  ·  Battery critical'])
+  assert.ok(power.warnings.warned.has(1))
+  display('log')
+  player.power.status = 3
+  display('log')
+  ready.resolve()
+  await turn()
+  assert.equal(power.warnings.current, null)
+  assert.ok(!children.includes(power.notice.surface))
+  assert.deepEqual(home, ['Player 2  ·  Battery critical', undefined])
+  assert.deepEqual(inline.filter(Boolean), [])
+})
+
 function workspace() {
   const children = []
   const contentView = {
