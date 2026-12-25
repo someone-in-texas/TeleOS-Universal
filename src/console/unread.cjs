@@ -8,6 +8,7 @@ const { readDirect } = require('../packages/files.cjs')
 
 const options = { flag: 'wx', mode: 0o600 }
 const limit = 256 * 1024
+const wakeTimes = [250, 750, 1750, 3750]
 const info = file => fs.lstatSync(file, { throwIfNoEntry: false })
 
 function mark(history, games, id) {
@@ -25,19 +26,27 @@ function listen(root, session, active, apply) {
   let watcher
   try {
     watcher = fs.watch(root, { persistent: false }, (_, name) => {
-      if (!name?.startsWith(prefix) || !/^[a-f0-9]{32}\.ready$/.test(name.slice(prefix.length))) return
-      const base = path.join(root, name.slice(0, -6))
+      if (!name?.startsWith(prefix)) return
+      const match = /^([a-f0-9]{32})\.(ready|wake[1-4])$/.exec(name.slice(prefix.length))
+      if (!match) return
+      const base = path.join(root, prefix + match[1])
       const reply = base + '.reply'
       try {
         active()
-        if (info(reply) || readDirect(base + '.ready', 1, true).length !== 0) return
+        if (readDirect(base + '.ready', 1, true).length !== 0) return
         const id = readDirect(base + '.id', 120).toString('utf8')
         if (!gameID(id)) return
-        let result
-        try { result = apply(id) } catch { result = { status: 74 } }
-        active()
-        const answer = JSON.stringify(result) + '\n'
-        if (answer.length <= limit) fs.writeFileSync(reply, answer, options)
+        // Claim the request before touching history. Duplicate events cannot
+        // apply it again, even if writing the acknowledgement later fails.
+        const fd = fs.openSync(reply, 'wx', 0o600)
+        try {
+          active()
+          let result
+          try { result = apply(id) } catch { result = { status: 74 } }
+          active()
+          const answer = JSON.stringify(result) + '\n'
+          if (answer.length <= limit) fs.writeFileSync(fd, answer)
+        } finally { fs.closeSync(fd) }
       } catch {
         // An incomplete or withdrawn request must never stop the console.
       }
@@ -70,12 +79,21 @@ async function request(root, session, active, id, { timeout = 5000, sameLibrary 
   try {
     publish('.id', id)
     publish('.ready', '')
-    const until = performance.now() + timeout
+    const start = performance.now()
+    const until = start + timeout
+    let wake = 0
     while (performance.now() < until) {
       await wait(40)
       sameLibrary()
-      if (!info(base + '.reply')) {
+      const reply = info(base + '.reply')
+      if (!reply || reply.size === 0) {
         active()
+        // Some watchers miss a creation just after startup. Signal the same
+        // request again without rewriting any file or extending its deadline.
+        const now = performance.now()
+        if (!reply && wake < wakeTimes.length && now < until && now - start >= wakeTimes[wake]) {
+          publish('.wake' + ++wake, '')
+        }
         continue
       }
       const answer = readDirect(base + '.reply', limit, true).toString('utf8')
@@ -86,12 +104,12 @@ async function request(root, session, active, id, { timeout = 5000, sameLibrary 
     }
     throw new Error('No confirmation from the open console')
   } finally {
-    for (const extension of ['.ready', '.id', '.reply']) {
-      if (!sent.has(extension)) continue
+    // Remove the ID and ready marker before withdrawing the reply.
+    for (const [extension, text] of sent) {
       try {
         sameLibrary()
         const file = base + extension
-        if (readDirect(file, limit, true).equals(Buffer.from(sent.get(extension)))) fs.unlinkSync(file)
+        if (readDirect(file, limit, true).equals(Buffer.from(text))) fs.unlinkSync(file)
       } catch {} // Preserve replaced files and libraries.
     }
   }

@@ -72,7 +72,7 @@ npm run cartridge:unread -- example.bench
 
 Use the exact `id` from the opening `<cartridge>` tag in `cartridge.xml`. For Comet Run in the official bundle, use `npm run cartridge:unread -- teleos.comet-run --bundle official`. For a [custom preview](resources.md#preview-a-fork-on-home), repeat the same `--profile` and `--root` arguments you used to play. The usual and custom libraries stay separate. For a [standalone preview](previews.md#after-a-playtest), run its own executable.
 
-The [command](../tools/mark-unread.cjs) checks the selected build offline. An open console sets the badge itself and confirms the write. When the console is closed, the command takes the same library lock and checks the installed games. It leaves the player’s saves, activity and Home order alone. Playing the marked build clears the dot.
+The [command](../tools/mark-unread.cjs) checks the selected build offline. An open console sets the badge itself and confirms the write. If the console misses the first notification, the command signals the same request again within its five-second wait. When the console is closed, the command takes the same library lock and checks the installed games. It leaves the player’s saves, activity and Home order alone. Playing the marked build clears the dot.
 
 The command reports success with status 0. A missing ID returns 64 and lists the available IDs. If you see no games, check the checkout and profile. Open the intended library at least once and approve any new local game in the console first. Status 74 means the write could not be confirmed. Check the dot in Game Details or close the console and try again. Leave the library lock in place.
 

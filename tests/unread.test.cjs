@@ -88,6 +88,68 @@ test('CART-08 an active session commits each mark and returns only installed IDs
   } finally { reopened.close() }
 })
 
+test('CART-08 a missed ready event can be signalled again without applying the same mark twice', async t => {
+  const { base, storage, names } = fixture(t)
+  const before = names()
+  const watch = fs.watch
+  const received = []
+  t.mock.method(fs, 'watch', (root, options, deliver) => watch(root, options, (event, name) => {
+    if (!name || name.endsWith('.ready')) return
+    deliver(event, name)
+    deliver(event, name)
+  }))
+  assert.ok(storage.onMark(id => {
+    received.push(id)
+    return { status: 0 }
+  }))
+  assert.deepEqual(await requestMark(base, game.id), { status: 0 })
+  assert.deepEqual(received, [game.id])
+  assert.deepEqual(names(), before)
+})
+
+test('CART-08 an unanswered claim still prevents a second write and a wake alone cannot mark a game', t => {
+  const { root, storage, owner } = fixture(t)
+  let deliver, attempts = 0
+  t.mock.method(fs, 'watch', (_, options, callback) => {
+    deliver = callback
+    return { on() {}, close() {} }
+  })
+  assert.ok(storage.onMark(() => {
+    attempts++
+    return { status: 0 }
+  }))
+  const name = '.unread-' + owner + '-' + 'f'.repeat(32)
+  const file = path.join(root, name)
+  fs.writeFileSync(file + '.id', game.id)
+  fs.writeFileSync(file + '.wake1', '')
+  deliver('rename', name + '.wake1')
+  assert.equal(attempts, 0)
+  fs.writeFileSync(file + '.ready', '')
+  const write = t.mock.method(fs, 'writeFileSync', () => { throw new Error('Disk full') })
+  deliver('rename', name + '.ready')
+  assert.equal(write.mock.callCount(), 1)
+  write.mock.restore()
+  deliver('change', name + '.ready')
+  deliver('rename', name + '.wake1')
+  assert.equal(attempts, 1)
+  assert.equal(fs.statSync(file + '.reply').size, 0)
+})
+
+test('CART-08 missing every signal keeps the deadline and removes only this request', async t => {
+  const { root, owner, names } = fixture(t)
+  fs.writeFileSync(path.join(root, '.unread-' + owner + '-' + 'f'.repeat(32) + '.wake1'), '')
+  const files = names()
+  let elapsed = 0, max = 0
+  t.mock.method(performance, 'now', () => (elapsed += 400))
+  const active = () => {
+    max = Math.max(max, names().filter(name => /\.wake[1-4]$/.test(name)).length)
+  }
+  await assert.rejects(request(root, owner, active, game.id), /No confirmation/)
+  assert.equal(max, 5)
+  assert.ok(elapsed <= 6200)
+  assert.deepEqual(names(), files)
+})
+
 test('CART-08 a closing console never transfers requests to its replacement', async t => {
   const { base, storage, names } = fixture(t)
   const initial = names()
