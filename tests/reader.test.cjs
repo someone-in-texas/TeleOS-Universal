@@ -77,6 +77,33 @@ test('LOG-01 resize only when the reader scale changes and never after retiremen
   reader.resize(2880)
 })
 
+test('LOG-01 selection goes to the current reader frame only after loading', async () => {
+  const { calls, contents, reader, frame } = fixture()
+  let loading = false
+  contents.isLoadingMainFrame = () => loading
+  frame.send = (...args) => calls.push(args)
+  await reader.handle('select')
+  loading = true
+  await reader.handle('select')
+  loading = false
+  frame.detached = true
+  await reader.handle('select')
+  frame.detached = false
+  frame.url = access.entry
+  await reader.handle('select')
+  frame.url = access.log
+  contents.getURL = () => 'about:blank'
+  await reader.handle('select')
+  contents.getURL = () => frame.url
+  const navigation = reader.load()
+  await reader.handle('select')
+  await navigation
+  await reader.handle('select')
+  reader.close()
+  await reader.handle('select')
+  assert.deepEqual(calls, [['reader:select'], access.log, ['reader:select'], 'stop', 'close'])
+})
+
 test('reader binds links to a live reader document and retires only once', async () => {
   const { calls, contents, reader, frame, event } = fixture()
   await reader.load()

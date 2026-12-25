@@ -39,15 +39,6 @@ function interact(action) {
     next.focus({ preventScroll: true })
     next.scrollIntoView({ block: 'nearest' })
   }
-  if (action === 'select') {
-    const item = document.activeElement
-    if (item instanceof HTMLMediaElement) {
-      if (item.paused) item.play().catch(() => {})
-      else item.pause()
-    } else if (item instanceof HTMLAnchorElement && !item.hasAttribute('download')) return item.href
-    else if (item && item !== document.body) item.click()
-    else document.querySelector('a[href],button:enabled')?.focus()
-  }
 }
 
 class LogReader {
@@ -115,11 +106,19 @@ class LogReader {
     if (this.closed || this.failure) return
     if (action === 'home') return this.callbacks.dismiss()
     if (action === 'details') return this.load()
-    if (!['back', 'up', 'down', 'left', 'right', 'select'].includes(action)) return
+    if (action === 'select') {
+      const { contents } = this
+      if (this.#pending || contents.isDestroyed() || contents.isLoadingMainFrame()) return
+      const frame = contents.mainFrame
+      if (frame && !frame.detached && frame.url === contents.getURL() && destination(this.access, frame.url)?.url) {
+        frame.send('reader:select')
+      }
+      return
+    }
+    if (!['back', 'up', 'down', 'left', 'right'].includes(action)) return
     const code = '(' + interact.toString() + ')(' + JSON.stringify(action) + ')'
     const result = await this.contents.executeJavaScriptInIsolatedWorld(1001, [{ code }])
     if (this.closed || this.failure) return
-    if (action === 'select' && result) return this.follow(result)
     if (action === 'back' && !result) {
       const history = this.contents.navigationHistory
       if (history.canGoBack()) history.goBack()

@@ -193,8 +193,8 @@ function accepted(line, phase) {
       !['Metal', 'D3D11', 'D3D12', 'OpenGL', 'Vulkan', 'software', 'unknown', 'unavailable'].includes(rendering.backend) ||
       !rendering.audioGesture || !['pixels verified', 'unavailable'].includes(rendering.webgl2Shader) ||
       !['pixels verified', 'unavailable'].includes(rendering.video?.mp4)) return false
-  return result.version === 1 && result.isolated && result.lifecycle && result.log && result.mediaClock &&
-    result.mediaInterruption === true &&
+  return result.version === 1 && result.isolated && result.lifecycle && result.log &&
+    result.readerCancellations === 2 && result.mediaClock && result.mediaInterruption === true &&
     require('../src/checks/api.cjs').verifiedBridge(result.bridge) &&
     require('../src/checks/pads.cjs').verifiedPolls(result.polls) && result.startupError &&
     require('../src/checks/scheduling.cjs').verifiedSchedules(result.scheduling) &&

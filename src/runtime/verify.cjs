@@ -38,6 +38,6 @@ async function verify(game, players, desktop) {
   const comet = info.id === 'teleos.comet-run'
     ? await require('../checks/comet.cjs').verifyComet(game, desktop)
     : null
-  return { ...info, players, log, comet, ...documents, ...media, offline: true, lifecycle: true, mode: true }
+  return { ...info, players, ...log, comet, ...documents, ...media, offline: true, lifecycle: true, mode: true }
 }
 module.exports = { verify }

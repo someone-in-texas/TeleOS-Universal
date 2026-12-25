@@ -21,7 +21,8 @@ function sample(target = 'linux-x64', official = false) {
     syntheticRumble: true, startupError: true, polls: [false, false, true, 0.65, false, false, 2, false, true],
     idIsolation: true, mode: true, closeOrder: true, closeFallback: { milliseconds: 1501, closeWrite: false },
     cooperative: true, mediaClock: true, mediaInterruption: true, fileGuard: true, fileInputs: true, fileExports: true,
-    sourceLog: true, readerLayout: true, editing: true, bridge: [...require('../src/checks/api.cjs').expectedBridge],
+    sourceLog: true, readerLayout: true, readerCancellations: 2, editing: true,
+    bridge: [...require('../src/checks/api.cjs').expectedBridge],
     scheduling: [...require('../src/checks/scheduling.cjs').expectedSchedules],
     rendering, location: 'teleos://example.bench/private' }
   const home = { target, id, temporaryRoot: true, isolated: true, home: true, layout: true, navigation: true,
@@ -64,6 +65,7 @@ test('native observation format covers all development targets and never creates
       assert.equal(data.date, '2026-12-01')
       assert.equal(data.execution, 'native')
       assert.equal(data.observations.length, official ? 68 : 64)
+      assert.match(data.observations.find(item => item.id === 'LOG-01').observed, /kept the log open/)
       assert.equal(new Set(data.observations.map(item => item.id)).size, data.observations.length)
       assert.ok(data.observations.every(item => item.status === 'partial' && item.method.includes('--native ' + id)))
       assert.doesNotMatch(JSON.stringify(data), /private|teleos:\/\/|"device"|"location"/i)
@@ -141,6 +143,8 @@ test('refuse untrusted details, inconsistent targets, missing phases, timing and
     (_, data) => { data.game.fileInputs = 'true' },
     (_, data) => { delete data.game.sourceLog },
     (_, data) => { delete data.game.readerLayout },
+    (_, data) => { data.game.readerCancellations = 1 },
+    (_, data) => { delete data.game.readerCancellations },
     (_, data) => { data.game.editing = false },
     (_, data) => { delete data.game.scheduling },
     (_, data) => { data.game.scheduling.reverse() },
