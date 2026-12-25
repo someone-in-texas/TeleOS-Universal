@@ -458,7 +458,10 @@ function playTotals(calendar) {
   const spoken = element('span', 'statSpeech', calendar.period + ', ' + calendar.spoken + (count ? ', ' + detail : ''))
   spoken.id = 'statTotal'
   spoken.setAttribute('aria-live', 'polite')
-  summary.append(element('h3', '', calendar.selected), spoken, element('strong', '', calendar.total))
+  const heading = element('h3', '', calendar.selected)
+  // The calendar already announces this heading in the monthly view.
+  if (calendar.selected === calendar.month) heading.setAttribute('aria-hidden', 'true')
+  summary.append(heading, spoken, element('strong', '', calendar.total))
   if (count) summary.append(element('span', 'sub', detail))
   for (const item of summary.querySelectorAll('strong, .sub')) item.setAttribute('aria-hidden', 'true')
   const rankings = element('div', 'rankings')

@@ -115,6 +115,12 @@ async function verifyStatistics(desktop, { keys, paint, pointer, changed }) {
       await click('[data-action="period-' + index + '"]')
       await until(contents, ready)
       assert.equal(await read(contents, function scroll() { return document.querySelector('.rankings').scrollTop }), offset)
+      assert.deepEqual(await read(contents, function periodHeadings() {
+        const month = document.querySelector('.month h3')
+        const total = document.querySelector('.playTotal h3')
+        return [month.textContent === total.textContent, month.closest('[aria-hidden="true"]') === null,
+          total.getAttribute('aria-hidden')]
+      }), [index === 1, true, index === 1 ? 'true' : null])
     }
     await click('.rank:nth-child(2)')
     await until(contents, function retired() {
@@ -176,7 +182,9 @@ async function verifyStatistics(desktop, { keys, paint, pointer, changed }) {
     await until(contents, function allTitles() { return document.querySelectorAll('.rank').length === 8 })
     await click('[data-date="2024-02-25"]')
     await until(contents, function oneGame() {
-      return document.activeElement.dataset.date === '2024-02-25' && document.querySelector('.playTotal .sub')?.textContent === '1 game'
+      return document.activeElement.dataset.date === '2024-02-25' &&
+        document.querySelector('.playTotal .sub')?.textContent === '1 game' &&
+        document.querySelector('.playTotal h3:not([aria-hidden])')?.textContent.length > 0
     })
     await click('.month [data-action="next"]')
     await until(contents, function emptyMonth() {
