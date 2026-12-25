@@ -31,6 +31,7 @@ APP_FILES = (
     "src/checks/timing.cjs", "src/checks/progress.cjs", "src/checks/accessibility.cjs",
     "src/checks/paired.cjs", "src/checks/menu-music.cjs",
     "src/console/menu.cjs", "src/console/panels.cjs", "src/console/controller-panels.cjs", "src/console/keys.cjs",
+    "src/input/keyboard.cjs",
     "src/console/controllers.cjs", "src/console/feedback.cjs", "src/console/wireless.cjs",
     "src/input/gate.cjs", "src/input/hub.cjs", "src/input/seats.cjs", "src/input/consent.cjs",
     "src/console/power.cjs", "src/host/power.cjs", "src/input/shutdown.cjs", "src/console/shortcuts.cjs",

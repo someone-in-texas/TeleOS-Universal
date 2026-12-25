@@ -62,6 +62,39 @@ test('MENU-04 scope Home, reader and panel commands to the appropriate keyboard 
   assert.equal(check('KeyH', 'home', 'stats'), undefined)
 })
 
+test('MENU-04 follow typed Home and panel characters across keyboard layouts', () => {
+  for (const mac of [true, false]) {
+    const from = (code, key, panel, flags) => shortcut({ code, key, ...flags }, 'home', mac, {
+      layer: panel && { key: panel }, shopTrack: panel === 'shop' ? 'example.ogg' : null
+    })
+    // On US Dvorak, the physical P key produces L and the R key produces P.
+    assert.equal(from('KeyP', 'l'), 'log')
+    assert.equal(from('KeyP', 'L', null, { shift: true }), 'log')
+    assert.equal(from('KeyR', 'p'), 'power')
+    assert.equal(from('KeyG', 'i', 'controllers'), 'details')
+    assert.equal(from('KeyS', 'l', 'controllers'), undefined)
+    assert.equal(from('KeyI', 'v'), 'gallery')
+    assert.equal(from('KeyI', 's'), 'stats')
+    assert.equal(from('KeyI', 'c'), 'controllers')
+    assert.equal(from('KeyI', 'g'), 'library')
+    assert.equal(from('KeyP', 't', 'stats'), 'today')
+    assert.equal(from('KeyP', 'h', 'gallery'), 'hideControls')
+    assert.equal(from('KeyP', 'm', 'shop'), 'shopMute')
+    assert.equal(from('KeyP', 'x', 'logError'), 'details')
+    assert.equal(from('Minus', '['), 'previous')
+    assert.equal(from('Equal', ']'), 'next')
+    assert.equal(from('BracketRight', '}', null, { shift: true }), undefined)
+    assert.equal(from('KeyP', 'Dead'), undefined)
+    assert.equal(from('KeyP', 'π'), undefined)
+    assert.equal(from('KeyP', 'l', 'repository'), undefined)
+    assert.equal(from('KeyP', 'l', null, { isComposing: true }), undefined)
+    assert.equal(from('KeyP', 'l', null, { alt: true }), undefined)
+    assert.equal(shortcut({ code: 'KeyP', key: 'l' }, 'game', mac), undefined)
+    assert.equal(shortcut({ code: 'KeyP', key: 'l' }, 'toolbar', mac), undefined)
+    assert.equal(from('ArrowUp', 'ArrowUp'), 'up')
+  }
+})
+
 test('LOG-01 F6 moves once between log and controls without taking game or document keys', () => {
   for (const mac of [true, false]) {
     const held = new Map(), actions = []

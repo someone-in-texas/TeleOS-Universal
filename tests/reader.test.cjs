@@ -25,6 +25,18 @@ test('LOG-01 zoom and desktop shortcuts cover all targets', () => {
   }
 })
 
+test('LOG-01 use the active layout for Developer Log and reload keys', () => {
+  for (const mac of [true, false]) {
+    const toggle = { meta: mac, control: !mac, code: 'KeyP', key: 'l' }
+    assert.equal(logKey(toggle, mac), 'toggle')
+    assert.equal(logKey({ ...toggle, code: 'KeyL', key: 'n' }, mac), undefined)
+    assert.equal(logKey({ ...toggle, isComposing: true }, mac), undefined)
+    assert.equal(logKey({ code: 'KeyB', key: 'x' }, mac), 'details')
+    assert.equal(logKey({ code: 'KeyX', key: 'q' }, mac), undefined)
+    assert.equal(logKey({ code: 'KeyB', key: 'x', isComposing: true }, mac), undefined)
+  }
+})
+
 test('LOG-02 only owned entry or slash links return a fragment for play', () => {
   assert.deepEqual(destination(access, access.entry + '?any#part'), { play: true, fragment: 'part' })
   assert.deepEqual(destination(access, access.origin + '#a%20b'), { play: true, fragment: 'a%20b' })

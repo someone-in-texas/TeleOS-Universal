@@ -305,7 +305,9 @@ On Linux a native chooser can finish before the desktop returns focus. The conso
 
 Open Settings → Keyboard & Mouse. Select any of the six actions and hold Ctrl (⌘ on Mac) with a letter, number, symbol or punctuation key. Escape cancels. Delete or Backspace clears. Left and right reach Clear and Reset. Up and down change rows. Restore All Defaults removes all overrides. Ctrl+Enter (⌘↩ on Mac) remains available for Home even after clearing its shortcut. Home also works from a game. Tab switches between cards and tools.
 
-Editing and common system commands are reserved. Conflicts leave assignments intact. Keyboard input passes through while editing in a game or log. Shortcut preferences are local to the Universal checkout. The host prefers the logical character reported by Electron and normalizes recognized shifted punctuation. Check accessibility, remapped and international keyboard layouts, IMEs and OS-level interception on each real desktop.
+Home follows the character you type. For example, on US Dvorak press **L** for Developer Log and **P** for Power. Use **[** and **]** to change pages even if those characters are on different keys. Arrows, Tab, Enter and Escape keep their usual roles. Input method composition stays with the focused text field.
+
+Editing and common system commands are reserved. Conflicts leave assignments intact. Keyboard input passes through while editing in a game or log. Shortcut preferences are local to the Universal checkout. Recorded shortcuts store Shift separately for recognized punctuation pairs. Check accessibility, layout switching and system shortcuts on each real desktop.
 
 ## Gallery
 

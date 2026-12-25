@@ -1,13 +1,15 @@
 'use strict'
+const { keyCharacter } = require('../input/keyboard.cjs')
 const { Shortcuts } = require('./shortcuts.cjs')
 const { logKey } = require('../runtime/reader.cjs')
 
 const keys = new Map(Object.entries({
   ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
   Enter: 'select', NumpadEnter: 'select', Space: 'select', Escape: 'back',
-  Backspace: 'close', Delete: 'close', KeyI: 'details', KeyP: 'power',
-  KeyG: 'library', KeyV: 'gallery', KeyS: 'stats', KeyL: 'log', KeyC: 'controllers',
-  KeyT: 'today', KeyH: 'hideControls', BracketLeft: 'previous', BracketRight: 'next'
+  Backspace: 'close', Delete: 'close'
+}))
+const homeKeys = new Map(Object.entries({
+  p: 'power', g: 'library', v: 'gallery', s: 'stats', l: 'log', c: 'controllers'
 }))
 const defaults = [new Shortcuts(false), new Shortcuts(true)]
 const repeatable = new Set(['left', 'right', 'up', 'down'])
@@ -21,7 +23,8 @@ function plain(input, area, mac, menu) {
   if (code === 'Home') return 'home'
   if (area !== 'home') return
   const panel = menu?.layer?.key
-  if (panel === 'logError' && code === 'KeyX') return 'details'
+  const key = keyCharacter(input)
+  if (panel === 'logError' && key === 'x') return 'details'
   if (code === 'Tab') {
     if (panel === 'stats') return // The calendar owns a local tab order.
     if (panel === 'logError') return input.shift ? 'up' : 'down'
@@ -31,11 +34,13 @@ function plain(input, area, mac, menu) {
     if (code === 'PageUp') return 'previous'
     if (code === 'PageDown') return 'next'
   }
-  if (code === 'KeyM' && menu?.shopTrack) return 'shopMute'
-  if (panel && ['KeyP', 'KeyV', 'KeyS', 'KeyG', 'KeyL', 'KeyC'].includes(code)) return
-  if (code === 'KeyT' && panel !== 'stats') return
-  if (code === 'KeyH' && panel !== 'gallery') return
-  return keys.get(code)
+  if (key === 'm' && menu?.shopTrack) return 'shopMute'
+  if (key === 't' && panel === 'stats') return 'today'
+  if (key === 'h' && panel === 'gallery') return 'hideControls'
+  if (key === 'i') return 'details'
+  if (key === '[') return 'previous'
+  if (key === ']') return 'next'
+  return keys.get(code) || (!panel ? homeKeys.get(key) : undefined)
 }
 
 // Leave typing, selection, Tab traversal and platform edit shortcuts to

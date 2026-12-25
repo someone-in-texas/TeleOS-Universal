@@ -1,4 +1,5 @@
 'use strict'
+const { keyCharacter } = require('../input/keyboard.cjs')
 
 // Match the logical KeyChord representation. The primary modifier is
 // Command on macOS and Control on Windows and Linux.
@@ -46,27 +47,11 @@ function label(chord, mac) {
     (modifiers & shift ? '⇧' : '') + (modifiers & primary ? '⌘' : '') + base
 }
 
-const punctuation = {
-  Comma: ',<', Period: '.>', Slash: '/?', Semicolon: ';:', Quote: "'\"", BracketLeft: '[{',
-  BracketRight: ']}', Backquote: '`~', Backslash: '\\|', Minus: '-_', Equal: '=+'
-}
-function character(input) {
-  const { code, key } = input
-  if (code === 'Enter' || code === 'NumpadEnter') return '\r'
-  const digit = /^Digit[0-9]$/.test(code) ? code.at(-1) : null
-  const pair = digit ? digit + ')!@#$%^&*('[digit] : Object.hasOwn(punctuation, code) ? punctuation[code] : null
-  // Prefer logical characters over hardware position. Only undo Shift for
-  // a known base/shift pair, preserving layout or remapping differences.
-  if (input.shift && pair && pair[1] === key) return pair[0]
-  if (key && !/^[\x00-\x1f]$/.test(key)) return key.toLowerCase()
-  return pair?.[0] || (/^Key[A-Z]$/.test(code) ? code.at(-1).toLowerCase() : '')
-}
-
 function chordFor(input, mac) {
   if (input.isComposing || (mac ? !input.meta : !input.control || input.meta)) return
   const modifiers = primary | (input.shift ? shift : 0) | (input.alt ? option : 0) |
     (mac && input.control ? control : 0)
-  return { key: character(input), modifiers }
+  return { key: keyCharacter(input, { unshift: true }), modifiers }
 }
 
 class Shortcuts {

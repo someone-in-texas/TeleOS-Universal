@@ -1,4 +1,5 @@
 'use strict'
+const { keyCharacter } = require('../input/keyboard.cjs')
 const { owned, deadline, trackEditing } = require('./session.cjs')
 const { FileChoosers } = require('./choosers.cjs')
 
@@ -139,13 +140,15 @@ class LogReader {
 }
 
 function logKey(input, mac = process.platform === 'darwin') {
-  if (input.alt || input.shift) return
+  if (input.alt || input.shift || input.isComposing) return
+  const key = keyCharacter(input)
   if (input.meta || input.control) {
-    if (input.meta === mac && input.control !== mac && input.code === 'KeyL') return 'toggle'
+    if (input.meta === mac && input.control !== mac && key === 'l') return 'toggle'
     return
   }
   const keys = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
-    Enter: 'select', NumpadEnter: 'select', KeyX: 'details', Escape: 'back', Backspace: 'back' }
+    Enter: 'select', NumpadEnter: 'select', Escape: 'back', Backspace: 'back' }
+  if (key === 'x') return 'details'
   if (Object.hasOwn(keys, input.code)) return keys[input.code]
 }
 
