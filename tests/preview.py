@@ -16,6 +16,7 @@ from zipfile import ZipFile, ZipInfo
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from archives import MACHINES, MATRIX
+import preview_helpers as helpers
 import preview_pads as pads
 from check_preview import verify, temporary_root
 from preview_layout import Layout, NAMES, digest, framework_link, MAC, permissions, DEFAULT, player_files, COMMAND
@@ -131,9 +132,10 @@ class Tests(unittest.TestCase):
                     (root / "another").unlink()
                     self.assertEqual((out / "helper.json").read_bytes(), contents)
 
-    def check_packaged_controller(self, root, target, mode, key, group):
+    def application_fixture(self, root, target):
         names = ("NOTICES.txt", "app/LICENSE", "app/NOTICE", "app/src/main.cjs", "app/package.json",
-                 "resources/manifest.json", "app/tools/pads.cjs", "app/reference/sdl.json")
+                 "resources/manifest.json", "app/tools/pads.cjs", "app/reference/sdl.json",
+                 "app/src/host/native-helper.cjs")
         files = {name: digest(name.encode()) for name in names}
         build = {"format": 1, "target": target, "electron": MATRIX["electron"], "files": files}
         manifest = (json.dumps(build, indent=2, sort_keys=True) + "\n").encode()
@@ -144,6 +146,10 @@ class Tests(unittest.TestCase):
                 file.parent.mkdir(parents=True, exist_ok=True)
                 file.write_bytes(name.encode())
             (folder / "build.json").write_bytes(manifest)
+        return folder, files, manifest
+
+    def check_packaged_controller(self, root, target, mode, key, group):
+        folder, files, manifest = self.application_fixture(root, target)
         layout = Layout(target)
         layout.application(folder, controller=(mode, key, group))
         current = layout.data["resources/build.json"]
@@ -162,6 +168,87 @@ class Tests(unittest.TestCase):
         self.assertEqual(plain.data["resources/NOTICES.txt"], b"NOTICES.txt")
         self.assertFalse(any(name.startswith("resources/host") for name in plain.records))
 
+    def test_desktop_helpers(self):
+        for target in MATRIX["targets"]:
+            system = target["platform"]
+            with self.subTest(target=target["id"]), tempfile.TemporaryDirectory(dir=temporary_root()) as folder:
+                root = Path(folder).resolve()
+                (root / "native").mkdir()
+                args = SimpleNamespace(target=target["id"], channel_helper=None, power_helper=None)
+                self.assertEqual(helpers.requested(target, args, root=root), {})
+                wanted = {}
+                with ZipFile(BytesIO(sample(target))) as archive:
+                    binary = archive.read(MACHINES[system][0])
+                for kind, file in helpers.SOURCES.items():
+                    name = "teleos-" + kind + (".exe" if system == "win32" else "")
+                    source = root / "native" / file
+                    source.write_bytes(file.encode())
+                    manifest = {"format": 1, "target": target["id"], "source": digest(file.encode()),
+                                "binary": digest(binary)}
+
+                    def stage(info, data=binary):
+                        raw = (json.dumps(info, sort_keys=True, indent=2) + "\n").encode()
+                        key = digest(raw)
+                        dest = root / "out" / (kind + "-" + key)
+                        dest.mkdir(parents=True)
+                        (dest / name).write_bytes(data)
+                        (dest / "helper.json").write_bytes(raw)
+                        return key, dest, raw
+
+                    key, dest, raw = stage(manifest)
+                    wanted[kind] = (key, {f"host/{kind}/{name}": binary, f"host/{kind}/helper.json": raw})
+                    option = kind + "_helper"
+                    setattr(args, option, [key])
+                    self.assertEqual(helpers.requested(target, args, root=root), wanted)
+                    folder, files, original = self.application_fixture(root, target)
+                    layout = Layout(target)
+                    layout.application(folder, services=wanted)
+                    encoded = layout.data["resources/build.json"]
+                    result = json.loads(encoded)
+                    self.assertEqual(result["services"], {k: pair[0] for k, pair in wanted.items()})
+                    self.assertNotIn("controller", result)
+                    expected = dict(files)
+                    for _, group in wanted.values():
+                        for path, data in group.items():
+                            self.assertEqual(layout.data["resources/" + path], data)
+                            self.assertFalse(layout.records["resources/" + path]["executable"])
+                            expected[path] = digest(data)
+                    self.assertEqual(result["files"], expected)
+                    self.assertEqual(layout.data["resources/teleos.sha256"], (digest(encoded) + "\n").encode())
+                    self.assertEqual((folder / "build.json").read_bytes(), original)
+                    for bad in [[key, key], [key[:16]], ["../outside"], [key + "\n"]]:
+                        setattr(args, option, bad)
+                        with self.assertRaises(ValueError):
+                            helpers.requested(target, args, root=root)
+                    setattr(args, option, [key])
+                    args.target = "all"
+                    with self.assertRaises(ValueError):
+                        helpers.requested(target, args, root=root)
+                    args.target = target["id"]
+                    for path in [dest / name, source, dest / "helper.json"]:
+                        before = path.read_bytes()
+                        path.write_bytes(before + b"x")
+                        with self.assertRaises(ValueError):
+                            helpers.selected(target, kind, key, root=root)
+                        path.write_bytes(before)
+                    for change in [{"target": "wrong"}, {"extra": 1}, {"format": True}]:
+                        wrong, _, _ = stage(dict(manifest, **change))
+                        with self.assertRaises(ValueError):
+                            helpers.selected(target, kind, wrong, root=root)
+                    other = next(t for t in MATRIX["targets"] if t["platform"] == system and t != target)
+                    with ZipFile(BytesIO(sample(other))) as archive:
+                        data = archive.read(MACHINES[system][0])
+                    wrong, _, _ = stage(dict(manifest, binary=digest(data)), data)
+                    with self.assertRaisesRegex(ValueError, "architecture"):
+                        helpers.selected(target, kind, wrong, root=root)
+                    (dest / "extra").touch()
+                    with self.assertRaises(ValueError):
+                        helpers.selected(target, kind, key, root=root)
+                    (dest / "extra").unlink()
+                self.assertEqual(helpers.requested(target, args, root=root), wanted)
+                with self.assertRaises(ValueError):
+                    helpers.selected(target, "bluetooth", key, root=root)
+
     def test_mac_launcher(self):
         self.assertIn(b'--mark-unread', COMMAND)
         if os.name != "posix":
@@ -177,11 +264,15 @@ class Tests(unittest.TestCase):
             def run(*args):
                 return subprocess.run(["/bin/sh", str(launcher), *args], stdout=subprocess.PIPE,
                                       stderr=subprocess.PIPE, cwd=folder, timeout=5, text=True)
-            for args in [[], ["--smoke"], ["--gamepads"], ["--mark-unread", "demo.circuit-1"]]:
+            for args in [[], ["--smoke"], ["--gamepads"], ["--battery"], ["--managed-installs"],
+                         ["--managed-installs", "--battery", "--gamepads"], ["--mark-unread", "demo.circuit-1"]]:
                 result = run(*args)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout.splitlines(), [str(root / "resources/app"), *args])
             for args in [["--smoke", "--gamepads"], ["--gamepads=other"], ["--gamepads", "--gamepads"],
+                         ["--battery", "--smoke"], ["--managed-installs", "--managed-installs"],
+                         ["--gamepads", "--battery", "--gamepads"], ["--battery=path"], ["--managed-installs="],
+                         [""], ["--battery", "--mark-unread", "demo"], ["--smoke", "--managed-installs"],
                          ["--mark-unread"], ["--mark-unread", ""], ["--mark-unread", "demo", "--smoke"],
                          ["--mark-unread", "--no-sandbox"], ["--mark-unread", "../path"],
                          ["--play", "demo"], ["--mark-unread", "x" * 121], ["--mark-unread", "demo; exit 0"]]:

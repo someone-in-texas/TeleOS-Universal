@@ -113,7 +113,13 @@ def smoke(root, target, *, mac_app=False):
         resources = root / ("Contents/Resources" if mac_app else "resources")
         build = resources / "build.json"
         check(0 < build.stat().st_size <= 2**21)
-        controller = json.loads(build.read_bytes()).get("controller")
+        metadata = json.loads(build.read_bytes())
+        if "services" in metadata:
+            services = metadata["services"]
+            check(isinstance(services, dict) and services and set(services) <= {"channel", "power"} and
+                  report.get("channelMarkers") is ("channel" in services) and report.get("nativePower") == "off",
+                  "unexpected desktop helper test result")
+        controller = metadata.get("controller")
         if controller is not None:
             check(isinstance(controller, dict) and controller.get("mode") in ("virtual", "devices"))
             virtual = controller["mode"] == "virtual"

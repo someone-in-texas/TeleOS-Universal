@@ -17,6 +17,7 @@ from check_preview import smoke, temporary_root
 from mac_layout import TITLE, IDENTIFIER, FRAMEWORKS, HELPERS, TOOLS, app_layout
 from payload import build
 from portable import file_digest
+import preview_helpers
 import preview_pads
 from preview_layout import MAC, Layout, check, permissions, digest
 
@@ -123,12 +124,13 @@ def verify(scratch, app, layout):
 
 def package(target, options):
     controller = preview_pads.requested(target, options)
+    services = preview_helpers.requested(target, options)
     check(sys.platform == "darwin" and target["platform"] == "darwin", "use a Mac for this development check")
     name = f'electron-v{MATRIX["electron"]}-darwin-{target["arch"]}.zip'
     source = Layout(target)
     with (options.directory / name).open("rb") as archive:
         source.runtime(archive.read(MAX_ZIP + 1))
-    source.application(build(target["id"], options.bundle, options.theme), controller=controller)
+    source.application(build(target["id"], options.bundle, options.theme), controller=controller, services=services)
     source.finish()
     layout = app_layout(source)
     base = ROOT / "dist"
@@ -165,6 +167,7 @@ def main():
     parser.add_argument("--bundle", help="approved resource staging label")
     parser.add_argument("--theme", action="store_true", help="include the reviewed Home export")
     preview_pads.options(parser)
+    preview_helpers.options(parser)
     parser.add_argument("--smoke", action="store_true", help="hidden launch on a matching native Mac")
     options = parser.parse_args()
     package(targets[options.target], options)

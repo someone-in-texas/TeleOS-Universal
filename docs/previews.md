@@ -62,9 +62,26 @@ To test physical gamepads separately, use a [device build](controllers.md#device
 
 For a [local Mac app](#local-mac-app), use the same build options with `tools/mac_preview.py`. Launch the verified app's `Contents/MacOS/TeleOS Universal Preview` executable with `--gamepads` only for a device build. TeleOS for Mac remains the recommended Mac edition.
 
-Quit and restart normally to return to keyboard-only play. Keep OS permissions unchanged. If the program cannot start the helper, use the keyboard and check the target and package. Separate Bluetooth management, experimental direct input readers, power monitoring and channel helpers still use a development checkout.
+Quit and restart normally to return to keyboard-only play. Keep OS permissions unchanged. If the program cannot start the helper, use the keyboard and check the target and package. Separate Bluetooth management and experimental direct input readers still use a development checkout.
 
 The [packager](../tools/preview_pads.py) checks the mode, target, executable header, SDL license and current helper sources. The selected bytes and notice are indexed under `resources/host/pads/` or the Mac app's `Contents/Resources/host/pads/`. The application verifies them before opening its library and stages only the selected executable in its temporary directory. It accepts no helper path. Treat each package as a private, independent test build. Check native dependencies, signing, licenses and device behavior on every target before distribution.
+
+## Include managed installs or a battery reader
+
+These options are for testing a trusted, locally built preview. Both are optional. Build the [channel helper](updates.md#shop-markers) or the [battery reader](console.md#optional-native-reader) on the target computer. Run the checks for each helper you plan to include. Use the matching OS and CPU and the full ID printed by each build.
+
+```sh
+python3 -I tools/portable.py linux-arm64 --directory PATH_TO_ELECTRON_ZIPS --channel-helper CHANNEL_ID --power-helper POWER_ID
+```
+
+Omit either option to leave that helper out. You can include a controller build in the same package. The [packager](../tools/preview_helpers.py) checks each selected build against its source file, executable, digest and target. It stores those bytes and a build record under `resources/host/`, or `Contents/Resources/host/` in a [local Mac app](#local-mac-app). For the latter, use the same options with `tools/mac_preview.py`.
+
+[Check the package](#inspect-and-run) before use. A smoke check exercises the channel helper on disposable copies with simulated responses. The native battery reader stays off. Ordinary launches leave both helpers off. For an interactive session, add only the switches you need to the executable shown in the [controller table](#include-a-controller-build). For example, on Linux run `./TeleOS-Universal --managed-installs --battery`.
+
+- `--managed-installs` enables reading channel markers and managing game and controller packages in the preview library. This requires a [compatible volume](updates.md#shop-markers). You still review installs and updates. An existing install keeps its channel when you quit. Launch again with the same option to manage it.
+- `--battery` uses the native power supply and internal battery reader for this session. Quit and launch normally to restore the default indicator.
+
+The preview accepts no helper paths, checkout build IDs or GitHub CLI login. Keep personal libraries and other editions separate.
 
 ## After a playtest
 

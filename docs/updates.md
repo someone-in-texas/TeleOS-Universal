@@ -178,6 +178,8 @@ node tests/replace-export.test.cjs --channels BUILD_ID
 npm run console:smoke -- --channels BUILD_ID
 ```
 
+For a standalone test, [include the channel helper and launch with `--managed-installs`](previews.md#include-managed-installs-or-a-battery-reader). It works with the preview library and leaves other installations alone.
+
 The test covers exclusive creation, link rejection, keeping an unrelated file, moving the folder on the same volume and a fresh folder with the old name. It attempts all nine pairs of channels with each of the three operations, including a stale directory identity and a checkout. It verifies the results and reverses each successful swap. Repeat on both CPU architectures for each target OS. Windows and Linux stream or attribute behavior still requires native results.
 
 An exchange needs the same name in the personal library and its hidden recovery directory. On macOS and Linux, the host passes four directory descriptors and requires filesystem support for [RENAME_SWAP](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/man/man2/rename.2) or [RENAME_EXCHANGE](https://man7.org/linux/man-pages/man2/rename.2.html). The Windows implementation uses three [MoveFileExW](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-movefileexw) calls without replacement. An interrupted Windows move may leave a `.previous` folder in recovery. Preserve the entire directory. This requires an owner-controlled library and exclusive use during replacement.

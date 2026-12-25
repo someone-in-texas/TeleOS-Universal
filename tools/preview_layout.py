@@ -23,12 +23,18 @@ case "$0" in
   */*) cd -P -- "${0%/*}" ;;
   *) exit 64 ;;
 esac
-case "$#" in
-  0) ;;
-  1) [ "$1" = "--smoke" ] || [ "$1" = "--gamepads" ] || exit 64 ;;
-  2) [ "$1" = "--mark-unread" ] && [ "${#2}" -le 120 ] || exit 64
-     case "$2" in ''|[!a-z]*|*[!a-z0-9.-]*) exit 64 ;; esac ;;
-  *) exit 64 ;;
+case "${1-}" in
+  --smoke) [ "$#" -eq 1 ] || exit 64 ;;
+  --mark-unread)
+    [ "$#" -eq 2 ] && [ "${#2}" -le 120 ] || exit 64
+    case "$2" in ''|[!a-z]*|*[!a-z0-9.-]*) exit 64 ;; esac ;;
+  *)
+    seen=" "
+    for flag do
+      case "$flag" in --gamepads|--managed-installs|--battery) ;; *) exit 64 ;; esac
+      case "$seen" in *" $flag "*) exit 64 ;; esac
+      seen="$seen$flag "
+    done ;;
 esac
 exec "$PWD/Electron.app/Contents/MacOS/Electron" "$PWD/resources/app" "$@"
 """
@@ -143,7 +149,7 @@ class Layout:
         required = [NAMES[system]] + ([binary] if system == "darwin" else [])
         check(all(self.records[name]["executable"] for name in required))
 
-    def application(self, folder, *, controller=None):
+    def application(self, folder, *, controller=None, services=None):
         file = folder / "build.json"
         check(file.is_file() and file.resolve() == file and file.stat().st_nlink == 1 and file.stat().st_size <= 2**21)
         manifest = file.read_bytes()
@@ -151,7 +157,7 @@ class Layout:
         check(folder.name == self.target["id"] + "-" + fingerprint[:16])
         build = json.loads(manifest)
         check(build["format"] == 1 and build["target"] == self.target and build["electron"] == MATRIX["electron"])
-        check("controller" not in build and "profilePreview" not in build)
+        check(not {"controller", "services", "profilePreview"}.intersection(build))
         files = build["files"]
         check({"NOTICES.txt", "app/LICENSE", "app/NOTICE", "app/src/main.cjs", "app/package.json",
                "resources/manifest.json"}.issubset(files))
@@ -170,15 +176,24 @@ class Layout:
                 files[name] = digest(data)
             remaining -= len(data)
             self.add("resources/" + name, data)
+        helpers = {}
         if controller:
-            mode, key, selected = controller
+            mode, key, helpers["pads"] = controller
             check({"app/tools/pads.cjs", "app/reference/sdl.json"}.issubset(files))
             build["controller"] = {"mode": mode, "id": key}
+        if services:
+            check(set(services) <= {"channel", "power"} and "app/src/host/native-helper.cjs" in files)
+            build["services"] = {}
+            for kind, (key, selected) in services.items():
+                build["services"][kind] = key
+                helpers[kind] = selected
+        for kind, selected in helpers.items():
             for name, data in selected.items():
-                check(name.startswith("host/pads/") and name not in files)
+                check(name.startswith(f"host/{kind}/") and name not in files)
                 self.add("resources/" + name, data)
                 files[name] = digest(data)
                 remaining -= len(data)
+        if helpers:
             manifest = (json.dumps(build, indent=2, sort_keys=True) + "\n").encode()
             check(remaining >= len(manifest) - original_size and len(manifest) <= 2**21)
             fingerprint = digest(manifest)

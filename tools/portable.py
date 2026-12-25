@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from archives import ROOT, MATRIX, MAX_ZIP
 from payload import build
 from preview_layout import Layout, check, permissions
+import preview_helpers
 import preview_pads
 
 
@@ -108,13 +109,14 @@ def publish(layout, folder):
 
 def package(target, options):
     controller = preview_pads.requested(target, options)
+    services = preview_helpers.requested(target, options)
     layout = Layout(target)
     version = MATRIX["electron"]
     name = f'electron-v{version}-{target["platform"]}-{target["arch"]}.zip'
     url = f"https://github.com/electron/electron/releases/download/v{version}/{name}"
     with (urlopen(url, timeout=90) if options.download else (options.directory / name).open("rb")) as source:
         layout.runtime(source.read(MAX_ZIP + 1))
-    layout.application(build(target["id"], options.bundle, options.theme), controller=controller)
+    layout.application(build(target["id"], options.bundle, options.theme), controller=controller, services=services)
     index = layout.finish()
     output, digest = publish(layout, ROOT / "dist")
     print("Unsigned development preview", output.relative_to(ROOT).as_posix(), flush=True)
@@ -132,6 +134,7 @@ def main():
     parser.add_argument("--bundle", help="approved resource staging label")
     parser.add_argument("--theme", action="store_true", help="include the reviewed local presentation export")
     preview_pads.options(parser)
+    preview_helpers.options(parser)
     args = parser.parse_args()
     for item in targets.values() if args.target == "all" else [targets[args.target]]:
         package(item, args)
