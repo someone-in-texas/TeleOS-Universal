@@ -654,6 +654,29 @@ async function verifyHomeButton(desktop) {
   await until(game.contents, function resumed() { return !TeleOS.suspended })
 }
 
+async function verifyLogRetry(desktop) {
+  const { contents, live, log, menu, toolbar } = desktop
+  const old = log.reader
+  const session = old.contents.session
+  old.failed()
+  assert.ok(old.closed && !desktop.log && !toolbar.visible)
+  assert.equal(menu.layer.key, 'logError')
+  await until(contents, function tryAgain() {
+    return document.activeElement.dataset.id === 'log' && document.activeElement.textContent.includes('Try Again') &&
+      document.querySelector('#layer [data-id="play"]')?.textContent.includes('Resume')
+  })
+  assert.ok(desktop.menus.main.getMenuItemById('refresh').enabled)
+  await desktop.dispatch('refresh', false, true)
+  const reader = desktop.log.reader
+  assert.notEqual(reader.contents.session, session)
+  assert.equal(reader.contents.session.isPersistent(), false)
+  assert.equal(desktop.live, live)
+  assert.ok(live.game.suspended)
+  log.handlers.failure()
+  assert.equal(desktop.log?.reader, reader)
+  assert.equal(menu.layer.focus, 'log')
+}
+
 async function verifyLogBar(desktop) {
   const { toolbar, log } = desktop
   const reader = log.reader
@@ -1028,6 +1051,7 @@ async function verifyConsole(desktop) {
   await paint(contents, 'libraryActions')
   await desktop.dispatch('click-log')
   assert.ok(desktop.log.reader)
+  await verifyLogRetry(desktop)
   assert.ok(menus.main.getMenuItemById('refresh').label.startsWith('Reload Developer Log'))
   await until(desktop.log.reader.contents, async function documentReady() {
     await new Promise(requestAnimationFrame)

@@ -346,6 +346,13 @@ function describe(menu, layer) {
 
     case 'gallery':
       return { title: 'Gallery', detail: 'No photos yet', text: 'Your console photos will appear here.', rows: [done] }
+    case 'logError': {
+      const back = row('back', 'Back')
+      if (!selected?.hasLog) return { title: 'Developer Log', text: 'This log is no longer available.', rows: [back] }
+      return { title: 'Developer Log', detail: selected.title,
+        text: 'The log couldn’t open. Check the game files and try again.',
+        rows: [row('log', 'Try Again'), row('play', paused ? 'Resume' : 'Play'), back] }
+    }
     case 'problem':
       return { title: layer.title, text: layer.text, rows: [done] }
     default: throw new Error('Unknown console panel')

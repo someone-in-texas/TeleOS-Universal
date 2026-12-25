@@ -7,7 +7,7 @@ function controlsAvailable(host) {
   const { menu } = host
   return host.ready && !host.ending && !host.transitioning && !host.sheetOpen && !menu.recording &&
     ['home', 'playing'].includes(menu.phase) &&
-    !['welcome', 'quit', 'power', 'confirmClose', 'confirmSwitch', 'problem', 'importReview', 'shopReview', 'trustReview',
+    !['welcome', 'quit', 'power', 'confirmClose', 'confirmSwitch', 'problem', 'logError', 'importReview', 'shopReview', 'trustReview',
       'foundGames', 'localReview', 'forgetGame', 'updateReview', 'catalogReview', 'packageReview', 'packagePad',
       'repository', 'repositoryReview', 'gameAccess']
       .includes(menu.layer?.key)
@@ -21,6 +21,9 @@ function enabled(host, key) {
   if (key === 'quit' || key === 'closeWindow') return true
   if (key === 'home' && host.menu.phase === 'loading') return true
   if (key === 'edit' && host.menu.layer?.key === 'repository' && host.menu.phase === 'home') return true
+  if (host.ready && host.menu.phase === 'home' && host.menu.layer?.key === 'logError') {
+    return key === 'home' || key === 'log' || (key === 'refresh' && !!host.menu.contextGame?.hasLog)
+  }
   if (!controlsAvailable(host)) return false
   const { menu, log, live } = host
   switch (key) {
@@ -38,7 +41,7 @@ function enabled(host, key) {
 }
 
 function refreshLabel(host) {
-  if (host.log) return 'Reload Developer Log'
+  if (host.log || host.menu.layer?.key === 'logError') return 'Reload Developer Log'
   if (host.menu.browsing) return host.menu.shops.localSelection ? 'Check Local Catalog' : 'Check Included Catalogs'
   if (host.menu.layer?.key === 'gallery') return 'Refresh Gallery'
   if (host.menu.layer?.key === 'types') return 'Refresh Controller Types'

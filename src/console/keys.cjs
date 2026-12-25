@@ -21,6 +21,7 @@ function plain(input, area, mac, menu) {
   if (code === 'Home') return 'home'
   if (area !== 'home') return
   const panel = menu?.layer?.key
+  if (panel === 'logError' && code === 'KeyX') return 'details'
   if (code === 'Tab') {
     if (panel === 'stats') return // The calendar owns a local tab order.
     return menu?.onTool ? 'up' : 'down'

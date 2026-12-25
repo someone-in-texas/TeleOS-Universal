@@ -17,6 +17,50 @@ function go(menu, ...keys) {
   return last
 }
 
+test('LOG-01 retry a log from its original row and keep the suspended game selected', () => {
+  for (const [command, pad] of [['select', true], ['click-log', false], ['details', true], ['log', false]]) {
+    const menu = build()
+    menu.suspendedID = game.id
+    assert.equal(go(menu, 'library', 'select', 'click-log'), 'log')
+    const from = menu.layer
+    menu.show('logError', { gameID: game.id })
+    assert.deepEqual(menu.items.map(item => item.label), ['Try Again', 'Resume', 'Back'])
+    assert.equal(menu.layer.focus, 'log')
+    assert.equal(menu.action(command, pad), 'log')
+    assert.equal(menu.layer, from)
+    assert.equal(menu.layer.focus, 'log')
+    assert.equal(menu.suspendedID, game.id)
+    menu.show('logError', { gameID: game.id })
+    menu.action('home')
+    assert.equal(menu.layer, from)
+  }
+})
+
+test('LOG-01 never retry or play the wrong title from a stale log error', () => {
+  const menu = build()
+  const other = { ...game, id: 'example.other', title: 'Other' }
+  menu.home.games = [game, other]
+  menu.show('logError', { gameID: other.id })
+  assert.equal(menu.view().panel.detail, other.title)
+  assert.equal(menu.items[1].label, 'Play')
+  assert.equal(menu.action('click-log'), undefined)
+  assert.equal(menu.layer, undefined)
+  menu.show('logError', { gameID: other.id })
+  assert.equal(menu.action('click-play'), undefined)
+  assert.equal(menu.layer, undefined)
+  menu.show('logError', { gameID: game.id })
+  assert.equal(menu.action('click-play'), 'play')
+  menu.show('logError', { gameID: game.id })
+  menu.home.games = [other]
+  assert.deepEqual(menu.items.map(item => item.key), ['back'])
+  assert.equal(menu.action('click-play'), undefined)
+  assert.equal(menu.action('click-log'), undefined)
+  assert.equal(menu.action('select', true), undefined)
+  assert.equal(menu.layer, undefined)
+  menu.problem('Library', 'Check files')
+  assert.deepEqual(menu.items.map(item => item.key), ['back'])
+})
+
 test('HOME-03 open only a visible update count and return through Settings without changing the selected cover', () => {
   const menu = build()
   const badge = 'click-updateBadge'

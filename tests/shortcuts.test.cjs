@@ -55,6 +55,8 @@ test('MENU-04 scope Home, reader and panel commands to the appropriate keyboard 
   assert.equal(check('Tab', 'home', 'gallery'), 'down')
   assert.equal(check('Tab', 'home', null, { onTool: true }), 'up')
   assert.equal(check('KeyL', 'home', 'controllers'), undefined)
+  assert.equal(check('KeyX', 'home', 'logError'), 'details')
+  assert.equal(check('KeyX', 'home', 'problem'), undefined)
   assert.equal(check('KeyM', 'home', 'shop', { shopTrack: 'track.mp3' }), 'shopMute')
   assert.equal(check('KeyM', 'home', 'shop'), undefined)
   assert.equal(check('KeyH', 'home', 'stats'), undefined)

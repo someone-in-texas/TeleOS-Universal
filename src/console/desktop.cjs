@@ -638,18 +638,22 @@ class Desktop {
     const { menu } = this
     const game = menu.contextGame
     if (this.log || !game?.hasLog || menu.phase !== 'home') return
+    let overlay = null
     const restored = () => {
+      if (this.log !== overlay) return
       this.log = null
       this.present()
     }
     const failed = () => {
-      this.log?.close()
-      menu.problem('Developer Log', 'The local log could not be opened.')
+      if (this.ending || this.log !== overlay) return
+      overlay?.close()
+      menu.show('logError', { gameID: game.id })
       restored()
     }
     try {
       const cartridge = this.live?.revision.id === game.id ? this.live.cartridge : this.library.open(game.id)
-      this.log = new LogOverlay(this.window, cartridge, {
+      if (!cartridge.access.log) return failed()
+      overlay = new LogOverlay(this.window, cartridge, {
         top: () => this.bounds().reader.height,
         bindKeys: reader => {
           this.bindKeys(reader.contents, 'reader', () => this.log?.reader === reader && !reader.closed && !reader.editing)
@@ -663,9 +667,10 @@ class Desktop {
         dismiss: restored,
         failure: failed
       })
+      this.log = overlay
       this.present()
-      await this.log.open()
-      this.menus.sync()
+      await overlay.open()
+      if (this.log === overlay) this.menus.sync()
     } catch { failed() }
   }
 
@@ -734,6 +739,10 @@ class Desktop {
       if (key === 'refresh') return this.log.reader?.handle('details')
       this.log.close()
       this.log = null
+    }
+    if (command && menu.layer?.key === 'logError') {
+      if (key === 'log') key = 'home'
+      if (key === 'refresh') key = 'details'
     }
     if (command && key === 'log' && menu.phase === 'home') return this.openLog()
     if (command && ['controllers', 'gallery', 'stats', 'shop', 'settings', 'add', 'help', 'about', 'close'].includes(key)

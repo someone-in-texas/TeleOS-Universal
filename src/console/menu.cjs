@@ -410,6 +410,12 @@ class ConsoleMenu {
       if (item) return this.show('missingGame', item)
       return
     }
+    if (layer?.key === 'logError' && (key === 'log' || key === 'play')) {
+      const selected = this.contextGame
+      this.back()
+      if (selected?.hasLog && this.contextGame === selected) return key
+      return
+    }
     if (layer?.key === 'library' && key.startsWith('libraryGame') && this.contextGame) {
       return this.show('libraryGame', { gameID: this.contextGame.id })
     }
@@ -525,6 +531,10 @@ class ConsoleMenu {
     }
     const layer = this.layer
     if (pad && layer?.key === 'power') return
+    if (layer?.key === 'logError') {
+      if (command === 'home') return this.back()
+      if (command === 'log' || command === 'details') return this.activate('log')
+    }
     if (!layer && !pad && ['wheelNext', 'wheelPrevious'].includes(command)) {
       const cards = this.cards
       const index = cards.indexOf(this.card) + (command === 'wheelNext' ? 1 : -1)

@@ -12,6 +12,23 @@ function fixture(target = 'linux-arm64') {
 }
 const byID = (host, key) => templates(host).main.flatMap(item => item.submenu).find(item => item.id === key)
 
+test('LOG-01 offer reload and dismissal on a failed log without enabling unrelated commands', () => {
+  const host = fixture()
+  host.menu.show('logError', { gameID: host.menu.home.game.id })
+  assert.equal(controlsAvailable(host), false)
+  assert.match(byID(host, 'refresh').label, /^Reload Developer Log/)
+  for (const key of ['refresh', 'log', 'home']) {
+    assert.equal(byID(host, key).enabled, true)
+    for (const blocked of [{ ready: false }, { active: false }, { transitioning: true }, { sheetOpen: true }]) {
+      assert.equal(enabled({ ...host, ...blocked }, key), false)
+    }
+  }
+  for (const key of ['capture', 'add', 'settings', 'shop', 'edit']) assert.equal(enabled(host, key), false)
+  host.menu.home.games = []
+  assert.equal(enabled(host, 'refresh'), false)
+  assert.equal(enabled(host, 'home'), true)
+})
+
 test('HOME-05 shelf menu resolves the clicked game and rechecks selection, unread state and available log', () => {
   const host = fixture()
   const { menu } = host

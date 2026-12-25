@@ -12,6 +12,8 @@ Press **Enter** to play. **Ctrl+Enter** suspends the game and moves focus back t
 
 With a game selected, **L** opens its Developer Log if available. On the included Signal Bench, **Tab** should announce the “Start the check” link. Press **F6** to move to the log controls. **Tab** or **Shift+Tab** moves between Home, Back (when available), Reload and Play or Resume. **Enter** activates the focused button. Press **F6** again to return to the document. **Escape** goes back or returns to Home. The log and the console toolbar use separate documents. Some desktop accessibility tools report focus in both at once.
 
+In Orca’s Browse mode, arrow keys can move the reading cursor. Use **Tab** and listen for the button name before pressing **Enter**. For example, if the log fails to open while a game is suspended, **Tab** moves from Try Again to Resume.
+
 The [Linux desktop adapter](../src/host/linux-desktop.cjs) reads the `ScreenReaderEnabled` property of `org.a11y.Status` on a local session bus through an optional system copy of `/usr/bin/gdbus`. It waits up to 350 ms for that command. Missing or unrecognized replies leave Chromium’s defaults in place. The console never writes the setting. The automatic check runs only at launch and skips smoke tests. In this mode the window detaches hidden content from the desktop accessibility tree and places notices in the same window. Each game supplies its own accessible content.
 
 ## Playing
@@ -280,6 +282,8 @@ The hidden console check simulates a display removal during a file choice and ch
 The console's Developer Log opens in a separate view. Press **F6** or **Shift+F6** to move between the document and its toolbar. Use **Tab** to reach a button and **Enter** to activate it. If a text field is active, tab out of it first.
 
 Home returns to the previous panel and Resume returns to the suspended game. Back appears when the reader has history. Escape closes an open dialog first, then goes back or leaves the reader. X or Reload reopens the log from the reviewed cartridge snapshot. Left and Right cycle through visible controls. Enter activates the selection. Up and Down scroll the page or an open dialog by 55% of the reader height. The direct play harness uses just the keyboard and document.
+
+If the log fails to load, select **Try Again** or press **X**. **Game → Reload Developer Log** also retries. Universal closes the failed reader and opens a new one. A suspended game keeps its current version and play time. Choose **Resume** or **Play** to skip the log, or **Back** to return to the previous selection. If the project changed on disk, review the changed files before opening it again.
 
 The log stays at normal size through 1440 display units. It scales with the width of the window up to 3× at 4320. The game's TV scaling setting is independent. `npm run play:smoke` uses a separate test page to measure the rendered width, pixel ratio and scroll distance. Compare visible type, toolbar size and the return to a suspended game on a desktop as well.
 
