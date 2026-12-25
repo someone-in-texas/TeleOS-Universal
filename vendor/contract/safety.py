@@ -146,19 +146,38 @@ def export_directory(path):
                   "cannot stage drafts, references or private storage")
 
 
-def regular_file(path, limit=128 * 1024**2, unique_link=True):
-    info = path.lstat()
+FILE_LIMIT = 128 * 1024**2
+
+
+def regular_file(path, limit=FILE_LIMIT, unique_link=True):
+    return _read_regular(path, path.lstat(), limit, unique_link)
+
+
+def _read_regular(path, info, limit, unique_link=True):
     check(stat.S_ISREG(info.st_mode) and not link_or_reparse(info) and 0 <= info.st_size <= limit
           and (not unique_link or info.st_nlink == 1), "expected a bounded regular unlinked file")
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
-    with os.fdopen(os.open(path, flags), "rb") as stream:
-        opened = os.fstat(stream.fileno())
-        check(os.path.samestat(info, opened) and opened.st_size == info.st_size, "input changed before read")
-        # A buffered read may reserve the entire requested size. Allocate
-        # only the file's length and check for growth with a separate byte.
-        data = stream.read(info.st_size)
-        check(len(data) == info.st_size and not stream.read(1), "input changed during read")
+    fd = os.open(path, flags)
+    try:
+        opened = os.fstat(fd)
+        check(os.path.samestat(info, opened) and opened.st_size == info.st_size
+              and stat.S_ISREG(opened.st_mode) and (not unique_link or opened.st_nlink == 1),
+              "input changed before read")
+        # Use the inspected descriptor directly. Wrapping it in another stream
+        # can query the same metadata again. Limit the first read to the file
+        # length and allow short reads, then check for growth with one byte.
+        data = os.read(fd, info.st_size)
+        if len(data) != info.st_size:
+            buffer = bytearray(data)
+            while len(buffer) < info.st_size:
+                chunk = os.read(fd, min(1024 * 1024, info.st_size - len(buffer)))
+                check(chunk, "input changed during read")
+                buffer.extend(chunk)
+            data = bytes(buffer)
+        check(not os.read(fd, 1), "input changed during read")
         return data
+    finally:
+        os.close(fd)
 
 
 def checked_files(root, approved):
@@ -183,7 +202,7 @@ def checked_files(root, approved):
                 check(name in approved, "unapproved input file")
                 total += info.st_size
                 check(total <= 512 * 1024**2, "resource exceeds build budget")
-                data = regular_file(child)
+                data = _read_regular(child, info, FILE_LIMIT)
                 check(sha(data) == approved[name], "content changed for " + name)
                 check_content(data)
                 seen[name] = data
