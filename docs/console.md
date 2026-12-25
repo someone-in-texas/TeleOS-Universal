@@ -311,7 +311,7 @@ On Linux a native chooser can finish before the desktop returns focus. The conso
 
 Open Settings → Keyboard & Mouse. Select any of the six actions and hold Ctrl (⌘ on Mac) with a letter, number, symbol or punctuation key. Escape cancels. Delete or Backspace clears. Left and right reach Clear and Reset. Up and down change rows. Restore All Defaults removes all overrides. Ctrl+Enter (⌘↩ on Mac) remains available for Home even after clearing its shortcut. Home also works from a game. Tab switches between cards and tools.
 
-With a controller, press **B** to stop recording and keep the current shortcut selected. Press **Home** to leave Keyboard & Mouse and return to the shelf. Neither action changes the binding.
+With a controller, press **B** to stop recording and keep the current shortcut selected. Press **Home** to leave Keyboard & Mouse and return to the shelf. Neither action changes the binding. If your controller has a mapped Capture button, you can take a screenshot of the shortcut panel without assigning or canceling a key.
 
 Home follows the character you type. For example, on US Dvorak press **L** for Developer Log and **P** for Power. Use **[** and **]** to change pages even if those characters are on different keys. Arrows, Tab, Enter and Escape keep their usual roles. Input method composition stays with the focused text field.
 

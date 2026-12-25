@@ -220,7 +220,7 @@ class Controllers {
     const { desktop, hub } = this
     const { menu } = desktop
     if (desktop.ending || !desktop.active || desktop.transitioning || hub.players[index]?.token !== token) return
-    if (menu.recording && !['back', 'home'].includes(key)) return
+    if (menu.recording && !['back', 'home', 'capture'].includes(key)) return
     const response = feedback(desktop, key)
     if (key !== 'capture') menu.pad = true
     if (key === 'order') {

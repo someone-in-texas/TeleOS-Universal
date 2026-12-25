@@ -265,6 +265,38 @@ async function verifyControllers(desktop) {
   assert.equal(desktop.power.warnings.current.kind, 'host')
   desktop.power.receive({ kind: 'desktop' })
   assert.equal(desktop.power.warnings.current, null)
+
+  // The controller's Capture button is independent of keyboard recording.
+  await desktop.dispatch('settings')
+  await desktop.dispatch('click-keys')
+  await desktop.dispatch('click-bind-home')
+  await until(contents, function recording() {
+    return document.activeElement.matches('.recording[data-id="bind-home"]')
+  })
+  const binding = menu.shortcuts.hint('home')
+  assert.equal(desktop.menus.main.getMenuItemById('capture').enabled, false)
+  const existing = new Set((await desktop.photos.request('index')).photos.map(photo => photo.id))
+  const receipt = desktop.notice.generation
+  tap(1, 15)
+  await changed(() => desktop.notice.generation > receipt && desktop.notice.visible, 'shortcut panel capture')
+  const { photos } = await desktop.photos.request('index')
+  const captures = photos.filter(photo => !existing.has(photo.id))
+  assert.equal(captures.length, 1)
+  const [photo] = captures
+  assert.equal(photo.origin.screen, 'Keyboard & Mouse')
+  assert.equal(photo.origin.source, 'TeleOS')
+  assert.equal(menu.recording, 'home')
+  assert.equal(menu.pad, false)
+  await readyForPad()
+  tap(1, 1)
+  await changed(() => !menu.recording, 'cancel recording with B')
+  await focus('bind-home')
+  tap(1, 0)
+  await changed(() => menu.recording === 'home', 'restart recording')
+  tap(1, 5)
+  await changed(() => !menu.layer && menu.phase === 'home', 'return from recording')
+  assert.equal(menu.shortcuts.hint('home'), binding)
+
   await desktop.dispatch('hover-game')
   await desktop.dispatch('details')
   await desktop.dispatch('hover-revealGame')

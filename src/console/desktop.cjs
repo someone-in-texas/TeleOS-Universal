@@ -707,7 +707,9 @@ class Desktop {
     const motion = key === 'motion' || hover
     if (hover && menu.pad) return
     if (!motion) this.navigation++
-    if (menu.recording) {
+    // A controller can still take a photo of the shortcut panel.
+    // Keyboard input belongs to the recorder until it finishes.
+    if (menu.recording && !(pad && key === 'capture')) {
       menu.action(key, pad)
       return this.present()
     }
