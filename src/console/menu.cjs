@@ -254,10 +254,6 @@ class ConsoleMenu {
 
   move(action) {
     if (this.layer) return this.movePanel(action)
-    if (this.pad && this.focus === 'full') {
-      this.point('settings')
-      if (['left', 'right'].includes(action)) return
-    }
     const available = this.pad ? tools.slice(0, -1) : tools
     const onCard = this.cards.includes(this.focus)
     const library = this.focus === 'library'
@@ -640,9 +636,14 @@ class ConsoleMenu {
       if (this.point(key)) return this.activate(key)
       return
     }
+    // A controller cannot focus the display button. Move off it before
+    // opening Details or Close so Back restores an enabled shortcut.
+    if (pad && !layer && this.focus === 'full' && command !== 'home') {
+      this.point('settings')
+      if (['select', 'left', 'right', 'previous', 'next'].includes(command)) return
+    }
     if (['up', 'down', 'left', 'right'].includes(command)) return this.move(command)
     if (command === 'select') {
-      if (pad && !layer && this.focus === 'full') { this.point('settings'); return }
       if (layer?.key === 'stats') return this.activate('period')
       return this.activate(layer?.focus || this.focus)
     }

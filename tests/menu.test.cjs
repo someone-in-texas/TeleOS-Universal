@@ -328,6 +328,28 @@ test('HOME-02 stop at shelf edges and restore shortcut when leaving All Games', 
   assert.equal(menu.focus, 'settings')
 })
 
+test('HOME-08 a controller leaving the display shortcut returns from Details and Close to Settings', () => {
+  for (const [action, panel] of [['details', 'details'], ['close', 'confirmClose']]) {
+    for (const pad of [false, true]) {
+      const menu = build()
+      menu.suspendedID = game.id
+      go(menu, 'hover-full')
+      menu.action(action, pad)
+      assert.equal(menu.layer.key, panel)
+      menu.action('back', pad)
+      assert.equal(menu.layer, undefined)
+      assert.equal(menu.focus, pad ? 'settings' : 'full')
+      assert.equal(menu.suspendedID, game.id)
+    }
+  }
+  const menu = build()
+  go(menu, 'right', 'hover-full')
+  menu.action('details', true)
+  assert.equal(menu.layer, undefined)
+  assert.equal(menu.card, 'add')
+  assert.equal(menu.focus, 'settings')
+})
+
 test('HOME-03 Add Game follows the active input and goes straight to Discover from a controller', () => {
   const menu = build()
   go(menu, 'right')

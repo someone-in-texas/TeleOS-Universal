@@ -492,6 +492,16 @@ async function shortcutFocus(desktop, command) {
 
 async function homeLegends(desktop) {
   const { contents } = desktop
+  await desktop.dispatch('motion')
+  await desktop.dispatch('hover-full')
+  await until(contents, function pointedAtDisplay() { return document.activeElement.dataset.id === 'full' })
+  await desktop.dispatch('details', true)
+  assert.equal(desktop.menu.layer?.key, 'details')
+  await desktop.dispatch('back', true)
+  await until(contents, function restoredPadShortcut() {
+    return document.activeElement.dataset.id === 'settings' && document.querySelector('.tools [data-id="full"]').disabled
+  })
+  await desktop.dispatch('up', true)
   await desktop.dispatch('down', true)
   for (let i = 0; i < 5; i++) await desktop.dispatch('right', true)
   assert.equal(desktop.menu.focus, 'settings')

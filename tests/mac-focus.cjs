@@ -43,30 +43,56 @@ for (const key of ['up', 'down', 'left', 'right', 'back', 'tab']) {
   if (key !== 'tab') moves.push({ key, pad: true })
 }
 
-function step(menu, { key, pad }) {
-  menu.action(key === 'tab' ? shortcut({ code: 'Tab' }, 'home', false, menu) : key, pad)
+const buttons = [{ key: 'select', pad: true }]
+for (const key of ['details', 'close']) {
+  for (const pad of [false, true]) buttons.push({ key, pad })
+}
+
+function position(menu) {
   const index = row.indexOf(menu.focus)
-  assert.ok(!menu.layer && (index >= 0 || menu.focus === menu.card))
+  assert.ok(index >= 0 || menu.focus === menu.card)
   return [menu.cards.indexOf(menu.card), index]
 }
 
+function step(menu, { key, pad }) {
+  menu.action(key === 'tab' ? shortcut({ code: 'Tab' }, 'home', false, menu) : key, pad)
+  assert.ok(!menu.layer)
+  return position(menu)
+}
+
 function check(live = false) {
-  const paths = []
+  const paths = [], requests = []
   const menu = new ConsoleMenu({ game: games[0], games }, { values: {}, write() {} }, 'linux-x64')
+  function reset(start) {
+    menu.dismissPanels()
+    menu.suspendedID = undefined
+    menu.point('settings')
+    menu.point(menu.cards[start.card])
+    if (start.shortcut !== null) menu.point(tools[start.shortcut])
+    if (start.library) menu.point('library')
+  }
   for (const start of starts) {
     for (const first of moves) {
       for (const second of moves) {
-        menu.point('settings')
-        menu.point(menu.cards[start.card])
-        if (start.shortcut !== null) menu.point(tools[start.shortcut])
-        if (start.library) menu.point('library')
+        reset(start)
         paths.push([...step(menu, first), ...step(menu, second)])
       }
     }
+    for (const { key, pad } of buttons) {
+      reset(start)
+      if (key === 'select' && menu.focus !== 'full') continue
+      // A suspended game makes the Mac Close request observable as a
+      // confirmation in Universal. Never actually close the game.
+      menu.suspendedID = games[0].id
+      assert.equal(menu.action(key, pad), undefined)
+      const request = menu.layer ? ['details', 'confirmClose'].indexOf(menu.layer.key) + 1 : 0
+      if (menu.layer) assert.ok(request)
+      requests.push([...position(menu), request])
+    }
   }
-  const inputs = { starts, moves }
-  checkResults('focus', inputs, { paths }, live ? compare('Focus', inputs, insertFocus) : undefined)
-  return { starts: starts.length, paths: paths.length }
+  const inputs = { starts, moves, buttons }
+  checkResults('focus', inputs, { paths, requests }, live ? compare('Focus', inputs, insertFocus) : undefined)
+  return { starts: starts.length, paths: paths.length, requests: requests.length }
 }
 
 if (require.main === module) console.log(JSON.stringify(check(true)))

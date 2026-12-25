@@ -243,6 +243,8 @@ The [priority comparison](../tests/mac-priority.cjs) verifies both file digests 
 
 With the same Home files and the [wheel export](#compare-wheel-navigation), run `node tests/mac-focus.cjs`. The [focus comparison](../tests/mac-focus.cjs) uses the Mac tool order, selection observer, availability rule, Tab key and navigation methods. It starts on each cover, Add Game, each shortcut and All Games, then compares focus and the selected cover after each of two moves. The 6,776 paths include pointer jumps, keyboard and controller handoffs, and the display button that only a desktop can select. The test uses synthetic inputs and never opens the Mac app.
 
+The same check compares 228 single presses. Each starting position gets Details and Close using both input methods. Select on a controller also exercises the display button with each card selected. The Swift harness records the request before a dialog opens. Universal uses a synthetic suspended game so a Close request reaches confirmation. The check compares the card, shortcut and requested action without closing a real game.
+
 ### Compare cartridge requests
 
 With the same source export, run `node tests/mac-assets.cjs` on a Mac. The [request check](../tests/mac-assets.cjs) runs the pinned Swift cartridge and asset readers on a temporary game. Universal serves the same bytes from a memory snapshot. It compares bodies, status, content headers, HTML policy, range handling and rejected requests. A thrown Swift error maps to an empty 403 or 404 response. The first Apple Silicon run covered 152 requests, including empty files, GET, HEAD, single decoding, overflow, leading zeros and invalid origins.

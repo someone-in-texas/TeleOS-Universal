@@ -20,6 +20,7 @@ private struct Start: Decodable {
 private struct Sample: Decodable {
     let starts: [Start]
     let moves: [Move]
+    let buttons: [Move]
 }
 
 private final class Shelf {
@@ -29,17 +30,21 @@ private final class Shelf {
     var card = 0
     // Insert the selection observer here.
 
-    // Only movement on Home is under test. No action can launch a game,
-    // present a panel, send a report to a device or play a sound.
+    // Record the selection and requests for Details or Close without
+    // presenting a panel, launching a game or reaching a device.
     enum Sound { case move }
     var audio: Shelf { self }
     var hub: Shelf { self }
     func play(_ sound: Sound) {}
     func releaseInputs() {}
     func resume() { preconditionFailure() }
-    var selected: Int? { preconditionFailure() }
-    func present(_ panel: Action) { preconditionFailure() }
-    func requestClose() { preconditionFailure() }
+    private(set) var request = 0
+    var selected: Int? { games.indices.contains(card) ? games[card] : nil }
+    func present(_ panel: Action) {
+        precondition(panel == .details)
+        request = 1
+    }
+    func requestClose() { request = 2 }
     func startSelected(fromController: Bool) { preconditionFailure() }
     func perform(_ tool: HomeTool, fromController: Bool) { preconditionFailure() }
 
@@ -80,6 +85,7 @@ enum FocusCheck {
         let data = FileHandle.standardInput.readDataToEndOfFile()
         let sample = try JSONDecoder().decode(Sample.self, from: data)
         var paths: [[Int]] = []
+        var requests: [[Int]] = []
         for start in sample.starts {
             for first in sample.moves {
                 for second in sample.moves {
@@ -90,7 +96,13 @@ enum FocusCheck {
                     paths.append(before + shelf.position)
                 }
             }
+            for button in sample.buttons {
+                let shelf = Shelf(start)
+                if button.key == "select" && shelf.tool != .fullScreen { continue }
+                shelf.step(button)
+                requests.append(shelf.position + [shelf.request])
+            }
         }
-        FileHandle.standardOutput.write(try JSONEncoder().encode(["paths": paths]))
+        FileHandle.standardOutput.write(try JSONEncoder().encode(["paths": paths, "requests": requests]))
     }
 }
