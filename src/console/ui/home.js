@@ -133,14 +133,16 @@ new ResizeObserver(() => {
   if (homeMessage.textContent) fitLabel(homeMessage, 70)
 }).observe(homeMessage.parentElement)
 
+const gameTemplate = home.querySelector('.game').cloneNode(true)
+
 function renderCovers(cards) {
   const nodes = Array.from(home.querySelectorAll('.game'))
   const add = $('.cover.add')
   for (const old of nodes.slice(cards.length)) old.remove()
   for (const [i, card] of cards.entries()) {
-    const node = nodes[i] || nodes[0].cloneNode(true)
+    const node = nodes[i] || gameTemplate.cloneNode(true)
     if (!nodes[i]) {
-      node.querySelector('img').removeAttribute('id')
+      if (i) node.querySelector('img').removeAttribute('id')
       add.before(node)
     }
     node.dataset.id = card.key
@@ -178,8 +180,8 @@ function renderShelf(view) {
   const title = adding ? 'Add Game' : game.title
   const meta = $('.meta')
   const renamed = setText($('#title'), title)
-  const genre = setText($('#genre'), game.genre || '')
-  const players = setText($('#count'), playerCount(game))
+  const genre = setText($('#genre'), game?.genre || '')
+  const players = setText($('#count'), game ? playerCount(game) : '')
   if (meta.hidden !== adding || renamed || genre || players) {
     meta.hidden = adding
     fitTitle()
@@ -245,7 +247,8 @@ function render(view, cue) {
   home.inert = !!view.panel || view.phase !== 'home'
   $('#loading').hidden = !busy
   $('#loading button').hidden = view.phase !== 'loading'
-  $('#loading h2').textContent = (view.phase === 'loading' ? 'Starting ' : 'Closing ') + view.game.title + '…'
+  $('#loading h2').textContent = busy && view.game ? (view.phase === 'loading' ? 'Starting ' : 'Closing ') +
+    view.game.title + '…' : ''
   const shelf = renderShelf(view)
   const modal = showPanel(view.phase === 'home' && view.panel)
   const banner = $('#message')

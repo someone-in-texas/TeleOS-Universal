@@ -491,3 +491,46 @@ test('CART-06 dismiss the Internet prompt on focus loss or removal of the reques
     await access.choose(key)
   }
 })
+
+test('HOME-02 an empty shelf has one Add Game button and no hidden play or details selection', () => {
+  const home = { games: [], profiles: [], media: new Map(), shops: [] }
+  const menu = new ConsoleMenu(home, { values: {}, write() {} }, 'linux-x64')
+  assert.equal(menu.focus, 'add')
+  assert.deepEqual(menu.cards, ['add'])
+  assert.equal(menu.view().game, null)
+  assert.equal(menu.view().status, null)
+  assert.equal(go(menu, 'right', 'details', 'gameDetails', 'log', 'click-game', 'back'), undefined)
+  assert.ok(!menu.layer && !menu.contextGame)
+  go(menu, 'select')
+  assert.equal(menu.layer.key, 'add')
+  go(menu, 'back', 'down', 'down', 'select')
+  assert.equal(menu.layer.key, 'library')
+  assert.deepEqual(menu.items.map(row => row.key), ['add', 'refresh'])
+  go(menu, 'right', 'next')
+  assert.equal(menu.layer.focus, 'add')
+  go(menu, 'select')
+  assert.equal(menu.layer.key, 'add')
+  go(menu, 'home')
+  assert.equal(menu.focus, 'add')
+  menu.action('select', true)
+  assert.equal(menu.layer.key, 'shop')
+})
+
+test('HOME-10 keep the edition notice on startup and recover after removing the last game', () => {
+  const home = { games: [], profiles: [], media: new Map(), shops: [] }
+  const menu = new ConsoleMenu(home, { values: {}, write() {} }, 'macos-arm64')
+  assert.equal(menu.view().panel.key, 'welcome')
+  home.games.push(game)
+  menu.startShelf()
+  assert.equal(menu.layer.key, 'welcome')
+  assert.equal(go(menu, 'select', 'select'), 'play')
+  home.games = []
+  menu.realign(game.id)
+  assert.equal(menu.view().game, null)
+  assert.equal(menu.focus, 'add')
+  home.games = [game]
+  menu.shelf(game.id)
+  assert.equal(menu.contextGame, game)
+  assert.equal(menu.view().game.entryHash, undefined)
+  assert.equal(menu.focus, 'game')
+})

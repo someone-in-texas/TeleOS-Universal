@@ -114,7 +114,7 @@ class PersonalInstall {
       profiles.refresh(profiles.catalog.install(profile, verify))
     } else {
       const record = receipt(shop, item, checked.digest, checked.runtime)
-      const keep = menu.home.game.id
+      const keep = menu.home.game?.id
       publishNew(library.storage, result.stage, item.id, 'direct', verify,
         write => library.copies.reserve(record, write))
       library.refresh()

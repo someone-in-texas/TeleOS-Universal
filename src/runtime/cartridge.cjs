@@ -74,17 +74,22 @@ function readCatalog(appDir, target) {
   const build = JSON.parse(bytes)
   check(build.format === 1 && build.target.id === target)
   const catalog = JSON.parse(readFile(folder, 'app/catalog.json', build.files['app/catalog.json'], 2 * 1024 ** 2))
-  check(catalog.format === 1 && catalog.games.length === 1 && catalog.bundle === build.files['resources/manifest.json'])
+  check(catalog.format === 1 && Array.isArray(catalog.games) && catalog.bundle === build.files['resources/manifest.json'])
   const root = path.join(folder, 'resources')
   const bundle = JSON.parse(readFile(root, 'manifest.json', catalog.bundle, 2 * 1024 ** 2))
-  const [game] = catalog.games
-  check(bundle.resources.some(item => item.kind === 'cartridge' && item.id === game.id &&
-    item.version === game.version && item.destination === game.directory))
-  check(bundle.files[game.directory + '/cartridge.xml'] === game.manifest)
-  for (const [name, digest] of Object.entries(game.assets)) {
-    check(bundle.files[game.root + '/' + name] === digest)
+  const games = new Map()
+  for (const game of catalog.games) {
+    check(!games.has(game.id) && bundle.resources.some(item => item.kind === 'cartridge' && item.id === game.id &&
+      item.version === (game.version || 'unversioned') && item.destination === game.directory))
+    check(bundle.files[game.directory + '/cartridge.xml'] === game.manifest)
+    check(relative(game.directory) && relative(game.root) && relative(game.entry) && Object.hasOwn(game.assets, game.entry))
+    for (const [name, digest] of Object.entries(game.assets)) {
+      check(bundle.files[game.root + '/' + name] === digest)
+    }
+    games.set(game.id, game)
   }
-  return { folder, build, root, bundle, game, catalog, buildID: digest.slice(0, 16) }
+  check(games.size === bundle.resources.filter(item => item.kind === 'cartridge').length)
+  return { folder, build, root, bundle, games, catalog, buildID: digest.slice(0, 16) }
 }
 
 function shopFiles(root, bundle, base) {
@@ -103,18 +108,25 @@ function bundledShop(appDir, target, id) {
   if (resource) return shopFiles(root, bundle, resource.destination)
 }
 
-function openHome(appDir, target) {
-  const { folder, build, root, bundle, game, catalog, buildID } = readCatalog(appDir, target)
-  const media = new Map()
+function gameCard(game, index, root, bundle, media) {
   const { id, title, developer, description, controls, updated, genre, version, minPlayers, maxPlayers } = game
   let cover = null
   if (game.icon && /\.(?:jpe?g|png|webp)$/i.test(game.icon)) {
     const name = game.directory + '/' + game.icon
-    cover = 'cover.' + game.icon.split('.').pop().toLowerCase()
+    cover = (index ? 'cover-' + index : 'cover') + '.' + game.icon.split('.').pop().toLowerCase()
     const bytes = readFile(root, name, bundle.files[name], 5 * 1024 ** 2)
     artInfo(bytes, name, false)
     media.set(cover, bytes)
   }
+  const selected = Object.freeze({ id, title, developer, description, controls, updated, genre, version, minPlayers,
+    maxPlayers, cover, hasLog: !!game.log, entryHash: game.assets[game.entry] })
+  return track(selected, path.join(root, game.directory, 'cartridge.xml'), path.join(root, game.root, game.entry))
+}
+
+function openHome(appDir, target) {
+  const { folder, build, root, bundle, catalog, buildID } = readCatalog(appDir, target)
+  const media = new Map()
+  const bundledGames = Object.freeze(catalog.games.map((game, i) => gameCard(game, i, root, bundle, media)))
   for (const [name, digest] of Object.entries(build.files)) {
     if (!name.startsWith('presentation/')) continue
     const bytes = readFile(folder, name, digest, 8 * 1024 ** 2)
@@ -143,17 +155,17 @@ function openHome(appDir, target) {
   })
   const extra = orbitShop(appDir, build, media)
   if (extra) shops.push(extra)
-  check(relative(game.directory) && relative(game.root) && relative(game.entry))
-  const selected = Object.freeze({ id, title, developer, description, controls, updated, genre, version, minPlayers,
-    maxPlayers, cover, hasLog: !!game.log, entryHash: game.assets[game.entry] })
   return {
     media, profiles, inputProfiles: new Profiles(profiles), shops, buildID,
-    game: track(selected, path.join(root, game.directory, 'cartridge.xml'), path.join(root, game.root, game.entry))
+    bundledGames, games: [...bundledGames], game: bundledGames[0]
   }
 }
 
-function openCartridge(appDir, target) {
-  const { root, game } = readCatalog(appDir, target)
+function openCartridge(appDir, target, selected) {
+  const { root, games } = readCatalog(appDir, target)
+  // Only the single-game diagnostics may omit the selection.
+  const game = selected === undefined && games.size === 1 ? games.values().next().value : games.get(selected)
+  check(game)
   const access = capture(root, game)
   const { id, title, version, maxPlayers, minPlayers, managed, rawHoripad, viewportWidth, panel, windowedOnly } = game
   return Object.freeze({
@@ -164,8 +176,9 @@ function openCartridge(appDir, target) {
 }
 
 function bundledManifest(appDir, target, id) {
-  const { root, game } = readCatalog(appDir, target)
-  check(game.id === id && /^Cartridges\/[^/]+$/.test(game.directory))
+  const { root, games } = readCatalog(appDir, target)
+  const game = games.get(id)
+  check(game && /^Cartridges\/[^/]+$/.test(game.directory))
   const name = game.directory + '/cartridge.xml'
   readFile(root, name, game.manifest, 8 * 1024 ** 2)
   return path.join(root, name)

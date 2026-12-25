@@ -39,8 +39,7 @@ class ConsoleMenu {
     this.mutedShops = new Set(Array.isArray(storage.values.mutedShops) ?
       storage.values.mutedShops.filter(id => typeof id === 'string') : [])
     this.shops = new ShopPages(this)
-    this.card = this.focus = 'game'
-    this.home.game = this.games[0]
+    this.startShelf()
     this.lastTool = tools[0]
     this.full = false
     this.changing = false
@@ -55,13 +54,18 @@ class ConsoleMenu {
     if (this.mac && !['mac', 'universal'].includes(storage.values.edition)) this.show('welcome')
   }
 
+  startShelf() {
+    this.home.game = this.games[0]
+    this.card = this.focus = this.home.game ? 'game' : 'add'
+  }
+
   get layer() { return this.layers.at(-1) }
-  get games() { return this.history.shelf(this.home.games || [this.home.game]) }
+  get games() { return this.history.shelf(this.home.games || (this.home.game ? [this.home.game] : [])) }
   get cards() { return [...this.games.map((_, index) => slot('game', index)), 'add'] }
   get libraryGames() { return this.history.ordered(this.games, this.order) }
   get libraryRows() { return this.libraryGames.map((game, i) => ({ game, key: slot('libraryGame', i) })) }
   get suspended() { return !!this.suspendedID }
-  set suspended(value) { this.suspendedID = value ? this.home.game.id : null }
+  set suspended(value) { this.suspendedID = value && this.home.game ? this.home.game.id : null }
   get pausedGame() { return this.games.find(game => game.id === this.suspendedID) }
   get contextGame() {
     const layer = this.layer
@@ -96,7 +100,8 @@ class ConsoleMenu {
   }
 
   view() {
-    const { entryHash, ...game } = this.home.game
+    const { entryHash, ...selected } = this.home.game || {}
+    const game = this.home.game ? selected : null
     const cards = this.games.map((title, i) => ({
       key: slot('game', i), title: title.title, cover: title.cover, suspended: this.suspendedID === title.id,
       minPlayers: title.minPlayers, maxPlayers: title.maxPlayers, ...this.history.status(title)
@@ -109,7 +114,7 @@ class ConsoleMenu {
     return { phase: this.phase, card: this.card, cards, focus: this.focus, game, suspended: this.suspended, full: this.full,
       browsing: this.browsing, shopMusic: shopMusic || null, shopNotice: this.shops.data.notice, shortcuts,
       updateNotice: this.software?.badge || null, changing: this.changing,
-      status: this.history.status(this.home.game), settings: this.settings, theme: this.home.media.has('Mark.png'),
+      status: game && this.history.status(this.home.game), settings: this.settings, theme: this.home.media.has('Mark.png'),
       mac: this.mac, toast: this.toast, panel, pad: this.pad, players: this.players }
   }
 
@@ -131,7 +136,7 @@ class ConsoleMenu {
       Object.assign(layer, { cursor, filter, period: this.history.timeline(filter)[cursor] ? 0 : 1 })
     }
     this.layers.push(layer)
-    layer.focus = key === 'welcome' ? 'continue' : key === 'library' ? 'libraryGame' : this.items[0]?.key
+    layer.focus = key === 'welcome' ? 'continue' : key === 'library' && this.games.length ? 'libraryGame' : this.items[0]?.key
     this.shops.start(layer)
   }
 
@@ -159,10 +164,11 @@ class ConsoleMenu {
     if (this.focus !== 'library' && !this.onTool) this.focus = this.card
   }
 
-  shelf(id = this.home.game.id) {
+  shelf(id = this.home.game?.id) {
     this.shops.close()
     this.layers = []
-    this.point(slot('game', Math.max(0, this.games.findIndex(game => game.id === id))))
+    const index = Math.max(0, this.games.findIndex(game => game.id === id))
+    this.point(this.cards[index])
     this.phase = 'home'
   }
 

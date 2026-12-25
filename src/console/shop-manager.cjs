@@ -145,7 +145,7 @@ class ShopManager {
       const files = new Map(Object.keys(gameLock).map(key => [key,
         data.get(['LICENSE', 'NOTICE'].includes(key) ? key : relayPrefix + key)]))
       installGame(storage.cartridgeFolder(), relayID, files, gameLock, approve)
-      const keep = menu.home.game.id
+      const keep = menu.home.game?.id
       library.refresh()
       menu.realign(keep)
       check(menu.games.some(game => game.id === item.id))

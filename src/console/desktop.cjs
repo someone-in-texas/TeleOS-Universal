@@ -101,7 +101,7 @@ class Desktop {
     this.updates = new UpdateManager(this, smoke ? null : updateRepository,
       smoke ? null : url => require('electron').clipboard.writeText(url),
       smoke ? null : folder => shell.showItemInFolder(folder), login && { access: login, confirm })
-    home.game = this.menu.games[0]
+    this.menu.startShelf()
     this.gamesManager = new GameManager(this, choose, smoke ? null : file => shell.showItemInFolder(file))
     this.gameAccess = new GameAccess(this)
     subscriptions.public.reader = smoke ? null : shopSnapshot
@@ -552,7 +552,7 @@ class Desktop {
     const { menu, live } = this
     if (!this.ready || !this.active || this.ending || this.transitioning || this.sheetOpen || this.log ||
         menu.phase !== 'home' || menu.layer || this.gamesManager.busy || this.profiles.busy) return
-    const keep = menu.home.game.id
+    const keep = menu.home.game?.id
     if (!this.library.checkForChanges(live?.revision)) return
     menu.realign(keep)
     if (menu.home.gameIssues.length) this.toast('Library changed. Refresh All Games for details.')
@@ -807,9 +807,9 @@ class Desktop {
               this.toast(bundled.shops.length ? 'Included catalogs checked' : 'No included catalogs')
             }
           } else {
-            this.library.open(this.library.bundled.id)
+            this.library.verifyBundled()
             const showLibrary = command || menu.layer?.key === 'library'
-            const keep = menu.home.game.id
+            const keep = menu.home.game?.id
             this.library.refresh(this.live?.revision)
             menu.shelf(keep)
             if (showLibrary) menu.show('library')

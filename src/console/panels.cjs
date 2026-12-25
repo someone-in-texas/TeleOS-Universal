@@ -112,8 +112,8 @@ function describe(menu, layer) {
   const { profiles } = home
   const selected = menu.contextGame
   const game = selected || home.game
-  const paused = game.id === menu.suspendedID
-  const log = row('log', 'Developer Log', game.hasLog ? '' : 'No log', !game.hasLog)
+  const paused = !!game && game.id === menu.suspendedID
+  const log = row('log', 'Developer Log', game?.hasLog ? '' : 'No log', !game?.hasLog)
   const cancel = row('back', 'Cancel')
   const done = row('back', 'Done')
   const choose = row('chooseGame', 'Choose Local…', '', menu.desktopBlocked)

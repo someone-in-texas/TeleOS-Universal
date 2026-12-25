@@ -164,7 +164,7 @@ class UpdateManager {
     const pending = menu.storage.values.pendingExchange
     if (this.interruption !== pending && !this.host.live) {
       this.interruption = pending
-      const keep = menu.home.game.id
+      const keep = menu.home.game?.id
       manager.refresh()
       library.refresh()
       menu.realign(keep)

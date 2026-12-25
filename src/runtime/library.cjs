@@ -89,15 +89,28 @@ function installedInfo(root, media) {
 // Read verified personal copies, the selected build and then explicitly
 // registered folders. Discovery alone never expands execution authority.
 class GameLibrary {
+  #included
+
   constructor(appDir, target, storage, home) {
     this.appDir = appDir
     this.target = target
     this.storage = storage
     this.home = home
-    this.bundled = home.game
+    const included = home.bundledGames ?? (home.game ? [home.game] : [])
+    this.#included = new Map(included.map(game => [game.id, game]))
+    check(this.#included.size === included.length, 'Repeated bundled game')
     this.local = new LocalGames(storage)
     this.copies = new GameCopies(storage)
     this.refresh()
+  }
+
+  // The standard smoke fixtures each have one known starter. Never
+  // infer the full set from the currently highlighted card.
+  get bundled() { return this.#included.values().next().value }
+  includesGame(id) { return this.#included.has(id) }
+
+  verifyBundled() {
+    for (const id of this.#included.keys()) this.open(id)
   }
 
   // Never reinterpret an installed package as an unowned drop-in. Reserve
@@ -105,7 +118,7 @@ class GameLibrary {
   discover(root, names, issues, allowed) {
     const saved = this.local.records()
     const reserved = reservedNames(this.storage)
-    const occupied = new Set([this.bundled.id, relayID, ...this.home.profiles.map(p => p.id),
+    const occupied = new Set([...this.#included.keys(), relayID, ...this.home.profiles.map(p => p.id),
       ...this.copies.records().keys(), ...receipts(this.storage).keys()])
     const search = new GameSearch(root, [...occupied, ...saved.map(entry => entry.id)])
     const found = []
@@ -147,7 +160,7 @@ class GameLibrary {
         if (installed.has(name) && name !== relayID) {
           const record = installed.get(name)
           installed.delete(name)
-          if (this.bundled.id === name) continue
+          if (this.includesGame(name)) continue
           try {
             check(!this.home.profiles.some(profile => profile.id === name))
             games.push(details(this.copies.verified(record), this.home.media, false))
@@ -156,7 +169,7 @@ class GameLibrary {
           }
           continue
         }
-        if (name !== relayID || this.bundled.id === relayID) {
+        if (name !== relayID || this.includesGame(relayID)) {
           unmanaged.push(name)
           continue
         }
@@ -173,13 +186,13 @@ class GameLibrary {
       issues.push('MyCartridges is unavailable. Check the folder and its size.')
     }
     if (installed.size) issues.push('A game with a saved installation receipt is missing.')
-    games.push(this.bundled)
+    games.push(...this.#included.values())
     this.home.missingGames = this.local.refresh(games, this.home.profiles, this.home.media, issues, running, allowed)
     if (allowed.size) {
       // Local references are verified together. Restore folder order for
-      // personal copies before the bundled game and remembered externals.
+      // personal copies before bundled games and remembered externals.
       const rank = game => {
-        if (game === this.bundled) return order.size
+        if (this.includesGame(game.id)) return order.size
         if (game.id === relayID && !game.external) return relayRank
         return order.get(location(game)?.folder) ?? order.size + 1
       }
@@ -191,16 +204,18 @@ class GameLibrary {
     if (this.retained) games.push(running)
     this.home.games = games
     this.home.gameIssues = issues
-    this.home.game = games.find(g => g.id === this.home.game.id) || this.bundled
+    this.home.game = games.find(g => g.id === this.home.game?.id) || games[0]
   }
 
   checkForChanges(running) {
     const changes = this.home.games.filter(changed)
     if (!changes.length) return false
     this.refresh(running)
-    if (changes.includes(this.bundled)) {
-      try { this.open(this.bundled.id) } catch {
+    for (const game of changes) {
+      if (!this.includesGame(game.id)) continue
+      try { this.open(game.id) } catch {
         this.home.gameIssues.unshift('The bundled game changed. Rebuild before playing.')
+        break
       }
     }
     return true
@@ -209,7 +224,7 @@ class GameLibrary {
   manifest(id) {
     const selected = this.home.games.find(game => game.id === id)
     check(selected)
-    if (id === this.bundled.id) return bundledManifest(this.appDir, this.target, id)
+    if (this.includesGame(id)) return bundledManifest(this.appDir, this.target, id)
     if (selected.external) {
       const file = path.join(this.local.folder(id), 'cartridge.xml')
       readDirect(file, 8 * 1024 ** 2)
@@ -224,8 +239,8 @@ class GameLibrary {
   open(id) {
     const selected = this.home.games.find(game => game.id === id)
     check(selected, 'Game unavailable')
-    if (id === this.bundled.id) {
-      const cartridge = openCartridge(this.appDir, this.target)
+    if (this.includesGame(id)) {
+      const cartridge = openCartridge(this.appDir, this.target, id)
       check(cartridge.metadata.id === id, 'Cartridge identity changed')
       return cartridge
     }

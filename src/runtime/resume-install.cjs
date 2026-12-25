@@ -42,7 +42,7 @@ function registration(library, pending) {
   const archived = originals(storage).some(item => item.id === id)
   check(registrationKey(storage, id) === pending.metadata && !recovery.has(id) &&
     (!archived || channel === 'repository' && kind === 'game') &&
-    !library.local.records().some(item => item.id === id) && library.bundled.id !== id &&
+    !library.local.records().some(item => item.id === id) && !library.includesGame(id) &&
     !home.profiles.some(item => item.id === id) && !home.games.some(item => item.id === id))
   if (channel === 'direct') check(!receipt && !copy?.pin && !copy?.direct)
   else check(channels?.read && receipt?.kind === kind && receipt.folder === folder &&

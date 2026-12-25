@@ -301,7 +301,7 @@ class RepositoryManager {
         menu.point('profile-' + menu.home.profiles.findIndex(p => p.id === saved.id))
       }
     } else {
-      const keep = menu.home.game.id
+      const keep = menu.home.game?.id
       library.refresh()
       if (installed || shared) menu.realign(keep)
       else menu.shelf(saved.id)

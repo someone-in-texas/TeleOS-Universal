@@ -397,7 +397,7 @@ class PublicManager {
     const { menu, library, profiles } = this.host
     if (receipt.xmlOnly) profiles.refresh()
     else {
-      const keep = menu.home.game.id
+      const keep = menu.home.game?.id
       library.refresh()
       menu.realign(keep)
     }
