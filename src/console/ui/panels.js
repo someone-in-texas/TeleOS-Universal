@@ -62,7 +62,9 @@ function volumeControl(choice, value) {
     return step
   }
   const level = element('span', 'value', value)
-  level.setAttribute('aria-live', 'polite')
+  // The focused button already announces this value. A second live
+  // region repeats it whenever any other setting changes.
+  level.setAttribute('aria-hidden', 'true')
   choice.setAttribute('aria-label', 'Home music, ' + value)
   group.append(choice, adjust('quieter', 'Quieter', 'minusCircle'), level, adjust('louder', 'Louder', 'plusCircle'))
   return group

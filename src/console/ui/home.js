@@ -166,6 +166,10 @@ function renderCovers(view) {
     const name = [card.title, playerCount(card), card.suspended && 'Suspended',
       card.unplayed && 'New, never played', card.unread && 'Updated'].filter(Boolean).join(', ')
     setAttributeIfChanged(node, 'aria-label', name)
+    // The focused cover announces the game. A second live heading can
+    // repeat the title and interrupt the next button when a panel closes.
+    if (card.key === view.card && view.game?.genre) setAttributeIfChanged(node, 'aria-describedby', 'genre')
+    else node.removeAttribute('aria-describedby')
     node.classList.toggle('new', card.unplayed)
     const placeholder = node.querySelector('.placeholder')
     setText(placeholder, card.title)

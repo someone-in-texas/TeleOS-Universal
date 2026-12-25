@@ -96,7 +96,7 @@ async function homeMotion(contents, themed) {
           const halo = document.querySelector('.halo')
           const motions = node => node.getAnimations({ subtree: true }).filter(a => a.playState === 'running')
           try {
-            renderShelf({ ...state, shopNotice: 'Shop marked as unread' })
+            renderShelf({ ...state, game: { ...state.game, genre: 'Puzzle' }, shopNotice: 'Shop marked as unread' })
             await new Promise(requestAnimationFrame)
             const lights = motions(halo)
             const sparkles = motions(notice)
@@ -122,6 +122,9 @@ async function homeMotion(contents, themed) {
             })
             return {
               settings, rings, twinkling: motions(star).length,
+              genre: document.querySelector('.cover.game.current').getAttribute('aria-describedby') === 'genre' &&
+                document.getElementById('genre').textContent === 'Puzzle' &&
+                !document.getElementById('title').closest('[aria-live]'),
               slide: track.transitionProperty === 'translate' && track.transitionDuration === '0.27s',
               individualSlide: item.transitionProperty.includes('translate'),
               timings: lights.map(a => Math.round(a.effect.getTiming().duration)).sort((a, b) => a - b),
@@ -133,7 +136,7 @@ async function homeMotion(contents, themed) {
             }
           } finally { renderShelf(state) }
         })
-        assert.deepEqual(values, { settings: false, twinkling: reduced ? 0 : 54,
+        assert.deepEqual(values, { settings: false, genre: true, twinkling: reduced ? 0 : 54,
           slide: !reduced, individualSlide: false,
           rings: themed && !reduced ? [[1190, 497, '0.32', '0'], [1519, 163, '0.32', '0']] : [],
           timings: themed && !reduced ? [12000, 14000, 17000, 19000, 19600, 23800, 26600, 28000, 34000] : [],
@@ -201,7 +204,10 @@ async function accessibleHome(contents, state, title) {
       assert.equal(controls.length, 0, 'Home shortcuts still visible behind the panel')
       assert.ok(!buttons.some(n => n.name.value.startsWith('Add Game')), 'Shelf still available behind panel')
       assert.equal(dialogs[0].name.value, title)
-      assert.ok(name.startsWith(state === 'details' ? 'Play' : 'Home music'), 'Check initial panel action')
+      if (state === 'settings') {
+        assert.equal(name, 'Home music, 2 / 5')
+        assert.ok(!nodes.some(n => n.name?.value === '2 / 5'), 'Repeated music level outside the button')
+      } else assert.ok(name.startsWith('Play'), 'Check initial panel action')
     } else {
       assert.ok(available && !dialogs.length)
       // Desktop readers use the toolbar ancestor to pass Home shortcuts
