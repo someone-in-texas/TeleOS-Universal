@@ -7,6 +7,10 @@ test('PAD-07 and PAD-16 reproduce the recorded gate, seat and visibility decisio
   assert.deepEqual(require('./mac-input.cjs')(), { traces: 3010, moves: 300, masks: 64 })
 })
 
+test('MENU-04 reproduce typed character actions on Home and in five panels', () => {
+  assert.deepEqual(require('./mac-menu-keys.cjs')(), { characters: 104, comparisons: 624 })
+})
+
 test('HOME-06 reproduce the recorded Home, Gallery and Discover wheel decisions', () => {
   assert.deepEqual(require('./mac-wheel.cjs')(), { events: 968, comparisons: 2904 })
 })

@@ -24,11 +24,20 @@ node tests/mac-power.cjs
 node tests/mac-shortcuts.cjs
 node tests/mac-history.cjs
 node tests/mac-library.cjs
+node tests/mac-unread.cjs
 node tests/mac-identity.cjs
 node tests/mac-releases.cjs
 node tests/mac-shops.cjs
+node tests/mac-excerpts.cjs
 node tests/mac-cartridges.cjs
 node tests/mac-assets.cjs
+```
+
+Two additional comparisons use the [window source export](../../docs/resources.md#compare-wheel-navigation). Both run with synthetic events and no native window.
+
+```sh
+node tests/mac-wheel.cjs
+node tests/mac-menu-keys.cjs
 ```
 
 The [profile check](../../tests/mac-profiles.cjs) exercises personal controller XML and compares decoded inputs at the bit precision of a Swift `Float`. The [Switch check](../../tests/mac-switch.cjs) compares decoded axes and buttons as well as output bytes. The [power check](../../tests/mac-power.cjs) supplies simulated power sources and controller status bytes. None opens a physical device. The [shortcut check](../../tests/mac-shortcuts.cjs) exercises logical Mac bindings on every target. Check the local keyboard and system shortcuts separately.

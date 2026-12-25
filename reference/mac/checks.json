@@ -30,6 +30,33 @@
       "sha256": "ed905dd67bb6ec41fd4209b42a93aea54c698740032fea119a89ecca8c927028"
     }
   },
+  "menuKeys": {
+    "inputs": "a12dd27c88dc322180e7952a15f61aa1ab4987e30eee71f148fcd911c77f6fe0",
+    "home": {
+      "rows": 104,
+      "sha256": "8fcd44b70c23ef5b1e2eb159f83ac918938329cd94530d5807c3a8f9f7d4e68b"
+    },
+    "controllers": {
+      "rows": 104,
+      "sha256": "5b6563d3a6d0cc57f78291cce3d538ec6cfe72807dde9b83333dcba652c30358"
+    },
+    "gallery": {
+      "rows": 104,
+      "sha256": "e50ba6fd847a80ae539fd01db3fd0219654217a0d634a4d62cd2ab2188307458"
+    },
+    "stats": {
+      "rows": 104,
+      "sha256": "ca04d81c513678d0ae8afefd97655c16d480fb7a30dd0af83a7d19d01c352cb5"
+    },
+    "shop": {
+      "rows": 104,
+      "sha256": "f5f21f269492fa155f8d5d20a3009c14b9f4cc454d3dfe956bcebe630de4f187"
+    },
+    "settings": {
+      "rows": 104,
+      "sha256": "5b6563d3a6d0cc57f78291cce3d538ec6cfe72807dde9b83333dcba652c30358"
+    }
+  },
   "identity": {
     "inputs": "3e8b07679142ddfbc9ae63977d27a95ed3937aab6e1714809eb324b87e9403ab",
     "urls": {

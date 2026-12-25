@@ -224,6 +224,8 @@ The [wheel comparison](../tests/mac-wheel.cjs) checks the complete source digest
 
 ### Compare keyboard shortcuts
 
+With the same window export, run `node tests/mac-menu-keys.cjs`. The [menu key comparison](../tests/mac-menu-keys.cjs) checks 104 characters on Home and in five panels. It keeps one physical key position and changes the character supplied by the layout. Both host modifier conventions must choose the same action as the Mac character switch. This covers routing after text translation. Test actual keyboard layouts on each desktop as well.
+
 Run `node tests/mac-shortcuts.cjs` with the same export. The [shortcut comparison](../tests/mac-shortcuts.cjs) checks the six Mac defaults and 10,944 individual assignments. It compares the message, resulting label and command owner for each logical chord. A combining accent exposed a difference in the printable character check. Both implementations now accept that single character and still require a single UTF-16 unit after conversion to lowercase.
 
 The comparison uses in-memory bindings. Test text composition, remapped keyboard layouts and actual menu commands on the target desktop. Universal ignores composition events while recording, including Delete and Escape.

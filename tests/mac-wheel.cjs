@@ -3,10 +3,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const vm = require('node:vm')
-const { createHash } = require('node:crypto')
-const { spawnFixtureSync } = require('./fixture-input.cjs')
-const { readDirect } = require('../src/packages/files.cjs')
-const { readers } = require('./mac-readers.cjs')
+const { windowCheck } = require('./mac-window.cjs')
 const { checkResults } = require('./recorded.cjs')
 
 // Test both axes, exact ties, small changes around the threshold, sign
@@ -30,23 +27,7 @@ for (const x of deltas) {
 }
 
 function compare() {
-  return readers(({ home, env, compile }) => {
-    const file = path.resolve(__dirname, '../.local/inputs/wheel/Sources/TeleOS/ConsoleWindow.swift')
-    const bytes = readDirect(file, 32768)
-    assert.equal(createHash('sha256').update(bytes).digest('hex'),
-      'd91644c3499aefe2d7e64274b86230e9dace58f8d24c94e94b456197bc1e4396')
-    const source = bytes.toString('utf8')
-    const start = source.indexOf('    func scrollSelection(')
-    const end = source.indexOf('    var acceptsCommands:', start)
-    assert.ok(start >= 0 && end > start)
-    const fixture = fs.readFileSync(path.join(__dirname, 'WheelCheck.swift'), 'utf8')
-    const exe = compile(fixture.replace('    // Insert the verified method here.', () => source.slice(start, end)))
-    const result = spawnFixtureSync(exe, [], { env, cwd: home, input: JSON.stringify(steps),
-      encoding: 'utf8', timeout: 30000, killSignal: 'SIGKILL', stdio: ['pipe', 'pipe', 'inherit'] })
-    if (result.error) throw result.error
-    assert.equal(result.status, 0)
-    return JSON.parse(result.stdout)
-  })
+  return windowCheck('WheelCheck.swift', '    func scrollSelection(', '    var acceptsCommands:', steps)
 }
 
 function check(live = false) {
