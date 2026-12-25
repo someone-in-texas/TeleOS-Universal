@@ -242,7 +242,8 @@ async function verifyShops(desktop, { keys, paint, changed, pointer }) {
     const intro = box('.introduction'), bar = box('.titleBar'), controls = box('.storeControls')
     const row = box('.storeList'), hints = box('.shopHints'), card = box('.storeCard')
     return [bar.bottom < intro.top && intro.bottom <= controls.top + 1, controls.bottom < row.top && row.bottom < hints.top,
-      row.left === intro.left && card.width < row.width / 3, !!document.querySelector('.publisher .shopBadge'),
+      row.left === intro.left && card.width < row.width / 3,
+      !!document.querySelector('.publisher .shopBadge[aria-label="Official TeleOS shop"] use[href="#officialShop"]'),
       document.querySelector('.shopHints [data-action=up]')?.hidden]
   }), [true, true, true, !!gallerySeed(stores[0]), false])
   await click('[data-id="notifications"]')

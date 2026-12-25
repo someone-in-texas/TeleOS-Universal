@@ -78,20 +78,29 @@ function selectorButton(key, label, symbol) {
   return control
 }
 
+function officialBadge() {
+  const badge = element('span', 'shopBadge', 'Official')
+  badge.prepend(icon('officialShop'))
+  badge.setAttribute('role', 'img')
+  badge.setAttribute('aria-label', 'Official TeleOS shop')
+  return badge
+}
+
 function shopTile(item, index) {
   const tile = button('store-' + index, '', 'storeCard')
   if (item.background) tile.append(picture(item.background, 'tileBackdrop'))
   const logo = item.logo ? picture(item.logo) : icon('store')
   logo.classList.add('tileLogo')
   const body = element('div')
-  const origin = item.official ? 'Verified Gallery' : shopOrigin(item)
+  const origin = item.official ? 'Official' : shopOrigin(item)
   const source = element('p', item.official ? 'verified' : '')
-  if (item.official) source.append(icon('installedGame'))
+  if (item.official) source.append(icon('officialShop'))
   source.append(element('span', '', origin))
   if (item.unread) source.append(icon('arrival'))
   body.append(element('b', '', item.name), source)
   tile.append(logo, body)
-  tile.setAttribute('aria-label', [item.name, origin, item.unread && 'Unread'].filter(Boolean).join(', '))
+  tile.setAttribute('aria-label', [item.name, item.official ? 'Official TeleOS shop' : origin,
+    item.unread && 'Unread'].filter(Boolean).join(', '))
   return tile
 }
 
@@ -132,7 +141,7 @@ function shopSelector(panel) {
   intro.setAttribute('aria-live', 'polite')
   const label = element('div', 'publisher')
   label.append(art.logo ? picture(art.logo) : icon('store'))
-  if (current.official) label.append(element('b', 'shopBadge', '✓  Official'))
+  if (current.official) label.append(officialBadge())
   label.append(element('span', '', current.official ? 'Free to play' : panel.detail))
   intro.append(label, element('h3', '', panel.title), element('p', '', panel.text))
   const controls = element('div', 'storeControls')
@@ -265,7 +274,7 @@ function shopPanel(panel) {
   const heading = bar.firstChild
   bar.prepend(discoverLink())
   if (shop.art.logo) heading.prepend(picture(shop.art.logo))
-  if (shop.official) bar.append(element('span', 'shopBadge', '✓  Official'))
+  if (shop.official) bar.append(officialBadge())
   if (shop.music !== null) bar.append(musicControl(shop.music, true))
   const hints = element('div', 'shopHints')
   hints.classList.toggle('pad', pad)
@@ -589,7 +598,7 @@ function shopStory(panel) {
     heading.removeAttribute('id')
     bar.prepend(discoverLink())
     if (store.art.logo) heading.prepend(picture(store.art.logo))
-    if (store.official) bar.append(element('span', 'shopBadge', '✓  Official'))
+    if (store.official) bar.append(officialBadge())
     if (store.music !== null) bar.append(musicControl(store.music, true))
     if (listing) {
       const wish = button('click-wish', '', 'wish pill', true)

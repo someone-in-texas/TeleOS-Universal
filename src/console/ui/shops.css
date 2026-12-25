@@ -46,11 +46,12 @@
   border-radius: 2rem; font-size: 1.7rem; font-weight: 800; background: #ffffff26;
 }
 .selectorButton[aria-pressed=true] small { background: var(--ice); color: var(--ink) }
+.selectorButton[data-id=notifications][aria-pressed=true] svg { fill: currentColor }
 .selectorButton.current small { background: var(--ink); color: var(--shopText) }
 .introduction { display: grid; grid-template-rows: 6rem 9.7rem 9.9rem; text-shadow: 0 .2rem .7rem #0009 }
 .publisher { gap: 1.4rem; width: 73rem; font-size: 2.4rem; font-weight: 600; color: var(--soft) }
 .publisher img { width: 6rem; height: 6rem; object-fit: contain; flex: none }
-.publisher svg { width: 4.1rem; height: 4.1rem; margin-inline: .95rem; color: var(--ice) }
+.publisher > svg { width: 4.1rem; height: 4.1rem; margin-inline: .95rem; color: var(--ice) }
 .publisher .shopBadge + span { font-size: 2.2rem }
 .publisher span, .storeCard p span, .selectorButton span {
   min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -110,7 +111,12 @@ svg.tileLogo { padding: 1.1rem }
 .discover { gap: 1.2rem; font-size: 2.9rem; font-weight: 700 }
 .discover svg { width: 3.1rem; height: 3.1rem; color: var(--ice) }
 .discover::after { content: ""; margin-inline: .7rem .4rem; width: .15rem; height: 2.6rem; background: #ffffff45 }
-.shopBadge { color: var(--ice); background: #061024db; padding: .6rem 1.4rem; border-radius: 2rem; font-size: 1.9rem; font-weight: 700 }
+.shopBadge {
+  display: inline-flex; align-items: center; flex: none; gap: .9rem;
+  color: var(--ice); background: #061024db; height: 3.6rem; padding-inline: 1.4rem;
+  border-radius: 2rem; font-size: 1.9rem; font-weight: 700;
+}
+.shopBadge svg { height: 2.3rem; width: 2.3rem }
 .shopStory :is(.pill, .circle) {
   flex: none; width: 4.6rem; height: 4.6rem; border-radius: 50%; padding: 0; background: #061024c7;
   box-shadow: inset 0 0 0 .14rem #ffffff52; font-size: 3.4rem; font-weight: 600;
@@ -124,12 +130,12 @@ svg.tileLogo { padding: 1.1rem }
 .shopStory .titleBar .pill:last-child svg { width: 1.35rem; height: 2rem }
 .shopHints {
   position: absolute; inset: auto 0 2.9rem; border-top: .15rem solid #ffffff38;
-  padding-top: 1.4rem; display: flex; gap: 2.8rem; align-items: center; font-size: 1.9rem; color: var(--soft);
+  padding-top: 1.4rem; display: flex; gap: 2.8rem; align-items: center; font-size: 1.9rem; font-weight: 600; color: var(--soft);
 }
 .shopToast:empty, .shopToast:not(:empty) + .shopMessage { display: none }
 .shopToast, .shopMessage { margin-right: auto; max-height: 4.8rem; overflow: hidden; overflow-wrap: anywhere }
 .shopMessage.stale { color: var(--amber) }
-.shopHints button { gap: .9rem; height: 4.2rem; font-weight: 600; flex: none; color: var(--shopText) }
+.shopHints button { gap: .9rem; height: 4.2rem; flex: none; color: var(--soft) }
 .shopHints kbd { color: var(--ink); background: var(--shopText); font-size: 1.7rem; min-height: 2.9rem }
 .shopHints.pad kbd { border-radius: 3rem; min-width: 2.9rem }
 
@@ -247,21 +253,25 @@ svg.tileLogo { padding: 1.1rem }
 .wishList { position: absolute; inset: 12.65rem 0 auto; height: 56.1rem; display: flex; flex-direction: column; gap: 1.6rem }
 .wishTitle { height: 4.5rem; display: flex; align-items: center; gap: 1.6rem }
 .wishTitle h3 { font-size: 2.8rem; margin-right: auto }
+.wishTitle .byline { font-size: 2.2rem }
 .shopStory .wishTitle .byline, .wishRow :is(span, svg), .emptyWishes p { color: var(--soft) }
 .circle.vertical svg { width: 1.4rem; height: 2.1rem; transform: rotate(90deg) }
 .circle.vertical[data-action=down] svg { transform: rotate(-90deg) }
-.wishRow { display: flex; align-items: center; gap: 2rem; height: 8.4rem; font-size: 2.2rem }
+.wishRow { display: flex; align-items: center; gap: 2rem; height: 8.4rem; font-size: 2.2rem; font-weight: 600 }
 .visitWish {
   display: grid; grid-template-columns: 6.5rem 40% minmax(0, 1fr) auto auto; align-items: center;
   padding-inline: 2.3rem; gap: 2.3rem; height: 100%; border-radius: 1.8rem; flex: 1; min-width: 0;
   box-shadow: inset 0 0 0 .13rem #ffffff33; background: #ffffff0f;
 }
-.visitWish.current { background: #ffffff29; outline: .35rem solid var(--ice); outline-offset: .4rem; box-shadow: none }
+.visitWish.current {
+  background: #ffffff29; outline: .35rem solid var(--ice); outline-offset: .4rem;
+  box-shadow: inset 0 0 2rem #70f5de24, 0 0 1.6rem #5acbff44;
+}
 .visitWish > :first-child { width: 6.5rem; height: 6.5rem; object-fit: cover; border-radius: 1.2rem }
 .visitWish b, .wishPublisher {
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
 }
-.visitWish b { font-size: calc(2.5rem * var(--fit, 1)) }
+.visitWish b { font-size: calc(2.5rem * var(--fit, 1)); font-weight: 700 }
 .wishPublisher { font-size: calc(2.2rem * var(--fit, 1)) }
 .wishRow .unavailable { color: var(--amber) }
 .wishRow .wishInstalled, .wishRow .wish svg { color: var(--ice) }

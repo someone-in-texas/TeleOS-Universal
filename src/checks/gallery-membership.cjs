@@ -112,7 +112,10 @@ async function verifyMembership(desktop, { paint, changed, keys }) {
   assert.equal(storage.values.galleryPermissions, undefined)
   await reopen()
   await until(contents, function verified() {
-    return [...document.querySelectorAll('.storeCard')].some(item => item.textContent.includes('Verified Gallery'))
+    const verified = document.querySelectorAll('.storeCard .verified')
+    return verified.length === 1 && verified[0].textContent === 'Official' &&
+      verified[0].querySelector('use')?.getAttribute('href') === '#officialShop' &&
+      verified[0].closest('button').getAttribute('aria-label')?.includes('Official TeleOS shop')
   })
   await click('shops')
   await until(contents, function unchecked() {

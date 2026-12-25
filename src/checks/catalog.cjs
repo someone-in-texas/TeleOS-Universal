@@ -109,8 +109,9 @@ async function verifyCatalog(desktop, paint, keys, changed) {
   assert.ok(menu.view().panel.manager.stale)
   await send('click-discover')
   await until(contents, function savedTile() {
-    return !document.querySelector('.shopBadge') && [...document.querySelectorAll('.storeCard')]
-      .some(tile => tile.textContent.includes('Test Shelf') && tile.textContent.includes('Saved catalog'))
+    return !document.querySelector('.shopBadge, .storeCard .verified, use[href="#officialShop"]') &&
+      [...document.querySelectorAll('.storeCard')]
+        .some(tile => tile.textContent.includes('Test Shelf') && tile.textContent.includes('Saved catalog'))
   })
   await send('click-store-0')
   await until(contents, function offlineShelf() {
