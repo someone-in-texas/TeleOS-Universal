@@ -87,6 +87,40 @@ test('failed or duplicate child reports are rejected even if a success line was 
   assert.equal(records(store, { status: 0, stdout: 'TELEOS_STORAGE {}\n'.repeat(3) }).length, 3)
 })
 
+test('unexpected GPU exits survive a successful check without disclosing child details', t => {
+  const { EventEmitter } = require('node:events')
+  const { watchGraphics, graphicsWarning, progress } = require('../src/checks/progress.cjs')
+  const app = new EventEmitter()
+  const lines = []
+  t.mock.method(console, 'log', line => lines.push(line))
+  watchGraphics(app)
+  const exit = (type, reason) => app.emit('child-process-gone', {}, { type, reason, name: 'private name' })
+  exit('Utility', 'crashed')
+  exit('GPU', 'clean-exit')
+  assert.deepEqual(lines, [])
+  progress('home')('capture')
+  exit('GPU', 'abnormal-exit')
+  assert.equal(lines.length, 2)
+  assert.equal(lines[1], graphicsWarning)
+  assert.doesNotMatch(graphicsWarning, /private/)
+  const [step, , store, home] = plan(['--native', 'linux-x64']).steps
+  const row = 'TELEOS_SMOKE {"complete":true}'
+  const run = stdout => records(step, { status: 0, stdout })
+  assert.deepEqual(run(row + '\r\n' + lines[1]), { complete: true, graphicsInterrupted: true })
+  assert.deepEqual(run('prefix ' + lines[1] + '\n' + row), { complete: true })
+  assert.deepEqual(run(lines[1] + ' private\n' + row), { complete: true })
+  for (const invalid of ['null', '[]', 'false', '"text"']) {
+    assert.throws(() => run('TELEOS_SMOKE ' + invalid), /Expected desktop check objects/)
+  }
+  const storage = records(store, { status: 0, stdout: lines[1] + '\n' + 'TELEOS_STORAGE {}\n'.repeat(3) })
+  assert.ok(storage.every(item => item.graphicsInterrupted))
+  assert.throws(() => records(home, { status: 1, stdout: [...lines, 'private'].join('\n') }), error => {
+    assert.match(error.message, /Game capture\. Graphics process exited unexpectedly/)
+    assert.doesNotMatch(error.message, /private/)
+    return true
+  })
+})
+
 test('desktop failures report the last known stage without copying arbitrary child output', t => {
   const { progress } = require('../src/checks/progress.cjs')
   const lines = []

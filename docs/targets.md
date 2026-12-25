@@ -120,6 +120,8 @@ The [video check](../src/checks/video.cjs) uses a [canvas capture stream](https:
 
 An unavailable WebGL 2 context or MP4 recording or playback capability is reported separately as `unavailable`. The desktop collector marks WEB-09 blocked if the probe, game shader or video check is unavailable. Its summary counts blocked observations separately. A successful command can still report such a gap. Keep encoder diagnostics with the local log. Never infer licensing, device or codec support for another target from one binary.
 
+During smoke tests only, the app listens for [unexpected GPU process exits](https://www.electronjs.org/docs/latest/api/app#event-child-process-gone). Chromium may restart the process and still draw the expected pixels. If an exit is reported during any step, the desktop collector adds a fixed warning to the method and marks WEB-09 blocked. The preview checker prints the warning even on success. Keep the original result, investigate the display environment and repeat both the affected check and the full desktop run. A warning during the storage sequence covers the whole sequence. Review local diagnostics separately, since a process killed before it can report an event may leave only a Chromium message.
+
 ### Comet Run 4.0.1
 
 The official smoke check resizes the hidden window and samples the game's Canvas. One keyboard player and three synthetic pads start Quick Race. The test waits for the clock to move and exercises Player 4's boost. A pointer event on the canvas triggers Player 1's boost. Two sets of 120 animation intervals measure the four-player race with ordinary and reduced motion emulated. The report gives median, nearest-rank p95, maximum and the count over 34 ms. These are frame callback intervals in a hidden view.

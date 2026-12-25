@@ -83,7 +83,11 @@ def temporary_root():
 
 # Only report known stage names. Raw process output can include local paths,
 # guest messages or terminal control characters.
+GRAPHICS_WARNING = b"Graphics process exited unexpectedly during a desktop check."
 CHECKS = {
+    "Home", "Home layout", "Notifications and captures", "Settings", "Keyboard shortcuts",
+    "Menu music and shops", "Game launch", "Display recovery", "Game capture", "Developer Log",
+    "Gallery", "Resume game",
     "Home, game and Gallery", "Input reports", "Wireless profiles", "Virtual controllers",
     "Example installs", "Local games", "Play Stats", "Shop management", "Update checks",
     "Catalog", "Repositories", "Public shops", "Shutdown",
@@ -92,14 +96,20 @@ CHECKS = {
 
 def console_output(program, folder, env):
     try:
-        return subprocess.run([str(program), "--smoke"], env=env, cwd=folder,
-                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, timeout=90, check=True).stdout
+        output = subprocess.run([str(program), "--smoke"], env=env, cwd=folder,
+                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, timeout=90, check=True).stdout
+        if GRAPHICS_WARNING in output.splitlines():
+            print(GRAPHICS_WARNING.decode("ascii"), file=sys.stderr)
+        return output
     except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as error:
         if isinstance(error, subprocess.TimeoutExpired):
             message = f"Console smoke test timed out after {error.timeout} seconds."
         else:
             message = f"Console smoke test exited with status {error.returncode}."
-        for line in reversed((error.stdout or b"").splitlines()):
+        lines = (error.stdout or b"").splitlines()
+        if GRAPHICS_WARNING in lines:
+            message += " " + GRAPHICS_WARNING.decode("ascii")
+        for line in reversed(lines):
             match = re.fullmatch(rb"Console check \+([0-9]{1,4}\.[0-9])s  ([A-Za-z, ]{1,40})", line)
             if match and match[2].decode("ascii") in CHECKS:
                 message += f" {match[2].decode('ascii')} started at +{match[1].decode('ascii')}s."

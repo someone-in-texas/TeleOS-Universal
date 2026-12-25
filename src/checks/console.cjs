@@ -738,7 +738,7 @@ async function verifyLogBar(desktop) {
   await changed(function dismissed() { return !desktop.log })
 }
 
-async function verifyConsole(desktop) {
+async function verifyConsole(desktop, stage) {
   const { menu, contents, storage } = desktop
   const home = process.env.TELEOS_PROBE_HOME
   assert.equal(app.getPath('temp'), home)
@@ -765,6 +765,7 @@ async function verifyConsole(desktop) {
   await until(contents, function shelf() {
     return !document.querySelector('#home').inert && document.activeElement.dataset.id === 'game'
   })
+  stage('layout')
   await homeAtSizes(desktop)
   const images = await verifyArtwork(desktop)
   const { menus } = desktop
@@ -778,6 +779,7 @@ async function verifyConsole(desktop) {
   await accessibleHome(contents, 'home', menu.home.game.title)
   await quietHeader(desktop)
   await homeMotion(contents, themed)
+  stage('receipts')
   await homeReceipts(desktop)
   await contrast(contents, 'Home')
   await homeLegends(desktop)
@@ -853,6 +855,7 @@ async function verifyConsole(desktop) {
   assert.equal((await desktop.dispatch('capture'))?.origin.screen, 'Game Details')
   keys(contents, 'Escape')
   await until(contents, function dismissed() { return document.querySelector('#layer').hidden })
+  stage('settings')
   await desktop.dispatch('settings')
   await until(contents, function settings() { return document.activeElement.dataset.id === 'music' })
   assert.deepEqual(menu.settings, { music: 2, previousVolume: 2, chimes: true, haptics: true, lights: true,
@@ -884,6 +887,7 @@ async function verifyConsole(desktop) {
   await desktop.dispatch('up')
   keys(contents, 'Left')
   await changed(function volume() { return storage.values.settings?.music === 1 })
+  stage('keys')
   await verifyShortcuts(desktop, command)
   await desktop.dispatch('click-reduced')
   await until(contents, function still() {
@@ -897,6 +901,7 @@ async function verifyConsole(desktop) {
       !document.querySelector('#stars').clientHeight && !document.querySelector('.halo').clientHeight &&
       getComputedStyle(cover, '::after').opacity === '0.76' && !document.getAnimations().length
   })
+  stage('music')
   const { verifyMusic } = require('./menu-music.cjs')
   const { shops, music } = await verifyMusic(contents, themed, async (checkTrack, homeTrack) => {
     for (const [level, label] of [[0, 'Play Home music'], [1, 'Mute Home music']]) {
@@ -921,6 +926,7 @@ async function verifyConsole(desktop) {
   })
   await until(contents, function returned() { return document.activeElement.dataset.id === 'game' })
 
+  stage('launch')
   // No first play for an interrupted launch, even if loading completes.
   for (const command of ['back', 'home']) {
     const cancelled = desktop.dispatch('select')
@@ -999,11 +1005,13 @@ async function verifyConsole(desktop) {
   })
   assert.ok(!desktop.sheetOpen && !menu.history.playing.interrupted)
   assert.equal(desktop.menus.main.getMenuItemById('home').enabled, true)
+  stage('displays')
   const displayRecovery = await require('./displays.cjs').verifyDisplays(desktop)
   await verifyHomeButton(desktop)
   const comet = game.metadata.id === 'teleos.comet-run'
   if (comet) await require('./comet.cjs').startFlight(game)
   else await wait(320)
+  stage('capture')
   const gameShot = await desktop.dispatch('capture')
   assert.equal(gameShot?.origin.gameID, menu.home.game.id, 'Missing live capture')
   assert.equal(gameShot.origin.version ?? null, menu.home.game.version ?? null)
@@ -1052,6 +1060,7 @@ async function verifyConsole(desktop) {
       !document.querySelector('.gameUpdate, .gameNew')
   })
   await paint(contents, 'libraryActions')
+  stage('log')
   await desktop.dispatch('click-log')
   assert.ok(desktop.log.reader)
   await verifyLogRetry(desktop)
@@ -1073,6 +1082,7 @@ async function verifyConsole(desktop) {
   assert.equal(menu.layer.focus, 'log')
   assert.equal(time(), elapsed)
   await desktop.dispatch('home')
+  stage('gallery')
   await verifyGallery(desktop, gameShot)
   await guide(desktop)
   assert.equal(time(), elapsed)
@@ -1080,6 +1090,7 @@ async function verifyConsole(desktop) {
   await until(desktop.toolbar.contents, function canPlay() {
     return !document.querySelector('#play').hidden && document.querySelector('span').hidden
   })
+  stage('resume')
   await pointer(desktop.toolbar.contents, function playFromLog() {
     const rect = document.getElementById('play').getBoundingClientRect()
     return { x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2) }

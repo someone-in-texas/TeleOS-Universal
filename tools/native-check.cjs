@@ -6,6 +6,7 @@ const { spawnSync } = require('node:child_process')
 const { host, select, verifyDependencies } = require('./targets.cjs')
 const { scratch } = require('./scratch.cjs')
 const { report } = require('./native-report.cjs')
+const { lastStage, graphicsWarning } = require('../src/checks/progress.cjs')
 
 const root = path.resolve(__dirname, '..')
 const modes = ['--native', '--virtualized', '--emulated']
@@ -74,11 +75,14 @@ function revision(directory, start = spawnSync) {
 }
 
 function records(step, processResult) {
+  const lines = typeof processResult.stdout === 'string' ? processResult.stdout.split(/\r?\n/) : []
+  const interrupted = lines.includes(graphicsWarning)
   if (processResult.error || processResult.signal || processResult.status !== 0) {
-    const last = require('../src/checks/progress.cjs').lastStage(step.key, processResult.stdout)
-    throw new Error('Check failed. ' + last + 'To diagnose locally run node ' + step.args.join(' '))
+    const last = lastStage(step.key, processResult.stdout)
+    const warning = interrupted ? graphicsWarning + ' ' : ''
+    throw new Error('Check failed. ' + last + warning + 'To diagnose locally run node ' + step.args.join(' '))
   }
-  const rows = processResult.stdout.split(/\r?\n/).filter(line => line.startsWith('TELEOS_'))
+  const rows = lines.filter(line => line.startsWith('TELEOS_'))
   const prefix = step.tag + ' '
   if (rows.length !== (step.key === 'phases' ? 3 : 1) || !rows.every(row => row.startsWith(prefix))) {
     throw new Error('Unexpected native check output')
@@ -87,6 +91,12 @@ function records(step, processResult) {
   try { values = rows.map(row => JSON.parse(row.slice(prefix.length))) } catch {
     throw new Error('Malformed native check output')
   }
+  if (!values.every(item => item && typeof item === 'object' && !Array.isArray(item))) {
+    throw new Error('Expected desktop check objects')
+  }
+  // The storage step spans three processes. A warning belongs to the
+  // invocation as a whole, including one received after its final record.
+  if (interrupted) for (const item of values) item.graphicsInterrupted = true
   return step.key === 'phases' ? values : values[0]
 }
 

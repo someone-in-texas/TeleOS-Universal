@@ -962,7 +962,7 @@ async function checkConsole(desktop, target) {
     stage(name)
     return run(desktop)
   }
-  const result = await check('home', checks.verifyConsole)
+  const result = await check('home', value => checks.verifyConsole(value, stage))
   result.virtualControllers = false
   result.usbReports = false
   result.switchReaders = 0

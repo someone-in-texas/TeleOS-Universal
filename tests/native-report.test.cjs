@@ -107,6 +107,24 @@ test('keep each unavailable rendering check blocked in native and guest reports'
   }
 })
 
+test('a graphics process exit blocks rendering even when all pixel checks completed', () => {
+  for (const execution of ['native', 'virtualized', 'emulated']) for (const step of ['probe', 'game', 'phases', 'home']) {
+    const [host, data] = sample()
+    const input = step === 'phases' ? data.phases[2] : data[step]
+    input.graphicsInterrupted = true
+    const result = report({ ...host, execution }, data)
+    const status = execution === 'native' ? 'partial' : execution
+    for (const item of result.observations) {
+      assert.match(item.method, /Graphics process exited unexpectedly/)
+      assert.equal(item.status, item.id === 'WEB-09' ? 'blocked' : status)
+      if (item.id === 'WEB-09') assert.match(item.observed, /Repeat after investigating/)
+    }
+    delete input.graphicsInterrupted
+    assert.ok(report({ ...host, execution }, data).observations.every(item =>
+      item.status === status && !item.method.includes('Graphics process')))
+  }
+})
+
 test('unavailable shaders and video remain visible, including a missing final write', () => {
   const [host, data] = sample()
   data.probe.webgl2 = 'Unavailable'

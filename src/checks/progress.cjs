@@ -21,7 +21,18 @@ const game = {
 }
 
 const home = {
-  home: 'Home, game and Gallery',
+  home: 'Home',
+  layout: 'Home layout',
+  receipts: 'Notifications and captures',
+  settings: 'Settings',
+  keys: 'Keyboard shortcuts',
+  music: 'Menu music and shops',
+  launch: 'Game launch',
+  displays: 'Display recovery',
+  capture: 'Game capture',
+  log: 'Developer Log',
+  gallery: 'Gallery',
+  resume: 'Resume game',
   input: 'Input reports',
   wireless: 'Wireless profiles',
   pads: 'Virtual controllers',
@@ -64,4 +75,14 @@ function lastStage(key, stdout) {
   return ''
 }
 
-module.exports = { progress, lastStage }
+const graphicsWarning = 'Graphics process exited unexpectedly during a desktop check.'
+
+// Smoke checks can still finish after Chromium restarts its GPU process.
+// Retain that fact without printing child details or local device names.
+function watchGraphics(app) {
+  app.on('child-process-gone', (_event, details) => {
+    if (details.type === 'GPU' && details.reason !== 'clean-exit') console.log(graphicsWarning)
+  })
+}
+
+module.exports = { progress, lastStage, graphicsWarning, watchGraphics }

@@ -1,6 +1,7 @@
 'use strict'
 const { select } = require('./targets.cjs')
 const { electron } = require('../targets.json')
+const { graphicsWarning } = require('../src/checks/progress.cjs')
 const { expectedTour } = require('../src/checks/comet-tour.cjs')
 const { revision: baseline } = require('../reference/mac/home.json')
 
@@ -177,9 +178,11 @@ function report({ target, revision, release, date, official, execution }, { prob
     item.temporaryRoot === true && item.indexedDB === true && item.domStorage === true))
   check(home?.target === target && home.id === id && home.temporaryRoot === true && home.isolated === true &&
     home.home === true && home.virtualControllers === false && home.nativePower === 'off')
+  const interrupted = [probe, game, home, ...phases].some(item => item.graphicsInterrupted === true)
   const status = execution === 'native' ? 'partial' : execution
   const method = 'node tools/native-check.cjs --' + execution + ' ' + target + (official ? ' --bundle official' : '') +
-    '. Electron ' + electron + ', Chromium ' + probe.engine + ', hidden views and synthetic data.'
+    '. Electron ' + electron + ', Chromium ' + probe.engine + ', hidden views and synthetic data.' +
+    (interrupted ? ' ' + graphicsWarning : '')
   const observations = []
   const add = (id, observed, state = status) => observations.push({ id, status: state, method, observed })
   consoleChecks(home, add, official)
@@ -199,7 +202,8 @@ function report({ target, revision, release, date, official, execution }, { prob
   const rendered = rendering(probe, game.rendering)
   const unavailable = probe.webgl2 === 'Unavailable' || game.rendering.webgl2Shader === 'unavailable' ||
     game.rendering.video.mp4 === 'unavailable'
-  add('WEB-09', rendered, unavailable ? 'blocked' : status)
+  const repeat = interrupted ? ' Repeat after investigating the graphics process exit.' : ''
+  add('WEB-09', rendered + repeat, unavailable || interrupted ? 'blocked' : status)
   add('LOG-01', 'The separate log used 1x, 1.5x, 2x and 3x zoom for simulated widths and scrolled by 55 percent of its viewport. Canceling a pointer click and a selection kept the log open. Ordinary links resumed the game. Check a visible window separately.')
   add('LOG-02', 'The reader loaded source HTML and a mounted asset on first open and reload. A second matching bundle selected the compiled log. The game received 404 responses for reader-only files. Check visible link handling separately.')
   if (official) {

@@ -77,6 +77,7 @@ for (const name of ['select-client-certificate', 'login']) {
 }
 app.commandLine.appendSwitch('disable-background-networking')
 if (smoke) {
+  require('./checks/progress.cjs').watchGraphics(app)
   app.commandLine.appendSwitch('mute-audio')
   app.commandLine.appendSwitch('host-resolver-rules', 'MAP * ~NOTFOUND')
 }

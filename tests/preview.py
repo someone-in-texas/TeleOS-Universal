@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from archives import MACHINES, MATRIX
 import preview_helpers as helpers
 import preview_pads as pads
-from check_preview import console_output, verify, temporary_root
+from check_preview import GRAPHICS_WARNING, console_output, verify, temporary_root
 from preview_layout import Layout, NAMES, digest, framework_link, MAC, permissions, DEFAULT, player_files, COMMAND
 from portable import publish, file_digest
 from notice_index import notice_index, GENERATED, GALLERY
@@ -90,6 +90,18 @@ class Tests(unittest.TestCase):
                 with self.assertRaises(ValueError) as raised:
                     console_output("preview", "scratch", {})
                 self.assertEqual(str(raised.exception), message)
+
+    def test_review_graphics_after_console_exit(self):
+        output = b"Console check +4.5s  Display recovery\r\nprivate\n" + GRAPHICS_WARNING + b"\n"
+        with patch("check_preview.subprocess.run") as run, patch("check_preview.print") as warning:
+            run.return_value.stdout = output
+            self.assertEqual(console_output("preview", "scratch", {}), output)
+            warning.assert_called_once_with(GRAPHICS_WARNING.decode("ascii"), file=sys.stderr)
+            run.side_effect = subprocess.CalledProcessError(1, ["preview"], output=output)
+            with self.assertRaises(ValueError) as raised:
+                console_output("preview", "scratch", {})
+            self.assertEqual(str(raised.exception), "Console smoke test exited with status 1. " +
+                             GRAPHICS_WARNING.decode("ascii") + " Display recovery started at +4.5s.")
 
     def test_controller_inputs(self):
         # Stand-in executables are inert machine headers. An actual SDL
