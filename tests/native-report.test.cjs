@@ -34,7 +34,8 @@ function sample(target = 'linux-x64', official = false) {
     localReview: true, localResume: true, localSearch: true, localRemoval: true, personalGames: true,
     localShop: true, shopReopen: true, shopRemoval: true, independentCopy: true, localMapping: true,
     publicShop: true, publicRemoval: true, freshTrust: true, publicRefresh: true, publicPreview: true,
-    identityPreview: true, developerLinks: 3, orbit: false, catalog: official, catalogRefresh: official, shopPreviews: official,
+    identityPreview: true, developerLinks: 3, orbit: false, catalog: official, catalogRefresh: official,
+    shopPreviews: official, shopTracks: Number(official),
     resume: true, accessibilityTree: true, longShelf: true, virtualControllers: false, nativePower: 'off', name: 'Private user' }
   const phases = ['write', 'read', 'reopen'].map(phase => ({
     target, id, phase, temporaryRoot: true, indexedDB: true, domStorage: true
@@ -231,9 +232,10 @@ test('desktop observations distinguish the empty selector from the included Gall
     assert.match(text('SHOP-05'), official ? /five cards/ : /empty selector/)
     assert.equal(!!text('SHOP-07'), official)
     assert.equal(!!text('SHOP-08'), official)
+    if (official) assert.match(text('SHOP-08'), /released the audio source/)
     assert.match(text('SHOP-16'), official ? /four featured/ : /single listing/)
     for (const key of ['publicShop', 'publicRemoval', 'freshTrust', 'publicRefresh', 'publicPreview',
-      'identityPreview', 'developerLinks', 'orbit', 'catalog', 'catalogRefresh', 'shopPreviews',
+      'identityPreview', 'developerLinks', 'orbit', 'catalog', 'catalogRefresh', 'shopPreviews', 'shopTracks',
       'galleryTrust', 'featuredPreviews', 'listingPreview', 'listingLogPages']) {
       const home = { ...data.home }
       if (Object.hasOwn(home, key)) delete home[key]
@@ -241,7 +243,7 @@ test('desktop observations distinguish the empty selector from the included Gall
       assert.throws(() => report(host, { ...data, home }), /Incomplete/, key)
     }
     for (const fields of [{ developerLinks: 2 }, { catalog: !official }, { orbit: true },
-      { featuredPreviews: 3 }, { listingLogPages: 1 }]) {
+      { featuredPreviews: 3 }, { listingLogPages: 1 }, { shopTracks: 2 }]) {
       assert.throws(() => report(host, { ...data, home: { ...data.home, ...fields } }), /Incomplete/)
     }
   }

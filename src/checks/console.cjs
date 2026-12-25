@@ -830,16 +830,6 @@ async function verifyConsole(desktop) {
     const canvas = document.querySelector('canvas')
     return canvas.hidden && !canvas.width && !canvas.height && !document.querySelector('p').textContent
   })
-  let music = null
-  if (themed) {
-    music = await read(contents, async function testMusic() {
-      const test = new Audio('Audio/NightWindow.m4a')
-      try {
-        await test.play()
-        return test.readyState >= 2 && test.duration > 0
-      } catch { return false } finally { test.pause() }
-    })
-  }
   keys(contents, 'Down')
   keys(contents, 'Right')
   keys(contents, 'Down')
@@ -904,23 +894,28 @@ async function verifyConsole(desktop) {
       !document.querySelector('#stars').clientHeight && !document.querySelector('.halo').clientHeight &&
       getComputedStyle(cover, '::after').opacity === '0.76' && !document.getAnimations().length
   })
-  for (const [level, label] of [[0, 'Play Home music'], [1, 'Mute Home music']]) {
-    await pointer(contents, function speaker() {
-      const { x, y, width, height } = document.getElementById('volumeButton').getBoundingClientRect()
-      return { x: Math.round(x + width / 2), y: Math.round(y + height / 2) }
-    })
-    await changed(function volumeRestored() { return storage.values.settings.music === level })
-    await until(contents, level ? function audible() {
-      return document.querySelector('#volumeButton use').getAttribute('href') === '#volume'
-    } : function muted() {
-      return document.querySelector('#volumeButton use').getAttribute('href') === '#muted'
-    })
-    assert.equal(await read(contents, function speakerLabel() {
-      return document.getElementById('volumeButton').getAttribute('aria-label')
-    }), label)
-  }
-  const shops = await require('./shops.cjs').verifyShops(desktop, { keys, paint, changed, pointer })
-  assert.equal(await desktop.dispatch('capture'), undefined)
+  const { verifyMusic } = require('./menu-music.cjs')
+  const { shops, music } = await verifyMusic(contents, themed, async (checkTrack, homeTrack) => {
+    for (const [level, label] of [[0, 'Play Home music'], [1, 'Mute Home music']]) {
+      await pointer(contents, function speaker() {
+        const { x, y, width, height } = document.getElementById('volumeButton').getBoundingClientRect()
+        return { x: Math.round(x + width / 2), y: Math.round(y + height / 2) }
+      })
+      await changed(function volumeRestored() { return storage.values.settings.music === level })
+      await until(contents, level ? function audible() {
+        return document.querySelector('#volumeButton use').getAttribute('href') === '#volume'
+      } : function muted() {
+        return document.querySelector('#volumeButton use').getAttribute('href') === '#muted'
+      })
+      assert.equal(await read(contents, function speakerLabel() {
+        return document.getElementById('volumeButton').getAttribute('aria-label')
+      }), label)
+      await checkTrack(level ? homeTrack : null)
+    }
+    const result = await require('./shops.cjs').verifyShops(desktop, { keys, paint, changed, pointer, checkTrack })
+    assert.equal(await desktop.dispatch('capture'), undefined)
+    return result
+  })
   await until(contents, function returned() { return document.activeElement.dataset.id === 'game' })
 
   // No first play for an interrupted launch, even if loading completes.

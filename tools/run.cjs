@@ -107,7 +107,8 @@ process.env.electron_config_cache = cache
 process.env.TMPDIR = process.env.TEMP = process.env.TMP = temp
 const appFolder = built ? build(target, bundle, theme, orbit, selection) : root
 if (linked) require('./linked-build.cjs').linkedBuild(target, appFolder)
-const expected = selection && JSON.parse(fs.readFileSync(path.join(appFolder, 'catalog.json'), 'utf8'))
+const expected = smoke && (selection || consoleMode) &&
+  JSON.parse(fs.readFileSync(path.join(appFolder, 'catalog.json'), 'utf8'))
 const electron = require('electron')
 const profile = fs.mkdtempSync(path.join(temp, 'universal-'))
 const env = { TELEOS_PROBE_HOME: profile }
@@ -158,8 +159,9 @@ function accepted(line, phase) {
     (powerBuild ? ['available', 'hidden'].includes(result.nativePower) : result.nativePower === 'off') &&
     ['repositioned', 'compositor'].includes(result.displayRecovery) && result.tvScaling &&
     result.usbReports === !!controllerBuild && typeof result.switchProfiles === 'boolean' &&
-    [0, 1, 2].includes(result.switchReaders) && result.switchProfiles === (result.switchReaders === 2) &&
-    (!result.switchReaders || controllerBuild) && (!controllerBuild || bundle !== 'official' || result.switchReaders === 2) &&
+    result.id === expected.games[0].id && result.switchProfiles === (result.switchReaders === 2) &&
+    result.switchReaders === (controllerBuild
+      ? expected.profiles.filter(profile => ['switch-pro', 'horipad'].includes(profile.driver)).length : 0) &&
     result.starterRounds === 3 && result.starterReconnect && result.localReview && result.localResume && result.localRemoval &&
     result.localSearch && result.personalGames && result.networkReview && result.longShelf && result.guide &&
     result.localShop && result.shopReopen && result.shopRemoval && result.independentCopy && result.localMapping &&
@@ -174,7 +176,8 @@ function accepted(line, phase) {
     result.folderGame && result.folderMapping && result.folderPad === !!controllerBuild &&
     result.rankedStats && result.sortOrders === 8 &&
     result.shutdown && result.manualControllers === (controllerBuild ? 5 : 0) &&
-    result.orbit === orbit && (!result.catalog || result.shopPreviews) &&
+    result.orbit === orbit && result.shopTracks === expected.shops.length + Number(orbit) &&
+    (!result.catalog || result.shopPreviews) &&
     (!orbit || (result.localInstall && result.xmlOnly && result.gameSwitch && result.relayTurns === 6)) &&
     (!theme || result.music) && (result.id === 'example.bench' ||
       (result.id === 'teleos.comet-run' && result.liveFlight && result.galleryTrust && result.catalogRefresh &&
@@ -226,7 +229,7 @@ function launch(phase) {
     const lines = require('node:readline').createInterface({ input: child.stdout })
     lines.on('line', line => {
       console.log(line)
-      if (accepted(line, phase)) passed = true
+      if (smoke && accepted(line, phase)) passed = true
     })
     child.on('error', error => console.error('Could not start the runtime:', error.code))
     child.on('close', (code, signal) => {

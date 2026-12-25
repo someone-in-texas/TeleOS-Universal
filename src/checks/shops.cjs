@@ -208,7 +208,7 @@ async function verifyManager(desktop, click, changed) {
   }
 }
 
-async function verifyShops(desktop, { keys, paint, changed, pointer }) {
+async function verifyShops(desktop, { keys, paint, changed, pointer, checkTrack }) {
   const { menu, contents, storage } = desktop
   const click = pointerClick(contents, pointer)
   const dispatch = key => desktop.dispatch(key)
@@ -230,7 +230,7 @@ async function verifyShops(desktop, { keys, paint, changed, pointer }) {
     await changed(function manageEmpty() { return menu.layer.key === 'shops' })
     await verifyManager(desktop, click, changed)
     await dispatch('home')
-    return { catalog, orbit, shopPreviews: false }
+    return { catalog, orbit, shopTracks: 0, shopPreviews: false }
   }
   await until(contents, function selector() { return document.activeElement.dataset.id === 'store-0' })
   assert.equal(await read(contents, function choices() { return document.querySelectorAll('.storeCard').length }), stores.length)
@@ -273,6 +273,7 @@ async function verifyShops(desktop, { keys, paint, changed, pointer }) {
   await dispatch('shop')
   await dispatch('click-shops')
   assert.equal(menu.view().shopMusic, null)
+  await checkTrack(null)
   await verifyManager(desktop, click, changed)
   const galleryTrust = await verifyTrust(desktop, paint)
   await dispatch('back')
@@ -285,18 +286,13 @@ async function verifyShops(desktop, { keys, paint, changed, pointer }) {
     assert.match(music, /^music\/[0-9a-f]{64}\.mp3$/)
     assert.ok(!tracks.has(music))
     tracks.add(music)
-    assert.equal(await read(contents, async function decodeTrack(url) {
-      const audio = new Audio(url)
-      try {
-        await audio.play()
-        return audio.readyState >= 2 && audio.duration > 0 && audio.duration <= 180
-      } catch { return false } finally { audio.pause() }
-    }, music), true)
+    await checkTrack(music)
     keys(contents, 'M')
     await until(contents, function muted() {
       return document.querySelector('[data-id="shopMute"]')?.getAttribute('aria-pressed') === 'false'
     })
     assert.equal(menu.view().shopMusic, null)
+    await checkTrack(null)
     keys(contents, 'M')
     await changed(function restored() { return menu.view().shopMusic === music })
     desktop.toast('')
@@ -365,6 +361,7 @@ async function verifyShops(desktop, { keys, paint, changed, pointer }) {
     assert.equal(menu.view().shopNotice, null)
     await dispatch('details')
     assert.equal(menu.view().shopMusic, null)
+    await checkTrack(null)
     const { cards } = menu.view().panel.shop
     assert.equal(cards.length, i + 1)
     assert.ok(cards.every(card => card.saved))
@@ -399,7 +396,7 @@ async function verifyShops(desktop, { keys, paint, changed, pointer }) {
   }
   assert.doesNotMatch(JSON.stringify(storage.values.discover), /github\.com|packages\/|games\.sustain|local\.orbit-arcade/)
   await dispatch('home')
-  return { catalog, orbit, galleryTrust, shopPreviews: true }
+  return { catalog, orbit, galleryTrust, shopTracks: tracks.size, shopPreviews: true }
 }
 
 module.exports = { verifyShops }

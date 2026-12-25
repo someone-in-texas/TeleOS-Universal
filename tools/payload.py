@@ -29,7 +29,7 @@ APP_FILES = (
     "src/checks/reader.cjs", "src/checks/files.cjs", "src/checks/profile-preview.cjs",
     "src/checks/renderer.cjs", "src/checks/media.cjs", "src/checks/editing.cjs", "src/checks/rendering.cjs",
     "src/checks/timing.cjs", "src/checks/accessibility.cjs",
-    "src/checks/paired.cjs",
+    "src/checks/paired.cjs", "src/checks/menu-music.cjs",
     "src/console/menu.cjs", "src/console/panels.cjs", "src/console/controller-panels.cjs", "src/console/keys.cjs",
     "src/console/controllers.cjs", "src/console/feedback.cjs", "src/console/wireless.cjs",
     "src/input/gate.cjs", "src/input/hub.cjs", "src/input/seats.cjs", "src/input/consent.cjs",
