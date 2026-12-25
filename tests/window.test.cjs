@@ -96,6 +96,92 @@ test('an action belongs to one current toolbar generation, frame and mode', () =
   assert.equal(call([5, 'home']), undefined)
 })
 
+function firstPopup() {
+  const { EventEmitter } = require('node:events')
+  const { Notice } = require('../src/console/notice.cjs')
+  const window = Object.assign(new EventEmitter(), {
+    isDestroyed: () => false,
+    contentView: new EventEmitter(),
+    getContentBounds: () => ({ x: 45, y: 80, width: 1440, height: 810 })
+  })
+  const notice = new Notice({ window, menu: { phase: 'home' } })
+  const paints = [], shown = []
+  let closed = false, message, bounds
+  notice.inline = false
+  notice.firstPaint = true
+  notice.surface = {
+    webContents: {
+      isDestroyed: () => closed,
+      getURL: () => 'teleos-lab://home/notice.html',
+      send(name, info) {
+        assert.equal(name, 'notice:view')
+        message = info?.text
+      },
+      executeJavaScriptInIsolatedWorld(world, scripts) {
+        assert.equal(world, 1003)
+        assert.equal(scripts.length, 1)
+        assert.ok(message && bounds)
+        const paint = Promise.withResolvers()
+        paints.push(paint)
+        return paint.promise
+      }
+    },
+    isDestroyed: () => closed,
+    setBounds(value) { bounds = value },
+    showInactive() { shown.push(message) },
+    hide() {},
+    destroy() { closed = true }
+  }
+  return { notice, paints, shown }
+}
+
+test('PHOTO-02 show only the latest X11 receipt after its first paint and reuse the popup', async t => {
+  const { notice, paints, shown } = firstPopup()
+  t.after(() => notice.close())
+  const first = notice.show('First', true)
+  await Promise.resolve()
+  const next = notice.show('Replacement', true)
+  await Promise.resolve()
+  assert.equal(paints.length, 2)
+  assert.ok(!notice.visible)
+  assert.deepEqual(shown, [])
+  paints[0].resolve(true)
+  await first
+  assert.deepEqual(shown, [])
+  paints[1].resolve(true)
+  await next
+  notice.hide()
+  await notice.show('Later', true)
+  assert.deepEqual(shown, ['Replacement', 'Later'])
+  assert.equal(paints.length, 2)
+})
+
+test('PHOTO-02 a canceled X11 receipt stays hidden even if its first paint arrives', async () => {
+  for (const action of ['hide', 'close', 'sound']) {
+    const { notice, paints, shown } = firstPopup()
+    const first = notice.show('Screenshot saved', true)
+    await Promise.resolve()
+    if (action === 'sound') await notice.show('', true, true)
+    else notice[action]()
+    paints[0].resolve(true)
+    await first
+    assert.deepEqual(shown, [])
+    assert.equal(notice.visible, false)
+    if (action !== 'close') notice.close()
+  }
+})
+
+test('HOST-08 an unavailable first paint does not suppress the warning', async t => {
+  const { notice, paints, shown } = firstPopup()
+  t.after(() => notice.close())
+  notice.kind = 'power'
+  const first = notice.show('Controller battery low', false)
+  await Promise.resolve()
+  paints[0].reject(new Error('No renderer acknowledgement'))
+  await first
+  assert.deepEqual(shown, ['Controller battery low'])
+})
+
 test('PHOTO-02 keep receipts, player hints and power warnings in separate views inside the window', () => {
   const frame = { x: -500, y: 240, width: 1440, height: 810 }
   assert.deepEqual(noticeFrame(frame, 'capture'), { x: -472, y: 266, width: 350, height: 78 })

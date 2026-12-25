@@ -1,8 +1,7 @@
 'use strict'
-const { BrowserWindow, WebContentsView } = require('electron')
 const { preferences, limitNavigation } = require('../host/isolation.cjs')
 const { wayland } = require('../host/linux-desktop.cjs')
-const { fitView } = require('../runtime/view.cjs')
+const { deadline } = require('../runtime/session.cjs')
 const { noticeFrame, showView, detachView } = require('./window.cjs')
 const { origin, entry } = require('./protocol.cjs')
 const page = origin + 'notice.html'
@@ -17,6 +16,7 @@ class Notice {
     // A separate hidden X11 popup also remains in the AT-SPI tree.
     this.inline = wayland() || host.screenReader
     this.kind = kind
+    this.visible = false
     this.generation = 0
     this.container = this.parent.contentView
     this.reposition = () => this.place()
@@ -34,7 +34,7 @@ class Notice {
     const frame = this.parent.getContentBounds()
     if (this.inline) frame.x = frame.y = 0
     const bounds = noticeFrame(frame, this.kind, this.belowHeader, this.opposite)
-    if (this.inline) fitView(this.surface, bounds)
+    if (this.inline) require('../runtime/view.cjs').fitView(this.surface, bounds)
     else this.surface.setBounds(bounds)
   }
 
@@ -60,6 +60,7 @@ class Notice {
   }
 
   create() {
+    const { BrowserWindow, WebContentsView } = require('electron')
     const webPreferences = { ...preferences(this.host.contents.session),
       autoplayPolicy: 'no-user-gesture-required' }
     if (this.inline) {
@@ -77,6 +78,7 @@ class Notice {
       const popup = this.surface = new BrowserWindow({ parent: this.parent, width: 340, height: 58, focusable: false,
         skipTaskbar: true, transparent: true, frame: false, hasShadow: false, resizable: false, show: false,
         webPreferences })
+      this.firstPaint = process.platform === 'linux'
       popup.setIgnoreMouseEvents(true)
       popup.setMenu(null)
     }
@@ -112,11 +114,23 @@ class Notice {
     await this.ready
     if (this.generation !== id || this.parent.isDestroyed()) return
     const { contents, surface } = this
-    if (contents.isDestroyed() || contents.getURL() !== page) return
+    if (!contents || contents.isDestroyed() || contents.getURL() !== page) return
     contents.send('notice:view', info)
     if (!info.text) return
-    this.visible = true
     this.opposite = this.crossing = false
+    if (this.firstPaint) {
+      // A newly mapped X11 popup can show an empty rectangle for the
+      // entire first render. Give this private document time to paint at
+      // its final size. A stalled compositor must not suppress a warning.
+      surface.setBounds(noticeFrame(this.parent.getContentBounds(), this.kind, this.belowHeader))
+      const code = 'new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))'
+      const paint = contents.executeJavaScriptInIsolatedWorld(1003, [{ code }])
+      await deadline(paint, 500, 'Notice paint delayed').catch(() => {})
+      if (id !== this.generation || this.parent.isDestroyed() || surface.isDestroyed() ||
+          contents.isDestroyed() || contents.getURL() !== page) return
+      this.firstPaint = false
+    }
+    this.visible = true
     if (this.inline) this.parent.contentView.addChildView(surface)
     this.place()
     if (this.inline) surface.setVisible(true)

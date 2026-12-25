@@ -66,6 +66,8 @@ In a window, try a fractional display scale such as 125%, 150% or 175%. Capture 
 
 Open Gallery from Home and inspect the capture for missing edges and overlays. Note the saved image dimensions, desktop scale and window mode. Keep screenshots and display identifiers private. Repeat in a fresh session on each desktop, including X11 and Wayland separately on Linux. The hidden report cannot establish these observations.
 
+In a fresh X11 session, take the first screenshot during play. Watch for a blank flash before the thumbnail and “Screenshot saved” appear. Check that a click through the confirmation reaches the game, that focus stays in the game and that switching away dismisses the confirmation. Repeat after returning to Home. Try with and without a desktop compositor where available. On Wayland the [alert moves away from the pointer](console.md#gallery).
+
 ## Reproducible build boundary
 
 `npm run build -- all` assembles the six content-addressed application directories and staged fixture sets without compiling or executing a foreign binary. It uses a reviewed file list, the locked Platform contract and a per-target build.json with runtime checksum and payload hashes. Reuse requires byte equality. A changed directory is preserved and rejected. These outputs require the development launcher and a matching Electron runtime. They are **not distributable installers**.
