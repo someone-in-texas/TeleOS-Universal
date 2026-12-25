@@ -542,11 +542,11 @@ function panelRenderer(layer) {
   let previous
   new ResizeObserver(() => fitShopText(layer)).observe(layer)
   return panel => {
-    layer.hidden = !panel
-    if (panel?.calendar) layer.setAttribute('aria-describedby', 'statHelp')
+    layer.toggleAttribute('hidden', !panel)
+    if (panel?.calendar) setAttributeIfChanged(layer, 'aria-describedby', 'statHelp')
     else layer.removeAttribute('aria-describedby')
     if (!panel) {
-      layer.replaceChildren()
+      if (layer.firstChild) layer.replaceChildren()
       previous = null
       return
     }

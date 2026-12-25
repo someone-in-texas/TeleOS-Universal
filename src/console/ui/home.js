@@ -261,19 +261,19 @@ function render(view, cue) {
   document.body.classList.toggle('inactive', !view.foreground)
   const shutdown = view.phase === 'shutdown'
   home.toggleAttribute('hidden', shutdown)
-  $('#shutdown').hidden = !shutdown
-  if (shutdown && $('#shutdown p').textContent !== view.shutdown) $('#shutdown p').textContent = view.shutdown
+  $('#shutdown').toggleAttribute('hidden', !shutdown)
+  if (shutdown) setText($('#shutdown p'), view.shutdown)
   home.toggleAttribute('inert', !!view.panel || view.phase !== 'home')
-  $('#loading').hidden = !busy
-  $('#loading button').hidden = view.phase !== 'loading'
-  $('#loading h2').textContent = busy && view.game ? (view.phase === 'loading' ? 'Starting ' : 'Closing ') +
-    view.game.title + '…' : ''
+  $('#loading').toggleAttribute('hidden', !busy)
+  $('#loading button').toggleAttribute('hidden', view.phase !== 'loading')
+  setText($('#loading h2'), busy && view.game ? (view.phase === 'loading' ? 'Starting ' : 'Closing ') +
+    view.game.title + '…' : '')
   const shelf = renderShelf(view)
   const modal = showPanel(view.phase === 'home' && view.panel)
   const banner = $('#message')
   const footer = layer.querySelector('.shopStory .shopHints')
   const onShelf = !view.panel && view.phase === 'home'
-  banner.hidden = !!footer || onShelf
+  banner.toggleAttribute('hidden', !!footer || onShelf)
   setText(banner, banner.hidden ? '' : view.toast || '')
   if (footer) {
     let notice = footer.querySelector('.shopToast')

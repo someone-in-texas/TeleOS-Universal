@@ -246,10 +246,11 @@ async function quietHeader(desktop) {
     window.monitor = new MutationObserver(changes => {
       if (changes.some(change => change.target !== clock)) window.announced++
     })
-    window.monitor.observe(document.getElementById('home'), {
-      attributes: true, childList: true, characterData: true, subtree: true
-    })
-    window.monitor.observe(document.getElementById('message'), { childList: true, characterData: true, subtree: true })
+    for (const id of ['home', 'message', 'loading', 'shutdown', 'layer']) {
+      window.monitor.observe(document.getElementById(id), {
+        attributes: true, childList: true, characterData: true, subtree: true
+      })
+    }
   })
   desktop.present()
   desktop.present()
@@ -262,6 +263,33 @@ async function quietHeader(desktop) {
     return count
   })
   assert.equal(changes, 0, 'An unchanged view rewrote Home or a live announcement')
+
+  // Loading and closing reuse a live status region. A second presentation
+  // must keep its title intact while still announcing a real phase change.
+  const busy = await read(contents, function repeatStatus() {
+    const original = state
+    const note = document.getElementById('loading')
+    const observer = new MutationObserver(() => {})
+    try {
+      return ['loading', 'stopping'].map(phase => {
+        const next = { ...original, phase }
+        render(next)
+        observer.observe(note, { attributes: true, childList: true, characterData: true, subtree: true })
+        render(next)
+        const writes = observer.takeRecords().length
+        observer.disconnect()
+        return [note.hidden, note.querySelector('button').hidden, note.querySelector('h2').textContent, writes]
+      })
+    } finally {
+      observer.disconnect()
+      render(original)
+    }
+  })
+  const title = desktop.menu.home.game.title
+  assert.deepEqual(busy, [
+    [false, false, 'Starting ' + title + '…', 0],
+    [false, true, 'Closing ' + title + '…', 0]
+  ])
 }
 
 async function homeReceipts(desktop) {
