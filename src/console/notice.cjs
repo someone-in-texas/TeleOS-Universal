@@ -113,7 +113,7 @@ class Notice {
     this.ready = this.contents.loadURL(page)
   }
 
-  async show({ text, detail, seat, success = false, sound = false, preview }) {
+  async show({ text, detail, seat, success = false, sound = false, preview, announce = true }) {
     if (this.closed || this.parent.isDestroyed()) return
     // An extra visible document switches Orca out of focus mode even if
     // it never gets the keyboard. Keep the receipt in the active Home page.
@@ -123,6 +123,7 @@ class Notice {
     const id = ++this.generation
     const info = { text, detail, seat, success, sound, kind,
       preview: kind === 'capture' && success && text ? preview : undefined }
+    if (kind === 'power' && host.screenReader) info.announce = announce
     this.inHome = inHome
     if (inHome) {
       if (host.contents.isDestroyed() || host.contents.getURL() !== entry) return

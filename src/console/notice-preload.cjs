@@ -62,6 +62,18 @@ function fitHint(label) {
   }
 }
 
+// Orca can ignore live regions after returning to a previously detached
+// document. Announce one sentence from the host, once per warning.
+function announcePower(info) {
+  if (info?.kind !== 'power' || typeof info.announce !== 'boolean' ||
+      typeof document.ariaNotify !== 'function') return false
+  if (!info.announce) return true
+  try {
+    document.ariaNotify(info.text.replace(/\s+·\s+/, ', ') + '. ' + info.detail)
+    return true
+  } catch { return false }
+}
+
 function receipt(parent) {
   const card = document.createElement('div')
   card.className = 'receipt'
@@ -86,6 +98,11 @@ function receipt(parent) {
     if (info && !info.text) return
     canvas.hidden = true
     canvas.width = canvas.height = 0
+    if (info?.kind === 'power') {
+      const live = announcePower(info) ? 'off' : 'polite'
+      card.setAttribute('aria-live', live)
+      label.setAttribute('aria-live', live)
+    }
     card.hidden = !info
     card.querySelector('.hintMark')?.remove()
     if (!info) {
@@ -126,10 +143,13 @@ if (process.sandboxed && process.contextIsolated && process.isMainFrame && (home
       return
     }
     const parent = document.getElementById('receipts')
+    const live = document.getElementById('liveReceipts')
     const cards = new Map()
     ipcRenderer.on('notice:home', (_, kind, info) => {
       if (!['capture', 'player', 'power'].includes(kind)) return
-      if (!cards.has(kind)) cards.set(kind, receipt(parent))
+      // Keep the power card outside the shared live region so its own
+      // announcement cannot be followed by a second reading of the text.
+      if (!cards.has(kind)) cards.set(kind, receipt(kind === 'power' ? parent : live))
       cards.get(kind)(info)
     })
     let pending = 0

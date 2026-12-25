@@ -58,7 +58,7 @@ function readerWarning(t, players = []) {
   const { Power } = require('../src/console/power.cjs')
   const { showDocuments } = require('../src/console/window.cjs')
   const host = workspace()
-  const home = [], inline = []
+  const home = [], inline = [], messages = []
   const parent = host.window
   parent.contentView = Object.assign(new EventEmitter(), parent.contentView)
   parent.getContentBounds = () => ({ x: 0, y: 0, width: 1440, height: 810 })
@@ -71,6 +71,7 @@ function readerWarning(t, players = []) {
       assert.equal(name, 'notice:home')
       assert.equal(kind, 'power')
       home.push(info?.text)
+      if (info) messages.push(info)
     }
   }
   const power = new Power(host)
@@ -84,6 +85,7 @@ function readerWarning(t, players = []) {
       send(name, info) {
         assert.equal(name, 'notice:view')
         inline.push(info?.text)
+        if (info) messages.push(info)
       }
     },
     getBounds: () => ({}), setBounds() {}, setVisible(value) { this.visible = value }
@@ -95,7 +97,7 @@ function readerWarning(t, players = []) {
     power.update()
     showDocuments(host)
   }
-  return { power, host, home, inline, display, children: parent.contentView.children }
+  return { power, host, home, inline, messages, display, children: parent.contentView.children }
 }
 
 test('HOST-07 follow the active document without restarting a warning in reader mode', async t => {
@@ -151,6 +153,51 @@ test('HOST-08 a pending controller alert follows a quick return Home only once',
   assert.ok(!children.includes(power.notice.surface))
   assert.deepEqual(home, ['Player 2  ·  Battery critical', undefined])
   assert.deepEqual(inline.filter(Boolean), [])
+})
+
+test('HOST-07 announce one sentence for a new warning without repeating it on another view', async t => {
+  const { setImmediate: turn } = require('node:timers/promises')
+  const { power, display, messages } = readerWarning(t)
+  for (const page of ['home', 'playing', 'home', 'log', 'home']) {
+    display(page)
+    await turn()
+  }
+  assert.deepEqual(messages.map(m => m.announce), [true, false, false, false, false])
+  power.host = { kind: 'external', charging: true, percent: 12 }
+  display('home')
+  power.host = { kind: 'battery', percent: 11 }
+  display('playing')
+  await turn()
+  assert.equal(messages.length, 6)
+  assert.equal(messages[5].announce, true)
+  assert.match(messages[5].text, /11%/)
+})
+
+test('HOST-07 and HOST-08 join the two lines for speech and fall back to the live status', () => {
+  const vm = require('node:vm')
+  const source = require('node:fs').readFileSync(require.resolve('../src/console/notice-preload.cjs'), 'utf8')
+  const document = {}
+  const announce = vm.runInNewContext(source + '\nannouncePower', {
+    process: {}, location: { href: 'teleos-lab://home/index.html' }, document,
+    require(name) { assert.equal(name, 'electron'); return {} }
+  })
+  const { batteryHint } = require('../src/console/notice.cjs')
+  const host = { kind: 'power', announce: true, ...batteryHint({ kind: 'host', percent: 12 }, false) }
+  const pad = { kind: 'power', announce: true, ...batteryHint({ kind: 'pad', index: 1 }, false) }
+  assert.equal(announce(host), false)
+  document.ariaNotify = () => { throw new Error('Off') }
+  assert.equal(announce(host), false)
+  const speech = []
+  document.ariaNotify = message => speech.push(message)
+  assert.equal(announce({ ...host, kind: 'capture' }), false)
+  assert.equal(announce({ ...host, announce: undefined }), false)
+  assert.ok(announce(host))
+  assert.ok(announce({ ...host, announce: false }))
+  assert.ok(announce(pad))
+  assert.deepEqual(speech, [
+    'Battery low, 12%. Connect your computer to power.',
+    'Player 2, Battery critical. Plug in this controller to charge it.'
+  ])
 })
 
 function workspace() {

@@ -82,7 +82,8 @@ class Power {
     const { desktop, notice, warnings } = this
     const delivery = this.delivery = { home: notice.usesHomeDocument }
     const hint = batteryHint(next, desktop.menu.mac)
-    const visible = await deadline(notice.show(hint), 4000, 'Battery warning delayed').catch(() => false)
+    const appearance = notice.show({ ...hint, announce: next.until === undefined })
+    const visible = await deadline(appearance, 4000, 'Battery warning delayed').catch(() => false)
     if (delivery !== this.delivery || notice.closed || desktop.ending || warnings.current !== next) return
     const first = warnings.shown(next, performance.now())
     if (!visible) {

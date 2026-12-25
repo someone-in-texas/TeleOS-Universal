@@ -385,6 +385,8 @@ The indicator turns amber at 15% and red below it while on battery. On Home the 
 
 When several batteries run low, controller warnings appear before the next computer warning. A discharging controller at one bar or less, or 10% or less for models that report a percentage, gets a single alert until it recovers or charges. The player number and lights identify the controller. The four seconds start when the alert appears. Moving between Home, a game and its Developer Log keeps the original dismissal time. The alert should leave keyboard focus where it was. The console rechecks queued readings before displaying them.
 
+In Linux screen reader mode, listen for one announcement per warning, including the percentage or player number and what to plug in. Moving an active warning to another view should keep it silent. Check both Home and a running game with your screen reader.
+
 The console check uses synthetic readings. With `--snapshot`, look for `hostAlert.png` at 14%. With the official profiles and [virtual controllers](controllers.md#native-development-test), also check `padAlert.png` and `playerHint.png` for Player 2 and two lavender lights. Verify real readings, window placement, focus and screen reader announcements on the target desktop.
 
 On a Mac with the [validation sources](resources.md#compare-the-mac-validators), run `node tests/mac-power.cjs`. The [comparison](../tests/mac-power.cjs) checks 847 readings against Mac, including missing packs, multiple sources, rounding, inactive periods, recharging and 22 warnings. It also compares the bars, charging state and warning decision for all 256 Switch status bytes. The test supplies every reading itself. It needs no access to power services or controllers.
