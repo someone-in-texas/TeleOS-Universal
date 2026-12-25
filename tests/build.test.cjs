@@ -232,6 +232,46 @@ assert all((dest / name).read_bytes() == data for name, data in files.items())
   assert.equal(result.status, 0, result.stderr)
 })
 
+test('BUILD-02 write exact binary bytes, handle short writes and close failed outputs', t => {
+  const base = fs.mkdtempSync(path.join(scratch().temp, 'short writes-'))
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }))
+  const result = python('-c', [String.raw`
+import os, sys
+from pathlib import Path
+from unittest.mock import patch
+sys.dont_write_bytecode = True
+sys.path[:0] = ["tools", "vendor"]
+import payload
+
+root = Path(sys.argv[1])
+data = b"\x00\x1a\n\r\n\xff"
+write = os.write
+with patch("os.write", lambda fd, chunk: write(fd, chunk[:2])):
+    payload.write_tree(root, {"sample.bin": data, "empty": b""})
+file = root / "sample.bin"
+assert file.read_bytes() == data
+assert (root / "empty").read_bytes() == b""
+try:
+    payload.write_file(file, b"replacement")
+except FileExistsError:
+    pass
+else:
+    raise AssertionError("pre-existing output was overwritten")
+assert file.read_bytes() == data
+failed = root / "failed"
+with patch("os.write", return_value=0), patch("os.close", wraps=os.close) as close:
+    try:
+        payload.write_file(failed, data)
+    except OSError as error:
+        assert "short build write" in str(error)
+    else:
+        raise AssertionError("accepted a stalled write")
+    close.assert_called_once()
+failed.unlink()
+`, base], { cwd: root })
+  assert.equal(result.status, 0, result.stderr)
+})
+
 // Reuse must verify the tree against the source without creating a second
 // payload or taking the paths and checksums from the existing index.
 function verifyReuse(cwd, target, dir, build) {

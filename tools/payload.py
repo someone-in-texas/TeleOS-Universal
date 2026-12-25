@@ -123,6 +123,22 @@ def output_tree(payload):
     return expected
 
 
+def write_file(target, data):
+    # Use the exclusive descriptor directly. A buffered stream may request
+    # additional file information for each fresh file on Windows.
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+    fd = os.open(target, flags, 0o666)
+    try:
+        pending = memoryview(data)
+        while pending:
+            used = os.write(fd, pending)
+            if not used:
+                raise OSError("short build write")
+            pending = pending[used:]
+    finally:
+        os.close(fd)
+
+
 def write_tree(folder, entries):
     """Create every directory and file exclusively, including shared parents."""
     for name, item in entries.items():
@@ -131,8 +147,7 @@ def write_tree(folder, entries):
             target.mkdir()
             write_tree(target, item)
         else:
-            with target.open("xb") as stream:
-                stream.write(item)
+            write_file(target, item)
 
 
 def verify_output(folder, expected):
