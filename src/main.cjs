@@ -141,8 +141,7 @@ if (badge) {
   if (smoke && app.runningUnderARM64Translation) throw new Error('Translated binary, native test unavailable')
   if (smoke && process.platform === 'darwin') app.dock.hide()
   Menu.setApplicationMenu(null)
-  if (consoleMode) return require('./console/desktop.cjs').runConsole(target, store, smoke, fail, login, scope,
-    distribution?.prepareControllers)
+  if (consoleMode) return require('./console/desktop.cjs').runConsole(target, store, smoke, fail, login, scope, distribution)
   if (storage) {
     const phase = process.argv.includes('--reopen') ? 'reopen' : process.argv.includes('--read') ? 'read' : 'write'
     return require('./checks/storage.cjs').checkStorage(target, store, phase)

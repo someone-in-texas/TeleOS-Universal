@@ -119,7 +119,8 @@ test('build all six payloads offline, check every selected byte and preserve alt
     assert.equal(check(), copy)
     assert.throws(() => verifyPreview(portableApp, target, process.execPath, []))
     assert.throws(() => verifyPreview(portableApp, { ...target, arch: 'wrong' }, binary, []))
-    for (const flag of ['--gamepads', '--gamepads=bad', '--storage', '--power=0', '--power', '--bluetooth', '--bluetooth=0',
+    for (const flag of ['--battery', '--managed-installs', '--channels', '--channels=0', '--gamepads',
+      '--gamepads=bad', '--storage', '--power=0', '--power', '--bluetooth', '--bluetooth=0',
       '--controllers=0', '--usb-profile', '--switch-input', '--switch-input=1',
       '--no-sandbox', '--remote-debugging-port=9222']) {
       assert.throws(() => check(flag))

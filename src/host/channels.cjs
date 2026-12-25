@@ -12,8 +12,10 @@ function check(ok) {
 }
 
 function channels(root, id, scratch) {
-  const executable = prepare(root, id, scratch)
+  return channelService(prepare(root, id, scratch), scratch)
+}
 
+function channelService(executable, scratch) {
   function invoke(args, folders) {
     const binary = executable()
     const env = {}
@@ -140,4 +142,4 @@ function channels(root, id, scratch) {
   })
 }
 
-module.exports = { channels, verifyChannels }
+module.exports = { channels, channelService, verifyChannels }

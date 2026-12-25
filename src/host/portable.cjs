@@ -5,6 +5,7 @@ const { createHash } = require('node:crypto')
 const { isDeepStrictEqual } = require('node:util')
 const { directory, readDirect, readLocked } = require('../packages/files.cjs')
 const { electron } = require('../../targets.json')
+const { previewServices } = require('./native-helper.cjs')
 const { previewPads } = require('../../tools/pads.cjs')
 
 const hash = data => createHash('sha256').update(data).digest('hex')
@@ -68,7 +69,8 @@ function verifyPreview(appDir, target, binary, argv) {
   // Check every application file, game and notice before creating state.
   const files = readLocked(folder, { ...build.files, 'build.json': digest, [stamp]: hash(digest + '\n') },
     512 * 1024 ** 2, build.locales)
-  return Object.freeze({ root, prepareControllers: previewPads(build, files, target, argv) })
+  return Object.freeze({ root, prepareControllers: previewPads(build, files, target, argv),
+    services: previewServices(build, files, target, argv) })
 }
 
 function exclusions(appDir, temp, sessions) {

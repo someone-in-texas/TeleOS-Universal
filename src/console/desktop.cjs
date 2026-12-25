@@ -5,8 +5,8 @@ const { setTimeout: wait } = require('node:timers/promises')
 const { completion } = require('../input/shutdown.cjs')
 const { app, BaseWindow, WebContentsView, session, shell, dialog, powerMonitor } = require('electron')
 const { preferences } = require('../host/isolation.cjs')
-const { channels } = require('../host/channels.cjs')
-const { nativePower } = require('../host/native-power.cjs')
+const { channels, channelService } = require('../host/channels.cjs')
+const { nativePower, powerReader } = require('../host/native-power.cjs')
 const { fileDialogs, parentFocused } = require('../host/file-dialogs.cjs')
 const { openHome } = require('../runtime/cartridge.cjs')
 const { GameLibrary } = require('../runtime/library.cjs')
@@ -60,7 +60,7 @@ function homeView(home, smoke, previews) {
 }
 
 class Desktop {
-  constructor(target, storage, smoke, fail, home, subscriptions, login) {
+  constructor(target, storage, smoke, fail, home, subscriptions, login, services) {
     this.storage = storage
     this.smoke = smoke
     this.screenReader = target.platform === 'linux' && app.commandLine.hasSwitch('force-renderer-accessibility')
@@ -89,10 +89,13 @@ class Desktop {
     this.profiles = new ProfileManager(this, choose,
       smoke ? null : folder => shell.openPath(folder))
     this.library = new GameLibrary(this.root, target.id, storage, home)
+    const temp = app.getPath('temp')
     const helper = process.argv.find(value => value.startsWith('--channels='))
-    if (helper) {
+    if (services?.channel) {
+      this.library.channels = channelService(services.channel(temp), temp)
+    } else if (helper) {
       this.library.channels = channels(path.resolve(this.root, '../../..'),
-        helper.slice('--channels='.length), app.getPath('temp'))
+        helper.slice('--channels='.length), temp)
     } else if (smoke) {
       // Only disposable fixtures, with the network reader disabled.
       this.library.channels = Object.freeze({ read: () => 'direct' })
@@ -114,8 +117,9 @@ class Desktop {
       smoke ? null : { open: url => shell.openExternal(url), copy: url => require('electron').clipboard.writeText(url) })
     this.controllers = new Controllers(this)
     const power = process.argv.find(value => value.startsWith('--power='))
-    this.power = new Power(this, power && nativePower(path.resolve(this.root, '../../..'),
-      power.slice('--power='.length), app.getPath('temp')))
+    const sample = services?.power ? powerReader(services.power(temp), temp) :
+      power && nativePower(path.resolve(this.root, '../../..'), power.slice('--power='.length), temp)
+    this.power = new Power(this, sample)
     this.live = null
     this.log = null
     this.active = smoke
@@ -914,13 +918,13 @@ class Desktop {
   }
 }
 
-async function runConsole(target, storage, smoke, fail, login, scope, prepareControllers) {
+async function runConsole(target, storage, smoke, fail, login, scope, distribution) {
   const home = openHome(app.getAppPath(), target.id)
   if (scope !== home.profilePreview) throw new Error('The profile changed before launch')
   const subscriptions = new LocalShops(home, storage)
   await subscriptions.open()
-  const desktop = new Desktop(target, storage, smoke, fail, home, subscriptions, login)
-  await desktop.open(prepareControllers)
+  const desktop = new Desktop(target, storage, smoke, fail, home, subscriptions, login, distribution?.services)
+  await desktop.open(distribution?.prepareControllers)
   if (!smoke) return
   try {
     if (scope) {

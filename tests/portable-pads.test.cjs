@@ -26,7 +26,8 @@ function fixture(t) {
     fs.writeFileSync(name, bytes)
     files[key] = hash(bytes)
   }
-  for (const name of ['src/host/portable.cjs', 'src/packages/files.cjs', 'tools/pads.cjs', 'tools/targets.cjs',
+  for (const name of ['src/host/portable.cjs', 'src/host/native-helper.cjs',
+    'src/packages/files.cjs', 'tools/pads.cjs', 'tools/targets.cjs',
     'package.json', 'package-lock.json', 'targets.json']) {
     put('app/' + name, fs.readFileSync(path.join(__dirname, '..', name)))
   }

@@ -24,7 +24,10 @@ function parsePower(text) {
 // Keep commands, environment, paths and output private to the host. One
 // short invocation per sample, coalescing a burst of simultaneous requests.
 function nativePower(root, id, scratch) {
-  const executable = prepare(root, id, scratch)
+  return powerReader(prepare(root, id, scratch), scratch)
+}
+
+function powerReader(executable, scratch) {
   const env = process.platform === 'win32' ? { SystemRoot: process.env.SystemRoot } : {}
   const options = { env, cwd: scratch, windowsHide: true, timeout: 1200, maxBuffer: 80, encoding: 'utf8' }
   let pending
@@ -43,4 +46,4 @@ function nativePower(root, id, scratch) {
   }
 }
 
-module.exports = { nativePower, parsePower, verifyPower }
+module.exports = { nativePower, powerReader, parsePower, verifyPower }

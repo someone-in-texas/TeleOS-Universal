@@ -48,7 +48,7 @@ function previewPads(build, files, target, argv) {
   const flags = argv.filter(arg => /^--gamepads(?:=|$)/i.test(arg))
   const smoke = argv.includes('--smoke')
   const requested = flags.length > 0
-  const names = [...files.keys()].filter(key => key.startsWith('host/')).sort()
+  const names = [...files.keys()].filter(key => key.startsWith('host/pads/')).sort()
   if (requested && (smoke || flags.length !== 1 || flags[0] !== '--gamepads' ||
       argv.some(arg => /^--mark-unread(?:=|$)/i.test(arg)))) throw new Error('Use --gamepads during an interactive preview')
   if (!Object.hasOwn(build, 'controller')) {
