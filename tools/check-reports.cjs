@@ -10,6 +10,7 @@ const { ControllerHub } = require('../src/input/hub.cjs')
 const { personalProfile } = require('../src/input/manifest.cjs')
 const { Profiles } = require('../src/input/profiles.cjs')
 const { USBService, usbProfile } = require('../src/input/usb.cjs')
+const { sample } = require('../src/checks/switch.cjs')
 
 // Exercise the native descriptor and packet filters only in the virtual
 // binary selected and verified by check-pads. No hardware calls are linked.
@@ -25,12 +26,14 @@ function checkReports({ binary, version, mode }, profile) {
   const attach = '+a ' + spec + ' ' + descriptor + '\n'
   assert.equal(run(config, '--devices-reports').status, 2)
   assert.equal(run(config, '--devices').status, 2)
+  assert.equal(run('switch-pro\n', '--devices-switch').status, 2)
+  checkSwitch((text) => run(text, '--virtual-switch'), version)
   function deny(input) {
     const result = run(input)
     assert.equal(result.status, 3, 'Native reader accepted invalid input ' + input.slice(0, 75))
     assert.ok(!result.stdout.includes('input '))
   }
-  for (const invalid of ['', 'begin\n', 'usb \n', 'usb ff\n', 'usb ' + spec + '\0\n',
+  for (const invalid of ['', 'begin\n', 'switch-pro\n', 'horipad\n', 'usb \n', 'usb ff\n', 'usb ' + spec + '\0\n',
     'usb ' + '00'.repeat(489) + '\n', config + config, config + 'rumble 1 1 0 0 0\n',
     config + '=a 01000880\n', config + '-a\n', config + attach + attach,
     config + attach + '=a 1g\n', config + attach + '=a ' + '00'.repeat(514) + '\n']) deny(invalid)
@@ -71,6 +74,37 @@ function checkReports({ binary, version, mode }, profile) {
       '8102c0\n=p ' + payload + '00\n=p ' + payload + '\n-p\n')
     assert.equal(result.status, 0)
     assert.equal(result.stdout, header + 'open 1 16\ninput 1 ' + payload + '\nclose 1\n')
+  }
+}
+
+function checkSwitch(run, version) {
+  for (const pro of [false, true]) {
+    const { profile, device, descriptor } = sample(pro)
+    const fields = (pro ? '057e2009' : '0f0d00f6') + '05300031'
+    const id = 'bt:' + fields + Buffer.from(device.product).toString('hex')
+    const layout = descriptor.toString('hex')
+    const config = profile.driver + '\n'
+    const attach = '+a ' + id + ' ' + layout + '\n'
+    for (const invalid of ['usb ' + id.slice(3) + '\n', 'other\n', config + config,
+      config + attach.replace('bt:', ''), config + attach.replace(fields, 'ffff' + fields.slice(4)),
+      config + attach.replace(fields, fields.slice(0, 4) + 'ffff' + fields.slice(8)),
+      config + attach.replace(fields, fields.replace('0530', '0430')), config + attach.replace(id, id + '20'),
+      sample(!pro).profile.driver + '\n' + attach, config + attach.replace(layout, layout.slice(2)),
+      config + attach.replace(layout, layout + '00'), config + attach.replace(layout, layout.slice(0, -2) + 'c1'),
+      config + attach + 'write 1 01000000\n', config + attach + 'rumble 1 1 0 0 0\n']) {
+      const result = run(invalid)
+      assert.equal(result.status, 3, 'Unexpected wireless command ' + invalid.slice(0, 48))
+      assert.ok(!result.stdout.includes('input '))
+    }
+    const short = '3f' + '12'.repeat(11)
+    const full = '30' + 'ab'.repeat(48)
+    const frames = [short, short.slice(0, -2), short + '00', full.slice(0, -2), full + '00', full,
+      '21' + 'ab'.repeat(48), '31' + 'ab'.repeat(48), '3f' + 'ab'.repeat(48), '30' + 'ab'.repeat(11)]
+    const result = run(config + attach + frames.map(frame => '=a ' + frame + '\n').join('') + '-a\n' + attach + '-a\n')
+    assert.equal(result.status, 0)
+    assert.deepEqual(result.stdout.trimEnd().split('\n'), [profile.driver + ' 1 virtual ' + version,
+      'open 1 1 ' + layout, 'input 1 ' + short, 'input 1 3000' + 'ab'.repeat(10) + '00'.repeat(37),
+      'close 1', 'open 2 1 ' + layout, 'close 2'])
   }
 }
 

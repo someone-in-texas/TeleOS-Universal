@@ -125,7 +125,7 @@ async function check(profile, id) {
   } finally {
     assert.equal(await mapped.close(), true)
   }
-  console.log(host().id, 'SDL', config.version, 'virtual gamepads, USB fixtures, profiles, consent, rumble and reconnect passed')
+  console.log(host().id, 'SDL', config.version, 'virtual gamepads, USB and Switch reports, profiles, consent, rumble and reconnect passed')
 }
 
 const profile = fs.mkdtempSync(path.join(scratch().temp, 'virtual-'))

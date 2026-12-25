@@ -80,6 +80,10 @@ The play check gives a simulated Pro its own connection-bound actuator. Through 
 
 The desktop uses SDL for real Bluetooth controllers. These protocol checks do not access Bluetooth, request permissions, change pairing or operate a controller.
 
+The optional [report reader](../native/pads/reports.c) also has an input-only mode for the two bundled profiles. It enumerates one fixed vendor and product per process and requires a gamepad on the [SDL Bluetooth bus](https://wiki.libsdl.org/SDL3/SDL_hid_bus_type). It checks the exact product name, usage, transport and IDs again [on the open handle](https://wiki.libsdl.org/SDL3/SDL_hid_get_device_info). All 170 [descriptor bytes](https://wiki.libsdl.org/SDL3/SDL_hid_get_report_descriptor) must match. The reader accepts only simple and full input reports. It drops subcommand replies and clears the timer and unused motion bytes before sending controls to the host.
+
+SDL groups Bluetooth Classic and Low Energy. This mode cannot authorize direct output. It never sends commands to a controller. The virtual helper checks both identities, altered layouts, wrong bus and usage, mixed protocols, reconnects and report sizes. Only the virtual build accepts simulated device events.
+
 ## Personal profiles
 
 In a normal window, open **Controllers → Controller Types → Import Controller…** with a keyboard or mouse. Choose a local Controller.xml, up to 64 KiB. On Mac the [file picker](https://www.electronjs.org/docs/latest/api/dialog#dialogshowopendialogwindow-options) also accepts the containing folder. Review the name, version and ID before selecting Import. A bad mapping can interfere with input. Use Cancel to leave the library alone.

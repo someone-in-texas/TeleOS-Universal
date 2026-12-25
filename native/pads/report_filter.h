@@ -17,6 +17,6 @@ typedef struct {
 size_t read_hex(const char *hex, unsigned char *result, size_t capacity);
 bool read_filter(const char *hex, UsbMatch *match);
 bool accepts_descriptor(const UsbMatch *match, const uint8_t *data, size_t length);
-int run_reports(int (*input)(char *, int));
+int run_reports(int (*input)(char *, int), bool wireless);
 
 #endif

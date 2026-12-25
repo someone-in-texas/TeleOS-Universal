@@ -347,14 +347,15 @@ int main(int argc, char **argv)
 {
     if (argc != 2) return 2;
     const bool reports = !strcmp(argv[1], "--" MODE "-reports");
-    if (!reports && strcmp(argv[1], "--" MODE) != 0) return 2;
+    const bool wireless = !strcmp(argv[1], "--" MODE "-switch");
+    if (!reports && !wireless && strcmp(argv[1], "--" MODE) != 0) return 2;
 #ifdef _WIN32
     if (_setmode(0, _O_BINARY) == -1 || _setmode(1, _O_BINARY) == -1) return 1;
 #else
     signal(SIGPIPE, SIG_IGN);
 #endif
     SDL_SetMainReady();
-    if (reports) return run_reports(input);
+    if (reports || wireless) return run_reports(input, wireless);
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
     if (!SDL_Init(SDL_INIT_GAMEPAD)) return 1;
     int result = pump();

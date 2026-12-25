@@ -22,10 +22,39 @@ static UsbMatch filter;
 static Connection active[CAPACITY];
 static int next_token = 1;
 
-static bool match_fields(uint16_t vendor, uint16_t product, unsigned page, unsigned usage,
-                         bool usb, const char *name)
+/* Bluetooth input has a separate startup mode and two fixed identities.
+ * SDL groups Bluetooth and LE. A match here never grants output access.
+ * Compare the entire layout against the pinned SwitchPad descriptor. */
+static const char layout[] =
+    "05010905a1010601ff852109217508953081028530093075089530810285310931750896690181028532093275"
+    "0896690181028533093375089669018102853f0509190129101500250175019510810205010939150025077504"
+    "9501814205097504950181010501093009310933093416000027ffff00007510950481020601ff850109017508"
+    "95309102851009107508953091028511091175089530910285120912750895309102c0";
+static unsigned char expected[170];
+static bool switch_input;
+
+static bool configure(const char *line)
 {
-    return usb && vendor == filter.vendor && product == filter.product &&
+    if (!switch_input) return !strncmp(line, "usb ", 4) && read_filter(line + 4, &filter);
+    static const UsbMatch pro = { 0x057e, 0x2009, 0, 5, 0, "Pro Controller" };
+    static const UsbMatch hori = { 0x0f0d, 0x00f6, 0, 5, 0, "Lic Pro Controller" };
+    if (!strcmp(line, "switch-pro")) filter = pro;
+    else if (!strcmp(line, "horipad")) filter = hori;
+    else return false;
+    return read_hex(layout, expected, sizeof(expected)) == sizeof(expected);
+}
+
+static bool accepts_layout(const unsigned char *data, size_t count)
+{
+    if (switch_input) return count == sizeof(expected) && !memcmp(data, expected, count);
+    return accepts_descriptor(&filter, data, count);
+}
+
+static bool match_fields(uint16_t vendor, uint16_t product, unsigned page, unsigned usage,
+                         SDL_hid_bus_type bus, const char *name)
+{
+    const SDL_hid_bus_type transport = switch_input ? SDL_HID_API_BUS_BLUETOOTH : SDL_HID_API_BUS_USB;
+    return bus == transport && vendor == filter.vendor && product == filter.product &&
            page == 1 && usage == filter.usage && name && !strcmp(name, filter.name);
 }
 
@@ -33,7 +62,8 @@ static void publish(Connection *item, unsigned key)
 {
     item->key = key;
     item->token = next_token++;
-    printf("open %d %u\n", item->token, key);
+    if (switch_input) printf("open %d %u %s\n", item->token, key, layout);
+    else printf("open %d %u\n", item->token, key);
 }
 
 static void remove_device(Connection *item)
@@ -47,12 +77,18 @@ static void remove_device(Connection *item)
 
 static void sample(Connection *item, const unsigned char *bytes, size_t count)
 {
-    if (count != filter.bytes || (filter.id && bytes[0] != filter.id)) return;
+    if (switch_input) {
+        /* No subcommand replies, motion samples, timers or device information.
+         * Keep the fixed input layout with unused bytes set to zero. */
+        if (!((count == 12 && bytes[0] == 0x3f) || (count == 49 && bytes[0] == 0x30))) return;
+    } else if (count != filter.bytes || (filter.id && bytes[0] != filter.id)) return;
     static const char chars[] = "0123456789abcdef";
     char hex[1025];
     for (size_t i = 0; i < count; ++i) {
-        hex[i * 2] = chars[bytes[i] >> 4];
-        hex[i * 2 + 1] = chars[bytes[i] & 15];
+        const bool omit = switch_input && count == 49 && (i == 1 || i >= 12);
+        const unsigned char byte = omit ? 0 : bytes[i];
+        hex[i * 2] = chars[byte >> 4];
+        hex[i * 2 + 1] = chars[byte & 15];
     }
     hex[2 * count] = '\0';
     printf("input %d %s\n", item->token, hex);
@@ -86,11 +122,13 @@ static bool command(char *line)
     if (!descriptor) return false;
     *descriptor++ = '\0';
     UsbMatch identity;
-    if (!read_filter(line + 3, &identity) ||
-        !match_fields(identity.vendor, identity.product, 1, identity.usage, true, identity.name)) return false;
+    const bool bluetooth = !strncmp(line + 3, "bt:", 3);
+    if (!read_filter(line + (bluetooth ? 6 : 3), &identity) ||
+        !match_fields(identity.vendor, identity.product, 1, identity.usage,
+                      bluetooth ? SDL_HID_API_BUS_BLUETOOTH : SDL_HID_API_BUS_USB, identity.name)) return false;
     unsigned char data[4096];
     const size_t count = read_hex(descriptor, data, sizeof(data));
-    if (!accepts_descriptor(&filter, data, count)) return false;
+    if (!accepts_layout(data, count)) return false;
     publish(item, key + 1);
     return true;
 }
@@ -107,7 +145,7 @@ static bool matches(const SDL_hid_device_info *info)
         SDL_wcslen(info->product_string) > 240) return false;
     char *name = SDL_iconv_wchar_utf8(info->product_string);
     const bool result = match_fields(info->vendor_id, info->product_id, info->usage_page,
-                                     info->usage, info->bus_type == SDL_HID_API_BUS_USB, name);
+                                     info->usage, info->bus_type, name);
     SDL_free(name);
     return result;
 }
@@ -139,7 +177,7 @@ static void discover(void)
         unsigned char descriptor[4097];
         const bool same = matches(actual) && !strcmp(actual->path, info->path);
         const int count = same ? SDL_hid_get_report_descriptor(device, descriptor, sizeof(descriptor)) : -1;
-        if (count <= 0 || !accepts_descriptor(&filter, descriptor, (size_t)count)) {
+        if (count <= 0 || !accepts_layout(descriptor, (size_t)count)) {
             SDL_hid_close(device);
             continue;
         }
@@ -185,9 +223,10 @@ static void update(void)
 }
 #endif
 
-int run_reports(int (*input)(char *, int))
+int run_reports(int (*input)(char *, int), bool wireless)
 {
     char line[MAX_COMMAND], bytes[512];
+    switch_input = wireless;
     size_t used = 0;
     bool ready = false;
     int result = 3;
@@ -206,13 +245,14 @@ int run_reports(int (*input)(char *, int))
             line[used] = '\0';
             used = 0;
             if (!ready) {
-                if (strncmp(line, "usb ", 4) || !read_filter(line + 4, &filter)) goto done;
+                if (!configure(line)) goto done;
 #ifndef VIRTUAL_ONLY
                 if (!SDL_SetHint(SDL_HINT_HIDAPI_ENUMERATE_ONLY_CONTROLLERS, "1") ||
                     SDL_hid_init() < 0) goto done;
 #endif
                 ready = true;
-                printf("reports 1 " MODE " %d.%d.%d\n", SDL_MAJOR_VERSION, SDL_MINOR_VERSION, SDL_MICRO_VERSION);
+                printf("%s 1 " MODE " %d.%d.%d\n", wireless ? line : "reports",
+                       SDL_MAJOR_VERSION, SDL_MINOR_VERSION, SDL_MICRO_VERSION);
             } else {
 #ifdef VIRTUAL_ONLY
                 if (!command(line)) goto done;
