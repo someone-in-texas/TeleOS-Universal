@@ -202,11 +202,14 @@ class ConsoleMenu {
       return this.showOrder(this.layer.source)
     }
     if (this.layer?.key === 'welcome') this.chooseEdition('universal')
+    const first = ['help', 'player', 'paired'].includes(this.layer?.key)
     this.shops.leaving(this.layer)
     this.layers.pop()
     this.shops.sync()
     if (['shopWishes', 'shop'].includes(this.layer?.key)) this.shops.start(this.layer)
-    if (this.layer && !this.items.some(item => item.key === this.layer.focus)) this.layer.focus = this.items[0]?.key
+    if (this.layer && (first || !this.items.some(item => item.key === this.layer.focus))) {
+      this.layer.focus = this.items[0]?.key
+    }
   }
 
   showOrder(index, feedback) {

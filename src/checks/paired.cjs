@@ -115,6 +115,8 @@ async function verifyPaired(desktop, { paint, changed }) {
     })
     assert.equal(settings, 1)
     await send('back')
+    assert.equal(menu.layer.focus, 'order')
+    await until(contents, function firstRow() { return document.activeElement.dataset.id === 'order' })
     assert.equal(desktop.capture.permitted(), undefined)
     await send('back')
     assert.equal(menu.layer, undefined)

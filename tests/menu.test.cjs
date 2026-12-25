@@ -235,7 +235,8 @@ test('MENU-02 separate the current build from the Mac release log and preserve p
     assert.ok(tips.includes('F6'))
     assert.equal(tips.includes('AirPlay'), menu.mac)
     go(menu, 'select')
-    assert.equal(menu.layer.focus, 'help')
+    assert.equal(menu.layer.key, 'settings')
+    assert.equal(menu.layer.focus, 'music')
     assert.ok(menu.suspended)
     assert.deepEqual(menu.history.records, {})
   }
@@ -532,6 +533,32 @@ test('power is desktop-only and affects the console only with confirmation', () 
   assert.equal(menu.layer.focus, 'back')
   assert.equal(go(menu, 'click-confirmQuit'), undefined)
   assert.equal(go(menu, 'down', 'select'), 'powerOff')
+})
+
+test('HOME-08 closing a player or paired devices restores the first available Controllers row', () => {
+  for (const pad of [false, true]) {
+    const menu = build()
+    menu.wireless = { rows: () => [] }
+    menu.controllersChanged([null, null, null, { name: 'Player Four' }], 'virtual')
+    go(menu, 'controllers', 'click-player-3', 'click-test')
+    menu.action('back', pad)
+    assert.equal(menu.layer.key, 'player')
+    assert.equal(menu.layer.index, 3)
+    assert.equal(menu.layer.focus, 'test')
+    menu.action('back', pad)
+    assert.equal(menu.layer.key, 'controllers')
+    assert.equal(menu.layer.focus, 'order')
+    go(menu, 'click-paired')
+    assert.equal(menu.layer.key, 'paired')
+    menu.action('back', pad)
+    assert.equal(menu.layer.focus, 'order')
+    go(menu, 'click-types', 'back')
+    assert.equal(menu.layer.focus, 'types')
+  }
+  const menu = build()
+  menu.wireless = { rows: () => [] }
+  go(menu, 'controllers', 'click-paired', 'back')
+  assert.equal(menu.layer.focus, 'paired')
 })
 
 test('PAD-09 order selects sparse sources, all destinations and cancels an interrupted move', () => {

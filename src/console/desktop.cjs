@@ -778,10 +778,7 @@ class Desktop {
     const before = menu.layer?.focus || menu.focus
     const previous = menu.layer
     if (['help', 'about'].includes(key) && command) {
-      if (key === 'help') {
-        menu.show('settings')
-        menu.point('help')
-      }
+      if (key === 'help') menu.show('settings')
       menu.show(key)
       return this.present('select')
     }
