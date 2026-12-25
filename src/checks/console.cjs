@@ -386,12 +386,14 @@ async function homeAtSizes(desktop) {
       const label = document.getElementById('title')
       const genre = document.getElementById('genre')
       const count = document.getElementById('count')
-      const sample = title => {
-        renderShelf({ ...state, game: { ...state.game, title, genre: 'Arcade', minPlayers: 1, maxPlayers: 4 } })
+      const sample = (title, category = 'Arcade') => {
+        renderShelf({ ...state, game: { ...state.game, title, genre: category, minPlayers: 1, maxPlayers: 4 } })
         return { size: parseFloat(getComputedStyle(label).fontSize), width: label.clientWidth,
           overflow: label.scrollWidth > label.clientWidth, fullText: label.textContent === title,
           separate: label.getBoundingClientRect().right < genre.getBoundingClientRect().left &&
-            count.getBoundingClientRect().right < innerWidth }
+            genre.getBoundingClientRect().right < count.getBoundingClientRect().left &&
+            genre.textContent === category && genre.title === category &&
+            count.getBoundingClientRect().right < innerWidth && count.textContent === '1–4 players' }
       }
       try {
         const regular = sample('Peak')
@@ -402,18 +404,43 @@ async function homeAtSizes(desktop) {
         const mixed = sample('A Very Long Title Only a Few Characters Too Wide for the Home Screen')
         const accented = sample('Résumé '.repeat(7))
         const wide = sample('W'.repeat(Math.min(80, letters + 3)))
-        return { regular, longest, fit, mixed, accented, wide, restored: sample('Peak') }
+        const crowded = sample('Peak', '🍊'.repeat(40))
+        return { regular, longest, fit, mixed, accented, wide, crowded, restored: sample('Peak') }
       } finally { renderShelf(state) }
     })
     const { regular, fit, restored, ...other } = heading
     assert.ok(Object.values(heading).every(row => row.separate && row.fullText && row.width > 0), JSON.stringify(heading))
     assert.deepEqual(regular, restored)
+    assert.ok(!heading.crowded.overflow, JSON.stringify(heading))
     assert.ok(!regular.overflow && !fit.overflow && fit.size < regular.size, JSON.stringify(heading))
     for (const row of Object.values(other)) {
       if (row.overflow) assert.ok(Math.abs(row.size / regular.size - .59) < .002, JSON.stringify(heading))
     }
     if (width === 850) await paint(contents, 'smallHome')
   }
+  // A subpixel difference in each track can move the last cover several
+  // pixels. Compare the first visible slot at both ends of a long row.
+  const { drift, reachedEnd } = await read(contents, function shelfEnds() {
+    const body = document.body.classList
+    const reduced = body.contains('reduced')
+    const center = () => {
+      const box = document.querySelector('.shelf .visible').getBoundingClientRect()
+      return (box.left + box.right) / 2
+    }
+    try {
+      body.add('reduced')
+      const first = center()
+      const cards = Array.from({ length: 128 }, (_, i) =>
+        ({ ...state.cards[0], key: 'item' + i, title: 'Item ' + i, cover: null }))
+      const add = renderShelf({ ...state, cards, focus: 'add', card: 'add', game: null })
+      return { drift: Math.abs(first - center()), reachedEnd: add.classList.contains('visible') }
+    } finally {
+      renderShelf(state)
+      body.toggle('reduced', reduced)
+    }
+  })
+  assert.ok(reachedEnd, 'Add Game was missing at the end of the shelf')
+  assert.ok(drift < .5, 'Shelf drift ' + drift + 'px')
 }
 
 async function homeLegends(desktop) {

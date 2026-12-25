@@ -84,20 +84,27 @@ function playerCount({ minPlayers, maxPlayers }) {
 // Follow the Mac shelf's whole-cover count and center the selection
 // between the two stops. Keep the same position while using shortcuts.
 const shelfRow = $('.shelfRow')
-function positionShelf() {
-  if (!state || !shelfRow.clientWidth) return
+function positionShelf(view) {
+  if (!view || !shelfRow.clientWidth) return
   const style = getComputedStyle(shelfRow)
   const gap = parseFloat(style.columnGap)
   const step = parseFloat(style.gridAutoColumns) + gap
   const width = shelfRow.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
   const visible = Math.max(1, Math.floor((width + gap) / step))
-  const { card, cards } = state
+  const { card, cards } = view
   const index = card === 'add' ? cards.length : cards.findIndex(item => item.key === card)
   const start = Math.max(0, Math.min(index - Math.floor((visible - 1) / 2), cards.length + 1 - visible))
-  shelfRow.style.translate = start ? -step * start + 'px 0' : 'none'
+  // The grid rounds each track and gap. Measuring the distance between
+  // centers avoids cumulative drift on long shelves, even during a slide
+  // or a change in the focused cover's size.
+  function center(i) {
+    const box = shelfRow.children[i].getBoundingClientRect()
+    return (box.left + box.right) / 2
+  }
+  shelfRow.style.translate = start ? `${center(0) - center(start)}px 0` : 'none'
   Array.from(shelfRow.children).forEach((node, i) => node.classList.toggle('visible', i >= start && i < start + visible))
 }
-new ResizeObserver(positionShelf).observe(shelfRow)
+new ResizeObserver(() => positionShelf(state)).observe(shelfRow)
 
 // Power, controller and clock updates should not repeat an unchanged
 // live title, toast or description in assistive software.
@@ -143,7 +150,8 @@ new ResizeObserver(() => {
 
 const gameTemplate = home.querySelector('.game').cloneNode(true)
 
-function renderCovers(cards) {
+function renderCovers(view) {
+  const { cards } = view
   const nodes = Array.from(home.querySelectorAll('.game'))
   const add = $('.cover.add')
   for (const old of nodes.slice(cards.length)) old.remove()
@@ -167,7 +175,7 @@ function renderCovers(cards) {
     showArt(node.querySelector('img'), card.cover)
   }
   setText($('.all b'), String(cards.length))
-  positionShelf()
+  positionShelf(view)
 }
 
 function renderShelf(view) {
@@ -189,13 +197,15 @@ function renderShelf(view) {
   const title = adding ? 'Add Game' : game.title
   const meta = $('.meta')
   const renamed = setText($('#title'), title)
-  const genre = setText($('#genre'), game?.genre || '')
+  const category = $('#genre')
+  const genre = setText(category, game?.genre || '')
+  if (genre) category.title = category.textContent
   const players = setText($('#count'), game ? playerCount(game) : '')
   if (meta.hidden !== adding || renamed || genre || players) {
     meta.hidden = adding
     fitTitle()
   }
-  renderCovers(cards)
+  renderCovers(view)
   showArt($('#mark'), view.theme && 'Mark.png')
   $('#volumeButton use').setAttribute('href', settings.music ? '#volume' : '#muted')
   const music = $('#volumeButton')

@@ -161,9 +161,17 @@ h1 {
   font-size: calc(3.9rem * var(--fit, 1)); letter-spacing: -.01923em;
   font-weight: 650; overflow: hidden; text-overflow: ellipsis;
 }
-.meta { flex: none; color: var(--mist); font-size: 1.9rem; padding-left: 1.6rem; border-left: .13rem solid #fff6 }
+/* Keep room for the title and player count even with a wide genre. */
+.meta {
+  flex: none; max-width: calc(100% - 28rem); color: var(--mist); font-size: 1.9rem;
+  padding-left: 1.6rem; border-left: .13rem solid #fff6;
+}
+.meta svg, #count { flex: none }
+#genre { overflow: hidden; text-overflow: ellipsis }
 .meta svg { width: 2.2rem; height: 2.2rem; margin-right: .7rem }
-#genre:not(:empty)::after { content: ""; display: inline-block; margin: 0 1.5rem .32rem; width: .45rem; height: .45rem; background: #fff9; border-radius: 50% }
+#genre:not(:empty) + .dot {
+  flex: none; margin: 0 1.5rem; width: .45rem; height: .45rem; background: #fff9; border-radius: 50%;
+}
 .shelf {
   top: 45.5%; inset-inline: 0; display: block;
   mask-image: linear-gradient(to right, transparent, black 3.5%, black 96%, transparent);
