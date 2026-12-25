@@ -87,6 +87,35 @@ test('failed or duplicate child reports are rejected even if a success line was 
   assert.equal(records(store, { status: 0, stdout: 'TELEOS_STORAGE {}\n'.repeat(3) }).length, 3)
 })
 
+test('desktop failures report the last known stage without copying arbitrary child output', t => {
+  const { progress } = require('../src/checks/progress.cjs')
+  const lines = []
+  t.mock.method(console, 'log', line => lines.push(line))
+  const next = progress('game')
+  next('load')
+  next('render')
+  assert.match(lines[1], /^Game check \+\d+\.\ds  Graphics and video$/)
+  assert.throws(() => next('unknown'))
+  const steps = plan(['--native', 'linux-x64']).steps
+  const failed = step => records(step, {
+    status: 1, stdout: [...lines, 'private message', 'Game check +8.4s  private title',
+      'Console check +9.5s  Play Stats', 'Console check +9.6s  Settings with private details'].join('\r\n')
+  })
+  assert.throws(() => failed(steps[1]), error => {
+    assert.match(error.message, /Last stage at \+\d+\.\ds was Graphics and video\./)
+    assert.doesNotMatch(error.message, /private|Play Stats/)
+    return true
+  })
+  assert.throws(() => failed(steps[3]), error => {
+    assert.match(error.message, /Last stage at \+9\.5s was Play Stats\./)
+    assert.doesNotMatch(error.message, /private|Graphics/)
+    return true
+  })
+  for (const item of [steps[0], steps[2]]) {
+    assert.throws(() => failed(item), /^Error: Check failed\. To diagnose locally run node /)
+  }
+})
+
 test('each report has independent ignored storage and refuses a nested project', t => {
   const dir = fs.mkdtempSync(path.join(scratch().temp, 'results-'))
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }))

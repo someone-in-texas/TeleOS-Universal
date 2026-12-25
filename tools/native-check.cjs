@@ -75,7 +75,8 @@ function revision(directory, start = spawnSync) {
 
 function records(step, processResult) {
   if (processResult.error || processResult.signal || processResult.status !== 0) {
-    throw new Error('Check failed. To diagnose locally run node ' + step.args.join(' '))
+    const last = require('../src/checks/progress.cjs').lastStage(step.key, processResult.stdout)
+    throw new Error('Check failed. ' + last + 'To diagnose locally run node ' + step.args.join(' '))
   }
   const rows = processResult.stdout.split(/\r?\n/).filter(line => line.startsWith('TELEOS_'))
   const prefix = step.tag + ' '

@@ -84,12 +84,15 @@ async function play(target, smoke, fail) {
   }
   const persistent = contents.session.isPersistent()
   const { retire } = require('../checks/renderer.cjs')
+  const stage = require('../checks/progress.cjs').progress('game')
   let result
   try {
+    stage('load')
     await game.load()
     result = await require('./verify.cjs').verify(game, players, {
-      window, view, cartridge, log, openLog, appDir: app.getAppPath(), target: target.id
+      window, view, cartridge, log, openLog, stage, appDir: app.getAppPath(), target: target.id
     })
+    stage('exit')
   } finally {
     quitting = true
     try {

@@ -95,7 +95,7 @@ async function pressure(contents) {
   }
 }
 
-async function race(game) {
+async function race(game, stage) {
   const { contents } = game
   await until(contents, pixels)
   await read(contents, function grid() {
@@ -130,7 +130,9 @@ async function race(game) {
   await pointer(contents)
   await until(contents, pixels)
   await require('./snapshot.cjs').snapshot(contents, 'race')
+  stage('timing')
   const pacing = await pace(contents)
+  stage('pressure')
   pacing.pressure = await pressure(contents)
   await read(contents, function exit() { document.getElementById('exit').click() })
   await game.input(Array(4).fill(null))
@@ -170,19 +172,22 @@ async function campaign(game) {
   return { checkpoint: result[1], ...await completeTour(contents) }
 }
 
-async function verifyComet(game, { window, view, appDir, target }) {
+async function verifyComet(game, { window, view, appDir, target, stage }) {
+  stage('race')
   const bounds = window.getSize()
   window.setSize(900, 560)
   await until(game.contents, function resized() { return innerWidth === 900 && innerHeight > 0 })
   await until(game.contents, pixels)
   window.setSize(...bounds)
   await until(game.contents, function restoredViewport() { return innerWidth > 900 })
-  const pacing = await race(game)
+  const pacing = await race(game, stage)
+  stage('campaign')
   const { checkpoint, scores, samples, tourDigest } = await campaign(game)
   await retire(game.contents, () => {
     window.contentView.removeChildView(view)
     return game.close()
   })
+  stage('replay')
   const cartridge = openCartridge(appDir, target)
   const second = open(window, cartridge)
   try {

@@ -51,7 +51,7 @@ function open(window, cartridge, files, permission) {
   return { game, view, contents, requests, close }
 }
 
-async function documents({ window }) {
+async function documents({ window, stage }) {
   const active = new Set()
   function track(...args) {
     const document = open(...args)
@@ -60,17 +60,20 @@ async function documents({ window }) {
     return document
   }
   try {
-    return await exercise(window, track)
+    return await exercise(window, track, stage)
   } finally {
     await Promise.all([...active].map(document => document.close()))
   }
 }
 
-async function exercise(window, open) {
+async function exercise(window, open, stage) {
+  stage('api')
   await firstFrame(window, open)
   const bridge = await require('./api.cjs').bridge(window, open)
   const scheduling = await require('./scheduling.cjs').scheduling(window, open)
+  stage('close')
   const closeFallback = await blockedClose(window, open)
+  stage('input')
   const id = 'example.lifecycle'
   const cartridge = fixture(id, '1')
   const first = open(window, cartridge)
@@ -125,6 +128,7 @@ async function exercise(window, open) {
   assert.deepEqual(await read(other.contents, function separate() {
     return [window.loadedMarker, window.stopped]
   }), [null, null])
+  stage('render')
   const rendering = await require('./rendering.cjs').rendering(other)
   const { record, video } = require('./video.cjs')
   const clip = await read(other.contents, record)
@@ -134,6 +138,7 @@ async function exercise(window, open) {
   await assert.rejects(broken.game.load(), /startup script failed/)
   await broken.close()
   await require('./source-log.cjs').sourceLog(window, open)
+  stage('files')
   await require('./network.cjs').network(window, open)
   await require('./files.cjs').fileInputs(window, open, fixture('example.files', '1'))
   await require('./files.cjs').fileExports(window, open, fixture('example.downloads', '1'))
