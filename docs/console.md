@@ -64,7 +64,7 @@ Turn off **Menu sounds** to silence those cues. Raise **Home music** to hear the
 
 In a normal window, use a keyboard or mouse to open **Add Game → Add Manually → Choose Local…**. Select a trusted project's `cartridge.xml` and use the Open or Review button. On Linux, if Enter in the GTK location field closes the picker without a review, try again with **Open** (Alt+O on an English desktop). On Mac you can also select its folder. You can also open a reviewed local checkout. Choosing a local file never contacts a remote or updates the original project.
 
-With a controller, **Add Game** opens Discover directly. The window icon next to **Add Manually** means you need a keyboard or mouse in a normal window. If switching to a controller moves the highlight off a desktop action, check the new selection before pressing **A** again.
+With a controller, **Add Game** opens Discover directly. When you leave Discover, **Back** returns to its Home button. Press **Up** to return to the shelf. The window icon next to **Add Manually** means you need a keyboard or mouse in a normal window. If switching to a controller moves the highlight off a desktop action, check the new selection before pressing **A** again.
 
 Use **Find Games in a Folder…** to choose a directory on any desktop. A direct `cartridge.xml` takes priority, even if it needs repair. Otherwise Universal looks one level inside for up to 128 visible folders, skipping links, hidden names and `MyShops`. The list keeps the first usable declaration for each ID in folder name order. Select one title to review its files. Only that game's location can be remembered. Selecting a directory does not subscribe you to future additions.
 

@@ -449,6 +449,11 @@ class ConsoleMenu {
       return this.show('libraryGame', { gameID: this.contextGame.id })
     }
     if (!layer && this.cards.includes(key) && key !== 'add') return 'play'
+    if (key === 'shop' || (this.pad && key === 'add')) {
+      this.dismissPanels()
+      this.point('shop')
+      return this.show('shop')
+    }
     switch (key) {
       case 'getMac':
         if (!this.mac) return
@@ -514,6 +519,11 @@ class ConsoleMenu {
         return
       }
       case 'today': return this.selectDate(dateKey(new Date()))
+      case 'shops':
+        // Manage Shops keeps Settings as its immediate parent. Leaving
+        // Settings afterward returns to the same shortcut as Discover.
+        if (layer?.key === 'settings') this.focus = 'shop'
+        return this.show('shops')
       case 'enterShop': return this.shops.browse(this.shops.index)
       case 'openManager': return this.show('shops')
       case 'checkShop': return this.shops.refresh()
@@ -531,7 +541,6 @@ class ConsoleMenu {
         const heading = key === 'shopLog' ? 'Developer log' : undefined
         return this.show('shopAbout', { heading, page: 0, count: pages.length, pages })
       }
-      case 'add': return this.show(this.pad ? 'shop' : 'add')
       default: return this.show(key)
     }
   }

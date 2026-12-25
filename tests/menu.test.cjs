@@ -305,10 +305,43 @@ test('HOME-03 Add Game follows the active input and goes straight to Discover fr
   menu.action('select', true)
   assert.equal(menu.layer.key, 'shop')
   menu.action('back', true)
+  assert.equal(menu.focus, 'shop')
+  menu.action('up', true)
   assert.equal(menu.focus, 'add')
   menu.action('select', false)
   assert.equal(menu.layer.key, 'add')
   assert.equal(menu.layer.focus, 'shop')
+})
+
+test('HOME-13 and SHOP-05 Discover replaces Add Game and returns to its Home shortcut', () => {
+  for (const library of [false, true]) {
+    for (const pad of [false, true]) {
+      const menu = build()
+      if (library) go(menu, 'library', 'down')
+      else go(menu, 'right')
+      assert.equal(menu.layer?.focus || menu.focus, 'add')
+      menu.action('select', pad)
+      if (!pad) {
+        assert.equal(menu.layer.key, 'add')
+        menu.action('select')
+      }
+      assert.equal(menu.layer.key, 'shop')
+      menu.action('back', pad)
+      assert.equal(menu.layer, undefined)
+      assert.equal(menu.focus, 'shop')
+      menu.action('up', pad)
+      assert.equal(menu.focus, library ? 'game' : 'add')
+    }
+  }
+})
+
+test('SHOP-05 Manage Shops restores Settings and then the Discover button', () => {
+  const menu = build()
+  go(menu, 'click-settings', 'click-shops', 'back')
+  assert.equal(menu.layer.key, 'settings')
+  assert.equal(menu.layer.focus, 'shops')
+  menu.action('back')
+  assert.equal(menu.focus, 'shop')
 })
 
 test('HOME-13 Add Game explains each source and when a desktop is required', () => {

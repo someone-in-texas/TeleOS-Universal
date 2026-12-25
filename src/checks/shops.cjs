@@ -215,7 +215,22 @@ async function verifyShops(desktop, { keys, paint, changed, pointer, checkTrack 
   const stores = menu.home.shops
   const catalog = !!stores.length
   const orbit = stores.some(shop => shop.id === orbitID)
-  await dispatch('shop')
+  await dispatch('click-add')
+  assert.equal(menu.layer.key, 'add')
+  await dispatch('select')
+  for (const pad of [false, true]) {
+    assert.equal(menu.layer.key, 'shop')
+    await desktop.dispatch('back', pad)
+    await until(contents, function discoverButton() {
+      return !document.getElementById('home').inert && document.activeElement.dataset.id === 'shop'
+    })
+    if (!pad) {
+      await desktop.dispatch('up', true)
+      assert.equal(menu.focus, 'add')
+      await desktop.dispatch('select', true)
+    }
+  }
+  await dispatch('select')
   assert.equal(await dispatch('capture'), undefined)
   if (!catalog) {
     await until(contents, function emptyShop() {
