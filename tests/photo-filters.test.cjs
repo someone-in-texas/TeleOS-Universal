@@ -84,6 +84,32 @@ test('PHOTO-05 Neon Glow keeps alternating halo samples on both axes at the mini
   blue.forEach((value, i) => assert.ok(Math.abs(pixel(neon, 31, i + 6)[2] - value) <= 4))
 })
 
+test('PHOTO-05 odd and even halo samples agree after transposing either end of a stripe', () => {
+  // Give each channel its own stripe so a shifted color or the last
+  // unpaired output at an odd width cannot disappear into a flat field.
+  const sample = (x, values) => {
+    values[0] = x === 0 ? 1 : 0
+    values[1] = x === 5 ? 1 : 0
+    values[2] = x === 6 ? 1 : 0
+    values[3] = x === 12 ? 1 : 0
+  }
+  for (const length of [1, 434, 1152, 1441]) {
+    const sigma = Math.max(3, length / 144)
+    const horizontal = bloom(13, length, sigma, (x, y, values) => sample(x, values))
+    const vertical = bloom(length, 13, sigma, (x, y, values) => sample(y, values))
+    const across = new Float64Array(4), down = new Float64Array(4)
+    for (const y of [0, length - 1]) {
+      for (let x = 0; x < 13; x++) {
+        horizontal(x, y, across)
+        vertical(y, x, down)
+        assert.ok(across.every((v, i) => Math.abs(v - down[i]) < .00001))
+        if (x === 0) assert.ok(across[0] > .5)
+        if (x === 12) assert.ok(across[3] > .5)
+      }
+    }
+  }
+})
+
 test('PHOTO-05 bloom preserves flat fields at every boundary, including thin photos', () => {
   const source = [1.3, -3.9, 10.2, .27]
   const rgba = new Float64Array(4)

@@ -31,11 +31,25 @@ function kernels(sigma, step) {
   return [normalized, normalized]
 }
 
+function blur(grid, width, height, sigma, step) {
+  const taps = kernels(sigma, step)
+  const radius = (taps[0].length - 1) / 2
+  // Adjacent pixels share all but one sample. Pad the two sets of
+  // weights on opposite sides so one walk over the row serves both.
+  const pair = taps.map((weights, i) => {
+    const padded = new Float64Array(weights.length + 1)
+    padded.set(weights, i & 1)
+    return padded
+  })
+  const temp = new Float32Array(grid.length)
+  pass(grid, temp, width, height, radius, pair)
+  pass(temp, grid, height, width, radius, pair)
+}
+
 // Each pass filters horizontal rows and transposes its output so the next
 // pass also reads consecutive samples. Extend the image at its edges.
-function pass(source, dest, width, height, taps) {
-  const radius = (taps[0].length - 1) / 2
-  const row = new Float32Array(4 * (width + 2 * radius))
+function pass(source, dest, width, height, radius, pair) {
+  const row = new Float32Array(4 * (width + 2 * radius + 1))
   for (let y = 0; y < height; y++) {
     for (let j = 0; j < row.length; j += 4) {
       const x = Math.min(width - 1, Math.max(0, j / 4 - radius))
@@ -45,23 +59,59 @@ function pass(source, dest, width, height, taps) {
       row[j + 2] = source[i + 2]
       row[j + 3] = source[i + 3]
     }
-    for (let x = 0; x < width; x++) {
-      // axis() puts one extended sample before the first image pixel.
-      const weights = taps[(x + 1) & 1]
-      let r = 0, g = 0, b = 0, a = 0
-      for (let j = 0; j < weights.length; j++) {
+    for (let x = 0; x < width; x += 2) {
+      const even = pair[x & (pair.length - 1)]
+      const odd = pair[(x + 1) & (pair.length - 1)]
+      let r0 = 0, g0 = 0, b0 = 0, a0 = 0
+      let r1 = 0, g1 = 0, b1 = 0, a1 = 0
+      for (let j = 0; j < even.length; j++) {
         const i = 4 * (x + j)
-        r += row[i] * weights[j]
-        g += row[i + 1] * weights[j]
-        b += row[i + 2] * weights[j]
-        a += row[i + 3] * weights[j]
+        const r = row[i], g = row[i + 1], b = row[i + 2], a = row[i + 3]
+        const u = even[j], v = odd[j]
+        r0 += r * u
+        g0 += g * u
+        b0 += b * u
+        a0 += a * u
+        r1 += r * v
+        g1 += g * v
+        b1 += b * v
+        a1 += a * v
       }
       const dst = 4 * (x * height + y)
-      dest[dst] = r
-      dest[dst + 1] = g
-      dest[dst + 2] = b
-      dest[dst + 3] = a
+      dest[dst] = r0
+      dest[dst + 1] = g0
+      dest[dst + 2] = b0
+      dest[dst + 3] = a0
+      if (x + 1 < width) {
+        const next = dst + 4 * height
+        dest[next] = r1
+        dest[next + 1] = g1
+        dest[next + 2] = b1
+        dest[next + 3] = a1
+      }
     }
+  }
+}
+
+// At native resolution no pixels need to be distributed among samples.
+// Avoid the extra row, column and interpolation at these sizes.
+function fullSize(width, height, sigma, read) {
+  const input = new Float64Array(4)
+  const grid = new Float32Array(width * height * 4)
+  let i = 0
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      read(x, y, input)
+      grid[i++] = input[0]
+      grid[i++] = input[1]
+      grid[i++] = input[2]
+      grid[i++] = input[3]
+    }
+  }
+  blur(grid, width, height, sigma, 1)
+  return (x, y, out) => {
+    const j = 4 * (y * width + x)
+    for (let c = 0; c < 4; c++) out[c] = grid[j + c]
   }
 }
 
@@ -90,6 +140,7 @@ function add(buffer, i, values, weight) {
 
 function bloom(width, height, sigma, read) {
   const step = Math.max(1, Math.floor(sigma / 4))
+  if (step === 1) return fullSize(width, height, sigma, read)
   const { count: w, points: cols } = axis(width, step)
   const { count: h, points: rows } = axis(height, step)
   const rgba = new Float64Array(4)
@@ -106,10 +157,7 @@ function bloom(width, height, sigma, read) {
       }
     }
   }
-  const taps = kernels(sigma, step)
-  const tmp = new Float32Array(grid.length)
-  pass(grid, tmp, w, h, taps)
-  pass(tmp, grid, h, w, taps)
+  blur(grid, w, h, sigma, step)
   return (x, y, out) => {
     const left = Math.floor(x / step), top = Math.floor(y / step)
     const dx = x / step - left, dy = y / step - top
