@@ -72,8 +72,30 @@ test('a retired browser journal cannot block a relaunch or conceal a linked file
   fs.writeFileSync(keep, 'original')
   fs.linkSync(keep, path.join(folder, 'unsafe'))
   fs.writeFileSync(transient, 'disposable')
-  assert.throws(() => storage.gameFolder('example.temporary'))
+  assert.throws(() => storage.gameFolder('example.temporary'), /Browser profile check found a file with multiple links/)
   assert.equal(fs.readFileSync(keep, 'utf8'), 'original')
+  storage.close()
+})
+
+test('WEB-08 browser profile failures report the kind of entry without its path or game ID', t => {
+  const base = fixture(t)
+  const storage = openStorage(base)
+  const id = 'example.private'
+  const open = () => storage.gameFolder(id)
+  const file = path.join(open(), 'private-name')
+  fs.writeFileSync(file, 'unrelated')
+  const stat = fs.lstatSync
+  for (const [link, kind] of [[true, 'a symbolic link'], [false, 'a special file']]) {
+    const changed = t.mock.method(fs, 'lstatSync', (name, options) => {
+      if (name !== file) return stat(name, options)
+      return { isDirectory: () => false, isFile: () => false, isSymbolicLink: () => link }
+    })
+    assert.throws(open, {
+      message: 'Unrecognized developer state. Browser profile check found ' + kind + '. Original data preserved.'
+    })
+    changed.mock.restore()
+  }
+  assert.equal(fs.readFileSync(file, 'utf8'), 'unrelated')
   storage.close()
 })
 
@@ -101,7 +123,7 @@ test('a last zero-link stat requires a vanished regular file and cannot hide a r
       return info
     })
     if (action === 'retired') assert.equal(open(), folder)
-    else assert.throws(open, /Unrecognized developer state/)
+    else assert.throws(open, /Unrecognized developer state\. Browser profile check found a file with zero links at an occupied path/)
     assert.ok(observed)
     during.mock.restore()
     if (action !== 'retired') fs.unlinkSync(file)

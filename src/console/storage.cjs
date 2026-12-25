@@ -84,6 +84,15 @@ function claim(parent, name) {
   return folder
 }
 
+// Do not include browser filenames or the game ID in support logs.
+function profileEntryError(entry) {
+  const issue = entry.isSymbolicLink() ? 'a symbolic link'
+    : !entry.isFile() ? 'a special file'
+      : entry.nlink === 0n ? 'a file with zero links at an occupied path' : 'a file with multiple links'
+  return new Error('Unrecognized developer state. Browser profile check found ' + issue +
+    '. Original data preserved.')
+}
+
 function verifyTree(directory, expected) {
   // Chromium can retire a journal or a temporary cache directory while
   // reopening a session. Only a descendant can disappear. A replacement
@@ -100,7 +109,7 @@ function verifyTree(directory, expected) {
         // macOS can return a last stat for a LevelDB file being unlinked.
         // Only skip a regular file with no links once the name is gone.
         if (entry.isFile() && entry.nlink === 0n && !fileInfo(file)) continue
-        requireSafe(entry.isFile() && entry.nlink === 1n)
+        if (!entry.isFile() || entry.nlink !== 1n) throw profileEntryError(entry)
         requireSafe(fs.realpathSync(file) === file)
       }
     } catch (error) {
