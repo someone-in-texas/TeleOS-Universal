@@ -115,22 +115,34 @@ class Warnings {
     }
     const red = severity(host) === 'red'
     const last = this.current
-    if (last && now < last.until) {
+    if (last?.until !== undefined && now < last.until) {
       if (last.kind === 'host' && red) return last
       const player = players[last.index]
       if (last.kind === 'pad' && player?.token === last.token && lowPad(player.power)) return last
     }
-    this.current = null
+
+    // A window can still be loading. Keep the same request while its
+    // reading is current, but let a more urgent or changed one replace it.
+    const pending = last && last.until === undefined
     const index = players.findIndex(player => player && lowPad(player.power) && !this.warned.has(player.token))
     if (index >= 0) {
       const { token } = players[index]
-      this.warned.add(token)
-      this.current = { kind: 'pad', token, index, until: now + 4000 }
+      if (pending && last.kind === 'pad' && last.index === index && last.token === token) return last
+      this.current = { kind: 'pad', token, index }
     } else if (red && host.percent < this.lowest) {
-      this.lowest = host.percent
-      this.current = { kind: 'host', percent: host.percent, until: now + 4000 }
-    }
+      if (pending && last.kind === 'host' && last.percent === host.percent) return last
+      this.current = { kind: 'host', percent: host.percent }
+    } else this.current = null
     return this.current
+  }
+
+  // Start the four seconds and suppress repeats only after presentation.
+  shown(warning, now) {
+    if (!warning || warning !== this.current || warning.until !== undefined) return false
+    if (warning.kind === 'pad') this.warned.add(warning.token)
+    else this.lowest = warning.percent
+    warning.until = now + 4000
+    return true
   }
 }
 

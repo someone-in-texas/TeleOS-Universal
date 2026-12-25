@@ -1,5 +1,4 @@
 'use strict'
-const { powerMonitor } = require('electron')
 const { PowerReadings, Warnings, indicator, watchPower } = require('../host/power.cjs')
 const { Notice, batteryHint } = require('./notice.cjs')
 const { entry } = require('./protocol.cjs')
@@ -31,13 +30,14 @@ class Power {
       if (this.native) this.nativeStatus = Number.isInteger((await this.native()).percent) ? 'available' : 'hidden'
       return
     }
-    this.watcher = watchPower(powerMonitor, this.native || (() => this.sample()), value => {
+    const { powerMonitor } = require('electron')
+    this.watcher = watchPower(powerMonitor, this.native || (() => this.sample(powerMonitor)), value => {
       if (!desktop.ending) this.receive(value)
     }, desktop.fail)
     await this.watcher.initial
   }
 
-  async sample() {
+  async sample(powerMonitor) {
     const { contents, ending } = this.desktop
     if (ending || contents.isDestroyed() || contents.getURL() !== entry) return { kind: 'unknown' }
     let reading, source
@@ -61,7 +61,8 @@ class Power {
 
   update() {
     const { desktop, notice, host, warnings } = this
-    const active = desktop.active && !desktop.ending && !desktop.transitioning && desktop.menu.phase !== 'shutdown'
+    const active = !notice.closed && desktop.active && !desktop.ending &&
+      !desktop.transitioning && desktop.menu.phase !== 'shutdown'
     notice.belowHeader = desktop.menu.phase === 'home' && !desktop.menu.layer && !desktop.log
     notice.place()
     const now = performance.now()
@@ -70,25 +71,29 @@ class Power {
     if (next !== previous) {
       clearTimeout(this.dismiss)
       if (!next) notice.hide()
-      else {
-        const hint = batteryHint(next, desktop.menu.mac)
-        notice.show(hint).catch(() => {
-          if (desktop.smoke) desktop.fail(new Error('Battery warning inaccessible'))
-          else if (!desktop.ending) {
-            desktop.toast(hint.text + '  ·  ' + hint.detail)
-            desktop.present()
-          }
-        })
-        const expire = () => {
-          if (desktop.ending || warnings.current !== next) return
-          const left = next.until - performance.now()
-          if (left > 0) this.dismiss = setTimeout(expire, Math.ceil(left))
-          else this.update()
-        }
-        this.dismiss = setTimeout(expire, 4000)
-      }
+      else this.presentWarning(next).catch(desktop.fail)
     }
     return indicator(host)
+  }
+
+  async presentWarning(next) {
+    const { desktop, notice, warnings } = this
+    const hint = batteryHint(next, desktop.menu.mac)
+    const visible = await deadline(notice.show(hint), 4000, 'Battery warning delayed').catch(() => false)
+    if (notice.closed || desktop.ending || !warnings.shown(next, performance.now())) return
+    if (!visible) {
+      notice.hide()
+      if (desktop.smoke) throw new Error('Battery warning inaccessible')
+      desktop.toast(hint.text + '  ·  ' + hint.detail)
+      desktop.present()
+    }
+    const expire = () => {
+      if (desktop.ending || warnings.current !== next) return
+      const left = next.until - performance.now()
+      if (left > 0) this.dismiss = setTimeout(expire, Math.ceil(left))
+      else this.update()
+    }
+    expire()
   }
 
   close() {

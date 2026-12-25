@@ -35,6 +35,7 @@ function check(live = false) {
   const readings = steps.map(({ external, sources, active }, index) => {
     const reading = hostPower(external, sources)
     const banner = warnings.update(active, reading, [], index * 5000)
+    if (banner) warnings.shown(banner, index * 5000)
     const actual = { kind: reading.kind, severity: severity(reading) }
     if (reading.percent != null) actual.percent = reading.percent
     if (reading.charging !== undefined) actual.charging = reading.charging

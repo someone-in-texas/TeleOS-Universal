@@ -1,6 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const { setImmediate: turn } = require('node:timers/promises')
 const { PowerReadings, Warnings, severity, indicator, lowPad, hostPower } = require('../src/host/power.cjs')
 
 const battery = percent => ({ kind: 'battery', percent })
@@ -69,20 +70,139 @@ test('HOST-07 hide unknowable values and distinguish charging, external and disc
   assert.equal(severity(external), 'normal')
 })
 
-test('HOST-07 every new visible low warns until AC or desktop resets the threshold', () => {
+test('HOST-07 count four seconds from display and ignore a canceled first appearance', () => {
   const queue = new Warnings()
+  const first = queue.update(true, battery(14), empty, 0)
+  assert.equal(queue.update(false, battery(14), empty, 25), null)
+  const retry = queue.update(true, battery(14), empty, 100)
+  assert.equal(retry?.percent, 14)
+  assert.notEqual(first, retry)
+  assert.equal(queue.shown(first, 120), false)
+  assert.equal(queue.update(true, battery(14), empty, 300), retry)
+  assert.ok(queue.shown(retry, 500))
+  assert.equal(queue.shown(retry, 1000), false)
+  assert.equal(queue.update(true, battery(13), empty, 4499), retry)
+  const next = queue.update(true, battery(13), empty, 4500)
+  assert.equal(next?.percent, 13)
+  assert.equal(queue.update(false, battery(13), empty, 4501), null)
+  assert.equal(queue.update(true, battery(14), empty, 5000), null)
+  assert.equal(queue.update(true, battery(13), empty, 5001)?.percent, 13)
+})
+
+test('HOST-08 recheck the seat and the charge if a warning changes before it appears', () => {
+  const queue = new Warnings()
+  const low = pad(8, 9)
+  const host = queue.update(true, battery(14), empty, 0)
+  const first = queue.update(true, battery(14), [low], 1)
+  assert.equal(first?.index, 0)
+  assert.equal(queue.shown(host, 10), false)
+  const swapped = [null, low]
+  const second = queue.update(true, battery(14), swapped, 20)
+  assert.equal(second?.index, 1)
+  assert.equal(queue.shown(first, 30), false)
+  assert.equal(queue.update(true, external, [null, pad(8, 9, 3)], 40), null)
+  assert.equal(queue.shown(second, 50), false)
+  const third = queue.update(true, battery(14), swapped, 60)
+  assert.equal(third?.index, 1)
+  assert.ok(queue.shown(third, 70))
+  assert.equal(queue.update(false, battery(14), swapped, 100), null)
+  assert.equal(queue.update(true, battery(14), swapped, 200)?.percent, 14)
+})
+
+function testPower(players, messages = []) {
+  const { EventEmitter } = require('node:events')
+  const { Power } = require('../src/console/power.cjs')
+  const window = Object.assign(new EventEmitter(), {
+    contentView: new EventEmitter(), isDestroyed: () => false,
+    getContentBounds: () => ({ x: 0, y: 0, width: 1440, height: 810 })
+  })
+  const power = new Power({
+    window, active: true, controllers: { hub: { players } }, menu: { phase: 'home' },
+    toast: text => messages.push(text), present() { power.update() }
+  })
+  return power
+}
+
+test('HOST-07 and HOST-08 return to an interrupted popup without displaying a stale warning', async t => {
+  for (const source of ['host', 'pad']) {
+    const power = testPower(source === 'pad' ? [pad(8, 9)] : [])
+    const { desktop } = power
+    t.after(() => power.close())
+    const ready = Promise.withResolvers()
+    const shown = []
+    const popup = power.notice
+    popup.inline = false
+    popup.ready = ready.promise
+    popup.surface = {
+      webContents: {
+        isDestroyed: () => false, getURL: () => 'teleos-lab://home/notice.html',
+        send(name, info) { if (info) shown.push(info.text) }
+      },
+      setBounds() {}, hide() {}, showInactive() {}, destroy() {}, isDestroyed: () => false
+    }
+    if (source === 'host') power.host = battery(14)
+    power.update()
+    assert.equal(power.warnings.current?.kind, source)
+    desktop.active = false
+    power.update()
+    desktop.active = true
+    power.update()
+    ready.resolve()
+    await turn()
+    assert.equal(shown.length, 1, source)
+    assert.ok(popup.visible && Number.isFinite(power.warnings.current.until))
+    desktop.active = false
+    power.update()
+    desktop.active = true
+    power.update()
+    await turn()
+    assert.equal(shown.length, 1, source)
+    assert.equal(popup.visible, false)
+  }
+})
+
+test('HOST-07 a failed popup falls back once, but a closed warning stays silent', async t => {
+  for (const close of [true, false]) {
+    const messages = []
+    const power = testPower([], messages)
+    const response = Promise.withResolvers()
+    power.notice.show = () => response.promise
+    power.host = battery(9)
+    power.update()
+    if (close) power.close()
+    else t.after(() => power.close())
+    response.reject(new Error('Window unavailable'))
+    await turn()
+    power.update()
+    await turn()
+    assert.deepEqual(messages, close ? [] : ['Battery low · 9%  ·  Connect your computer to power.'])
+  }
+})
+
+// These sequences use an immediate display, like the reference host.
+function immediateDisplay() {
+  const queue = new Warnings()
+  return (active, host, players, now) => {
+    const warning = queue.update(active, host, players, now)
+    if (warning) queue.shown(warning, now)
+    return warning
+  }
+}
+
+test('HOST-07 every new visible low warns until AC or desktop resets the threshold', () => {
+  const display = immediateDisplay()
   for (let n = 100; n >= 0; n--) {
     assert.equal(severity(battery(n)), n < 15 ? 'red' : n === 15 ? 'amber' : 'normal')
     const time = (100 - n) * 10000
-    assert.equal(queue.update(true, battery(n), empty, time)?.percent, n < 15 ? n : undefined)
-    assert.equal(queue.update(true, battery(n), empty, time + 4000), null)
+    assert.equal(display(true, battery(n), empty, time)?.percent, n < 15 ? n : undefined)
+    assert.equal(display(true, battery(n), empty, time + 4000), null)
   }
-  assert.equal(queue.update(true, missing, empty, 1100000), null)
-  assert.equal(queue.update(true, battery(5), empty, 1100001), null)
+  assert.equal(display(true, missing, empty, 1100000), null)
+  assert.equal(display(true, battery(5), empty, 1100001), null)
   let time = 1200000
   for (const reset of [external, { kind: 'desktop' }]) {
-    assert.equal(queue.update(true, reset, empty, time++), null)
-    assert.equal(queue.update(true, battery(14), empty, time++).percent, 14)
+    assert.equal(display(true, reset, empty, time++), null)
+    assert.equal(display(true, battery(14), empty, time++).percent, 14)
   }
 })
 
@@ -99,33 +219,33 @@ test('HOST-08 charge bands, absent levels and just-above thresholds stay distinc
 })
 
 test('HOST-08 controller priority, seat swaps and rechecked lower readings during a four-second hint', () => {
-  const queue = new Warnings()
+  const display = immediateDisplay()
   const one = pad(8, 10), two = pad(9, 1)
   const live = [one, null, two, null]
-  assert.equal(queue.update(false, battery(14), live, 0), null)
-  const shown = queue.update(true, battery(14), live, 500)
+  assert.equal(display(false, battery(14), live, 0), null)
+  const shown = display(true, battery(14), live, 500)
   assert.deepEqual(shown, { kind: 'pad', token: 8, index: 0, until: 4500 })
-  assert.equal(queue.update(true, battery(12), live, 4499), shown)
+  assert.equal(display(true, battery(12), live, 4499), shown)
   const swapped = [two, null, one, null]
-  assert.equal(queue.update(true, battery(11), swapped, 4500).token, 9)
-  assert.equal(queue.update(true, battery(11), swapped, 8499).token, 9)
-  assert.equal(queue.update(true, battery(10), swapped, 8500).percent, 10)
-  assert.equal(queue.update(true, battery(8), swapped, 8501).percent, 10)
-  assert.equal(queue.update(true, battery(9), swapped, 12500).percent, 9)
-  assert.equal(queue.update(true, external, swapped, 12501), null)
-  assert.equal(queue.update(true, missing, [pad(9, -1), null, one, null], 12502), null)
-  assert.equal(queue.update(true, missing, swapped, 12503), null)
-  assert.equal(queue.update(true, missing, [pad(9, 9, 3), null, one, null], 12504), null)
-  assert.equal(queue.update(true, missing, swapped, 12505).token, 9)
+  assert.equal(display(true, battery(11), swapped, 4500).token, 9)
+  assert.equal(display(true, battery(11), swapped, 8499).token, 9)
+  assert.equal(display(true, battery(10), swapped, 8500).percent, 10)
+  assert.equal(display(true, battery(8), swapped, 8501).percent, 10)
+  assert.equal(display(true, battery(9), swapped, 12500).percent, 9)
+  assert.equal(display(true, external, swapped, 12501), null)
+  assert.equal(display(true, missing, [pad(9, -1), null, one, null], 12502), null)
+  assert.equal(display(true, missing, swapped, 12503), null)
+  assert.equal(display(true, missing, [pad(9, 9, 3), null, one, null], 12504), null)
+  assert.equal(display(true, missing, swapped, 12505).token, 9)
 })
 
 test('HOST-08 charging, disconnection and backgrounding invalidate pending warnings', () => {
-  const queue = new Warnings()
+  const display = immediateDisplay()
   const one = pad(1, 1), two = pad(2, 6)
-  queue.update(true, battery(12), [one, two], 0)
-  assert.equal(queue.update(true, external, [one, pad(2, 5, 3)], 4000), null)
-  assert.equal(queue.update(true, battery(14), [one, two], 4010).token, 2)
-  assert.equal(queue.update(true, battery(13), [one, null], 4100).percent, 13)
-  assert.equal(queue.update(false, battery(11), [one, null], 4200), null)
-  assert.equal(queue.update(true, battery(12), [one, null], 4300).percent, 12)
+  display(true, battery(12), [one, two], 0)
+  assert.equal(display(true, external, [one, pad(2, 5, 3)], 4000), null)
+  assert.equal(display(true, battery(14), [one, two], 4010).token, 2)
+  assert.equal(display(true, battery(13), [one, null], 4100).percent, 13)
+  assert.equal(display(false, battery(11), [one, null], 4200), null)
+  assert.equal(display(true, battery(12), [one, null], 4300).percent, 12)
 })

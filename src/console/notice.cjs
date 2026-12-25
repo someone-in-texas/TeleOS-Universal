@@ -130,6 +130,7 @@ class Notice {
     if (kind !== 'power') {
       this.timer = setTimeout(() => this.hide(), kind === 'player' ? 4000 : success ? 1600 : 3000)
     }
+    return true
   }
 
   async showSurface(id, info) {
