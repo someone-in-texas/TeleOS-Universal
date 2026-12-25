@@ -174,7 +174,7 @@ A trusted game has a short confirmation with **Cancel** selected. For an individ
 
 For [controller input](controllers.md#device-build-and-limits), launch the console with both `--channels CHANNEL_ID` and `--controllers DEVICE_ID`. Choose **Install…** on a trusted game or an individually approved version. A recent checked declaration is required. If the listing says **Check preview first**, use **Check Preview…** in a normal window and return to the listing. An approved package can still fail verification if its source or the library changed.
 
-In a window or full screen, release all controls. For an individual approval, press Details to read the source and press it again to return to Cancel. On the same controller press Right, release it and press A by itself. This contacts GitHub and installs only after verification. Back or Home on any controller cancels. Changing input mode or disconnecting the initiating controller cancels too. Updates always need a separate review.
+In a window or full screen, release all controls. For an individual approval, press Details to read the source and press it again to return to Cancel. On the same controller press Right, release it and press A by itself. This contacts GitHub and installs only after verification. Back or Home on any controller cancels. You can also cancel by pressing any key, clicking, scrolling or disconnecting the initiating controller. Moving the pointer or releasing a key leaves the prompt open. Updates always need a separate review.
 
 ### Updating a Gallery package
 

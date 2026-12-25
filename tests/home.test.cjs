@@ -49,13 +49,15 @@ test('only the live main Home frame can issue pointer commands', () => {
   const contents = { isDestroyed: () => false, mainFrame: frame, getURL: () => entry }
   const event = { sender: contents, senderFrame: frame }
   for (const key of ['ready', 'hover-game', 'click-game', 'gameMenu', 'gameMenu-1', 'click-item-11', 'day-42', 'shelf-3', 'close',
-    'wheelNext', 'wheelPrevious', 'rank-0', 'rank-465', 'period-2', 'padReady-1', 'padReady-2999999999', 'openPhotos']) {
+    'wheelNext', 'wheelPrevious', 'rank-0', 'rank-465', 'period-2', 'padReady-1', 'padReady-2999999999',
+    'padCancel-1', 'padCancel-2999999999', 'openPhotos']) {
     assert.equal(action(contents, event, [key]), key)
   }
   for (const args of [[], ['ready', true], [''], ['quit'], ['click-'], ['getMac'], ['gameMenu-0'], ['gameMenu-1000'],
     ['gameDetails'], ['gameDetails-1'], ['gameMenu-mark'], ['openPhotos', 'some/path'], ['openPhotos-1'],
     ['hide'], ['click-' + 'a'.repeat(45)], ['day-222'], ['rank--1'], ['period-3'], ['rank-1123456'],
-    [{ key: 'ready' }], ['click-../'], ['padReady-0'], ['padReady-01'], ['padReady-1-2'], ['padReady-11111111111']]) {
+    [{ key: 'ready' }], ['click-../'], ['padReady-0'], ['padReady-01'], ['padReady-1-2'], ['padReady-11111111111'],
+    ['padCancel-0'], ['padCancel-01'], ['padCancel-1-2'], ['padCancel-11111111111']]) {
     assert.equal(action(contents, event, args), null)
   }
   assert.equal(action(contents, { ...event, sender: {} }, ['ready']), null)
@@ -231,7 +233,7 @@ test('HOME-05 keyboard activation accepts one reply from the requested Home view
   handle(21)
   handle(22)
   reply(21, 'select')
-  for (const bad of [[22], [22, 'select', 5], [22, 'ready'], [22, 'padReady-1'], [22, 'quit'],
+  for (const bad of [[22], [22, 'select', 5], [22, 'ready'], [22, 'padReady-1'], [22, 'padCancel-1'], [22, 'quit'],
     ['22', 'select'], [22, 'click-../'], [22, ''], [22, {}]]) reply(...bad)
   home.ipc.emit('console:activate', { ...event, senderFrame: { ...frame } }, 22, 'select')
   home.ipc.emit('console:activate', { ...event, sender: {} }, 22, 'select')

@@ -41,6 +41,7 @@ function controllerPanel(layer, row) {
   const { name, player, shown, mapping, trusted, phase, token, pages, page, linkedChange } = layer
   const previous = layer.previous || linkedChange
   if (page !== null) return {
+    token,
     title: 'Approved source', detail: 'Player ' + player + '  ·  Page ' + (page + 1) + ' of ' + pages.length,
     text: pages[page].join('\n'), controls: 'Use the arrows to read. Press Details to return.',
     rows: [row('back', 'Cancel')]
@@ -58,7 +59,7 @@ function controllerPanel(layer, row) {
   const label = previous ? 'Update Game' : mapping ? 'Import Controller' : 'Install Game'
   if (!busy) rows.push(row('padChoose', label, '', !armed))
   const version = linkedChange || (previous ? 'v' + previous + ' → ' : '') + 'v' + shown.version
-  return { title, detail: shown.title + '  ·  ' + version,
+  return { token, title, detail: shown.title + '  ·  ' + version,
     text: name + '  ·  ' + scope + '\n' + risk + (previous ? ' The previous files stay in recovery.' : '') +
       '\nConfirm to check GitHub and download this version.',
     controls: 'Player ' + player + '  ·  ' + hint, rows, padReady: phase === 'waiting' ? token : undefined }

@@ -166,6 +166,13 @@ class Desktop {
   bindWindow() {
     const { window, contents, menu, smoke } = this
     this.bindKeys(contents, 'home', () => menu.phase !== 'playing' && !this.log)
+    contents.on('before-mouse-event', (event, mouse) => {
+      if (menu.layer?.key !== 'packagePad') return
+      // Cancel on press, including in empty space, before a click can
+      // reach the listing underneath. A move alone keeps the pad active.
+      event.preventDefault()
+      if (mouse.type === 'mouseDown' || mouse.type === 'mouseWheel') this.controllers.hub.consent?.cancel()
+    })
     for (const name of ['preload-error', 'render-process-gone']) contents.on(name, () => {
       if (!this.ending) this.fail(new Error('Home renderer unavailable'))
     })
@@ -238,6 +245,11 @@ class Desktop {
           resolve()
         } else if (key.startsWith('padReady-')) {
           menu.packages?.presented(key.slice('padReady-'.length))
+        } else if (key.startsWith('padCancel-')) {
+          // A wheel event can arrive after a new prompt has replaced it.
+          if (menu.layer?.key === 'packagePad' && menu.layer.token === key.slice('padCancel-'.length)) {
+            this.controllers.hub.consent?.cancel()
+          }
         } else if (menu.phase !== 'playing' && !this.log) this.run(() => {
           if (view !== undefined && !current(view)) return
           return this.dispatch(key)
@@ -707,7 +719,7 @@ class Desktop {
     }
     const hover = key.startsWith('hover-')
     const motion = key === 'motion' || hover
-    if (hover && menu.pad) return
+    if ((hover && menu.pad) || (motion && menu.layer?.key === 'packagePad')) return
     if (!motion) this.navigation++
     // A controller can still take a photo of the shortcut panel.
     // Keyboard input belongs to the recorder until it finishes.

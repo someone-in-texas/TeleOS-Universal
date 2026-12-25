@@ -10,7 +10,12 @@ function inertial(event) {
 function wheelNavigation() {
   let time = -Infinity, distance = 0, previous
   return function navigate(event, view) {
-    if (view?.phase !== 'home' || !view.foreground || event.ctrlKey) return
+    if (view?.phase !== 'home' || !view.foreground) return
+    if (view.panel?.key === 'packagePad') {
+      event.preventDefault()
+      return 'padCancel-' + view.panel.token
+    }
+    if (event.ctrlKey) return
     const area = !view.panel ? 'shelf' : view.panel.key === 'gallery' ? 'photos' : view.browsing ? 'shop' : null
     if (!area || event.target?.closest?.('.description, .developerAddress')) return
     event.preventDefault()
@@ -59,7 +64,8 @@ function pointerNavigation(press) {
     state = view
   }
   function move(event) {
-    if (!state?.foreground || state.phase !== 'home' || event.pointerType !== 'mouse' ||
+    if (!state?.foreground || state.phase !== 'home' || state.panel?.key === 'packagePad' ||
+        event.pointerType !== 'mouse' ||
         (!event.movementX && !event.movementY)) return
     if (state.pad || (state.players.some(Boolean) && event.timeStamp - lastMotion > 60)) {
       lastMotion = event.timeStamp

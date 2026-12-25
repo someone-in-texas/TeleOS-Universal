@@ -32,6 +32,24 @@ function fixture() {
   return { show, move, scroll, events, node, sent, dwell: () => pending?.(), rest: () => { time += 150 } }
 }
 
+test('SHOP-13 motion leaves controller review alone and scroll cancels only that review', () => {
+  const { show, move, scroll, dwell, sent } = fixture()
+  const review = { pad: true, browsing: true, panel: { key: 'packagePad', token: '6' } }
+  show(review)
+  move()
+  dwell()
+  assert.deepEqual(sent, [])
+  assert.ok(scroll(1, 0, { target: { closest: () => true } }))
+  assert.deepEqual(sent, ['padCancel-6'])
+  show({ ...review, panel: { key: 'packagePad', token: '7' } })
+  assert.ok(scroll(0, -52))
+  assert.deepEqual(sent, ['padCancel-6', 'padCancel-7'])
+  show({ ...review, foreground: false })
+  move()
+  scroll(0, -58)
+  assert.equal(sent.length, 2)
+})
+
 test('HOME-06 only a moving mouse can begin a dwell, and a reused card or controller cannot inherit one', () => {
   const { show, node, move, dwell, events, sent } = fixture()
   move(0)
