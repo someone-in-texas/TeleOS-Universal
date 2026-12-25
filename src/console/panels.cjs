@@ -1,6 +1,6 @@
 'use strict'
 const { actions, label } = require('./shortcuts.cjs')
-const { duration, summary, orders, calendar, dateKey, validDay, civilDay } = require('./history.cjs')
+const { duration, spokenDuration, summary, orders, calendar, dateKey, validDay, civilDay } = require('./history.cjs')
 const { controllerPanel } = require('./controller-panels.cjs')
 const { supportsUSB } = require('../input/usb.cjs')
 const { shopPanel } = require('./shop-panels.cjs')
@@ -52,7 +52,8 @@ function stats(menu, layer) {
     const time = duration(days[key], true)
     return {
       key, day: date.getUTCDate(), active: !!days[key], time, disabled: !validDay(key),
-      label: dayLabel.format(date) + ', ' + time, strength: Math.sqrt((days[key] || 0) / peak),
+      label: dayLabel.format(date) + ', ' + spokenDuration(days[key], true),
+      strength: Math.sqrt((days[key] || 0) / peak),
       inMonth: key.slice(0, 7) === cursor.slice(0, 7), today: key === today
     }
   })
@@ -60,7 +61,7 @@ function stats(menu, layer) {
   const totals = summary({ days }, prefix)
   const games = menu.games
   const ranking = menu.history.ranking(games, prefix, filter).map(({ index, title, total, cover }) =>
-    ({ index, title, cover, time: duration(total), share: total / totals.total }))
+    ({ index, title, cover, time: duration(total), spoken: spokenDuration(total), share: total / totals.total }))
   const current = civilDay(cursor)
   const month = monthLabel.format(current)
   const selected = [selectedDay.format(current), month, 'Since your first game'][period]
@@ -68,7 +69,8 @@ function stats(menu, layer) {
     title: 'Play Stats', detail: filter ? games.find(game => game.id === filter)?.title ||
       menu.history.records[filter]?.title || filter : 'All Games',
     calendar: { data, cursor, period: periodNames[period], periods: periodNames, total: duration(totals.total),
-      activeDays: totals.activeDays, selected, month, ranking, filtered: !!filter, pad: menu.pad,
+      spoken: spokenDuration(totals.total), activeDays: totals.activeDays, selected, month, ranking,
+      filtered: !!filter, pad: menu.pad,
       cover: filter ? games.find(game => game.id === filter)?.cover : undefined,
       returnTo: menu.layers.length > 1 ? 'Back' : 'Home',
       empty: Object.values(menu.history.records).some(record => Object.keys(record.days).length)

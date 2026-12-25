@@ -433,12 +433,17 @@ function playTotals(calendar) {
     periods.append(option)
   }
   const summary = element('div', 'playTotal')
-  summary.id = 'statTotal'
-  summary.setAttribute('aria-live', 'polite')
-  summary.append(element('h3', '', calendar.selected), element('strong', '', calendar.total))
   const byGame = calendar.period === 'Day'
   const count = byGame ? calendar.ranking.length : calendar.activeDays
-  if (count) summary.append(element('span', 'sub', count + (byGame ? ' game' : ' day') + (count === 1 ? '' : 's')))
+  const detail = count + (byGame ? ' game' : ' day') + (count === 1 ? '' : 's')
+  // Orca can join adjacent inline text into a single number. Present one
+  // sentence with full units and leave the compact layout unchanged.
+  const spoken = element('span', 'statSpeech', calendar.period + ', ' + calendar.spoken + (count ? ', ' + detail : ''))
+  spoken.id = 'statTotal'
+  spoken.setAttribute('aria-live', 'polite')
+  summary.append(element('h3', '', calendar.selected), spoken, element('strong', '', calendar.total))
+  if (count) summary.append(element('span', 'sub', detail))
+  for (const item of summary.querySelectorAll('strong, .sub')) item.setAttribute('aria-hidden', 'true')
   const rankings = element('div', 'rankings')
   rankings.setAttribute('role', 'group')
   rankings.setAttribute('aria-label', 'Play time by game')
@@ -448,7 +453,7 @@ function playTotals(calendar) {
     const row = button('rank-' + entry.index, '', 'rank', true)
     row.setAttribute('aria-pressed', String(calendar.filtered))
     const share = entry.share < .001 ? 'less than ' + percent.format(.001) : percent.format(entry.share)
-    row.setAttribute('aria-label', entry.title + ', ' + entry.time + ', ' + share)
+    row.setAttribute('aria-label', entry.title + ', ' + entry.spoken + ', ' + share)
     row.title = calendar.filtered ? 'Show all games' : 'Show only ' + entry.title
     const track = element('span', 'track')
     const bar = element('span')
@@ -509,13 +514,17 @@ function statPanel(panel) {
   layout.append(monthGrid(calendar), playTotals(calendar))
   const legend = element('div', 'statLegend')
   const pad = calendar.pad
+  const help = element('span', 'statSpeech', pad
+    ? 'Move by day with the arrows. Use L and R for months, X for games and A for periods.'
+    : 'Move by day with the arrows. Use Tab to reach the period buttons and ranked games.')
+  help.id = 'statHelp'
   for (const [keys, action] of [['← ↑ ↓ →', 'Day'], [pad ? 'L / R' : '[  ]', 'Month'], [pad ? 'X' : 'I', 'Game'],
     [pad ? 'A' : '↵', 'Period'], [pad ? 'B' : 'Esc', 'Back']]) {
     const hint = element('span')
-    hint.append(element('kbd', '', keys), action)
-    legend.append(hint)
+    hint.append(element('kbd', '', keys), ' ', action)
+    legend.append(hint, ' ')
   }
-  view.append(header, layout, legend)
+  view.append(header, layout, legend, help)
   return view
 }
 
@@ -526,6 +535,8 @@ function panelRenderer(layer) {
   new ResizeObserver(() => fitShopText(layer)).observe(layer)
   return panel => {
     layer.hidden = !panel
+    if (panel?.calendar) layer.setAttribute('aria-describedby', 'statHelp')
+    else layer.removeAttribute('aria-describedby')
     if (!panel) {
       layer.replaceChildren()
       previous = null

@@ -143,7 +143,9 @@ async function verifyStatistics(desktop, { keys, paint, pointer, changed }) {
     await until(contents, function focusDate() { return document.activeElement.matches('.date.current') })
     for (let i = 0; i < 4; ++i) keys(contents, 'Tab')
     await until(contents, function firstRank() {
-      return document.activeElement.matches('.rank:first-child') && document.activeElement.getAttribute('aria-label').includes('1h 30m')
+      return document.activeElement.matches('.rank:first-child') &&
+        document.activeElement.getAttribute('aria-label').includes('1 hour 30 minutes') &&
+        document.querySelector('#layer').getAttribute('aria-describedby') === 'statHelp'
     })
     for (let i = 0; i < 8; ++i) keys(contents, 'PageDown')
     await until(contents, function lastRank() {
@@ -158,7 +160,10 @@ async function verifyStatistics(desktop, { keys, paint, pointer, changed }) {
     desktop.present()
     keys(contents, 'Return')
     await changed(function activatedRank() { return menu.layer.filter === removed.id })
-    await until(contents, function focusedDay() { return document.activeElement.dataset.date === '2024-02-29' })
+    await until(contents, function focusedDay() {
+      return document.activeElement.dataset.date === '2024-02-29' &&
+        document.querySelector('#statTotal')?.textContent === 'All time, 1 hour 4 minutes, 2 days'
+    })
     keys(contents, 'I')
     await changed(function clearRank() { return !menu.layer.filter })
     await until(contents, function allTitles() { return document.querySelectorAll('.rank').length === 8 })
@@ -176,7 +181,7 @@ async function verifyStatistics(desktop, { keys, paint, pointer, changed }) {
     await send('back')
     assert.equal(menu.layer.focus, 'gameCalendar')
     await until(contents, function behindRecord() {
-      return document.querySelector('.record') && document.querySelector('#layer').dataset.panel === 'gameStats'
+      return document.querySelector('.record') && !document.querySelector('#layer').hasAttribute('aria-describedby')
     })
     await send('back')
     assert.equal(menu.layer.focus, 'gameStats')

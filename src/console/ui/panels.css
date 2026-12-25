@@ -231,6 +231,7 @@ h2 { flex: 1; font-size: 3.4rem; font-weight: 700; line-height: 1.16; letter-spa
 #home:has(~ #layer[data-panel="stats"]:not([hidden])) { visibility: hidden }
 #layer[data-panel="stats"] { background: #060a2552 }
 .stats { width: 125.4rem; display: grid; gap: 2.8rem; --gold: #ffd473 }
+.statSpeech { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
 .stats .titleBar { gap: 2rem; filter: drop-shadow(0 0 .6rem #0006) }
 .stats button:focus-visible:not(.date) {
   outline: max(2px, .3rem) solid var(--selection, var(--ice)); outline-offset: .35rem;

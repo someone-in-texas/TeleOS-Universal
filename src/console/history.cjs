@@ -45,13 +45,20 @@ function calendar(key, firstWeekday) {
   return Array.from({ length: 42 }, (_, i) => shift(civilKey(date), i - offset))
 }
 
-function duration(ms, compact = false) {
-  if (!(ms > 0)) return '0m'
+function formatDuration(ms, compact, spoken) {
+  if (!(ms > 0)) return spoken ? 'No play time' : '0m'
+  function units(value, name) {
+    return spoken ? value + ' ' + name + (value === 1 ? '' : 's') : value + name[0]
+  }
   const minutes = Math.floor(ms / 60000)
-  if (!minutes) return compact ? '<1m' : Math.max(1, Math.floor(ms / 1000)) + 's'
-  if (minutes < 60) return minutes + 'm'
-  return Math.floor(minutes / 60) + 'h' + (minutes % 60 ? ' ' + minutes % 60 + 'm' : '')
+  if (!minutes && compact) return spoken ? 'Less than a minute' : '<1m'
+  if (!minutes) return units(Math.max(1, Math.floor(ms / 1000)), 'second')
+  if (minutes < 60) return units(minutes, 'minute')
+  return units(Math.floor(minutes / 60), 'hour') + (minutes % 60 ? ' ' + units(minutes % 60, 'minute') : '')
 }
+
+const duration = (ms, compact = false) => formatDuration(ms, compact, false)
+const spokenDuration = (ms, compact = false) => formatDuration(ms, compact, true)
 
 function emptyRecord(title) {
   return { title, days: {}, lastPlayed: null, revision: null, unread: false }
@@ -234,4 +241,4 @@ class History {
   }
 }
 
-module.exports = { History, orders, summary, dateKey, validDay, shift, calendar, duration, civilDay, recordDay }
+module.exports = { History, orders, summary, dateKey, validDay, shift, calendar, duration, spokenDuration, civilDay, recordDay }

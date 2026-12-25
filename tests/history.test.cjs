@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { History, dateKey, calendar, summary, duration, recordDay, validDay, shift } = require('../src/console/history.cjs')
+const { History, dateKey, calendar, summary, duration, spokenDuration, recordDay, validDay, shift } = require('../src/console/history.cjs')
 
 const game = { id: 'example.flight', title: 'Flight 2', updated: '2025-04-02', version: '2', entryHash: 'v2', maxPlayers: 2 }
 const other = { id: 'example.train', title: 'Flight 10', updated: '', version: '1', maxPlayers: 4 }
@@ -142,6 +142,12 @@ test('STAT-03 calendar respects week starts, leap days and adjacent months', () 
   assert.deepEqual([0, 1, 30000, 77000, 3600000, 3660000].map(ms => duration(ms)),
     ['0m', '1s', '30s', '1m', '1h', '1h 1m'])
   assert.equal(duration(12, true), '<1m')
+})
+
+test('STAT-03 announce the same play time in full units', () => {
+  assert.deepEqual([0, 1, 30000, 77000, 3600000, 3660000, 7320000].map(ms => spokenDuration(ms)),
+    ['No play time', '1 second', '30 seconds', '1 minute', '1 hour', '1 hour 1 minute', '2 hours 2 minutes'])
+  assert.equal(spokenDuration(20000, true), 'Less than a minute')
 })
 
 test('CART-08 unread status is independent of history and uses the running revision', () => {
