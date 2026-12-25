@@ -15,12 +15,17 @@ function local(file) {
   if (process.platform === 'win32') {
     assertDirect(/^[a-z]:\\/i.test(file) && !file.slice(2).includes(':'))
   }
-  const root = path.parse(file).root
-  let part = root
-  for (const name of file.slice(root.length).split(path.sep)) {
-    part = path.join(part, name)
-    const stat = info(part)
+  // Each prefix is already normalized. Check the file type at every step
+  // without joining and normalizing the entire path again. Identity and
+  // timestamps below still use the full bigint result after resolution.
+  let at = path.parse(file).root.length
+  for (;;) {
+    const next = file.indexOf(path.sep, at)
+    const part = next < 0 ? file : file.slice(0, next)
+    const stat = fs.lstatSync(part, { throwIfNoEntry: false })
     assertDirect(stat && !stat.isSymbolicLink())
+    if (next < 0) break
+    at = next + 1
   }
   assertDirect(fs.realpathSync.native(file).normalize() === file.normalize())
   return info(file)

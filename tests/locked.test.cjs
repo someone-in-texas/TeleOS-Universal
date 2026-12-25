@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const path = require('node:path')
 const fs = require('node:fs')
 const { createHash } = require('node:crypto')
-const { readLocked } = require('../src/packages/files.cjs')
+const { local, readLocked } = require('../src/packages/files.cjs')
 const { presentShop, orbitShop } = require('../src/runtime/shops.cjs')
 const { encode } = require('../src/photos/pixels.cjs')
 const { scratch } = require('../tools/scratch.cjs')
@@ -42,6 +42,30 @@ test('SHOP-15 read every original file and reject changes to the lock, file set,
   fs.unlinkSync(path.join(web, '.hidden'))
   fs.mkdirSync(path.join(web, 'extra'))
   assert.throws(() => readLocked(root, expected))
+})
+
+test('SHOP-15 recheck all path components before resolving a selected file', t => {
+  const { base, root, web, file } = setup(t)
+  const stat = fs.lstatSync
+  const seen = []
+  let link
+  t.mock.method(fs, 'lstatSync', (name, options) => {
+    seen.push(name)
+    return name === link ? { isSymbolicLink: () => true } : stat(name, options)
+  })
+  const expected = stat(file, { bigint: true })
+  const original = local(file)
+  assert.equal(original.ino, expected.ino)
+  assert.equal(original.dev, expected.dev)
+  assert.equal(original.mtimeNs, expected.mtimeNs)
+  for (link of [base, root, web, file]) {
+    seen.length = 0
+    assert.throws(() => local(file), /without links/)
+    assert.equal(seen.at(-1), link)
+  }
+  link = undefined
+  assert.equal(local(file).ino, original.ino)
+  assert.throws(() => local(web + path.sep + '.' + path.sep + 'main.html'))
 })
 
 test('SHOP-15 reject hard links, linked roots and indirect folders even with identical bytes', t => {
