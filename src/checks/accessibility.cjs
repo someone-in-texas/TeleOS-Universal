@@ -242,13 +242,14 @@ async function quietHeader(desktop) {
   const { contents } = desktop
   await read(contents, function observeAnnouncements() {
     window.announced = 0
-    window.monitor = new MutationObserver(() => window.announced++)
-    for (const area of document.querySelectorAll('.heading, .homeMessage, #message')) {
-      window.monitor.observe(area, { subtree: true, characterData: true, childList: true })
-    }
-    window.monitor.observe(document.querySelector('.shelf'), {
+    const clock = document.getElementById('clock')
+    window.monitor = new MutationObserver(changes => {
+      if (changes.some(change => change.target !== clock)) window.announced++
+    })
+    window.monitor.observe(document.getElementById('home'), {
       attributes: true, childList: true, characterData: true, subtree: true
     })
+    window.monitor.observe(document.getElementById('message'), { childList: true, characterData: true, subtree: true })
   })
   desktop.present()
   desktop.present()
@@ -260,7 +261,7 @@ async function quietHeader(desktop) {
     delete window.announced
     return count
   })
-  assert.equal(changes, 0, 'An unchanged view rewrote the shelf or a live announcement')
+  assert.equal(changes, 0, 'An unchanged view rewrote Home or a live announcement')
 }
 
 async function homeReceipts(desktop) {

@@ -363,7 +363,16 @@ async function homeAtSizes(desktop) {
       const toast = 'W'.repeat(128)
       const bounds = selector => document.querySelector(selector).getBoundingClientRect()
       try {
-        renderShelf({ ...state, toast, power, players: [{}, null, null, {}], updateNotice: '128 updates' })
+        const crowded = { ...state, toast, power, players: [{}, null, null, {}],
+          updateNotice: '128 updates', shopNotice: 'New arrivals' }
+        renderShelf(crowded)
+        const observer = new MutationObserver(() => {})
+        observer.observe(document.getElementById('home'), {
+          childList: true, characterData: true, attributes: true, subtree: true
+        })
+        renderShelf(crowded)
+        const quiet = observer.takeRecords().length === 0
+        observer.disconnect()
         const badge = bounds('#updateBadge')
         const message = bounds('.homeMessage span')
         const status = bounds('.status')
@@ -372,7 +381,7 @@ async function homeAtSizes(desktop) {
         const clock = document.getElementById('clock')
         const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
         const now = Date.now()
-        return [bounds('.brand').right < badge.left, badge.right < message.left, message.width > 0,
+        return [quiet, bounds('.brand').right < badge.left, badge.right < message.left, message.width > 0,
           message.right < status.left, status.right <= innerWidth, message.bottom < bounds('.heading').top,
           lamps.map(lamp => Number(lamp.classList.contains('connected'))).join('') === '1001',
           document.querySelector('.players').getAttribute('aria-label') === 'Controllers. Player 1, Player 4 connected',

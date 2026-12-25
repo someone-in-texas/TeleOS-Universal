@@ -7,7 +7,7 @@ function indicators(players) {
     if (players[i]) names.push('Player ' + (i + 1))
   })
   const summary = names.length ? names.join(', ') + ' connected' : 'No players connected'
-  $('.players').setAttribute('aria-label', 'Controllers. ' + summary)
+  setAttributeIfChanged($('.players'), 'aria-label', 'Controllers. ' + summary)
 }
 
 function playerLights(index) {

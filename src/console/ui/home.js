@@ -41,7 +41,7 @@ let clockTimer
 function tick() {
   clearTimeout(clockTimer)
   const now = new Date()
-  $('#clock').textContent = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(now)
+  setText($('#clock'), new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(now))
   const message = layer.querySelector('.shopMessage[data-checked]')
   if (message) setText(message, refreshLabel(Number(message.dataset.checked), now.getTime()))
   clockTimer = setTimeout(tick, 60000 - now.getTime() % 60000 + 10)
@@ -182,17 +182,17 @@ function renderShelf(view) {
   const { game, suspended, cards, card, focus, settings, full, pad } = view
   indicators(view.players)
   const battery = $('.charge')
-  battery.hidden = !view.power
+  battery.toggleAttribute('hidden', !view.power)
   const { source, percent, severity, fill } = view.power || {}
   const status = source === 'battery' ? (severity === 'red' ? 'Battery low' : 'On battery') :
     source === 'charging' ? 'Charging' : source === 'external' ? 'Connected to power' : ''
-  battery.dataset.level = severity || ''
-  battery.dataset.source = source || ''
-  battery.querySelector('use').setAttribute('href', source === 'charging' ? '#bolt' : '#plug')
+  setAttributeIfChanged(battery, 'data-level', severity || '')
+  setAttributeIfChanged(battery, 'data-source', source || '')
+  setAttributeIfChanged(battery.querySelector('use'), 'href', source === 'charging' ? '#bolt' : '#plug')
   battery.querySelector('b').style.width = (fill || 0) + '%'
-  battery.querySelector('span').textContent = percent == null ? '' : percent + '%'
-  battery.title = status
-  battery.setAttribute('aria-label', status + (percent == null ? '' : ', ' + percent + '%'))
+  setText(battery.querySelector('span'), percent == null ? '' : percent + '%')
+  setAttributeIfChanged(battery, 'title', status)
+  setAttributeIfChanged(battery, 'aria-label', status + (percent == null ? '' : ', ' + percent + '%'))
   const adding = card === 'add'
   const title = adding ? 'Add Game' : game.title
   const meta = $('.meta')
@@ -207,47 +207,47 @@ function renderShelf(view) {
   }
   renderCovers(view)
   showArt($('#mark'), view.theme && 'Mark.png')
-  $('#volumeButton use').setAttribute('href', settings.music ? '#volume' : '#muted')
   const music = $('#volumeButton')
-  music.title = (settings.music ? 'Mute' : 'Play') + ' Home music'
-  music.setAttribute('aria-label', music.title)
+  setAttributeIfChanged(music.querySelector('use'), 'href', settings.music ? '#volume' : '#muted')
+  setAttributeIfChanged(music, 'title', (settings.music ? 'Mute' : 'Play') + ' Home music')
+  setAttributeIfChanged(music, 'aria-label', music.title)
   const power = $('.power')
-  power.disabled = full || view.changing
+  power.toggleAttribute('disabled', !!(full || view.changing))
   power.classList.toggle('dim', pad)
-  power.title = power.disabled ? 'Available in windowed mode' : 'Power Off TeleOS…  ·  P'
-  $('[data-id=full]').lastChild.textContent = full ? 'Windowed' : 'Full Screen'
-  $('[data-id=full] use').setAttribute('href', full ? '#shrink' : '#expand')
-  $('[data-id=full]').disabled = pad
+  setAttributeIfChanged(power, 'title', power.disabled ? 'Available in windowed mode' : 'Power Off TeleOS…  ·  P')
+  const display = $('[data-id=full]')
+  setText(display.lastChild, full ? 'Windowed' : 'Full Screen')
+  setAttributeIfChanged(display.querySelector('use'), 'href', full ? '#shrink' : '#expand')
+  display.toggleAttribute('disabled', !!pad)
   const shop = home.querySelector('[data-id=shop]')
   shop.classList.toggle('hasNotice', !!view.shopNotice)
-  shop.setAttribute('aria-label', view.shopNotice ? 'Discover, ' + view.shopNotice : 'Discover')
+  setAttributeIfChanged(shop, 'aria-label', view.shopNotice ? 'Discover, ' + view.shopNotice : 'Discover')
   const gear = home.querySelector('[data-id=settings]')
   const badge = $('#updateBadge')
-  badge.hidden = !view.updateNotice
+  badge.toggleAttribute('hidden', !view.updateNotice)
   setText(badge.querySelector('span'), view.updateNotice || '')
-  if (view.updateNotice) badge.setAttribute('aria-label', view.updateNotice + ' available. Open Updates.')
+  if (view.updateNotice) setAttributeIfChanged(badge, 'aria-label', view.updateNotice + ' available. Open Updates.')
   const message = !view.panel && view.phase === 'home' && view.toast
   if (setText(homeMessage, message || '') && message) fitLabel(homeMessage, 70)
-  gear.setAttribute('aria-label', view.updateNotice ? 'Settings, ' + view.updateNotice : 'Settings')
+  setAttributeIfChanged(gear, 'aria-label', view.updateNotice ? 'Settings, ' + view.updateNotice : 'Settings')
   for (const [id, name] of [['full', 'fullScreen'], ['controllers', 'controllers'], ['shop', 'shops'],
     ['settings', 'settings']]) {
     const node = home.querySelector('[data-id=' + id + ']')
     const shortcut = view.shortcuts[name]
-    node.title = node.textContent + (shortcut ? '  ·  ' + shortcut : '')
-    if (node === shop && view.shopNotice) node.title += '  ·  ' + view.shopNotice
-    if (node === gear && view.updateNotice) node.title += '  ·  ' + view.updateNotice
+    const notice = node === shop ? view.shopNotice : node === gear ? view.updateNotice : ''
+    setAttributeIfChanged(node, 'title', [node.textContent, shortcut, notice].filter(Boolean).join('  ·  '))
   }
-  $('.players').title = $('[data-id=controllers]').title
+  setAttributeIfChanged($('.players'), 'title', $('[data-id=controllers]').title)
   $('footer').classList.toggle('pad', pad)
-  $('[data-action=details]').hidden = adding
-  $('[data-action=details] kbd').textContent = pad ? 'X' : 'I'
-  $('[data-action=close]').hidden = !suspended
-  $('[data-action=close] kbd').textContent = pad ? 'Y' : '⌫'
-  $('[data-action=select] kbd').textContent = pad ? 'A' : '↵'
+  $('[data-action=details]').toggleAttribute('hidden', adding)
+  setText($('[data-action=details] kbd'), pad ? 'X' : 'I')
+  $('[data-action=close]').toggleAttribute('hidden', !suspended)
+  setText($('[data-action=close] kbd'), pad ? 'Y' : '⌫')
+  setText($('[data-action=select] kbd'), pad ? 'A' : '↵')
   const selected = cards.find(item => item.key === focus)
   const addLabel = pad ? 'Discover' : 'Add'
   setAttributeIfChanged($('.cover.add'), 'aria-label', pad ? 'Add Game, open Discover' : 'Add Game')
-  $('#primary').textContent = selected ? selected.suspended ? 'Resume' : 'Play' : focus === 'add' ? addLabel : 'Select'
+  setText($('#primary'), selected ? selected.suspended ? 'Resume' : 'Play' : focus === 'add' ? addLabel : 'Select')
   return markSelection(home, focus)
 }
 
@@ -260,10 +260,10 @@ function render(view, cue) {
   document.body.classList.toggle('paused', !view.foreground || !!view.panel || view.phase !== 'home')
   document.body.classList.toggle('inactive', !view.foreground)
   const shutdown = view.phase === 'shutdown'
-  home.hidden = shutdown
+  home.toggleAttribute('hidden', shutdown)
   $('#shutdown').hidden = !shutdown
   if (shutdown && $('#shutdown p').textContent !== view.shutdown) $('#shutdown p').textContent = view.shutdown
-  home.inert = !!view.panel || view.phase !== 'home'
+  home.toggleAttribute('inert', !!view.panel || view.phase !== 'home')
   $('#loading').hidden = !busy
   $('#loading button').hidden = view.phase !== 'loading'
   $('#loading h2').textContent = busy && view.game ? (view.phase === 'loading' ? 'Starting ' : 'Closing ') +
