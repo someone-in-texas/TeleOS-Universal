@@ -191,13 +191,19 @@ class ConsoleMenu {
   }
 
   controllersChanged(players, mode, lost) {
+    // A waiting controller can take a vacated seat immediately. A drop
+    // still changes the intended player even when all four seats stay full.
+    const changed = lost >= 0 ? lost : players.findIndex((player, i) => !!player !== !!this.players[i])
     this.players = players
     this.controllerMode = mode
+    if (!players.some(Boolean)) this.pad = false
     const layer = this.layer
     if (!layer) return
     if (layer.key === 'test' && (lost === layer.index || !players[layer.index])) this.back()
-    if (layer.key === 'order' && Number.isInteger(layer.source) &&
-        (layer.source === lost || !players[layer.source])) this.showOrder()
+    if (layer.key === 'order' && changed >= 0) {
+      const status = players[changed] ? ' connected.' : ' disconnected.'
+      this.showOrder(undefined, 'Player ' + (changed + 1) + status)
+    }
     if (!this.items.some(row => row.key === this.layer?.focus)) this.layer.focus = this.items[0]?.key
   }
 

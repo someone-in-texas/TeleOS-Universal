@@ -137,10 +137,10 @@ class Controllers {
     desktop.menu.controllersChanged(hub.describe(), this.mode, kind === 'drop' ? index : undefined)
     if (kind === 'add') desktop.menu.wireless?.connected()
     if (kind === 'add' || kind === 'drop') {
-      if (index >= 0) {
+      if (index >= 0 && desktop.menu.layer?.key !== 'order') {
         const status = hub.players[index] ? ' connected' : ' disconnected'
         desktop.toast('Player ' + (index + 1) + status)
-      } else if (kind === 'add') desktop.toast('All four seats are full. The next controller will join when a seat opens.')
+      } else if (index < 0 && kind === 'add') desktop.toast('All four seats are full. The next controller will join when a seat opens.')
     }
     desktop.present()
   }
@@ -205,7 +205,7 @@ class Controllers {
     if (menu.layer?.key !== 'order' || menu.phase !== 'home' || !this.hub.players[from]) return
     const moved = this.hub.move(from, to)
     const message = moved ? 'Player ' + (from + 1) + ' is now Player ' + (to + 1) + '.' :
-      from === to ? 'Already Player ' + (to + 1) + '.' : undefined
+      from === to ? 'This controller is already Player ' + (to + 1) + '.' : undefined
     menu.controllersChanged(this.hub.describe(), this.mode)
     menu.showOrder(to, message)
   }

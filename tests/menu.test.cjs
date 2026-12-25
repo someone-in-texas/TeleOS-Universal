@@ -292,6 +292,45 @@ test('PAD-09 order selects sparse sources, all destinations and cancels an inter
   assert.equal(menu.layer.focus, 'back')
 })
 
+test('PAD-09 a seat change cancels a pending swap while a status update leaves it in place', () => {
+  const menu = build()
+  const one = { name: 'One', rumble: true, power: { status: 3, percent: 80 } }
+  const two = { name: 'Two' }
+  const other = { name: 'New controller' }
+  const update = (a, b, c, lost) => menu.controllersChanged([a, b, c, null], 'virtual', lost)
+  const panel = () => menu.view().panel
+  update(one, two, null)
+  go(menu, 'controllers', 'click-order')
+  assert.match(panel().detail, /Select a controller.*Press X on any controller/)
+  assert.equal(panel().rows[0].battery, undefined)
+  assert.equal(panel().rows[0].rumble, undefined)
+  go(menu, 'click-seat-1')
+  assert.match(panel().detail, /Player 2.*swap/)
+  assert.deepEqual(panel().rows.slice(0, 4).map(r => r.value), ['Swap', 'Keep', 'Move here', 'Move here'])
+  assert.equal(panel().rows[2].detail, 'Open seat')
+  assert.equal(panel().rows[2].lights, false)
+  update({ ...one, power: { status: 4 } }, two, null)
+  assert.equal(menu.layer.source, 1)
+  update(one, two, other)
+  assert.equal(menu.layer.source, undefined)
+  assert.equal(menu.layer.focus, 'seat-0')
+  assert.match(panel().detail, /Player 3 connected/)
+  go(menu, 'click-seat-1')
+  update(one, two, null, 2)
+  assert.equal(menu.layer.source, undefined)
+  assert.match(panel().detail, /Player 3 disconnected/)
+  go(menu, 'click-seat-1')
+  update(other, two, null, 0)
+  assert.equal(menu.layer.source, undefined)
+  assert.equal(panel().rows[0].detail, other.name)
+  menu.action('down', true)
+  assert.equal(menu.pad, true)
+  update(null, null, null, 1)
+  assert.equal(menu.pad, false)
+  assert.equal(menu.layer.focus, 'back')
+  assert.doesNotMatch(panel().detail, /Press X/)
+})
+
 test('MENU-01 separate music buttons adjust one step only on Settings and the main label cycles', () => {
   const values = {}
   const menu = build('linux-arm64', values)

@@ -79,12 +79,14 @@ function controllerPanel(menu, layer, row) {
       const rows = players.flatMap((p, i) => {
         if (!moving && !p) return []
         const verb = !moving ? 'Move' : layer.source === i ? 'Keep' : p ? 'Swap' : 'Move here'
-        return [playerRow('seat', i, p, verb)]
+        return [{ ...row('seat-' + i, 'Player ' + (i + 1), verb), seat: i, lights: !!p,
+          detail: p ? p.name : 'Open seat' }]
       })
-      return { title: 'Change Order',
-        detail: moving ? 'Choose a seat for Player ' + (layer.source + 1) :
-          !count ? 'Press a button to wake a paired controller.' : layer.feedback || 'Choose a controller to move.',
-        controls: 'Press X on a controller to make it Player 1.',
+      const detail = moving ? 'Choose a new number for Player ' + (layer.source + 1) +
+        '. If another controller has that number, the two will swap.' :
+        !count ? 'Press a button to wake a paired controller.' :
+          (layer.feedback || 'Select a controller to move it.') + ' Press X on any controller to make it Player 1.'
+      return { title: 'Change Order', detail,
         rows: [...rows, moving ? row('back', 'Cancel') : done] }
     }
   }
