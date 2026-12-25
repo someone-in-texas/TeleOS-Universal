@@ -233,6 +233,62 @@ test('PAD-09 a guest has one four-second Home shortcut and seven-second hint coo
   assert.equal(hub.move(1, 0), false)
 })
 
+test('PAD-09 a different controller leaving keeps the shortcut on the requesting seat', () => {
+  for (const other of [1, 3]) {
+    const { add, drop, send, at, actions, paints, nudge } = delayedHint()
+    add(3)
+    nudge()
+    at(120)
+    drop(other)
+    at(250)
+    assert.ok(paints[0]())
+    at(4249)
+    send(2, { home: true })
+    assert.deepEqual(actions.pop(), ['order', 1, 2])
+  }
+})
+
+test('PAD-09 a waiting controller inherits neither the shortcut nor its cooldown', () => {
+  const { hub, add, drop, send, actions, paints, nudge } = delayedHint()
+  add(3)
+  add(4)
+  add(5, 2)
+  nudge()
+  drop(2)
+  assert.equal(paints[0](), false)
+  assert.equal(hub.players[1].token, 5)
+  send(5, { home: true })
+  assert.deepEqual(actions.pop(), ['home', 1, 5])
+  send(5)
+  send(5, { axes: [.55, 0, 0, 0] })
+  assert.equal(paints.length, 2)
+  assert.ok(paints[1]())
+})
+
+test('PAD-09 unrelated disconnects leave each seat’s seven-second cooldown in place', () => {
+  const { show, at, send, drop, add, hints } = fixture()
+  show({ playing: true, count: 1 })
+  add(3)
+  const signal = token => {
+    send(token, { axes: [.55, 0, 0, 0] })
+    send(token)
+  }
+  signal(2)
+  at(500)
+  signal(3)
+  drop(1)
+  at(6999)
+  signal(2)
+  assert.deepEqual(hints, [1, 2])
+  at(7000)
+  signal(2)
+  signal(3)
+  assert.deepEqual(hints, [1, 2, 1])
+  at(7500)
+  signal(3)
+  assert.deepEqual(hints, [1, 2, 1, 2])
+})
+
 function delayedHint() {
   const controls = fixture()
   const paints = []

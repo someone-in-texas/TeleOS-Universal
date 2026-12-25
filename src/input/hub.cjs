@@ -91,7 +91,8 @@ class ControllerHub {
     const previous = this.seats.slots.indexOf(token)
     if (this.consent?.player === previous) this.consent.cancel()
     if (previous >= 0) {
-      this.clearHint()
+      // A replacement in this seat cannot use its predecessor's shortcut.
+      if (this.hintSeat === previous) this.clearHint()
       if (previous === 0) this.priority.firstUntil = -Infinity
       this.publish()
     }

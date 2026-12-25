@@ -441,6 +441,9 @@ async function verifyControllers(desktop) {
     assert.ok(controllers.overlay.surface.getBounds().y < hint.y)
     assert.equal(game.suspended, false)
   }
+  service.simulate('detach', 4)
+  await changed(() => !hub.players[3], 'fourth seat left during handoff')
+  assert.ok(controllers.overlay.visible && hub.hintSeat === 1)
   tap(1, 5)
   await panel('order')
   assert.equal(menu.layer.focus, 'seat-1')
@@ -452,6 +455,8 @@ async function verifyControllers(desktop) {
   tap(2, 5)
   await changed(() => menu.phase === 'playing' && !game.suspended, 'resume')
   assert.equal(desktop.live.game, game)
+  service.simulate('attach', 4)
+  await changed(() => hub.players[3], 'fourth seat returned')
   service.simulate('detach', 2)
   await until(game.contents, function unplugged() { return navigator.getGamepads()[0] === null })
   service.simulate('attach', 2, { switchLayout: true })
