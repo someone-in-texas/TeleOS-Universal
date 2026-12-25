@@ -6,6 +6,34 @@ const { routeKeys, shortcut } = require('../src/console/keys.cjs')
 const { Shortcuts, label, chordFor } = require('../src/console/shortcuts.cjs')
 const chord = (key, modifiers = 1) => ({ key, modifiers })
 
+test('SHOP-13 every key press cancels the controller review and stays consumed until release', () => {
+  for (const input of [
+    { code: 'KeyZ' }, { code: 'KeyG', isComposing: true }, { code: 'Enter' },
+    { code: 'ArrowRight', isAutoRepeat: true }, { code: 'KeyK', control: true }
+  ]) {
+    const home = new EventEmitter()
+    const menu = { layer: { key: 'packagePad' } }
+    let canceled = 0
+    const cancelPad = () => {
+      canceled++
+      menu.layer = { key: 'listing' }
+    }
+    routeKeys(home, false, () => 'home', assert.fail, { menu, cancelPad })
+    const send = event => {
+      let blocked = false
+      home.emit('before-input-event', { preventDefault() { blocked = true } }, event)
+      assert.equal(blocked, true, event.code)
+    }
+    send({ type: 'keyUp', code: 'KeyA' })
+    assert.equal(canceled, 0)
+    send({ type: 'keyDown', ...input })
+    assert.equal(canceled, 1)
+    send({ type: 'keyDown', code: input.code, isAutoRepeat: true })
+    send({ type: 'keyUp', code: input.code })
+    assert.equal(canceled, 1)
+  }
+})
+
 test('HOST-02 a key held during a display change cannot repeat into the new mode', () => {
   const menu = { changing: true }
   const home = new EventEmitter(), keys = []

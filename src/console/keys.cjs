@@ -59,16 +59,25 @@ function shortcut(input, area, mac, menu) {
 
 // Share consumed keys across all views of the same window. A key that
 // opened or closed a view may repeat or be released in the next one.
-function routeKeys(contents, mac, area, run, { menu, held = new Map(), record } = {}) {
+function routeKeys(contents, mac, area, run, { menu, held = new Map(), record, cancelPad } = {}) {
   const owner = Symbol()
   contents.on('before-input-event', (event, input) => {
     const { code, type, isAutoRepeat } = input
+    const reviewing = cancelPad && menu?.layer?.key === 'packagePad'
     if (type === 'keyUp') {
       const prior = held.get(code)
-      if (held.delete(code) && !prior.passRelease) event.preventDefault()
+      if ((held.delete(code) && !prior.passRelease) || reviewing) event.preventDefault()
       return
     }
     if (type !== 'keyDown') return
+    if (reviewing) {
+      // Any key cancels, even if it has no shortcut. Never replay the
+      // press or its repeats against the listing behind the prompt.
+      event.preventDefault()
+      held.set(code, { owner })
+      cancelPad()
+      return
+    }
     if (menu?.changing) {
       event.preventDefault()
       // A game may already have received this press. Suppress the repeat

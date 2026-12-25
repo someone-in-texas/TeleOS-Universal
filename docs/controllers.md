@@ -177,7 +177,7 @@ Run `node --test tests/manifest.test.cjs tests/xml.test.cjs tests/identity.test.
 
 ## Shop confirmation checks
 
-The [input policy](../src/input/consent.cjs) binds a proposed decision to one live connection. It starts on Cancel. The issuing controller needs an isolated confirm press to begin, a visible prompt for at least 220 ms, neutral controls, Right, another release and a fresh isolated confirm. Start cannot confirm. Details restore Cancel. Back or Home cancels from either player. Disconnect, desktop takeover, a context change or lost authorization invalidates the decision, including during preparation. A final synchronous authorization check consumes the result once.
+The [input policy](../src/input/consent.cjs) binds a proposed decision to one live connection. It starts on Cancel. The issuing controller needs an isolated confirm press to begin, a visible prompt for at least 220 ms, neutral controls, Right, another release and a fresh isolated confirm. Start cannot confirm. Details restore Cancel. Back or Home cancels from either player. Any key press also cancels, even a key with no shortcut. Releasing a key alone leaves the prompt open. Disconnect, desktop takeover, a context change or lost authorization invalidates the decision, including during preparation. A final synchronous authorization check consumes the result once.
 
 Run `node --test tests/hub.test.cjs tests/home.test.cjs` for timing, ownership, display and revocation. With the official bundle and both local helper builds, run the combined offline check below. Use the virtual SDL build ID and the [channel helper ID](updates.md#shop-markers).
 

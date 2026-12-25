@@ -67,6 +67,12 @@ async function controllerExport(desktop, { api, paint, changed }) {
   const checks = menu.catalogChecks
   const count = api.requests.length
   const original = hub.players[0].token
+  const keyboard = await open()
+  await right()
+  for (const type of ['keyDown', 'keyUp']) contents.sendInputEvent({ type, keyCode: 'Z' })
+  await cancel(keyboard)
+  assert.equal(api.requests.length, count)
+  assert.equal(menu.layer.focus, 'pkgInstall')
   const held = await open(true)
   assert.ok(hub.players[0].gate.waiting)
   set(2 | (1 << 14))

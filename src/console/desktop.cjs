@@ -149,6 +149,7 @@ class Desktop {
         this.present()
       } catch (error) { this.fail(error) }
     }
+    const cancelPad = area === 'home' ? () => this.controllers.hub.consent?.cancel() : undefined
     routeKeys(contents, menu.mac, scope, (key, command) => this.run(() => {
       if (!scope()) return
       if (key === 'logFocus') return this.toolbar.switchFocus(contents)
@@ -159,7 +160,7 @@ class Desktop {
         return
       }
       return this.dispatch(key, false, command)
-    }), { menu, held, record })
+    }), { menu, held, record, cancelPad })
   }
 
   bindWindow() {
