@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { spawnSync } = require('node:child_process')
+const { spawnFixtureSync } = require('./fixture-input.cjs')
 const { readers } = require('./mac-readers.cjs')
 const { checkResults } = require('./recorded.cjs')
 const { readGame } = require('../src/packages/cartridge.cjs')
@@ -33,7 +33,7 @@ function reference({ home, env, compile }) {
     for (const [name, data] of files(revision)) fs.writeFileSync(path.join(folder, name), data)
     return path.join(folder, 'cartridge.xml')
   })
-  const result = spawnSync(exe, [], {
+  const result = spawnFixtureSync(exe, [], {
     env, cwd: home, input: JSON.stringify({ manifests, played }),
     encoding: 'utf8', timeout: 30000, killSignal: 'SIGKILL', stdio: ['pipe', 'pipe', 'inherit']
   })

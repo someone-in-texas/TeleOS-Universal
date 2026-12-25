@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { spawnSync } = require('node:child_process')
+const { spawnFixtureSync } = require('./fixture-input.cjs')
 const { readers } = require('./mac-readers.cjs')
 const { checkResults } = require('./recorded.cjs')
 const { readGame } = require('../src/packages/cartridge.cjs')
@@ -103,7 +103,7 @@ function universal(games) {
 
 function reference({ home, env, compile }) {
   const exe = compile(fs.readFileSync(path.join(__dirname, 'HistoryCheck.swift')))
-  const result = spawnSync(exe, [], {
+  const result = spawnFixtureSync(exe, [], {
     env, cwd: home, input: JSON.stringify({ manifests: install(home), sessions, queries, durations }),
     encoding: 'utf8', timeout: 30000, killSignal: 'SIGKILL', stdio: ['pipe', 'pipe', 'inherit']
   })

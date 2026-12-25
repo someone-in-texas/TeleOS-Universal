@@ -5,6 +5,7 @@ const os = require('node:os')
 const path = require('node:path')
 const { createHash } = require('node:crypto')
 const { spawnSync } = require('node:child_process')
+const { spawnFixtureSync } = require('./fixture-input.cjs')
 const { directory, readDirect } = require('../src/packages/files.cjs')
 const { scratch } = require('../tools/scratch.cjs')
 
@@ -80,7 +81,7 @@ function readers(run) {
 function compare(name, data) {
   return readers(({ home, env, compile }) => {
     const exe = compile(fs.readFileSync(path.join(__dirname, name + 'Check.swift')))
-    const result = spawnSync(exe, [], {
+    const result = spawnFixtureSync(exe, [], {
       env, cwd: home, input: JSON.stringify(data), encoding: 'utf8',
       timeout: 30000, killSignal: 'SIGKILL', stdio: ['pipe', 'pipe', 'inherit']
     })

@@ -1,6 +1,6 @@
 'use strict'
 const assert = require('node:assert/strict')
-const { spawnSync } = require('node:child_process')
+const { spawnFixtureSync } = require('./fixture-input.cjs')
 const { readers } = require('./mac-readers.cjs')
 const { checkResults } = require('./recorded.cjs')
 const { actions, Shortcuts } = require('../src/console/shortcuts.cjs')
@@ -34,7 +34,7 @@ const keys = [...Array.from({ length: 95 }, (_, index) => String.fromCharCode(32
   '\r', '\t', '\b', '\n', 'é', 'ø', 'л', 'Я', 'γ', '日', '中', '§', '★', '€', 'ß', '\u0302', '\u200d', '🎵', 'aa']
 
 function reference({ home, env, compile }) {
-  const result = spawnSync(compile(swift), [], {
+  const result = spawnFixtureSync(compile(swift), [], {
     env, cwd: home, input: JSON.stringify(keys), encoding: 'utf8', timeout: 30000, killSignal: 'SIGKILL',
     stdio: ['pipe', 'pipe', 'inherit'], maxBuffer: 2 * 1024 * 1024
   })

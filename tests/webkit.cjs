@@ -1,6 +1,6 @@
 'use strict'
 const assert = require('node:assert/strict')
-const { spawnSync } = require('node:child_process')
+const { spawnFixtureSync } = require('./fixture-input.cjs')
 const { createHash } = require('node:crypto')
 const fs = require('node:fs')
 const os = require('node:os')
@@ -28,7 +28,7 @@ const env = { PATH: '/usr/bin:/bin', HOME: home, CFFIXED_USER_HOME: home, TMPDIR
   XDG_CACHE_HOME: cache, SWIFT_MODULE_CACHE_PATH: cache, CLANG_MODULE_CACHE_PATH: cache }
 
 function run(command, args, input) {
-  const result = spawnSync(command, args, { env, cwd: home, encoding: 'utf8', input,
+  const result = spawnFixtureSync(command, args, { env, cwd: home, encoding: 'utf8', input,
     stdio: ['pipe', 'pipe', 'inherit'], timeout: input ? 15000 : 90000, killSignal: 'SIGKILL' })
   if (result.error) throw result.error
   assert.equal(result.status, 0, 'WebKit check failed with ' + (result.signal ?? result.status))

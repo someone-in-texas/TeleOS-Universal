@@ -4,7 +4,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const vm = require('node:vm')
 const { createHash } = require('node:crypto')
-const { spawnSync } = require('node:child_process')
+const { spawnFixtureSync } = require('./fixture-input.cjs')
 const { readDirect } = require('../src/packages/files.cjs')
 const { readers } = require('./mac-readers.cjs')
 const { checkResults } = require('./recorded.cjs')
@@ -41,7 +41,7 @@ function compare() {
     assert.ok(start >= 0 && end > start)
     const fixture = fs.readFileSync(path.join(__dirname, 'WheelCheck.swift'), 'utf8')
     const exe = compile(fixture.replace('    // Insert the verified method here.', () => source.slice(start, end)))
-    const result = spawnSync(exe, [], { env, cwd: home, input: JSON.stringify(steps),
+    const result = spawnFixtureSync(exe, [], { env, cwd: home, input: JSON.stringify(steps),
       encoding: 'utf8', timeout: 30000, killSignal: 'SIGKILL', stdio: ['pipe', 'pipe', 'inherit'] })
     if (result.error) throw result.error
     assert.equal(result.status, 0)

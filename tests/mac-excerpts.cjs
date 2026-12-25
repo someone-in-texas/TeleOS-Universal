@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { spawnSync } = require('node:child_process')
+const { spawnFixtureSync } = require('./fixture-input.cjs')
 const { readers } = require('./mac-readers.cjs')
 const { checkResults } = require('./recorded.cjs')
 const { previewLog } = require('../src/packages/preview-log.cjs')
@@ -40,7 +40,7 @@ function reference(inputs) {
       '    }',
       '}'
     ].join('\n'))
-    const result = spawnSync(exe, [], { env, cwd: home, input: JSON.stringify(inputs),
+    const result = spawnFixtureSync(exe, [], { env, cwd: home, input: JSON.stringify(inputs),
       encoding: 'utf8', timeout: 30000, killSignal: 'SIGKILL', stdio: ['pipe', 'pipe', 'inherit'] })
     if (result.error) throw result.error
     assert.equal(result.status, 0)

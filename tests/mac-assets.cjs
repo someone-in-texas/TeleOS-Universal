@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { spawnSync } = require('node:child_process')
+const { spawnFixtureSync } = require('./fixture-input.cjs')
 const { readers } = require('./mac-readers.cjs')
 const { checkResults } = require('./recorded.cjs')
 const { grant } = require('../src/runtime/assets.cjs')
@@ -77,7 +77,7 @@ const readMac = () => readers(({ home, env, compile }) => {
   fs.writeFileSync(path.join(game, 'cartridge.xml'),
     '<cartridge schema="1" id="example.assets"><title>Assets</title>' +
     '<runtime type="web" root="site" entry="index.html" network="https"/></cartridge>')
-  const result = spawnSync(exe, [], { env, cwd: home, timeout: 15000,
+  const result = spawnFixtureSync(exe, [], { env, cwd: home, timeout: 15000,
     killSignal: 'SIGKILL', input: JSON.stringify(checks), encoding: 'utf8' })
   if (result.error) throw result.error
   assert.equal(result.status, 0, 'Mac asset checks did not finish')

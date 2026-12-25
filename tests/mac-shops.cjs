@@ -1,6 +1,6 @@
 'use strict'
 const assert = require('node:assert/strict')
-const { spawnSync } = require('node:child_process')
+const { spawnFixtureSync } = require('./fixture-input.cjs')
 const { readers } = require('./mac-readers.cjs')
 const { checkResults } = require('./recorded.cjs')
 const { catalog } = require('../src/packages/catalog.cjs')
@@ -217,7 +217,7 @@ function summary(shop) {
 function reference() {
   return readers(({ home, env, compile }) => {
     const exe = compile(swift)
-    const result = spawnSync(exe, [], {
+    const result = spawnFixtureSync(exe, [], {
       cwd: home, env, input: cases.map(data => data.toString('base64')).join('\n') + '\n',
       encoding: 'utf8', timeout: 30000, maxBuffer: 8 * 1024 ** 2, killSignal: 'SIGKILL',
       stdio: ['pipe', 'pipe', 'inherit']
