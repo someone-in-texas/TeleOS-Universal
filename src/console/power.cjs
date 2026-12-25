@@ -1,7 +1,7 @@
 'use strict'
 const { powerMonitor } = require('electron')
 const { PowerReadings, Warnings, indicator, watchPower } = require('../host/power.cjs')
-const { Notice } = require('./notice.cjs')
+const { Notice, batteryHint } = require('./notice.cjs')
 const { entry } = require('./protocol.cjs')
 const { deadline } = require('../runtime/session.cjs')
 
@@ -71,12 +71,11 @@ class Power {
       clearTimeout(this.dismiss)
       if (!next) notice.hide()
       else {
-        const text = next.kind === 'host' ? next.percent + '% battery  ·  Connect to power' :
-          'Player ' + (next.index + 1) + '  ·  Controller battery low'
-        notice.show(text, false, false).catch(() => {
+        const hint = batteryHint(next, desktop.menu.mac)
+        notice.show(hint).catch(() => {
           if (desktop.smoke) desktop.fail(new Error('Battery warning inaccessible'))
           else if (!desktop.ending) {
-            desktop.toast(text)
+            desktop.toast(hint.text + '  ·  ' + hint.detail)
             desktop.present()
           }
         })

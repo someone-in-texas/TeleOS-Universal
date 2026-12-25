@@ -249,7 +249,7 @@ function preview() {
     'battery.png', 'keysDefault.png', 'keys.png', 'edge.png', 'reader.png', 'types.png', 'import.png',
     'selector.png', 'collections.png', 'shopPreview.png', 'shopDetails.png', 'shopAbout.png', 'trust.png', 'localReview.png', 'gameAccess.png',
     'longShelf.png', 'starter.png', 'beacon.png', 'charging.png', 'allGames.png', 'smallHome.png',
-    'addGame.png', 'manualGame.png',
+    'addGame.png', 'manualGame.png', 'hostAlert.png',
     'contrastHome.png', 'contrastSettings.png', 'contrastStats.png', 'forcedHome.png', 'forcedSettings.png', 'forcedStats.png',
     'contrastManager.png', 'forcedManager.png', 'homeReminder.png',
     'contrastSelector.png', 'forcedSelector.png', 'contrastShop.png', 'forcedShop.png', 'wishlist.png', 'emptyWishlist.png',
@@ -265,13 +265,14 @@ function preview() {
     'identityPreview.png', ...(channelBuild ? ['linkedReview.png', 'linkedUpdate.png', 'externalUpdate.png',
       'ownedGame.png', 'ownedMapping.png', 'restoreGame.png', 'restoreMapping.png'] : []),
     ...(orbit ? ['orbit.png', 'install.png', 'shelf.png', 'library.png', 'switchGame.png', 'relay.png'] : []),
-    ...(controllerBuild ? ['controllers.png', 'order.png', 'tester.png', 'usb.png', 'wireless.png', 'player.png'] : [])]
+    ...(controllerBuild ? ['controllers.png', 'order.png', 'tester.png', 'usb.png', 'wireless.png', 'player.png',
+      'playerHint.png', 'padAlert.png'] : [])]
     : play ? ['game.png', 'log.png', 'race.png'] : ['probe.png']
   for (const file of files) {
     const source = path.join(profile, file)
     if (['race.png', 'selector.png', 'collections.png', 'shopPreview.png', 'shopDetails.png', 'shopAbout.png', 'trust.png',
       'contrastShop.png', 'forcedShop.png', 'wishlist.png', 'emptyWishlist.png', 'wireless.png', 'player.png',
-      'homeReminder.png',
+      'homeReminder.png', 'padAlert.png',
       'packageSource.png', 'padAccess.png', 'packageReview.png', 'packageChecked.png', 'trustedGame.png',
       'finishMapping.png', 'finishGame.png',
       'padGame.png', 'padConfirm.png', 'padSource.png', 'padUpdate.png',

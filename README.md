@@ -87,7 +87,7 @@ Open **Settings → Keyboard & Mouse** to [change a shortcut](docs/console.md#ke
 
 ### Battery
 
-On a laptop, look beside the clock for the [battery indicator](docs/console.md#power-indicators). A lightning bolt means charging. A plug means external power. If the computer doesn’t report a battery, you might see no percentage.
+On a laptop, look beside the clock for the [battery indicator](docs/console.md#power-indicators). A lightning bolt means charging. A plug means external power. If the computer doesn’t report a battery, you might see no percentage. Below 15% on battery power, look for a reminder to plug in.
 
 ### All Games
 
@@ -101,9 +101,13 @@ Press **Ctrl+Shift+S** to take a screenshot. From Home, press **V** for [Gallery
 
 You can play with a keyboard and mouse from the start. To try a physical controller, follow the [controller setup guide](docs/controllers.md#device-build-and-limits) for your computer. The preview requires a separate helper and your permission to use devices.
 
+Open **Controllers** to see the charge each controller reports. A low battery warning shows the player number and matching lights. Two lavender lights mean Player 2.
+
 ### Hand a game to someone else
 
-Open **Controllers → Change Order**. Press **X** on the controller you want to use as Player 1. To swap two other seats, select a controller and then its destination. Return Home and resume the game.
+In a solo game, press a button on Player 2’s controller. While the hint is visible, press **Home** on that controller to open **Change Order**. You can also get there from **Controllers** on Home.
+
+Press **X** on the controller you want to use as Player 1. To swap two other seats, select a controller and then its destination. Return Home and resume the game.
 
 ## Power off
 

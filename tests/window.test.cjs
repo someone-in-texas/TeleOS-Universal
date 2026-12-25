@@ -138,9 +138,9 @@ function firstPopup() {
 test('PHOTO-02 show only the latest X11 receipt after its first paint and reuse the popup', async t => {
   const { notice, paints, shown } = firstPopup()
   t.after(() => notice.close())
-  const first = notice.show('First', true)
+  const first = notice.show({ text: 'First', success: true })
   await Promise.resolve()
-  const next = notice.show('Replacement', true)
+  const next = notice.show({ text: 'Replacement', success: true })
   await Promise.resolve()
   assert.equal(paints.length, 2)
   assert.ok(!notice.visible)
@@ -151,7 +151,7 @@ test('PHOTO-02 show only the latest X11 receipt after its first paint and reuse 
   paints[1].resolve(true)
   await next
   notice.hide()
-  await notice.show('Later', true)
+  await notice.show({ text: 'Later', success: true })
   assert.deepEqual(shown, ['Replacement', 'Later'])
   assert.equal(paints.length, 2)
 })
@@ -159,9 +159,9 @@ test('PHOTO-02 show only the latest X11 receipt after its first paint and reuse 
 test('PHOTO-02 a canceled X11 receipt stays hidden even if its first paint arrives', async () => {
   for (const action of ['hide', 'close', 'sound']) {
     const { notice, paints, shown } = firstPopup()
-    const first = notice.show('Screenshot saved', true)
+    const first = notice.show({ text: 'Screenshot saved', success: true })
     await Promise.resolve()
-    if (action === 'sound') await notice.show('', true, true)
+    if (action === 'sound') await notice.show({ text: '', success: true, sound: true })
     else notice[action]()
     paints[0].resolve(true)
     await first
@@ -175,18 +175,59 @@ test('HOST-08 an unavailable first paint does not suppress the warning', async t
   const { notice, paints, shown } = firstPopup()
   t.after(() => notice.close())
   notice.kind = 'power'
-  const first = notice.show('Controller battery low', false)
+  const first = notice.show({ text: 'Controller battery low' })
   await Promise.resolve()
   paints[0].reject(new Error('No renderer acknowledgement'))
   await first
   assert.deepEqual(shown, ['Controller battery low'])
 })
 
+test('HOST-07 host warnings give the percentage and charging step for the current desktop', () => {
+  const { batteryHint } = require('../src/console/notice.cjs')
+  for (const percent of [0, 14]) {
+    const reading = { kind: 'host', percent, until: 7000 }
+    assert.deepEqual(batteryHint(reading, true), {
+      text: 'Mac battery low · ' + percent + '%', detail: 'Connect your Mac to power.'
+    })
+    assert.deepEqual(batteryHint(reading, false), {
+      text: 'Battery low · ' + percent + '%', detail: 'Connect your computer to power.'
+    })
+  }
+})
+
+test('HOST-08 and PAD-09 name the seat in the warning and show how to reach Change Order', () => {
+  const { batteryHint, playerHint } = require('../src/console/notice.cjs')
+  for (let seat = 0; seat < 4; seat++) {
+    const heading = 'Player ' + (seat + 1) + '  ·  '
+    assert.deepEqual(batteryHint({ kind: 'pad', index: seat, token: 40, until: 7000 }), {
+      seat, text: heading + 'Battery critical', detail: 'Plug in this controller to charge it.'
+    })
+    assert.deepEqual(playerHint(seat), {
+      seat, text: heading + 'Switch to Player 1', detail: 'Home › Controllers › Change Order', success: true
+    })
+  }
+})
+
+test('HOST-07 a warning leaves room for the Mac title bar or Home header and follows full screen', t => {
+  const { notice } = firstPopup()
+  t.after(() => notice.close())
+  notice.kind = 'power'
+  notice.host.menu.mac = true
+  notice.host.bounds = () => layout([1440, 810], true, false)
+  assert.deepEqual(notice.bounds(), noticeFrame({ x: 45, y: 108, width: 1440, height: 782 }, 'power'))
+  notice.belowHeader = true
+  assert.deepEqual(notice.bounds(), noticeFrame(notice.parent.getContentBounds(), 'power', true))
+  notice.belowHeader = false
+  notice.host.menu.full = true
+  assert.deepEqual(notice.bounds(), noticeFrame(notice.parent.getContentBounds(), 'power'))
+})
+
 test('PHOTO-02 keep receipts, player hints and power warnings in separate views inside the window', () => {
   const frame = { x: -500, y: 240, width: 1440, height: 810 }
   assert.deepEqual(noticeFrame(frame, 'capture'), { x: -472, y: 266, width: 350, height: 78 })
-  assert.deepEqual(noticeFrame(frame, 'player'), { x: 8, y: 952, width: 425, height: 58 })
-  assert.deepEqual(noticeFrame(frame, 'power', true), { x: 576, y: 362, width: 340, height: 58 })
+  assert.deepEqual(noticeFrame(frame, 'player'), { x: -7, y: 907, width: 454, height: 90 })
+  assert.deepEqual(noticeFrame(frame, 'power', true), { x: 458, y: 357, width: 454, height: 90 })
+  assert.deepEqual(noticeFrame(frame, 'power'), { x: 458, y: 268, width: 454, height: 90 })
   for (const [width, height] of [[850, 510], [1152, 648], [1536, 864], [2160, 3840], [3840, 2160]]) {
     for (const kind of ['capture', 'player', 'power']) for (const below of [false, true]) {
       const [first, other] = [false, true].map(side => noticeFrame({ x: 0, y: 0, width, height }, kind, below, side))

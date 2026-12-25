@@ -7,7 +7,7 @@ const { PadService } = require('../input/service.cjs')
 const { usbProfile } = require('../input/usb.cjs')
 const { ReportService } = require('../input/report-service.cjs')
 const { InputSources } = require('../input/sources.cjs')
-const { Notice } = require('./notice.cjs')
+const { Notice, playerHint } = require('./notice.cjs')
 const { padCommand, feedback } = require('./feedback.cjs')
 
 class Controllers {
@@ -162,9 +162,9 @@ class Controllers {
 
   hint(index) {
     if (!this.overlay || index === null) return this.overlay?.hide()
-    const text = 'Player ' + (index + 1) + '  ·  Press Home to change order'
-    this.overlay.show(text, true, false).catch(() => {
-      if (!this.desktop.ending) this.desktop.toast(text)
+    const hint = playerHint(index)
+    this.overlay.show(hint).catch(() => {
+      if (!this.desktop.ending) this.desktop.toast(hint.text + '  ·  ' + hint.detail)
     })
   }
 

@@ -138,8 +138,17 @@ async function verifyPower({ contents, power }) {
   await changed(function batteryNotice() { return power.notice.visible })
   assert.equal(power.notice.inline ? power.notice.parent.isVisible() : power.notice.surface.isVisible(), false)
   await until(power.notice.contents, function chargeNow() {
-    return document.querySelector('p[role="status"]').textContent === '14% battery  ·  Connect to power'
+    const label = document.querySelector('p[role="status"]')
+    return label?.clientWidth && label.scrollWidth <= label.clientWidth &&
+      label.querySelector('strong')?.textContent.includes('14%')
   })
+  const hint = await read(power.notice.contents, function chargeText() {
+    return Array.from(document.querySelector('p[role="status"]').children, line => line.textContent)
+  })
+  assert.deepEqual(hint, process.platform === 'darwin'
+    ? ['Mac battery low · 14%', 'Connect your Mac to power.']
+    : ['Battery low · 14%', 'Connect your computer to power.'])
+  await snapshot(power.notice.contents, 'hostAlert')
   await until(contents, function warning() {
     const cell = document.querySelector('.charge')
     return cell.dataset.level === 'red' && cell.getAttribute('aria-label') === 'Battery low, 14%'

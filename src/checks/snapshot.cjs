@@ -19,7 +19,7 @@ async function snapshot(contents, name, rectangle) {
     'folderPackage', 'personalGames', 'identityPreview', 'linkedReview', 'linkedUpdate', 'externalUpdate',
     'ownedGame', 'ownedMapping', 'restoreGame', 'restoreMapping', 'finishGame', 'finishMapping',
     'gameAccess', 'charging', 'allGames', 'smallHome',
-    'addGame', 'manualGame',
+    'addGame', 'manualGame', 'hostAlert', 'padAlert', 'playerHint',
     'contrastHome', 'contrastSettings', 'contrastStats', 'contrastShop', 'contrastSelector',
     'contrastManager', 'forcedManager', 'homeReminder',
     'forcedHome', 'forcedSettings', 'forcedStats', 'forcedShop', 'forcedSelector']

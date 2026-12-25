@@ -6,6 +6,20 @@ const { noticeFrame, showView, detachView } = require('./window.cjs')
 const { origin, entry } = require('./protocol.cjs')
 const page = origin + 'notice.html'
 
+function playerHint(seat) {
+  return { seat, text: 'Player ' + (seat + 1) + '  ·  Switch to Player 1',
+    detail: 'Home › Controllers › Change Order', success: true }
+}
+
+function batteryHint(warning, mac) {
+  if (warning.kind === 'host') {
+    return { text: (mac ? 'Mac battery low' : 'Battery low') + ' · ' + warning.percent + '%',
+      detail: mac ? 'Connect your Mac to power.' : 'Connect your computer to power.' }
+  }
+  return { seat: warning.index, text: 'Player ' + (warning.index + 1) + '  ·  Battery critical',
+    detail: 'Plug in this controller to charge it.' }
+}
+
 // Keep receipts outside both the cartridge DOM and the content captured
 // by WebContents.capturePage(). Wayland can activate even a non-focusable
 // popup, which suspends the game. Give that desktop a sibling view.
@@ -29,11 +43,20 @@ class Notice {
     if (this.surface && (this.inline || !this.surface.isDestroyed())) return this.surface.webContents
   }
 
-  place() {
-    if (!this.visible || this.inHome || !this.contents || this.contents.isDestroyed() || this.parent.isDestroyed()) return
+  bounds() {
     const frame = this.parent.getContentBounds()
     if (this.inline) frame.x = frame.y = 0
-    const bounds = noticeFrame(frame, this.kind, this.belowHeader, this.opposite)
+    if (this.kind !== 'capture' && !this.belowHeader && this.host.menu.mac && !this.host.menu.full) {
+      const inset = this.host.bounds().game.y
+      frame.y += inset
+      frame.height -= inset
+    }
+    return noticeFrame(frame, this.kind, this.belowHeader, this.opposite)
+  }
+
+  place() {
+    if (!this.visible || this.inHome || !this.contents || this.contents.isDestroyed() || this.parent.isDestroyed()) return
+    const bounds = this.bounds()
     if (this.inline) require('../runtime/view.cjs').fitView(this.surface, bounds)
     else this.surface.setBounds(bounds)
   }
@@ -86,7 +109,7 @@ class Notice {
     this.ready = this.contents.loadURL(page)
   }
 
-  async show(text, success, sound, preview) {
+  async show({ text, detail, seat, success = false, sound = false, preview }) {
     if (this.closed || this.parent.isDestroyed()) return
     // An extra visible document switches Orca out of focus mode even if
     // it never gets the keyboard. Keep the receipt in the active Home page.
@@ -94,7 +117,7 @@ class Notice {
     const inHome = host.screenReader && !host.log && host.menu.phase === 'home'
     if (this.visible && this.inHome !== inHome) this.hide()
     const id = ++this.generation
-    const info = { text, success, sound, kind,
+    const info = { text, detail, seat, success, sound, kind,
       preview: kind === 'capture' && success && text ? preview : undefined }
     this.inHome = inHome
     if (inHome) {
@@ -122,7 +145,7 @@ class Notice {
       // A newly mapped X11 popup can show an empty rectangle for the
       // entire first render. Give this private document time to paint at
       // its final size. A stalled compositor must not suppress a warning.
-      surface.setBounds(noticeFrame(this.parent.getContentBounds(), this.kind, this.belowHeader))
+      surface.setBounds(this.bounds())
       const code = 'new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))'
       const paint = contents.executeJavaScriptInIsolatedWorld(1003, [{ code }])
       await deadline(paint, 500, 'Notice paint delayed').catch(() => {})
@@ -172,4 +195,4 @@ class Notice {
   }
 }
 
-module.exports = { Notice }
+module.exports = { Notice, playerHint, batteryHint }

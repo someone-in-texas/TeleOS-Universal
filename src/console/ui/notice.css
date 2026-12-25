@@ -1,18 +1,35 @@
 body.noticePage { margin: 0 }
 .receipt {
-  box-sizing: border-box; margin: 2px; height: 54px; border: 1px solid #ffffff53; border-radius: 24px;
-  background: #0c1238f5; display: flex; align-items: center; justify-content: center; gap: 12px;
-  color: white; font: 600 17px ui-rounded, system-ui, sans-serif;
+  --unit: 1vw;
+  box-sizing: border-box; width: 100vw; height: 100vh; margin: 0;
+  background: #060a25f0; color: white; border: max(1px, .35 * var(--unit)) solid #ffffff61;
+  border-radius: calc(4.85 * var(--unit)); padding: 0 calc(4.28 * var(--unit));
+  display: flex; align-items: center; justify-content: flex-start; gap: calc(3.74 * var(--unit));
+  font: 600 calc(3.74 * var(--unit))/1.18 ui-rounded, "SF Pro Rounded", "Segoe UI", system-ui, sans-serif;
 }
 .receipt[hidden], .receipt [hidden] { display: none }
 .receipt p { margin: 0; white-space: nowrap; text-overflow: ellipsis; overflow: hidden }
-.receipt:has(canvas[hidden])::before { content: "✓"; font-size: 1.3em; color: #73faff; flex: none }
-.receipt.error:has(canvas[hidden])::before { content: "!"; color: #ffc761 }
-.receipt[data-kind=player]:has(canvas[hidden])::before { content: "⌂"; color: #73faff }
+.receipt:not([data-kind=capture]) p { flex: 1; min-width: 0 }
+.receipt p strong { display: block; font-weight: 700; font-size: 1.23em; margin-bottom: calc(1.1 * var(--unit)) }
+.receipt p span { display: flex; align-items: center; color: #cce0ff }
+.receipt svg { fill: currentColor; stroke: none; flex: none }
+.receipt p svg { width: 1.14em; height: 1em; margin-right: .38em }
+.receipt .hintMark {
+  display: grid; flex: none; justify-items: center; gap: calc(1.76 * var(--unit));
+  width: calc(11.45 * var(--unit)); color: var(--player, #ff6669);
+}
+.receipt .hintMark svg { width: 100%; height: calc(7.6 * var(--unit)) }
+.receipt[data-kind=power] .hintMark svg { fill: none; stroke: currentColor; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round }
+.receipt[data-kind=power] .hintMark[data-seat] svg { color: #ff9f0a }
+.receipt .seatLamps { margin: 0; gap: calc(.88 * var(--unit)) }
+.receipt .seatLamps i {
+  width: calc(2.2 * var(--unit)); height: calc(1.32 * var(--unit)); border-radius: var(--unit);
+}
+.receipt[data-kind=capture]:has(canvas[hidden])::before { content: "✓"; font-size: 1.3em; color: #73faff; flex: none }
+.receipt[data-kind=capture].error:has(canvas[hidden])::before { content: "!"; color: #ffc761 }
 .receipt[data-kind=capture] {
-  --unit: 1vw;
-  margin: 0; width: 100vw; height: 100vh; padding: 0 calc(4.28 * var(--unit)); gap: calc(4.28 * var(--unit));
-  background: #060a25f5; border: max(1px, .34 * var(--unit)) solid #73faff85;
+  justify-content: center; gap: calc(4.28 * var(--unit)); background: #060a25f5;
+  border: max(1px, .34 * var(--unit)) solid #73faff85;
   border-radius: calc(5.14 * var(--unit)); font-size: calc(6 * var(--unit));
 }
 .receipt[data-kind=capture] canvas {
@@ -25,8 +42,17 @@ body.noticePage { margin: 0 }
    Preserve the live region during captures while omitting its pixels. */
 #receipts { position: absolute; inset: 0; z-index: 100; pointer-events: none }
 #receipts.capturing { opacity: 0 }
-#receipts .receipt { position: absolute }
+#receipts .receipt { position: absolute; --unit: .454rem; width: 45.4rem; height: 9rem }
 #receipts [data-kind=capture] { --unit: .35rem; left: 2.8rem; top: 2.6rem; width: 35rem; height: 7.8rem }
-#receipts [data-kind=player] { left: calc(50% - 212.5px); bottom: 40px; width: 421px }
-#receipts [data-kind=power] { right: 24px; top: 24px; width: 336px }
-#home:not([inert]) ~ #receipts [data-kind=power] { top: 15% }
+#receipts [data-kind=player] { left: calc(50% - 22.7rem); bottom: 6.6% }
+#receipts [data-kind=power] { right: 2.8rem; top: 2.8rem }
+#home:not([inert]) ~ #receipts [data-kind=power] { top: 14.5% }
+
+@media (prefers-contrast: more) {
+  .receipt { background: #060a25; border-color: white }
+}
+@media (forced-colors: active) {
+  .receipt .hintMark, .receipt[data-kind=power] .hintMark[data-seat] svg { color: CanvasText }
+  .receipt .seatLamps i { forced-color-adjust: none; background: Canvas; border: 1px solid CanvasText; box-sizing: border-box }
+  .receipt .seatLamps i.on { background: CanvasText }
+}

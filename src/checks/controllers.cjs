@@ -155,6 +155,15 @@ async function verifyWireless(desktop) {
   const second = attach(false, 2, 1)
   await changed(() => desktop.power.notice.visible, 'one-bar battery warning')
   assert.equal(desktop.power.warnings.current.index, 1)
+  await until(desktop.power.notice.contents, function padWarning() {
+    const card = document.querySelector('[data-kind=power]')
+    const label = card?.querySelector('p[role=status]')
+    return label?.clientWidth && label.scrollWidth <= label.clientWidth &&
+      label.querySelector('strong')?.textContent === 'Player 2  ·  Battery critical' &&
+      card.querySelector('p span')?.textContent === 'Plug in this controller to charge it.' &&
+      card.querySelectorAll('[data-seat="1"] .seatLamps .on').length === 2
+  })
+  await snapshot(desktop.power.notice.contents, 'padAlert')
   await desktop.dispatch('controllers')
   await until(contents, function controllerLabels() {
     const first = document.querySelector('[data-id="player-0"]')
@@ -417,8 +426,14 @@ async function verifyControllers(desktop) {
   tap(1, 1)
   await changed(() => hub.hintSeat === 1 && controllers.overlay.visible, 'guest hint')
   await until(controllers.overlay.contents, function playerHint() {
-    return document.querySelector('p[role="status"]').textContent === 'Player 2  ·  Press Home to change order'
+    const card = document.querySelector('[data-kind=player]')
+    const label = card?.querySelector('p[role=status]')
+    return label?.clientWidth && label.scrollWidth <= label.clientWidth &&
+      label.querySelector('strong')?.textContent === 'Player 2  ·  Switch to Player 1' &&
+      card.querySelector('p span')?.textContent === 'Home › Controllers › Change Order' &&
+      card.querySelectorAll('[data-seat="1"] .seatLamps .on').length === 2
   })
+  await snapshot(controllers.overlay.contents, 'playerHint')
   if (controllers.overlay.inline) {
     const hint = controllers.overlay.surface.getBounds()
     assert.ok(hint.y > desktop.window.getContentSize()[1] / 2)

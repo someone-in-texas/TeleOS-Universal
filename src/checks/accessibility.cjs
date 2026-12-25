@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict')
 const { entry } = require('../console/protocol.cjs')
 const { read, until } = require('./renderer.cjs')
-const { Notice } = require('../console/notice.cjs')
+const { Notice, batteryHint } = require('../console/notice.cjs')
 const { inspect: inspectPNG } = require('../photos/png.cjs')
 const { decode } = require('../photos/pixels.cjs')
 const { snapshot } = require('./snapshot.cjs')
@@ -300,20 +300,21 @@ async function homeReceipts(desktop) {
   const warnings = new Notice(host, 'power')
   try {
     const rgba = Uint8Array.from({ length: 16 }, (_, i) => i % 2 ? 255 : 0)
-    await notice.show('Screenshot saved', true, false, { width: 2, height: 2, rgba })
-    await warnings.show('Low battery', false, false)
+    await warnings.show(batteryHint({ kind: 'pad', index: 3 }))
+    await notice.show({ text: 'Screenshot saved', success: true, preview: { width: 2, height: 2, rgba } })
     assert.ok(!notice.surface && !warnings.surface)
     await until(contents, function samePage() {
       const card = document.querySelector('#receipts [data-kind=capture]')
       return card?.querySelector('[role=status]')?.textContent === 'Screenshot saved' &&
         card.querySelector('canvas').width === 2 && card.clientWidth > 50 &&
-        document.querySelector('#receipts [data-kind=power] p')?.textContent === 'Low battery' &&
+        document.querySelector('#receipts [data-kind=power] strong')?.textContent === 'Player 4  ·  Battery critical' &&
+        document.querySelectorAll('#receipts [data-seat="3"] .seatLamps .on').length === 4 &&
         document.activeElement.matches('.cover.current') && getComputedStyle(card).pointerEvents === 'none'
     })
     const sample = await read(contents, async function marker() {
       await new Promise(requestAnimationFrame)
       await new Promise(requestAnimationFrame)
-      const rect = document.querySelector('#receipts canvas').getBoundingClientRect()
+      const rect = document.querySelector('#receipts [data-kind=capture] canvas').getBoundingClientRect()
       return { x: Math.round(rect.x + rect.width / 2) - 2, y: Math.round(rect.y + rect.height / 2) - 2,
         width: 4, height: 4 }
     })
