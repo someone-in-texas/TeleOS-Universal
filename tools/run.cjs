@@ -249,6 +249,7 @@ function preview() {
     'battery.png', 'keysDefault.png', 'keys.png', 'edge.png', 'reader.png', 'types.png', 'import.png',
     'selector.png', 'collections.png', 'shopPreview.png', 'shopDetails.png', 'shopAbout.png', 'trust.png', 'localReview.png', 'gameAccess.png',
     'longShelf.png', 'starter.png', 'beacon.png', 'charging.png', 'allGames.png', 'smallHome.png',
+    'addGame.png', 'manualGame.png',
     'contrastHome.png', 'contrastSettings.png', 'contrastStats.png', 'forcedHome.png', 'forcedSettings.png', 'forcedStats.png',
     'contrastManager.png', 'forcedManager.png', 'homeReminder.png',
     'contrastSelector.png', 'forcedSelector.png', 'contrastShop.png', 'forcedShop.png', 'wishlist.png', 'emptyWishlist.png',

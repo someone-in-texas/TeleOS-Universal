@@ -77,7 +77,10 @@ function panelRows(panel) {
     fullAtLaunch: 'expand', reduced: 'motion', haptics: 'haptic', shops: 'shield', updates: 'update',
     help: 'question', consoleLog: 'book', log: 'book', updCheck: 'refresh', updHelp: 'information',
     updIssues: 'folder', updRecover: 'caution', about: 'information',
-    play: 'startGame', go: 'goHome', mark: 'envelope', revealGame: 'folder', close: 'stop',
+    play: 'startGame', go: 'goHome', mark: 'envelope', revealGame: 'folder', close: 'closeGame',
+    confirmClose: 'closeGame', confirmSwitch: 'closeGame', getMac: 'link', continue: 'checkmark',
+    manual: 'addFolder', chooseGame: 'folder', chooseGames: 'folder', reviewGames: 'layers', reviewAgain: 'refresh',
+    chooseProfile: 'folder', installProfile: 'importFile', githubGame: 'link', githubProfile: 'link', githubShop: 'link',
     forgetGame: 'minusCircle', back: 'returnArrow', profileIssues: 'caution',
     updDaily: 'calendar', updLogin: 'accessKey', updCopy: 'copy', updStop: 'stop', updInstall: 'update',
     updPrevious: 'folder', updOriginal: 'folder', updHide: 'visibility', updMute: 'bell',
@@ -108,6 +111,12 @@ function panelRows(panel) {
     else if (row.key.startsWith('light-')) choice.append(icon('light'))
     else if (row.cover) choice.append(picture(row.cover))
     else if (row.key.startsWith('libraryGame')) choice.append(icon('pad'))
+    else if (row.key.startsWith('found-')) choice.append(icon('videoGame'))
+    else if (row.key.startsWith('missing-')) choice.append(icon('caution'))
+    else if (row.key.startsWith('installLocal-')) choice.append(icon('addFolder'))
+    else if (row.key.startsWith('confirmForget-')) choice.append(icon('minusCircle'))
+    else if (row.key.startsWith('startOffline-')) choice.append(icon('startGame'))
+    else if (row.key.startsWith('connectOnce-')) choice.append(icon('link'))
     else if (row.key.startsWith('confirmPower-')) choice.append(icon('power'))
     else if (icons.has(row.key)) choice.append(icon(icons.get(row.key)))
     else choice.append(element('i', 'bullet'))

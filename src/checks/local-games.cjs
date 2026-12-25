@@ -173,16 +173,35 @@ async function verifyLocalGames(desktop, { keys, paint }) {
   })
   const shown = []
   manager.reveal = file => shown.push(file)
-  const choose = async () => {
+  const choose = async (inspect = false) => {
     await dispatch('add')
+    if (inspect) {
+      await until(contents, function addChoices() {
+        const manual = document.querySelector('[data-panel="add"] [data-id="manual"]')
+        return document.activeElement.dataset.id === 'shop' && manual?.querySelector('.desktopHint') &&
+          manual.querySelector('use').getAttribute('href') === '#addFolder'
+      })
+      await paint(contents, 'addGame')
+      assert.ok(await read(contents, function addHints() {
+        const labels = document.querySelectorAll('[data-panel="add"] .padDetail > span')
+        return labels.length === 2 && [...labels].every(label => label.scrollWidth <= label.clientWidth + 1)
+      }))
+    }
     await dispatch('click-manual')
+    if (inspect) {
+      await until(contents, function manualChoices() {
+        return document.activeElement.dataset.id === 'chooseGame' &&
+          document.querySelector('[data-id="githubGame"] use')?.getAttribute('href') === '#link'
+      })
+      await paint(contents, 'manualGame')
+    }
     await dispatch('click-chooseGame')
     assert.equal(menu.layer.key, 'localReview')
     assert.equal(menu.layer.focus, 'back')
     assert.ok(!JSON.stringify(menu.view()).includes(root))
   }
   const approve = () => dispatch('click-' + menu.layer.action)
-  await choose()
+  await choose(true)
   await until(contents, function cancelFirst() {
     return document.activeElement.dataset.id === 'back' && document.querySelector('[data-panel="localReview"]') &&
       document.body.textContent.includes('demo.orbit-0')

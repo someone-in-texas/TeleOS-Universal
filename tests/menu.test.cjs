@@ -264,6 +264,31 @@ test('HOME-03 Add Game follows the active input and goes straight to Discover fr
   assert.equal(menu.layer.focus, 'shop')
 })
 
+test('HOME-13 Add Game explains each source and when a desktop is required', () => {
+  const menu = build()
+  go(menu, 'add')
+  const rows = () => menu.view().panel.rows
+  assert.deepEqual(rows().map(row => row.label), ['Discover', 'Add Manually…'])
+  assert.equal(rows()[0].detail, 'Browse games in your shops.')
+  assert.equal(rows()[1].detail, 'Choose a local cartridge or enter a GitHub repository URL.')
+  assert.ok(rows()[1].desktopOnly && !rows()[1].disabled)
+  assert.equal(menu.point('manual'), true)
+  menu.displayMode(true, false)
+  assert.equal(menu.layer.focus, 'shop')
+  assert.ok(rows()[1].disabled)
+  assert.equal(rows()[1].detail, 'Use a keyboard or mouse in a normal window.')
+  go(menu, 'click-manual')
+  assert.equal(menu.layer.key, 'add')
+  menu.displayMode(false, false)
+  assert.equal(rows()[1].disabled, false)
+  menu.action('down', true)
+  assert.ok(rows()[1].disabled)
+  assert.equal(menu.layer.focus, 'shop')
+  go(menu, 'down', 'select')
+  assert.equal(menu.layer.key, 'manual')
+  assert.equal(menu.layer.focus, 'chooseGame')
+})
+
 test('HOME-08 switching to a pad cannot activate a replacement for a desktop row', () => {
   for (const [panel, key, replacement] of [
     ['details', 'revealGame', 'play'], ['add', 'manual', 'shop'],

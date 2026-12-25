@@ -57,6 +57,7 @@ h2 { flex: 1; font-size: 3.4rem; font-weight: 700; line-height: 1.16; letter-spa
 .arrow { font: 600 2.5rem system-ui; opacity: .56 }
 .choice.danger { color: #ffaebf }
 .choice.danger .bullet { background: currentColor }
+.choice.danger > svg { color: inherit }
 .choice.current:enabled {
   box-shadow: inset 0 0 0 .24rem var(--ice); background: #73faff24;
 }

@@ -178,7 +178,12 @@ function describe(menu, layer) {
         (suspended ? ' Any unsaved game progress will be lost.' : ''),
       rows: [cancel, row(layer.action, 'Power Off TeleOS', '', menu.full || menu.changing)] }
     case 'add':
-      return { title: 'Add Game', rows: [row('shop', 'Discover'), row('manual', 'Add Manually', '', menu.desktopBlocked)] }
+      return { title: 'Add Game', rows: [
+        { ...row('shop', 'Discover'), detail: 'Browse games in your shops.' },
+        { ...row('manual', 'Add Manually…', '', menu.desktopBlocked), desktopOnly: true,
+          detail: menu.desktopBlocked ? 'Use a keyboard or mouse in a normal window.' :
+            'Choose a local cartridge or enter a GitHub repository URL.' }
+      ] }
     case 'manual':
       return { title: 'Add Manually', text: 'Choose a trusted game. Keep personal files outside its game folder.',
         rows: [choose, github('githubGame'), row('chooseGames', 'Find Games in a Folder…', '', menu.desktopBlocked), ...found,
