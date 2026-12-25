@@ -16,10 +16,10 @@
     }
   },
   "priority": {
-    "inputs": "5dd7a256257e415a57188c07dbb42084c4af204921bc35e1dee0d5b7440b6481",
+    "inputs": "efc3d587e911a8845aff7601bf4d2e4a5613ac22936f45525e3b44464b716df5",
     "accepted": {
-      "rows": 2480,
-      "sha256": "838c6b247da46d66091f5c9922bd3e09a5443cac5c75de0eaa007b8080e8999b"
+      "rows": 2800,
+      "sha256": "8967f49fbb9d1cd45514549ec12cac50e4c70daee3e713e369b44a139000ddfe"
     }
   },
   "wheel": {

@@ -29,7 +29,7 @@ function insertPriority(template) {
 
 const attempts = []
 for (const owner of ['key', 'motion', 'keyThenMotion', 'first']) {
-  for (const change of ['none', 'panel', 'focus', 'empty', 'refill', 'swap', 'cancel', 'resume']) {
+  for (const change of ['none', 'panel', 'focus', 'empty', 'refill', 'swap', 'cancel', 'resume', 'close']) {
     for (const elapsed of [150, 399, 400, 401, 899, 900, 901, 1999, 2000, 2001]) {
       for (let player = change === 'empty' ? 1 : 0; player < 4; player++) {
         for (const promotion of [false, true]) attempts.push({ owner, change, elapsed, player, promotion })
@@ -54,6 +54,7 @@ function accepted({ owner, change, elapsed, player, promotion }) {
   if (change === 'focus') show(null, false)
   if (change === 'cancel') show('loading')
   if (change === 'resume') show('playing')
+  if (change === 'close') show('stopping')
   if (change === 'empty' || change === 'refill') hub.disconnect(1)
   if (change === 'refill') hub.connect({ token: 5, key: 5 })
   if (change === 'swap') {

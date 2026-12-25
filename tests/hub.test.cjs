@@ -212,8 +212,8 @@ test('HOME-07 desktop cancels repeats, Capture stays reserved and promotion bypa
   assert.equal(actions.length, 4)
 })
 
-test('HOME-07 a canceled launch or quick return from play clears earlier input priority', () => {
-  for (const phase of ['loading', 'playing']) {
+test('HOME-07 canceling, suspending or closing a game clears earlier input priority', () => {
+  for (const phase of ['loading', 'playing', 'stopping']) {
     for (const pad of [false, true]) {
       const { hub, show, press, send, actions, hints, at } = fixture()
       if (pad) {

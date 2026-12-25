@@ -8,6 +8,11 @@ const { powerDown } = require('./shutdown.cjs')
 const { switchProfile, outputProfile } = require('./switch.cjs')
 const { SwitchLink } = require('./switch-link.cjs')
 
+function playState(playing, panel) {
+  if (playing) return 'playing'
+  return panel === 'loading' || panel === 'stopping' ? panel : 'home'
+}
+
 class ControllerHub {
   #selecting
   #shutdown
@@ -132,7 +137,7 @@ class ControllerHub {
     if (this.#shutdown) return
     // Like Mac, reset navigation priority on play state changes. Opening
     // a panel, moving controllers or refilling a seat stays within Home.
-    if (this.playing !== playing || (this.panel === 'loading') !== (panel === 'loading')) {
+    if (playState(playing, panel) !== playState(this.playing, this.panel)) {
       this.priority = new NavigationPriority()
     }
     const transition = this.active !== active || this.playing !== playing || this.panel !== panel

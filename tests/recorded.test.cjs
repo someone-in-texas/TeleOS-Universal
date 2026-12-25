@@ -8,7 +8,7 @@ test('PAD-07 and PAD-16 reproduce the recorded gate, seat and visibility decisio
 })
 
 test('HOME-07 reproduce desktop and first-player priority across play and seat changes', () => {
-  assert.deepEqual(require('./mac-priority.cjs')(), { decisions: 2480, accepted: 1808 })
+  assert.deepEqual(require('./mac-priority.cjs')(), { decisions: 2800, accepted: 2128 })
 })
 
 test('MENU-04 reproduce typed character actions on Home and in five panels', () => {

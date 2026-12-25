@@ -2,7 +2,7 @@ import Foundation
 
 // Insert NavigationPriority here.
 
-private enum Phase { case home, loading, playing }
+private enum Phase { case home, loading, playing, stopping }
 
 private struct Console {
     var navigationPriority = NavigationPriority()
@@ -30,6 +30,7 @@ private struct Attempt: Decodable {
         switch change {
         case "cancel": console.state = .loading
         case "resume": console.state = .playing
+        case "close": console.state = .stopping
         default: break
         }
         console.state = .home

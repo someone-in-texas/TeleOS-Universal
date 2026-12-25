@@ -239,7 +239,7 @@ mkdir .local/inputs/navigation && git -C "$PUBLIC_MAC" archive fc3e814f16f52e65c
 node tests/mac-priority.cjs
 ```
 
-The [priority comparison](../tests/mac-priority.cjs) verifies both file digests before compiling the Mac timing rule and the reset from the play state observer. It compares 2,480 synthetic navigation decisions across player numbers, promotion, focus changes, seat changes and trips into and out of a game. The ordinary test suite uses the recorded outcomes and needs no Swift tools or controllers.
+The [priority comparison](../tests/mac-priority.cjs) verifies both file digests before compiling the Mac timing rule and the reset from the play state observer. It compares 2,800 synthetic navigation decisions across player numbers, promotion, focus changes, seat changes, canceled launches, suspension and closing a game. The ordinary test suite uses the recorded outcomes and needs no Swift tools or controllers.
 
 ### Compare cartridge requests
 
