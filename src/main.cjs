@@ -11,7 +11,8 @@ const { electron } = require('../targets.json')
 
 app.enableSandbox()
 const target = host()
-const preview = portable.verifyPreview(app.getAppPath(), target, process.execPath, process.argv)
+const distribution = portable.verifyPreview(app.getAppPath(), target, process.execPath, process.argv)
+const preview = distribution?.root
 const badge = preview && require('./console/mark-command.cjs').previewRequest(app.getAppPath(), process.argv)
 if (badge) app.disableHardwareAcceleration()
 const smoke = process.argv.includes('--smoke')
@@ -140,7 +141,8 @@ if (badge) {
   if (smoke && app.runningUnderARM64Translation) throw new Error('Translated binary, native test unavailable')
   if (smoke && process.platform === 'darwin') app.dock.hide()
   Menu.setApplicationMenu(null)
-  if (consoleMode) return require('./console/desktop.cjs').runConsole(target, store, smoke, fail, login, scope)
+  if (consoleMode) return require('./console/desktop.cjs').runConsole(target, store, smoke, fail, login, scope,
+    distribution?.prepareControllers)
   if (storage) {
     const phase = process.argv.includes('--reopen') ? 'reopen' : process.argv.includes('--read') ? 'read' : 'write'
     return require('./checks/storage.cjs').checkStorage(target, store, phase)

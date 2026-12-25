@@ -2,6 +2,8 @@
 
 Controller work targets the [Mac 2.1.0 input model](https://github.com/someone-in-texas/TeleOS-for-Mac/tree/fc3e814f16f52e65c06a2c87944fab8f150630aa/Sources). The helper is optional. Ordinary builds, tests and keyboard play require no native toolchain or controller permission.
 
+For a private standalone check, [include one selected helper](previews.md#include-a-controller-build). Virtual and hardware modes use separate builds. Starting a standalone preview without `--gamepads` leaves physical controllers off.
+
 ## Native development test
 
 Use the [native target procedure](targets.md) on Windows and Linux x64 and ARM64, and optionally either Mac CPU. Use the appropriate native C compiler and build tools, CMake 3.22 or later and a local filesystem with sufficient space for the extracted SDL sources. This build expects a Visual Studio generator and installed Windows SDK on Windows, or a native C toolchain with Make on Linux and Mac. On Linux check the distribution’s [SDL build dependencies](https://wiki.libsdl.org/SDL3/README-linux). Never change device permissions to pass a check.

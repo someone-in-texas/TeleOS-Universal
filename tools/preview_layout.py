@@ -25,7 +25,7 @@ case "$0" in
 esac
 case "$#" in
   0) ;;
-  1) [ "$1" = "--smoke" ] || exit 64 ;;
+  1) [ "$1" = "--smoke" ] || [ "$1" = "--gamepads" ] || exit 64 ;;
   2) [ "$1" = "--mark-unread" ] && [ "${#2}" -le 120 ] || exit 64
      case "$2" in ''|[!a-z]*|*[!a-z0-9.-]*) exit 64 ;; esac ;;
   *) exit 64 ;;
@@ -143,7 +143,7 @@ class Layout:
         required = [NAMES[system]] + ([binary] if system == "darwin" else [])
         check(all(self.records[name]["executable"] for name in required))
 
-    def application(self, folder):
+    def application(self, folder, *, controller=None):
         file = folder / "build.json"
         check(file.is_file() and file.resolve() == file and file.stat().st_nlink == 1 and file.stat().st_size <= 2**21)
         manifest = file.read_bytes()
@@ -151,10 +151,12 @@ class Layout:
         check(folder.name == self.target["id"] + "-" + fingerprint[:16])
         build = json.loads(manifest)
         check(build["format"] == 1 and build["target"] == self.target and build["electron"] == MATRIX["electron"])
+        check("controller" not in build and "profilePreview" not in build)
         files = build["files"]
         check({"NOTICES.txt", "app/LICENSE", "app/NOTICE", "app/src/main.cjs", "app/package.json",
                "resources/manifest.json"}.issubset(files))
-        remaining = LIMIT - len(manifest) - 65
+        original_size = len(manifest)
+        remaining = LIMIT - original_size - 65
         for name, expected in files.items():
             check(name == "NOTICES.txt" or name.startswith(("app/", "presentation/", "resources/")))
             file = folder / safe(name)
@@ -162,8 +164,24 @@ class Layout:
                   file.stat().st_size <= remaining)
             data = file.read_bytes()
             check(digest(data) == expected, "application changed while packaging")
+            if name == "NOTICES.txt" and controller:
+                from preview_pads import notice
+                data += notice(controller[0])
+                files[name] = digest(data)
             remaining -= len(data)
             self.add("resources/" + name, data)
+        if controller:
+            mode, key, selected = controller
+            check({"app/tools/pads.cjs", "app/reference/sdl.json"}.issubset(files))
+            build["controller"] = {"mode": mode, "id": key}
+            for name, data in selected.items():
+                check(name.startswith("host/pads/") and name not in files)
+                self.add("resources/" + name, data)
+                files[name] = digest(data)
+                remaining -= len(data)
+            manifest = (json.dumps(build, indent=2, sort_keys=True) + "\n").encode()
+            check(remaining >= len(manifest) - original_size and len(manifest) <= 2**21)
+            fingerprint = digest(manifest)
         self.add("resources/build.json", manifest)
         self.add("resources/teleos.sha256", (fingerprint + "\n").encode())
 

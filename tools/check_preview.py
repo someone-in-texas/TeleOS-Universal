@@ -111,6 +111,17 @@ def smoke(root, target, *, mac_app=False):
         check(len(sessions) == 1 and not (sessions[0] / "running").exists() and
               not list(Path(folder).rglob("TeleOS Universal Preview/console-v1")), "unexpected profile after exit")
         resources = root / ("Contents/Resources" if mac_app else "resources")
+        build = resources / "build.json"
+        check(0 < build.stat().st_size <= 2**21)
+        controller = json.loads(build.read_bytes()).get("controller")
+        if controller is not None:
+            check(isinstance(controller, dict) and controller.get("mode") in ("virtual", "devices"))
+            virtual = controller["mode"] == "virtual"
+            switches = 2 if virtual and report["id"] == "teleos.comet-run" else 0
+            check(report.get("virtualControllers") is virtual and report.get("usbReports") is virtual and
+                  type(report.get("switchReaders")) is int and report["switchReaders"] == switches and
+                  report.get("switchProfiles") is bool(switches),
+                  "unexpected controller test result")
         if (resources / "app/src/console/mark-command.cjs").is_file():
             # The preview-check environment must refuse a permanent mark.
             # Check cleanup before the parent retires the disposable home.

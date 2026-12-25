@@ -10,6 +10,22 @@ PREFIX = "host/pads/"
 MODES = ("virtual", "devices")
 
 
+def options(parser):
+    flags = parser.add_mutually_exclusive_group()
+    flags.add_argument("--virtual-pads", metavar="ID", action="append", help="include a virtual test build by digest")
+    flags.add_argument("--device-pads", metavar="ID", action="append", help="include an opt-in hardware build by digest")
+
+
+def requested(target, args):
+    builds = [(mode, key) for mode, keys in (("devices", args.device_pads), ("virtual", args.virtual_pads))
+              for key in keys or []]
+    if not builds:
+        return None
+    require(len(builds) == 1 and args.target == target["id"], "use one controller build and one matching target")
+    mode, key = builds[0]
+    return mode, key, selected(target, mode, key)
+
+
 def selected(target, mode, identity, *, root=ROOT):
     require(target in MATRIX["targets"] and mode in MODES and isinstance(identity, str)
             and re.fullmatch("[0-9a-f]{64}", identity), "use the controller build's complete digest")

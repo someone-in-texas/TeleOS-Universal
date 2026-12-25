@@ -13,7 +13,7 @@ python3 -I tools/portable.py linux-arm64 --directory PATH_TO_ELECTRON_ZIPS
 
 The first explicitly downloads the pinned Electron release into memory. The second is offline and takes the original ZIP names from `npm run targets`. Substitute any of the six target IDs or `all`. The [builder](../tools/portable.py) needs no system installation, npm modules or cross-compiler. The output volume must support hard links.
 
-After [preparing the public inputs](resources.md), you can append `--bundle official --theme` to either command for a private compatibility test. Verify the media notices and obtain any needed rights before distribution. The packaging path omits Orbit Arcade, the optional controller service, personal projects, settings, captures and links to a local repository or library. The archive carries the [agent agreement](../player/AGENTS.md.in) and an exact zero followed by a newline in `Settings/Contributor.conf`. The builder and external checker reject additional settings and local overrides. Older unsigned archives without this default need a fresh build. No contributor access is enabled. Controller hardware checks use the [checkout launcher](controllers.md).
+After [preparing the public inputs](resources.md), you can append `--bundle official --theme` to either command for a private compatibility test. Verify the media notices and obtain any needed rights before distribution. The default package omits the controller service. All packages omit Orbit Arcade, personal projects, settings, captures and links to a local repository or library. The archive carries the [agent agreement](../player/AGENTS.md.in) and an exact zero followed by a newline in `Settings/Contributor.conf`. The builder and external checker reject additional settings and local overrides. Older unsigned archives without this default need a fresh build. No contributor access is enabled. Use the [checkout launcher](controllers.md) or [include a controller build](#include-a-controller-build) to test gamepads.
 
 ## Inspect and run
 
@@ -39,6 +39,32 @@ The first command compares each file, rejects additional entries and checks the 
 | Mac Intel and Apple Silicon, unofficial | tar.gz | `./TeleOS-Universal.command` |
 
 The interactive preview uses a separate [per-user store](console.md#data-and-limits). Close it before testing another copy. A previous executable can remain in place. Preserve the data separately and check schema compatibility before switching builds. Removing a preview never requires deleting a library, changing a shortcut or stopping another application.
+
+## Include a controller build
+
+This option is for core developers. The ordinary build and keyboard controls need no helper. To test a standalone package, first build one [virtual controller helper](controllers.md#native-development-test) on the target computer. Keep the full 64-character ID from the build. Use a trusted checkout and your own output. A digest identifies a file and cannot tell you who built it.
+
+For example, on Linux ARM64 with the reviewed runtime archive available locally, replace the two placeholders and run the following command.
+
+```sh
+python3 -I tools/portable.py linux-arm64 --directory PATH_TO_ELECTRON_ZIPS --virtual-pads BUILD_ID
+```
+
+Use one matching target and one ID. [Verify the extracted package and run the smoke check](#inspect-and-run). It starts the virtual helper in a disposable home and checks controller and USB reports. With the official selection, check for both simulated Switch readers. Virtual builds never request hardware. Starting the same package normally leaves the helper off.
+
+To test physical gamepads separately, use a [device build](controllers.md#device-build-and-limits) and `--device-pads BUILD_ID` in place of the virtual option. Neither packaging nor the smoke check starts a device helper. The ordinary launch also leaves it off. After verifying the package and getting the player's permission for controller input and rumble, use the matching command inside the extracted folder.
+
+| System | Start with gamepads |
+| --- | --- |
+| Windows PowerShell | `.\TeleOS-Universal.exe --gamepads` |
+| Linux | `./TeleOS-Universal --gamepads` |
+| Mac development archive | `./TeleOS-Universal.command --gamepads` |
+
+For a [local Mac app](#local-mac-app), use the same build options with `tools/mac_preview.py`. Launch the verified app's `Contents/MacOS/TeleOS Universal Preview` executable with `--gamepads` only for a device build. TeleOS for Mac remains the recommended Mac edition.
+
+Quit and restart normally to return to keyboard-only play. Keep OS permissions unchanged. If the program cannot start the helper, use the keyboard and check the target and package. Separate Bluetooth management, experimental direct input readers, power monitoring and channel helpers still use a development checkout.
+
+The [packager](../tools/preview_pads.py) checks the mode, target, executable header, SDL license and current helper sources. The selected bytes and notice are indexed under `resources/host/pads/` or the Mac app's `Contents/Resources/host/pads/`. The application verifies them before opening its library and stages only the selected executable in its temporary directory. It accepts no helper path. Treat each package as a private, independent test build. Check native dependencies, signing, licenses and device behavior on every target before distribution.
 
 ## After a playtest
 

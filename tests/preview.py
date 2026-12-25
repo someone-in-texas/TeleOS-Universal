@@ -100,6 +100,12 @@ class Tests(unittest.TestCase):
                     self.assertEqual(select(), {"host/pads/" + binary: header, "host/pads/LICENSE.txt": b"notice",
                                                 "host/pads/helper.json": contents})
                     self.assertIn(b"host/pads/LICENSE.txt", pads.notice(mode))
+                    self.check_packaged_controller(root, target, mode, key, select())
+                    for wrong_target, devices, virtual in [("all", [key], None), (target["id"], [key], [key]),
+                                                           (target["id"], None, [key, key])]:
+                        args = SimpleNamespace(target=wrong_target, device_pads=devices, virtual_pads=virtual)
+                        with self.assertRaisesRegex(ValueError, "one controller build"):
+                            pads.requested(target, args)
                     other = next(t for t in MATRIX["targets"] if t["platform"] == system and t["arch"] != target["arch"])
                     with self.assertRaisesRegex(ValueError, "architecture"):
                         pads.selected(other, mode, key, root=root)
@@ -125,6 +131,37 @@ class Tests(unittest.TestCase):
                     (root / "another").unlink()
                     self.assertEqual((out / "helper.json").read_bytes(), contents)
 
+    def check_packaged_controller(self, root, target, mode, key, group):
+        names = ("NOTICES.txt", "app/LICENSE", "app/NOTICE", "app/src/main.cjs", "app/package.json",
+                 "resources/manifest.json", "app/tools/pads.cjs", "app/reference/sdl.json")
+        files = {name: digest(name.encode()) for name in names}
+        build = {"format": 1, "target": target, "electron": MATRIX["electron"], "files": files}
+        manifest = (json.dumps(build, indent=2, sort_keys=True) + "\n").encode()
+        folder = root / (target["id"] + "-" + digest(manifest)[:16])
+        if not folder.exists():
+            for name in names:
+                file = folder / name
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_bytes(name.encode())
+            (folder / "build.json").write_bytes(manifest)
+        layout = Layout(target)
+        layout.application(folder, controller=(mode, key, group))
+        current = layout.data["resources/build.json"]
+        self.assertEqual(layout.data["resources/teleos.sha256"], (digest(current) + "\n").encode())
+        upgraded = json.loads(current)
+        self.assertEqual(upgraded["controller"], {"mode": mode, "id": key})
+        self.assertEqual(upgraded["files"], {name: digest(layout.data["resources/" + name])
+                                             for name in [*files, *group]})
+        self.assertTrue(layout.data["resources/NOTICES.txt"].endswith(pads.notice(mode)))
+        for name, data in group.items():
+            self.assertFalse(layout.records["resources/" + name]["executable"])
+            self.assertEqual(layout.data["resources/" + name], data)
+        plain = Layout(target)
+        plain.application(folder)
+        self.assertEqual(plain.data["resources/build.json"], manifest)
+        self.assertEqual(plain.data["resources/NOTICES.txt"], b"NOTICES.txt")
+        self.assertFalse(any(name.startswith("resources/host") for name in plain.records))
+
     def test_mac_launcher(self):
         self.assertIn(b'--mark-unread', COMMAND)
         if os.name != "posix":
@@ -140,11 +177,12 @@ class Tests(unittest.TestCase):
             def run(*args):
                 return subprocess.run(["/bin/sh", str(launcher), *args], stdout=subprocess.PIPE,
                                       stderr=subprocess.PIPE, cwd=folder, timeout=5, text=True)
-            for args in [[], ["--smoke"], ["--mark-unread", "demo.circuit-1"]]:
+            for args in [[], ["--smoke"], ["--gamepads"], ["--mark-unread", "demo.circuit-1"]]:
                 result = run(*args)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout.splitlines(), [str(root / "resources/app"), *args])
-            for args in [["--mark-unread"], ["--mark-unread", ""], ["--mark-unread", "demo", "--smoke"],
+            for args in [["--smoke", "--gamepads"], ["--gamepads=other"], ["--gamepads", "--gamepads"],
+                         ["--mark-unread"], ["--mark-unread", ""], ["--mark-unread", "demo", "--smoke"],
                          ["--mark-unread", "--no-sandbox"], ["--mark-unread", "../path"],
                          ["--play", "demo"], ["--mark-unread", "x" * 121], ["--mark-unread", "demo; exit 0"]]:
                 result = run(*args)

@@ -27,14 +27,16 @@ class Controllers {
     })
   }
 
-  async open() {
+  async open(bundled) {
     const { desktop } = this
     const flag = desktop.smoke ? '--virtual-controllers=' : '--controllers='
     const value = process.argv.find(arg => arg.startsWith(flag))
-    if (!value) return
+    if (!value && !bundled) return
+    if (value && bundled) throw new Error('Use one controller source')
     this.mode = desktop.smoke ? 'virtual' : 'devices'
-    const config = prepare(this.mode, value.slice(flag.length), app.getPath('temp'),
-      path.resolve(desktop.root, '../../..'))
+    const config = bundled ? bundled(app.getPath('temp')) :
+      prepare(this.mode, value.slice(flag.length), app.getPath('temp'), path.resolve(desktop.root, '../../..'))
+    if (config.mode !== this.mode) throw new Error('Unexpected controller mode')
     this.config = config
     this.overlay = new Notice(desktop, 'player')
     config.profiles = desktop.menu.home.inputProfiles

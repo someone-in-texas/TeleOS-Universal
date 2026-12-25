@@ -95,7 +95,7 @@ test('build all six payloads offline, check every selected byte and preserve alt
     const name = { win32: 'TeleOS-Universal.exe', linux: 'TeleOS-Universal',
       darwin: 'Electron.app/Contents/MacOS/Electron' }[target.platform]
     const binary = path.join(copy, name)
-    const check = (...args) => verifyPreview(portableApp, target, binary, args)
+    const check = (...args) => verifyPreview(portableApp, target, binary, args).root
     fs.cpSync(dir, resources, { recursive: true })
     const stamp = path.join(resources, 'teleos.sha256')
     assert.throws(() => check())
@@ -119,7 +119,7 @@ test('build all six payloads offline, check every selected byte and preserve alt
     assert.equal(check(), copy)
     assert.throws(() => verifyPreview(portableApp, target, process.execPath, []))
     assert.throws(() => verifyPreview(portableApp, { ...target, arch: 'wrong' }, binary, []))
-    for (const flag of ['--storage', '--power=0', '--power', '--bluetooth', '--bluetooth=0',
+    for (const flag of ['--gamepads', '--gamepads=bad', '--storage', '--power=0', '--power', '--bluetooth', '--bluetooth=0',
       '--controllers=0', '--usb-profile', '--switch-input', '--switch-input=1',
       '--no-sandbox', '--remote-debugging-port=9222']) {
       assert.throws(() => check(flag))
@@ -261,7 +261,7 @@ function verifyMacResources(dir, target, copy) {
   seal()
   assert.throws(verify)
   for (const name of data.locales) fs.mkdirSync(path.join(folder, name))
-  assert.equal(verify(), root)
+  assert.equal(verify().root, root)
   assert.equal(openHome(app, target.id).game.id, 'example.bench')
   assert.throws(() => verifyPreview(app, target, path.join(root, 'Contents/MacOS/Electron'), []))
   assert.throws(() => verifyPreview(app, target, binary, ['--channels']))

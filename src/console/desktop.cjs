@@ -211,7 +211,7 @@ class Desktop {
     })
   }
 
-  async open() {
+  async open(prepareControllers) {
     const { contents, menu } = this
     this.resize()
     const current = view => view === this.lastView && this.active && !this.log && !this.sheetOpen &&
@@ -238,7 +238,7 @@ class Desktop {
       }, (id, source) => this.run(() => menu.repositories.submit(id, source)), focus)
     })
     await deadline(Promise.all([contents.loadURL(protocol.entry), this.toolbar.open(), ready]), 15000, 'Home did not start')
-    await Promise.all([this.controllers.open(), this.power.start()])
+    await Promise.all([this.controllers.open(prepareControllers), this.power.start()])
     const bluetooth = process.argv.find(value => value.startsWith('--bluetooth='))
     if (bluetooth && (this.smoke || !process.argv.some(value => value.startsWith('--controllers=')))) {
       throw new Error('Bluetooth needs interactive controller mode')
@@ -914,13 +914,13 @@ class Desktop {
   }
 }
 
-async function runConsole(target, storage, smoke, fail, login, scope) {
+async function runConsole(target, storage, smoke, fail, login, scope, prepareControllers) {
   const home = openHome(app.getAppPath(), target.id)
   if (scope !== home.profilePreview) throw new Error('The profile changed before launch')
   const subscriptions = new LocalShops(home, storage)
   await subscriptions.open()
   const desktop = new Desktop(target, storage, smoke, fail, home, subscriptions, login)
-  await desktop.open()
+  await desktop.open(prepareControllers)
   if (!smoke) return
   try {
     if (scope) {
