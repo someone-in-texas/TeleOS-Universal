@@ -495,7 +495,13 @@ class ConsoleMenu {
   action(command, pad = false) {
     if (this.changing) return
     if (this.recording) {
-      if (['back', 'home', 'click-bind-' + this.recording].includes(command)) this.cancelRecording()
+      if (['back', 'home', 'click-bind-' + this.recording].includes(command)) return this.cancelRecording()
+      // Explicit clicks on the recorder controls still work. Never let
+      // hover, key repeats or controller navigation change the target.
+      if (!pad && command.startsWith('click-')) {
+        const key = command.slice(6)
+        if (this.point(key)) return this.activate(key)
+      }
       return
     }
     this.pad = pad

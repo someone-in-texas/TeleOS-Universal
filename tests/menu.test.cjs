@@ -125,7 +125,8 @@ test('MENU-06 edit, cancel, clear and reset shortcuts without losing settings po
   const menu = build('windows-x64', values)
   go(menu, 'settings', 'click-keys', 'select')
   assert.equal(menu.recording, 'home')
-  assert.equal(menu.action('click-clear-home'), undefined)
+  assert.equal(menu.action('click-clear-home', true), undefined)
+  assert.equal(menu.recording, 'home')
   menu.record({ code: 'ControlLeft' })
   assert.equal(menu.layer.error, undefined)
   menu.record({ code: 'KeyQ', control: true })
@@ -156,6 +157,34 @@ test('MENU-06 edit, cancel, clear and reset shortcuts without losing settings po
   assert.equal(menu.recording, undefined)
   go(menu, 'back')
   assert.equal(menu.layer.focus, 'keys')
+})
+
+test('MENU-06 while recording, pointer controls stay explicit and keyboard hints follow the desktop', () => {
+  for (const target of ['macos-arm64', 'windows-x64', 'linux-arm64']) {
+    const menu = build(target, { edition: 'universal' })
+    go(menu, 'settings', 'click-keys')
+    const panel = () => menu.view().panel
+    const mac = target.startsWith('macos')
+    assert.ok(panel().detail.includes((mac ? '⌘ Return' : 'Ctrl+Enter') + ' and Home'))
+    assert.match(panel().help, /Right-click a cover/)
+    go(menu, 'select', 'down', 'hover-bind-controllers')
+    assert.equal(menu.recording, 'home')
+    assert.equal(menu.layer.focus, 'bind-home')
+    assert.match(panel().help, /Delete.*Escape/)
+    go(menu, 'click-bind-controllers')
+    assert.equal(menu.recording, 'controllers')
+    assert.equal(panel().detail, 'Press a shortcut with ' + (mac ? '⌘' : 'Ctrl') + ' for Controllers.')
+    go(menu, 'click-clear-controllers')
+    assert.equal(menu.recording, undefined)
+    assert.equal(menu.shortcuts.hint('controllers'), 'None')
+    go(menu, 'select', 'click-reset-controllers')
+    assert.equal(menu.recording, undefined)
+    assert.equal(menu.shortcuts.hint('controllers'), mac ? '⌘K' : 'Ctrl+K')
+    go(menu, 'click-clear-home', 'select', 'click-restoreShortcuts')
+    assert.equal(menu.layer.focus, 'bind-home')
+    assert.equal(menu.recording, undefined)
+    assert.deepEqual(menu.shortcuts.overrides(), {})
+  }
 })
 
 test('HOME-02 stop at shelf edges and restore shortcut when leaving All Games', () => {

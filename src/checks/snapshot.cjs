@@ -9,7 +9,7 @@ async function snapshot(contents, name, rectangle) {
   const allowed = ['game', 'race', 'home', 'log', 'details', 'stats', 'shop', 'collections', 'paused', 'settings', 'album', 'filter',
     'captureNotice', 'emptyGallery', 'photo', 'filterPad', 'albumPad', 'selector', 'shopPreview', 'shopAbout', 'trust', 'orbit',
     'install', 'shelf', 'library', 'libraryActions', 'switchGame', 'relay', 'shopDetails', 'wishlist', 'emptyWishlist',
-    'controllers', 'order', 'tester', 'battery', 'keys', 'reader', 'edge', 'types', 'import', 'localReview', 'longShelf',
+    'controllers', 'order', 'tester', 'battery', 'keysDefault', 'keys', 'reader', 'edge', 'types', 'import', 'localReview', 'longShelf',
     'consoleLog', 'settingsEnd', 'help', 'localShop', 'manageShop', 'copy', 'power', 'shutdown', 'catalogReview', 'catalogChecks',
     'updates', 'updateItem', 'updateReview', 'updateBadge', 'rankings', 'record', 'usb', 'wireless', 'developer',
     'checkedListing', 'packageSource', 'padAccess', 'packageReview', 'packageChecked', 'trustedGame',

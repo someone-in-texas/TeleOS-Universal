@@ -237,17 +237,20 @@ function describe(menu, layer) {
       const rows = []
       for (const [name, title] of Object.entries(actions)) {
         const auxiliary = 'bind-' + name
-        const other = Boolean(recording && recording !== name)
-        rows.push(row(auxiliary, title, recording === name ? 'Cancel' : shortcuts.hint(name), other),
-          { ...row('clear-' + name, 'Clear', title, !!recording || !shortcuts.values[name]), auxiliary },
+        rows.push(row(auxiliary, title, recording === name ? 'Cancel' : shortcuts.hint(name)),
+          { ...row('clear-' + name, 'Clear', title, !shortcuts.values[name]), auxiliary },
           { ...row('reset-' + name, 'Reset', title + ' to ' + label(shortcuts.defaultFor(name), mac),
-            !!recording || !shortcuts.changed(name)), auxiliary })
+            !shortcuts.changed(name)), auxiliary })
       }
       const changed = Object.keys(shortcuts.overrides()).length > 0
-      rows.push(row('restoreShortcuts', 'Restore All Defaults', changed ? '' : 'Defaults in use', !!recording || !changed))
-      const record = 'Hold ' + (mac ? '⌘' : 'Ctrl') + ' and press a key. Delete clears. Escape cancels.'
-      const hint = 'Select an action to change its shortcut. ' + (mac ? '⌘↩' : 'Ctrl+Enter') + ' always goes Home.'
-      return { title: 'Keyboard & Mouse', detail: recording ? record : hint, error: layer.error, recording, rows }
+      rows.push(row('restoreShortcuts', 'Restore All Defaults', changed ? '' : 'Defaults in use', !changed))
+      const detail = recording
+        ? 'Press a shortcut with ' + (mac ? '⌘' : 'Ctrl') + ' for ' + actions[recording] + '.'
+        : 'Select a shortcut to change it. ' + (mac ? '⌘ Return' : 'Ctrl+Enter') + ' and Home still resume a game.'
+      const help = recording
+        ? 'Try a new combination, press Delete to clear, or Escape to cancel.'
+        : 'Move the pointer to the top of a game for Home. Right-click a cover for details.'
+      return { title: 'Keyboard & Mouse', detail, help, mac, error: layer.error, recording, rows }
     }
     case 'help':
       return { title: helpTitle(mac), guide: guide(menu), rows: [done] }

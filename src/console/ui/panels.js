@@ -142,30 +142,48 @@ function panelRows(panel) {
 }
 
 function shortcutPanel(panel) {
-  const view = element('div', 'sheet shortcuts')
+  const icons = { home: 'goHome', hide: 'hiddenEye', controllers: 'pad', shops: 'compass',
+    settings: 'gear', fullScreen: 'expand' }
+  const view = element('div', 'sheet shortcuts' + (panel.mac ? '' : ' wideKeys'))
   view.append(titleBar(panel.title))
-  const hint = element('p', panel.error ? 'conflict' : 'byline', panel.error || panel.detail)
-  hint.setAttribute('role', panel.error ? 'alert' : 'status')
-  view.append(hint)
+  const help = element('div', 'keyHelp')
+  const hint = element('p', panel.recording ? 'listening' : '', panel.detail)
+  hint.setAttribute('role', 'status')
+  const note = element('p', panel.error ? 'conflict' : '', panel.error || panel.help)
+  if (panel.error) note.setAttribute('role', 'alert')
+  help.append(hint, note)
+  view.append(help)
   const choices = element('div', 'choices')
   let group
   for (const row of panel.rows) {
-    const node = button(row.key, '', 'choice')
+    const node = button(row.key, '', row.auxiliary ? 'auxiliary' : 'choice')
     node.disabled = row.disabled
     if (row.auxiliary) {
-      node.classList.add('auxiliary')
-      node.textContent = row.label
-      node.title = row.label + ' ' + row.value
+      const clear = row.key.startsWith('clear-')
+      node.classList.add(clear ? 'clearKey' : 'restoreKey')
+      node.append(icon(clear ? 'deleteKey' : 'refresh'))
+      node.title = clear ? 'Clear ' + row.value + ' shortcut' : 'Restore ' + row.value
       node.setAttribute('aria-label', node.title)
     } else {
       group = element('div', 'binding')
       choices.append(group)
-      node.append(element('span', 'name', row.label))
+      const name = element('span', 'name', row.label)
       if (row.key === 'restoreShortcuts') {
+        node.classList.add('restoreKey')
+        node.append(icon('refresh'), name)
         if (row.value) node.append(element('span', 'value', row.value))
+        else {
+          const indicator = element('span', 'arrow', '›')
+          indicator.setAttribute('aria-hidden', 'true')
+          node.append(indicator)
+        }
       } else {
-        node.append(element('kbd', '', row.value))
-        if (panel.recording && !node.disabled) node.classList.add('recording')
+        const action = row.key.slice('bind-'.length)
+        const recording = action === panel.recording
+        if (recording) node.classList.add('recording')
+        node.append(icon(icons[action]), name, element('kbd', '', row.value))
+        node.title = recording ? 'Cancel recording for ' + row.label : 'Change ' + row.label + ' shortcut'
+        node.setAttribute('aria-label', recording ? node.title : node.title + ', ' + row.value)
       }
     }
     group.append(node)

@@ -71,9 +71,9 @@ async function homeClick({ contents, navigation }, selector, index, button) {
     const start = performance.now()
     do {
       await new Promise(requestAnimationFrame)
-      if (!state?.foreground || state.navigation !== navigation || document.getElementById('home').inert) continue
+      if (!state?.foreground || state.navigation !== navigation) continue
       const target = document.querySelectorAll(selector)[index]
-      if (!target || target.disabled) continue
+      if (!target || target.disabled || target.closest('[inert]')) continue
       const { left, top, width, height } = target.getBoundingClientRect()
       const x = Math.round(left + width / 2), y = Math.round(top + height / 2)
       if (document.elementFromPoint(x, y)?.closest('button') === target) return { x, y }
@@ -173,6 +173,45 @@ async function verifyShortcuts(desktop, command) {
   const { menu, contents, storage } = desktop
   await desktop.dispatch('click-keys')
   await until(contents, function editing() { return document.activeElement.dataset.id === 'bind-home' })
+  await paint(contents, 'keysDefault')
+  assert.equal(await read(contents, function bindings() {
+    const sheet = document.querySelector('.shortcuts')
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+    const list = sheet.querySelector('.choices')
+    const rows = Array.from(list.querySelectorAll('.binding'))
+    const width = sheet.getBoundingClientRect().width
+    const help = sheet.querySelector('.keyHelp')
+    return Math.abs(width / rem - 71) < .1 && help.textContent.includes('Right-click') &&
+      list.scrollWidth <= list.clientWidth + 1 && list.scrollHeight <= list.clientHeight + 1 &&
+      rows.length === 7 && rows[6].querySelector('[data-id="restoreShortcuts"]').disabled &&
+      rows.slice(0, 6).every(row => {
+        const [edit, clear, restore] = row.querySelectorAll('button')
+        const value = edit.querySelector('kbd')
+        const name = edit.querySelector('.name')
+        return Math.abs(edit.getBoundingClientRect().height / rem - 5.8) < .1 &&
+          name.scrollWidth <= name.clientWidth + 1 && value.scrollWidth <= value.clientWidth + 1 &&
+          name.getBoundingClientRect().right < clear.getBoundingClientRect().left &&
+          clear.getBoundingClientRect().right <= restore.getBoundingClientRect().left &&
+          restore.getBoundingClientRect().right < value.getBoundingClientRect().left &&
+          edit.querySelector('svg').getBBox().width > 0 && !clear.disabled && restore.disabled &&
+          clear.title.includes(name.textContent) && restore.title.includes(value.textContent)
+      })
+  }), true, 'Expected seven unobstructed keyboard rows')
+  await homeClick(desktop, '[data-id="bind-controllers"]', 0, 'left')
+  await until(contents, function listening() {
+    return document.querySelector('.listening')?.textContent.endsWith('for Controllers.') &&
+      document.querySelector('.recording')?.dataset.id === 'bind-controllers'
+  })
+  await homeClick(desktop, '[data-id="clear-home"]', 0, 'left')
+  await changed(function clearedFromPointer() { return !menu.recording && storage.values.keyboardShortcuts?.home === null })
+  await homeClick(desktop, '[data-id="bind-home"]', 0, 'left')
+  await changed(function recordingAgain() { return menu.recording === 'home' })
+  await homeClick(desktop, '[data-id="reset-home"]', 0, 'left')
+  await until(contents, function restored() {
+    return document.activeElement.dataset.id === 'bind-home' &&
+      document.querySelector('[data-id="restoreShortcuts"]').disabled && !document.querySelector('.recording')
+  })
+  assert.equal(storage.values.keyboardShortcuts, undefined)
   keys(contents, 'Return')
   await changed(function recording() { return menu.recording === 'home' })
   assert.equal(desktop.menus.main.getMenuItemById('quit').enabled, false)
@@ -204,7 +243,8 @@ async function verifyShortcuts(desktop, command) {
   assert.ok(desktop.menus.main.getMenuItemById('controllers').label.endsWith('H'))
   assert.equal(await read(contents, function keyContrast() {
     const key = document.querySelector('[data-id="bind-settings"] kbd')
-    return getComputedStyle(key).color === getComputedStyle(document.querySelector('.auxiliary')).color
+    return getComputedStyle(key).color === getComputedStyle(key.parentElement).color &&
+      getComputedStyle(document.querySelector('.auxiliary')).color === getComputedStyle(document.querySelector('.keyHelp')).color
   }), true)
   keys(contents, 'H', command)
   await changed(function newCommand() { return menu.layer.key === 'controllers' })
