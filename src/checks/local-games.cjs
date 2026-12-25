@@ -333,4 +333,4 @@ async function verifyLocalGames(desktop, { keys, paint }) {
     networkReview: true, longShelf: true, tvScaling: true, unreadOnResume: true }
 }
 
-module.exports = { verifyLocalGames }
+module.exports = { verifyLocalGames, verifyPersonal }

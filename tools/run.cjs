@@ -8,6 +8,12 @@ const { guardRuntime } = require('./runtime-guard.cjs')
 
 const root = path.resolve(__dirname, '..')
 const args = process.argv.slice(2)
+const { build, takeProfile } = require('./build.cjs')
+const selection = takeProfile(args)
+if (selection && (!args.includes('--console') ||
+    args.some(value => value.startsWith('--') && !['--console', '--smoke', '--theme', '--screen-reader'].includes(value)))) {
+  throw new Error('Use --profile only with the checkout console, optional --theme and no helpers')
+}
 const github = require('../src/host/github-cli.cjs').cliOptions(args)
 const smoke = args.includes('--smoke')
 const snapshot = args.includes('--snapshot')
@@ -91,7 +97,8 @@ for (const key of Object.keys(process.env)) {
 }
 process.env.electron_config_cache = cache
 process.env.TMPDIR = process.env.TEMP = process.env.TMP = temp
-const appFolder = built ? require('./build.cjs').build(target, bundle, theme, orbit) : root
+const appFolder = built ? build(target, bundle, theme, orbit, selection) : root
+const expected = selection && JSON.parse(fs.readFileSync(path.join(appFolder, 'catalog.json'), 'utf8'))
 const electron = require('electron')
 const profile = fs.mkdtempSync(path.join(temp, 'universal-'))
 const env = { TELEOS_PROBE_HOME: profile }
@@ -118,11 +125,16 @@ if (snapshot) options.push('--snapshot')
 if (storage) options.push('--storage')
 
 function accepted(line, phase) {
-  const tag = storage ? 'TELEOS_STORAGE ' : consoleMode ? 'TELEOS_CONSOLE ' : play ? 'TELEOS_GAME ' : 'TELEOS_SMOKE '
+  const tag = selection ? 'TELEOS_PROFILE ' : storage ? 'TELEOS_STORAGE ' :
+    consoleMode ? 'TELEOS_CONSOLE ' : play ? 'TELEOS_GAME ' : 'TELEOS_SMOKE '
   if (!line.startsWith(tag)) return false
   let result
   try { result = JSON.parse(line.slice(tag.length)) } catch { return false }
   if (result?.target !== target.id) return false
+  if (selection) return result.bundle === expected.bundle && result.games === expected.games.length &&
+    result.profiles === expected.profiles.length && result.shops === expected.shops.length &&
+    result.temporaryRoot && result.isolated && result.navigation && result.theme === theme &&
+    (selection.name !== 'minimal' || result.firstGame)
   if (storage) return result.phase === phase && result.temporaryRoot && result.indexedDB && result.domStorage &&
     (result.id !== 'teleos.comet-run' || (result.pilots?.slots === (phase === 'write' ? 5 : 6) &&
       (phase === 'write' || result.pilots.protectedSlots) && (phase !== 'reopen' || result.pilots.quotaWarning)))

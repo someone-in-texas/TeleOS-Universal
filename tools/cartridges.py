@@ -7,8 +7,8 @@ from catalog import profile, shop
 from contract.safety import (check, checked_files, real_directory, regular_file,
                              safe, sha)
 
-# Acceptance is deliberately limited to two reviewed development inputs. A
-# manifest written alongside an arbitrary game does not grant it execution.
+# A staged label can select only these two reviewed inputs. A manifest
+# written alongside an arbitrary game does not grant it execution.
 APPROVED = {
     "fork": "9de3bf3409c853057d0c20a5f6d975f3cf18f9744d4f6731d9c1c3806e8d9d2e",
     "official": "ddf5f36c773d292c2e1c0680989bf83773fc6cf9b517fe3bb57ef964e706355c",
@@ -36,6 +36,27 @@ def selection(project, label):
     return plan
 
 
+def preview(project, name, roots):
+    """An explicit source selection. Never promote a staged manifest to this path."""
+    if name == "minimal":
+        document = bundle.profile(name)
+    else:
+        check(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,95}\.local\.json", name),
+              "use minimal or a NAME.local.json profile in the checkout root")
+        document = bundle.profile(project / safe(name))
+        check(document["id"] != "official", "use the reviewed official bundle by label")
+    inputs = bundle.roots(roots, project)
+    used = {item["root"] for item in document["resources"] + document["notices"]}
+    check(inputs.keys() - {"fixtures"} <= used, "unused profile root")
+    plan = bundle.plan(document, inputs)
+    # Only the reviewed Gallery can be an included repository catalog.
+    # The contract checks its complete declaration and file digests.
+    shops = [item["id"] for item in bundle.profile("official")["resources"] if item["kind"] == "shop"]
+    check(all(item["kind"] != "shop" or item["id"] in shops for item in document["resources"]),
+          "preview custom shops separately through Discover")
+    return plan
+
+
 def metadata(plan):
     games = []
     profiles = []
@@ -45,7 +66,8 @@ def metadata(plan):
         prefix = item["destination"] + "/"
         files = {name[len(prefix):]: data for name, data in plan.files.items() if name.startswith(prefix)}
         identity, version = manifests.validate(item["kind"], files, identities)
-        check(identity == item["id"] and version == item["version"], "reviewed resource identity differs")
+        check(identity == item["id"] and (version or "unversioned") == item["version"],
+              "reviewed resource identity differs")
         if item["kind"] == "controller":
             profiles.append(profile(files["Controller.xml"]))
             continue
@@ -87,5 +109,4 @@ def metadata(plan):
             "windowedOnly": controls.get("windowedOnly"),
             "rawHoripad": controls.get("gamepads") == "horipad-native",
         })
-    check(len(games) == 1, "development payload expects one reviewed cartridge")
     return {"format": 1, "bundle": sha(plan.content), "games": games, "profiles": profiles, "shops": shops}

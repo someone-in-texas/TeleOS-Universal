@@ -24,7 +24,7 @@ APP_FILES = (
     "src/checks/starter.cjs", "src/checks/api.cjs", "src/checks/scheduling.cjs",
     "src/checks/snapshot.cjs", "src/checks/video.cjs",
     "src/checks/pads.cjs", "src/checks/switch.cjs", "src/checks/documents.cjs", "src/checks/displays.cjs",
-    "src/checks/reader.cjs", "src/checks/files.cjs",
+    "src/checks/reader.cjs", "src/checks/files.cjs", "src/checks/profile-preview.cjs",
     "src/checks/renderer.cjs", "src/checks/media.cjs", "src/checks/editing.cjs", "src/checks/rendering.cjs",
     "src/checks/timing.cjs", "src/checks/accessibility.cjs",
     "src/checks/paired.cjs",
@@ -127,11 +127,13 @@ def stage_extra(name, destination):
     return pin["files"]
 
 
-def build(target_id, label=None, theme=False, orbit=False):
+def build(target_id, label=None, theme=False, orbit=False, *, profile=None, roots=()):
     revision = verify()
     sys.path.insert(0, str(VENDOR))
     from contract import bundle
-    from cartridges import metadata, selection
+    from cartridges import metadata, preview, selection
+    if (profile is not None and (label is not None or orbit)) or (roots and profile is None):
+        raise ValueError("use --root with --profile and omit the bundle label and --orbit")
     matrix = json.loads((PROJECT / "targets.json").read_text(encoding="utf-8"))
     target = next((t for t in matrix["targets"] if t["id"] == target_id), None)
     if not target or target_id not in {os + "-" + cpu for os in ("windows", "linux", "macos")
@@ -151,9 +153,12 @@ def build(target_id, label=None, theme=False, orbit=False):
             dest.write_bytes(source.read_bytes())
         for name in ("game", "reader"):
             (folder / f"app/src/runtime/{name}-preload.cjs").write_bytes(compile_preload(PROJECT, name))
-        plan = selection(PROJECT, label)
+        plan = selection(PROJECT, label) if profile is None else preview(PROJECT, profile, roots)
         catalog = metadata(plan)
-        (folder / "app/catalog.json").write_bytes((json.dumps(catalog, sort_keys=True, indent=2) + "\n").encode())
+        contents_json = (json.dumps(catalog, sort_keys=True, indent=2) + "\n").encode()
+        if max(len(plan.content), len(contents_json)) > 2 * 1024**2:
+            raise ValueError("resource index exceeds the runtime limit")
+        (folder / "app/catalog.json").write_bytes(contents_json)
         bundle.stage(plan, folder / "resources")
         extras = {}
         if theme:
@@ -167,7 +172,11 @@ def build(target_id, label=None, theme=False, orbit=False):
         files["NOTICES.txt"] = digest(index)
         manifest = {"format": 1, "target": target, "electron": matrix["electron"],
                     "contract": revision, "files": files}
+        if profile is not None:
+            manifest["profilePreview"] = digest(plan.content)
         data = (json.dumps(manifest, sort_keys=True, indent=2) + "\n").encode()
+        if len(data) > 2 * 1024**2:
+            raise ValueError("application index exceeds the runtime limit")
         (folder / "build.json").write_bytes(data)
         dest = base / (target_id + "-" + digest(data)[:16])
         if dest.resolve() != dest:
@@ -189,8 +198,13 @@ if __name__ == "__main__":
         args = sys.argv[1:]
         flags = [flag for flag in args if flag.startswith("--")]
         args = [arg for arg in args if not arg.startswith("--")]
-        if len(args) not in (1, 2) or len(set(flags)) != len(flags) or set(flags) - {"--theme", "--orbit"}:
-            raise ValueError("provide a target, optional approved bundle label, --theme and/or --orbit")
-        build(*args, theme="--theme" in flags, orbit="--orbit" in flags)
+        profiles = [flag.partition("=")[2] for flag in flags if flag.startswith("--profile=")]
+        roots = [flag.partition("=")[2] for flag in flags if flag.startswith("--root=")]
+        options = [flag for flag in flags if not flag.startswith(("--profile=", "--root="))]
+        if (len(args) not in (1, 2) or len(set(flags)) != len(flags) or len(profiles) > 1 or
+                set(options) - {"--theme", "--orbit"}):
+            raise ValueError("provide a target, an optional approved label or preview profile and build options")
+        build(*args, theme="--theme" in flags, orbit="--orbit" in flags,
+              profile=profiles[0] if profiles else None, roots=roots)
     except (ValueError, OSError, IndexError) as error:
         sys.exit(str(error))

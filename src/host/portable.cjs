@@ -53,7 +53,8 @@ function verifyPreview(appDir, target, binary, argv) {
   const digest = hash(manifest)
   check(matchesBuild(folder, target.id, digest))
   const build = JSON.parse(manifest)
-  check(build.format === 1 && build.electron === electron && isDeepStrictEqual(build.target, target) &&
+  check(build.format === 1 && !Object.hasOwn(build, 'profilePreview') &&
+    build.electron === electron && isDeepStrictEqual(build.target, target) &&
     build.files['app/src/main.cjs'] && build.files['resources/manifest.json'])
   if (mac) {
     // Electron's locale placeholders must exist and stay empty. Check

@@ -107,6 +107,16 @@ test('build all six payloads offline, check every selected byte and preserve alt
     assert.equal(check('--smoke'), copy)
     assert.equal(openHome(portableApp, target.id).buildID, home.buildID)
     assert.equal(openCartridge(portableApp, target.id).access.entry, opened.access.entry)
+    // Moving a checkout profile into a stamped preview must not give it
+    // the ordinary preview's library, even with an identical starter.
+    const fork = JSON.stringify({ ...manifest, profilePreview: manifest.files['resources/manifest.json'] })
+    const buildFile = path.join(resources, 'build.json')
+    fs.writeFileSync(buildFile, fork)
+    fs.writeFileSync(stamp, createHash('sha256').update(fork).digest('hex') + '\n')
+    assert.throws(() => check())
+    fs.copyFileSync(path.join(dir, 'build.json'), buildFile)
+    fs.writeFileSync(stamp, digest + '\n')
+    assert.equal(check(), copy)
     assert.throws(() => verifyPreview(portableApp, target, process.execPath, []))
     assert.throws(() => verifyPreview(portableApp, { ...target, arch: 'wrong' }, binary, []))
     for (const flag of ['--storage', '--power=0', '--power', '--bluetooth', '--bluetooth=0',

@@ -3,6 +3,10 @@ const { createHash } = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
 const { relative, grant } = require('./assets.cjs')
+const { declaration } = require('../packages/cartridge.cjs')
+const { compareVersions } = require('../packages/identity.cjs')
+const { minimumVersion, parse } = require('../packages/xml.cjs')
+const { version } = require('../../package.json')
 const { Profiles } = require('../input/profiles.cjs')
 const { artInfo } = require('../packages/art.cjs')
 const { presentShop, orbitShop } = require('./shops.cjs')
@@ -46,10 +50,24 @@ function readFile(root, name, expected, max = 128 * 1024 ** 2) {
   }
 }
 
-function capture(root, game) {
+function compatible(minimum) {
+  if (minimum && compareVersions(version, minimum) < 0) throw new Error('Requires TeleOS ' + minimum)
+}
+
+function verifyGame(root, game, preview) {
   check(/^[a-z][a-z0-9.-]{0,119}$/.test(game.id) && /^Cartridges\/[^/]+$/.test(game.directory) &&
     (game.root === game.directory || game.root.startsWith(game.directory + '/')))
-  readFile(root, game.directory + '/cartridge.xml', game.manifest, 8 * 1024 ** 2)
+  const xml = readFile(root, game.directory + '/cartridge.xml', game.manifest, 8 * 1024 ** 2)
+  if (!preview) return
+  const pkg = declaration(xml)
+  compatible(pkg.minimum)
+  check(pkg.network === 'offline' && pkg.entry === game.entry && (pkg.log ?? null) === game.log &&
+    (pkg.icon?.src ?? null) === game.icon && game.directory + '/' + pkg.prefix === game.root + '/' &&
+    Object.entries(pkg.metadata).every(([key, value]) => (value ?? null) === game[key]))
+}
+
+function capture(root, game, preview) {
+  verifyGame(root, game, preview)
   const assets = new Map()
   let budget = 512 * 1024 ** 2
   for (const [name, digest] of Object.entries(game.assets)) {
@@ -62,7 +80,7 @@ function capture(root, game) {
   return grant(game, assets)
 }
 
-function readCatalog(appDir, target) {
+function readBuild(appDir, target) {
   const folder = path.dirname(appDir)
   check(path.basename(appDir) === 'app' && fs.realpathSync(folder) === folder)
   const buildFile = path.join(folder, 'build.json')
@@ -73,6 +91,21 @@ function readCatalog(appDir, target) {
   check(matchesBuild(folder, target, digest))
   const build = JSON.parse(bytes)
   check(build.format === 1 && build.target.id === target)
+  if (Object.hasOwn(build, 'profilePreview')) {
+    check(typeof build.profilePreview === 'string' && /^[0-9a-f]{64}$/.test(build.profilePreview) &&
+      build.profilePreview === build.files['resources/manifest.json'])
+  }
+  return { folder, build, digest }
+}
+
+// Storage must be scoped before Chromium opens a persistent partition.
+// Derive the scope from the assembled application, never a command line path.
+function profileScope(appDir, target) {
+  return readBuild(appDir, target).build.profilePreview
+}
+
+function readCatalog(appDir, target) {
+  const { folder, build, digest } = readBuild(appDir, target)
   const catalog = JSON.parse(readFile(folder, 'app/catalog.json', build.files['app/catalog.json'], 2 * 1024 ** 2))
   check(catalog.format === 1 && Array.isArray(catalog.games) && catalog.bundle === build.files['resources/manifest.json'])
   const root = path.join(folder, 'resources')
@@ -126,7 +159,10 @@ function gameCard(game, index, root, bundle, media) {
 function openHome(appDir, target) {
   const { folder, build, root, bundle, catalog, buildID } = readCatalog(appDir, target)
   const media = new Map()
-  const bundledGames = Object.freeze(catalog.games.map((game, i) => gameCard(game, i, root, bundle, media)))
+  const bundledGames = Object.freeze(catalog.games.map((game, i) => {
+    if (build.profilePreview) verifyGame(root, game, true)
+    return gameCard(game, i, root, bundle, media)
+  }))
   for (const [name, digest] of Object.entries(build.files)) {
     if (!name.startsWith('presentation/')) continue
     const bytes = readFile(folder, name, digest, 8 * 1024 ** 2)
@@ -140,7 +176,8 @@ function openHome(appDir, target) {
     check(item)
     const file = item.destination + '/' + name
     check(bundle.files[file] === entry.manifest)
-    readFile(root, file, entry.manifest, 256 * 1024)
+    const xml = readFile(root, file, entry.manifest, 256 * 1024)
+    if (build.profilePreview && kind === 'controller') compatible(minimumVersion(parse(xml, 65536)))
     return item.destination
   }
   const profiles = catalog.profiles.map(profile => {
@@ -156,17 +193,17 @@ function openHome(appDir, target) {
   const extra = orbitShop(appDir, build, media)
   if (extra) shops.push(extra)
   return {
-    media, profiles, inputProfiles: new Profiles(profiles), shops, buildID,
+    media, profiles, inputProfiles: new Profiles(profiles), shops, buildID, profilePreview: build.profilePreview,
     bundledGames, games: [...bundledGames], game: bundledGames[0]
   }
 }
 
 function openCartridge(appDir, target, selected) {
-  const { root, games } = readCatalog(appDir, target)
+  const { root, games, build } = readCatalog(appDir, target)
   // Only the single-game diagnostics may omit the selection.
   const game = selected === undefined && games.size === 1 ? games.values().next().value : games.get(selected)
   check(game)
-  const access = capture(root, game)
+  const access = capture(root, game, build.profilePreview)
   const { id, title, version, maxPlayers, minPlayers, managed, rawHoripad, viewportWidth, panel, windowedOnly } = game
   return Object.freeze({
     access,
@@ -184,4 +221,4 @@ function bundledManifest(appDir, target, id) {
   return path.join(root, name)
 }
 
-module.exports = { capture, openCartridge, openHome, bundledManifest, bundledShop }
+module.exports = { capture, openCartridge, openHome, bundledManifest, bundledShop, profileScope }

@@ -17,6 +17,31 @@ For your own selection copy [fork.json](../vendor/contract/profiles/fork.json) o
 
 For an intentional refresh, review the new Platform contract commit and diff first. Export only its tracked contract/ tree into vendor/, regenerate SHA-256 entries and the exact revision, and review the lock and sources together. Verify with `python3 -I tools/resources.py validate --verify-source PATH_TO_PLATFORM`. Run the clean offline stage, tampering tests and official comparison before committing. Never copy uncommitted files or local configuration.
 
+## Preview a fork on Home
+
+You can try the shelf with only the Keys controller profile and no games. Home starts on **Add Game**. The hidden check adds, plays and removes a temporary test game.
+
+```sh
+npm run build -- all --profile minimal
+npm run console:smoke -- --profile minimal
+npm run console -- --profile minimal
+```
+
+For your own fork, start with a new `demo.local.json` at the checkout root. Copy [fork.json](../vendor/contract/profiles/fork.json) there and edit the copy. Select zero or more offline games and controller profiles. To use more than one export, give each a distinct root name. Keep the required notices. The following example uses a root named `studio` for resources under `.local/inputs/studio`. Omit the `--root` pair if you kept only the built-in `fixtures` inputs.
+
+```sh
+python3 -I tools/resources.py list --profile demo.local.json --root studio=.local/inputs/studio
+npm run build -- all --profile demo.local.json --root studio=.local/inputs/studio
+npm run console:smoke -- --profile demo.local.json --root studio=.local/inputs/studio
+npm run console -- --profile demo.local.json --root studio=.local/inputs/studio
+```
+
+Review the list, source files, checksums and permissions before opening a game. Each command reads the complete selection again. The build stages the declared bytes and notices in `out/`. The hidden check uses temporary storage to inspect the shelf, selected game data, Add Game and All Games. It leaves your games unplayed and prints a separate `TELEOS_PROFILE` result. A game that requires a newer TeleOS version cannot open on this host.
+
+The interactive console stores each fork's library under `.local/profile-<manifest SHA-256>/console-v1`. Changing the selection or a file digest starts a separate library. Rebuilding the earlier selection returns to its library. Keep these folders if you want to revisit test data. Even a fork that selects the standard starter uses separate storage.
+
+Use `--profile` only in a development checkout. The optional Home theme works after preparation. Leave out `--bundle`, `--orbit`, snapshots, account access and native helpers. The included shop must match the reviewed Gallery selection. Use Discover for a custom shop. These previews cannot be used for a portable package, release or native desktop report. To create an individual game, follow the [authoring guide](authoring.md) instead.
+
 ## Try Comet Run and the Home theme
 
 From the root of a trusted Universal checkout, you can prepare the same starter game, controller profiles, shop snapshot and Home artwork and audio as TeleOS for Mac 2.1.0. You only need this checkout. To use your own game or the offline starter, skip this step.
@@ -50,7 +75,7 @@ The generated index identifies the inputs for review. Human review and release a
 
 ## Build with a reviewed cartridge
 
-The application builder accepts a previously staged bundle under `out/` by label. The initial runtime exercise admits only the locked offline fork and the exact official selection. Custom resource staging remains independent. See [the catalog compiler](../tools/cartridges.py) for the explicit execution allowlist.
+`--bundle` accepts a previously staged label under `out/` only for the locked offline fork and the exact official selection. The [catalog compiler](../tools/cartridges.py) checks their approved digests. For any other selection use a [checkout profile](#preview-a-fork-on-home) with explicit source roots.
 
 ```sh
 python3 -I tools/resources.py stage --profile fork --out bench

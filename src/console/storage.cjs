@@ -112,14 +112,17 @@ function verifyTree(directory, expected) {
 
 // Use only the launcher's own developer checkout. Never search a platform
 // app-data directory or infer the location of an existing installation.
-function storageBase(appDir, home, disposable) {
+function storageBase(appDir, home, disposable, scope) {
   direct(home)
   const root = path.resolve(appDir, '../../..')
   const local = path.join(root, '.local')
   requireSafe(path.basename(appDir) === 'app' && path.basename(path.dirname(path.dirname(appDir))) === 'out' &&
     path.dirname(home) === path.join(local, 'tmp') && /^universal-[a-zA-Z0-9]{6}$/.test(path.basename(home)))
   direct(local)
-  return disposable ? home : local
+  if (disposable) return home
+  if (scope === undefined) return local
+  requireSafe(typeof scope === 'string' && /^[0-9a-f]{64}$/.test(scope))
+  return claim(local, 'profile-' + scope)
 }
 
 // A relocated preview uses a distinct marked folder outside the package.

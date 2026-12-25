@@ -902,14 +902,20 @@ class Desktop {
   }
 }
 
-async function runConsole(target, storage, smoke, fail, login) {
+async function runConsole(target, storage, smoke, fail, login, scope) {
   const home = openHome(app.getAppPath(), target.id)
+  if (scope !== home.profilePreview) throw new Error('The profile changed before launch')
   const subscriptions = new LocalShops(home, storage)
   await subscriptions.open()
   const desktop = new Desktop(target, storage, smoke, fail, home, subscriptions, login)
   await desktop.open()
   if (!smoke) return
   try {
+    if (scope) {
+      const result = await require('../checks/profile-preview.cjs').verifyProfile(desktop)
+      console.log('TELEOS_PROFILE ' + JSON.stringify({ ...result, target: target.id }))
+      return
+    }
     await checkConsole(desktop, target)
   } finally {
     await desktop.quit()

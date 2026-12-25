@@ -16,6 +16,13 @@ const smoke = process.argv.includes('--smoke')
 const play = process.argv.includes('--play')
 const consoleMode = !!preview || process.argv.includes('--console')
 const storage = smoke && process.argv.includes('--storage')
+const scope = !preview && (consoleMode || storage || play)
+  ? require('./runtime/cartridge.cjs').profileScope(app.getAppPath(), target.id) : undefined
+if (scope) {
+  assert.ok(consoleMode && !storage && !play && !process.argv.some(value =>
+    /^--(?:snapshot|channels|power|controllers|virtual-controllers|bluetooth|usb-profile)(?:=|$)/.test(value)),
+  'Profile previews use the checkout console without native helpers')
+}
 if (consoleMode && !smoke && target.platform === 'linux' &&
     (process.argv.includes('--screen-reader') || require('./host/linux-desktop.cjs').screenReaderEnabled())) {
   app.commandLine.appendSwitch('force-renderer-accessibility')
@@ -49,7 +56,8 @@ for (const key of ['appData', 'userData', 'sessionData', 'crashDumps']) app.setP
 let store
 if (storage || consoleMode) {
   const { storageBase, previewBase, openStorage } = require('./console/storage.cjs')
-  const base = preview ? (smoke ? home : previewBase(appData, preview)) : storageBase(app.getAppPath(), home, smoke)
+  const base = preview ? (smoke ? home : previewBase(appData, preview)) :
+    storageBase(app.getAppPath(), home, smoke, scope)
   store = openStorage(base)
   const sessions = store.sessionRoot()
   app.setPath('sessionData', sessions)
@@ -114,7 +122,7 @@ app.whenReady().then(async () => {
   if (smoke && app.runningUnderARM64Translation) throw new Error('Translated binary, native test unavailable')
   if (smoke && process.platform === 'darwin') app.dock.hide()
   Menu.setApplicationMenu(null)
-  if (consoleMode) return require('./console/desktop.cjs').runConsole(target, store, smoke, fail, login)
+  if (consoleMode) return require('./console/desktop.cjs').runConsole(target, store, smoke, fail, login, scope)
   if (storage) {
     const phase = process.argv.includes('--reopen') ? 'reopen' : process.argv.includes('--read') ? 'read' : 'write'
     return require('./checks/storage.cjs').checkStorage(target, store, phase)

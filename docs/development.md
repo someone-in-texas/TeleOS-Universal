@@ -22,6 +22,8 @@ For a [local desktop report](targets.md#collect-a-local-desktop-report), preview
 
 Run `python3 -I tools/resources.py stage --profile fork --out sample` in a fresh checkout, or use `py -3` in place of `python3` on Windows. [Offline builds](resources.md) use the locked Platform contract and redistributable fixtures without npm, network access or a sibling checkout.
 
+To [preview a fork on Home](resources.md#preview-a-fork-on-home), try `npm run console:smoke -- --profile minimal` for a controller-only bundle. Custom source profiles use separate libraries. The standard checks below continue to use the pinned bundles.
+
 ## Run both console checks
 
 Use `npm run console:smoke` for the hidden Signal Bench run. Each `Console check` line names the next step and the elapsed time since the first check. If the launcher times out, note the last step and the options you used. Only a complete summary and a successful exit confirm the run. [Stage the official selection and optional presentation assets](resources.md) before trying the second variant.
