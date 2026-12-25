@@ -61,9 +61,7 @@ function place(window, screen, saved) {
 // as a fresh launch and accounting for the actual menu and frame.
 function fitSize(window, screen, area) {
   const { width, height } = area
-  const known = screen.getAllDisplays().some(({ workArea }) =>
-    workArea?.width === width && workArea?.height === height)
-  if (!known) return
+  if (!screen.getAllDisplays().some(d => sameWorkArea(d, area))) return
   const [w, h] = window.getSize()
   if (w <= width && h <= height) return
   const [cw, ch] = window.getContentSize()
@@ -72,6 +70,23 @@ function fitSize(window, screen, area) {
   const nextWidth = Math.min(w, Math.max(minimum.width, Math.min(width, size.width + w - cw)))
   const nextHeight = Math.min(h, Math.max(minimum.height, Math.min(height, size.height + h - ch)))
   if (nextWidth < w || nextHeight < h) window.setSize(nextWidth, nextHeight)
+}
+
+// Sway can restore a floating window at the coordinates of a disconnected
+// full-screen output. Only remap if that work area has disappeared. Keep
+// normal focus handling so a game suspends if the compositor drops focus.
+function remap(host, screen, removedArea) {
+  const { window } = host
+  if (!host.active || !window.isFocused() || !window.isVisible() ||
+      !['home', 'playing'].includes(host.menu.phase)) return
+  const displays = screen.getAllDisplays()
+  if (!displays.length || displays.some(d => sameWorkArea(d, removedArea))) return
+  window.hide()
+  if (!window.isDestroyed()) window.show()
+}
+
+function sameWorkArea(display, area) {
+  return display?.workArea?.width === area.width && display.workArea.height === area.height
 }
 
 function remember(window, storage) {
@@ -90,22 +105,32 @@ function remember(window, storage) {
 
 // Let the window manager settle first. A move can issue several metric
 // notifications. Never drag a full screen, minimized or modal window.
-function watchDisplays(host, screen, power, { move = movable(), schedule = setTimeout } = {}) {
+function watchDisplays(host, screen, power, {
+  move = movable(), schedule = setTimeout, desktop = process.env.XDG_CURRENT_DESKTOP || ''
+} = {}) {
   const { window } = host
-  let closed = false, dirty = false, timer, area
+  const sway = !move && desktop.toLowerCase().split(':').includes('sway')
+  let closed = false, dirty = false, waitingForFrame = false
+  let timer, area, removedArea
   function live() {
     return !closed && !host.ending && !window.isDestroyed()
   }
   function adjust(saved) {
-    if (window.isFullScreen() || window.isMaximized()) return
+    if (window.isFullScreen()) return
+    const missing = removedArea
+    removedArea = undefined
+    if (window.isMaximized()) return
     // Screen APIs can be momentarily unavailable at wake or hot unplug.
     try {
       if (move) place(window, screen, saved)
       else if (area) fitSize(window, screen, area)
-    } catch { /* Keep OS placement. */ }
+    } catch { /* Keep OS dimensions. */ }
+    if (missing) {
+      try { remap(host, screen, missing) } catch { /* Keep OS placement. */ }
+    }
   }
   function settle() {
-    if (!dirty || !live() || host.transitioning || host.sheetOpen || window.isMinimized()) return
+    if (!dirty || waitingForFrame || !live() || host.transitioning || host.sheetOpen || window.isMinimized()) return
     dirty = false
     adjust()
     host.resize()
@@ -118,12 +143,26 @@ function watchDisplays(host, screen, power, { move = movable(), schedule = setTi
     host.serial++
     dirty = true
     clearTimeout(timer)
-    timer = schedule(() => host.run(settle), 160)
+    timer = schedule(() => {
+      waitingForFrame = false
+      host.run(settle)
+    }, 160)
   }
+  function removed(event, display) {
+    if (sway && live() && area && window.isFullScreen() && sameWorkArea(display, area)) removedArea = area
+    update()
+  }
+  function leave() {
+    // The old floating frame arrives after the full-screen notification.
+    waitingForFrame = !!removedArea
+    update()
+  }
+  screen.on('display-removed', removed)
+  window.on('leave-full-screen', leave)
   const events = [
-    [screen, ['display-added', 'display-removed', 'display-metrics-changed']],
+    [screen, ['display-added', 'display-metrics-changed']],
     [power, ['resume', 'unlock-screen']],
-    [window, ['restore', 'unmaximize', 'leave-full-screen']]
+    [window, ['restore', 'unmaximize']]
   ]
   for (const [source, names] of events) for (const event of names) source.on(event, update)
   // On X11 the native menu changes height after the outer resize. Only
@@ -137,6 +176,8 @@ function watchDisplays(host, screen, power, { move = movable(), schedule = setTi
     closed = true
     clearTimeout(timer)
     view.off('bounds-changed', reflow)
+    screen.off('display-removed', removed)
+    window.off('leave-full-screen', leave)
     for (const [source, names] of events) for (const event of names) source.off(event, update)
   }
   return {

@@ -40,7 +40,7 @@ test('HOST-03 damaged preferences, transient empty display sets and display meta
   }
 })
 
-function fixture(t, move = true) {
+function fixture(t, move = true, desktop = '') {
   let bounds = main
   const timers = [], records = [], moves = [], events = []
   const displays = [main, tv]
@@ -65,7 +65,7 @@ function fixture(t, move = true) {
   const host = { window, storage, sheetRevision: 0, serial: 0, navigation: 0, run: fn => fn(),
     resize() { events.push('resize') }, present() { events.push('present') } }
   const watcher = watchDisplays(host, screen, power, {
-    move, schedule(fn, ms) { assert.equal(ms, 160); timers.push(fn) }
+    move, desktop, schedule(fn, ms) { assert.equal(ms, 160); timers.push(fn) }
   })
   t.after(watcher.close)
   return { host, storage, displays, window, power, screen, watcher, timers, records, moves, events }
@@ -217,6 +217,86 @@ test('HOST-03 keep Wayland in charge of full screen, minimized windows, dialogs 
   screen.emit('display-metrics-changed')
   watcher.settle()
   assert.equal(requested.length, 1)
+})
+
+function detachDuringPlay(t, desktop = 'sway', output = main) {
+  const state = fixture(t, false, desktop)
+  const { host, watcher, window, displays, screen } = state
+  const seen = []
+  host.active = true
+  host.menu = { phase: 'playing' }
+  window.getSize = () => [920, 600]
+  window.getBounds = window.getNormalBounds = () => assert.fail('No global coordinates')
+  window.isFocused = () => host.active
+  window.isVisible = () => !window.hidden
+  window.hide = () => seen.push('hide')
+  window.show = () => seen.push('show')
+  watcher.workArea(main.width, main.height)
+  watcher.settle()
+  window.full = true
+  displays.splice(displays.indexOf(output), 1)
+  screen.emit('display-removed', {}, { workArea: output })
+  watcher.workArea(displays[0].width, displays[0].height)
+  watcher.settle()
+  assert.deepEqual(seen, [])
+  window.full = false
+  window.emit('leave-full-screen')
+  return { ...state, seen }
+}
+
+test('HOST-03 on Sway ask for fresh placement once after losing the full-screen output', t => {
+  const { watcher, timers, power, seen } = detachDuringPlay(t, 'Wayland:Sway')
+  // The full-screen callback runs before the old frame has returned.
+  watcher.settle()
+  assert.deepEqual(seen, [])
+  timers.at(-1)()
+  assert.deepEqual(seen, ['hide', 'show'])
+  power.emit('resume')
+  timers.at(-1)()
+  assert.deepEqual(seen, ['hide', 'show'])
+})
+
+test('HOST-03 a refused resize cannot prevent a fresh placement on Sway', t => {
+  const { window, seen, timers } = detachDuringPlay(t)
+  window.getSize = () => [2100, 1200]
+  window.getContentSize = () => [2100, 1140]
+  window.setSize = () => {
+    seen.push('resize')
+    throw new Error('size rejected')
+  }
+  timers.at(-1)()
+  assert.deepEqual(seen, ['resize', 'hide', 'show'])
+})
+
+test('HOST-03 never remap an unrelated, reconnected, inactive or unavailable window', t => {
+  for (const desktop of ['GNOME', 'sway-test', '']) {
+    const { seen, timers } = detachDuringPlay(t, desktop)
+    timers.at(-1)()
+    assert.deepEqual(seen, [])
+  }
+  const other = detachDuringPlay(t, 'sway', tv)
+  other.timers.at(-1)()
+  assert.deepEqual(other.seen, [])
+
+  for (const change of [
+    s => s.displays.push({ ...main }),
+    s => s.displays.pop(),
+    s => { s.host.active = false },
+    s => { s.window.isFocused = () => false },
+    s => { s.window.hidden = true },
+    s => { s.window.maximized = true },
+    s => { s.window.minimized = true },
+    s => { s.host.menu.phase = 'shutdown' },
+    s => { s.host.sheetOpen = true },
+    s => { s.host.ending = true },
+    s => { s.window.destroyed = true },
+    s => s.watcher.close()
+  ]) {
+    const item = detachDuringPlay(t)
+    change(item)
+    item.timers.at(-1)()
+    assert.deepEqual(item.seen, [], String(change))
+  }
 })
 
 test('HOST-03 follow late menu resizing in both directions without changing window placement', t => {
