@@ -166,6 +166,15 @@ class ConsoleMenu {
     if (this.focus !== 'library' && !this.onTool) this.focus = this.card
   }
 
+  prepareLog() {
+    const key = this.layer?.key
+    if (!key) return
+    // The library action menu returns to Developer Log even when the
+    // command came from the app menu with another row highlighted.
+    if (key === 'libraryGame') this.point('log')
+    else if (!['library', 'gameStats', 'listing'].includes(key)) this.dismissPanels()
+  }
+
   dismissPanels() {
     this.shops.close()
     this.layers = []

@@ -639,6 +639,7 @@ class Desktop {
     const { menu } = this
     const game = menu.contextGame
     if (this.log || !game?.hasLog || menu.phase !== 'home') return
+    menu.prepareLog()
     let overlay = null
     const restored = () => {
       if (this.log !== overlay) return

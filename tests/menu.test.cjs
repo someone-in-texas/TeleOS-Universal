@@ -64,6 +64,35 @@ test('MENU-04 screen reader Tab visits controller choices from either Home entry
   }
 })
 
+test('LOG-01 only library, game stats and listing rows return after the Developer Log', () => {
+  for (const command of ['details', 'settings', 'gallery', 'stats', 'controllers']) {
+    const menu = build()
+    menu.action(command)
+    const focus = menu.focus
+    menu.prepareLog()
+    assert.equal(menu.layer, undefined, command)
+    assert.equal(menu.focus, focus, command)
+  }
+  const menu = build()
+  go(menu, 'library')
+  menu.prepareLog()
+  assert.equal(menu.layer.focus, 'libraryGame')
+  go(menu, 'select', 'down')
+  assert.equal(menu.layer.focus, 'go')
+  menu.prepareLog()
+  assert.equal(menu.layer.focus, 'log')
+  go(menu, 'click-gameStats', 'down')
+  const stats = menu.layer
+  assert.equal(stats.key, 'gameStats')
+  menu.prepareLog()
+  assert.equal(menu.layer, stats)
+  go(menu, 'home', 'shop', 'click-store-0', 'click-item-0')
+  const listing = menu.layer
+  assert.equal(listing.key, 'listing')
+  menu.prepareLog()
+  assert.equal(menu.layer, listing)
+})
+
 test('LOG-01 retry a log from its original row and keep the suspended game selected', () => {
   for (const [command, pad] of [['select', true], ['click-log', false], ['details', true], ['log', false]]) {
     const menu = build()

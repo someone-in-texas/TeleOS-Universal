@@ -107,7 +107,12 @@ async function verifyCoverMenu(desktop) {
   assert.equal(marked.items.some(item => item.id === 'mark'), false)
   marked.getMenuItemById('details').click()
   await changed(function details() { return menu.layer?.key === 'details' })
-  await desktop.dispatch('back')
+  await desktop.dispatch('click-log')
+  assert.ok(desktop.log?.reader)
+  await desktop.dispatch('home')
+  await until(contents, function coverAfterLog() {
+    return !document.getElementById('home').inert && document.activeElement.dataset.id === 'game'
+  })
   const log = (await coverMenu(desktop)).getMenuItemById('log')
   assert.ok(log.enabled)
   log.click()
@@ -1155,7 +1160,7 @@ async function verifyConsole(desktop, stage) {
   })
   await paint(contents, 'libraryActions')
   stage('log')
-  await desktop.dispatch('click-log')
+  await desktop.dispatch('log', false, true)
   assert.ok(desktop.log.reader)
   await verifyLogRetry(desktop)
   assert.ok(menus.main.getMenuItemById('refresh').label.startsWith('Reload Developer Log'))
