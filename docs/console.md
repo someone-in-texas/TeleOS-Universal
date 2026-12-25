@@ -313,6 +313,18 @@ On first use, the worker evaluates these curves on a 25 × 25 × 25 grid. For ea
 
 The [synthetic color strip and grid](../tests/photo-filters.test.cjs) check sRGB output against samples rendered by the pinned Mac PhotoStore. Thumbnail reduction and Pixel weight sampled colors by opacity. Pixel also samples opacity with each block. Neon Glow blends the softened edges over the image, which can change opacity near a boundary. The other filters keep the original opacity. The source remains untouched.
 
+## Compare filters across Universal desktops
+
+On each target, use the same Universal revision and run the following command with its native Node runtime. No desktop session, camera or photo library is required.
+
+```sh
+node tests/photo-samples.cjs
+```
+
+The [sample generator](../tests/photo-samples.cjs) creates four opaque and four translucent images in memory. Its JSON report lists the runtime and SHA-256 hashes of row-ordered RGBA bytes, eight bits per channel. Compare the `opaque` and `translucent` arrays in order. Start with the sizes and `Original` hashes. Different inputs invalidate a filter comparison. If only one filter differs, use that image and filter to inspect the actual channels. A single rounding difference changes the hash.
+
+These checks compare Universal renderers. Use the Mac comparison below to measure visible differences from PhotoStore. Neither check exercises display color management.
+
 ## Compare the Gallery with Mac PhotoStore
 
 On a native Mac with Swift 6, use a clean export of the [pinned public source](https://github.com/someone-in-texas/TeleOS-for-Mac/tree/fc3e814f16f52e65c06a2c87944fab8f150630aa/Sources/CartridgeKit). Set `$PUBLIC_MAC` to that verified public repository. Use a fresh input directory and keep its original notices. Reuse an unchanged export by running just the final command.

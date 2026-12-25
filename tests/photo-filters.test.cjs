@@ -35,6 +35,22 @@ function compare(effect, expected, tolerance = 1) {
   })
 }
 
+test('PHOTO-05 compare the raw pixels of each effect, including the unmodified input', () => {
+  const { createHash } = require('node:crypto')
+  const { measure } = require('./photo-samples.cjs')
+  const source = image(9, 7, (x, y) => [12 * x, 34 * y, 172, (x + y) * 18])
+  const original = Buffer.from(source.rgba)
+  const result = measure(source)
+  assert.deepEqual(source.rgba, original)
+  assert.equal(result.width, 9)
+  assert.equal(result.height, 7)
+  assert.deepEqual(Object.keys(result.hashes), effects)
+  const hash = bytes => createHash('sha256').update(bytes).digest('hex')
+  assert.equal(result.hashes.Original, hash(original))
+  assert.equal(result.hashes.Twilight, hash(render(source, 'Twilight').rgba))
+  assert.notEqual(result.hashes.Original, result.hashes.Twilight)
+})
+
 test('PHOTO-05 Sepia retains a fraction of the original color at 92% intensity', () => {
   compare('Sepia', [[0, 0, 0], [255, 254, 247], [161, 114, 59], [219, 220, 178],
     [97, 65, 83], [148, 120, 71], [94, 66, 37]])
