@@ -11,6 +11,7 @@ const { SwitchLink } = require('./switch-link.cjs')
 class ControllerHub {
   #selecting
   #shutdown
+  #pendingHint
 
   constructor(callbacks = {}, now = () => performance.now()) {
     this.callbacks = callbacks
@@ -193,13 +194,26 @@ class ControllerHub {
   hint(index) {
     const now = this.now()
     if (now - (this.hints.get(index) ?? -Infinity) < 7000) return
-    this.hints.set(index, now)
+    // Accept Home immediately. If the overlay had to load first, keep
+    // the shortcut available for the whole time the player sees it.
+    const begin = time => {
+      this.hints.set(index, time)
+      this.hintUntil = time + 4000
+    }
     this.hintSeat = index
-    this.hintUntil = now + 4000
-    this.callbacks.hint?.(index)
+    begin(now)
+    const shown = () => {
+      if (this.#pendingHint !== shown) return false
+      this.#pendingHint = undefined
+      begin(this.now())
+      return true
+    }
+    this.#pendingHint = shown
+    this.callbacks.hint?.(index, shown)
   }
 
   clearHint() {
+    this.#pendingHint = undefined
     this.hints.clear()
     if (this.hintSeat === undefined) return
     this.hintSeat = undefined

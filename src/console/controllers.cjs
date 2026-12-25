@@ -23,7 +23,7 @@ class Controllers {
       changed: (kind, index) => this.changed(kind, index),
       action: (...args) => this.action(...args).catch(desktop.fail),
       frames: frames => this.frames(frames),
-      hint: index => this.hint(index)
+      hint: (index, shown) => this.hint(index, shown)
     })
   }
 
@@ -160,11 +160,15 @@ class Controllers {
     if (panel !== 'test' || !active || transitioning || sheetOpen) this.cancelHold()
   }
 
-  hint(index) {
+  hint(index, shown) {
     if (!this.overlay || index === null) return this.overlay?.hide()
     const hint = playerHint(index)
-    this.overlay.show(hint).catch(() => {
-      if (!this.desktop.ending) this.desktop.toast(hint.text + '  ·  ' + hint.detail)
+    this.overlay.show(hint).then(visible => {
+      if (visible) shown()
+    }).catch(() => {
+      if (this.desktop.ending || !shown()) return
+      this.desktop.toast(hint.text + '  ·  ' + hint.detail)
+      this.desktop.present()
     })
   }
 

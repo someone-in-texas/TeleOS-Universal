@@ -233,6 +233,48 @@ test('PAD-09 a guest has one four-second Home shortcut and seven-second hint coo
   assert.equal(hub.move(1, 0), false)
 })
 
+function delayedHint() {
+  const controls = fixture()
+  const paints = []
+  controls.hub.callbacks.hint = (index, shown) => { if (index !== null) paints.push(shown) }
+  controls.show({ playing: true, count: 1 })
+  const nudge = () => { controls.send(2, { axes: [0, 0, .55, 0] }); controls.send(2) }
+  return { ...controls, paints, nudge }
+}
+
+test('PAD-09 the Home shortcut lasts for the entire visible hint after a slow first paint', () => {
+  const { hub, send, at, actions, paints, nudge } = delayedHint()
+  nudge()
+  at(700)
+  assert.ok(paints[0]())
+  at(4699)
+  send(2, { home: true })
+  assert.deepEqual(actions.pop(), ['order', 1, 2])
+  assert.equal(hub.hintSeat, undefined)
+})
+
+test('PAD-09 only a current hint can restart its timer and seven-second cooldown', () => {
+  const { hub, send, at, actions, paints, nudge } = delayedHint()
+  nudge()
+  hub.clearHint()
+  nudge()
+  at(700)
+  assert.ok(paints[1]())
+  at(900)
+  assert.equal(paints[0](), false)
+  assert.equal(paints[1](), false)
+  at(4700)
+  send(2, { home: true })
+  assert.deepEqual(actions.pop(), ['home', 1, 2])
+  send(2)
+  at(7699)
+  nudge()
+  assert.equal(paints.length, 2)
+  at(7700)
+  nudge()
+  assert.equal(paints.length, 3)
+})
+
 test('PAD-17 reject malformed, stale and excessive effects and never replay preempted delay', async () => {
   const outputs = []
   const motor = new Motor(async (...args) => { outputs.push(args); return true })
