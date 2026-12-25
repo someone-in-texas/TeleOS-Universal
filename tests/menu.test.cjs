@@ -351,6 +351,40 @@ test('HOME-08 a first directional pad press starts at the actual desktop row', (
   }
 })
 
+test('HOME-08 and HOME-12 Home selects the suspended cover or the first game when leaving a panel', () => {
+  for (const suspended of [true, false]) {
+    for (const pad of [true, false]) {
+      const menu = build()
+      const current = { ...game, id: 'example.running', title: 'Running' }
+      const last = { ...game, id: 'example.last', title: 'Last' }
+      menu.home.games = [game, current, last]
+      if (suspended) menu.suspendedID = current.id
+      menu.shelf(last.id)
+      go(menu, 'settings', 'down')
+      assert.equal(menu.action('home', pad), undefined)
+      assert.equal(menu.layer, undefined)
+      assert.equal(menu.focus, menu.card)
+      assert.equal(menu.home.game.id, suspended ? current.id : game.id)
+      assert.equal(menu.action('select', pad), 'play')
+    }
+  }
+})
+
+test('MENU-06 on a controller Back cancels a binding and Home leaves the panel', () => {
+  const menu = build()
+  go(menu, 'settings', 'click-keys', 'click-bind-controllers')
+  menu.action('back', true)
+  assert.equal(menu.layer.key, 'keys')
+  assert.equal(menu.layer.focus, 'bind-controllers')
+  assert.equal(menu.recording, undefined)
+  go(menu, 'select')
+  assert.equal(menu.recording, 'controllers')
+  menu.action('home', true)
+  assert.equal(menu.layer, undefined)
+  assert.equal(menu.focus, menu.card)
+  assert.deepEqual(menu.shortcuts.overrides(), {})
+})
+
 test('HOME-08 and HOME-12 retain parent selection and require a deliberate confirmation', () => {
   const menu = build()
   menu.suspended = true

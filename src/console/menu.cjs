@@ -532,7 +532,7 @@ class ConsoleMenu {
 
   action(command, pad = false) {
     if (this.changing) return
-    if (this.recording) {
+    if (this.recording && !(pad && command === 'home')) {
       if (['back', 'home', 'click-bind-' + this.recording].includes(command)) return this.cancelRecording()
       // Explicit clicks on the recorder controls still work. Never let
       // hover, key repeats or controller navigation change the target.
@@ -630,7 +630,9 @@ class ConsoleMenu {
     }
     if (command === 'home') {
       if (!layer && this.suspended) return this.contextGame?.id === this.suspendedID ? 'play' : 'resume'
-      return this.shelf()
+      // The next Select should resume the suspended game even if a
+      // different cover was selected before this panel opened.
+      return this.shelf(this.suspendedID || this.games[0]?.id)
     }
     if (layer?.key === 'stats') {
       if (command === 'today' || command === 'close') return this.activate('today')

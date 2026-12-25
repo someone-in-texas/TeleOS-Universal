@@ -123,6 +123,12 @@ async function verifyInstall(desktop, helpers) {
   const { open, target } = await installExamples(desktop, paint)
   const first = library.bundled
   const send = key => desktop.dispatch(key)
+  // Home from the shop lands on the first cover when no game is
+  // suspended. Select the original bundled game one place to its right.
+  assert.equal(menu.home.game.id, relayID)
+  await until(contents, function firstCover() { return document.activeElement?.dataset.id === 'game' })
+  await send('right')
+  assert.equal(menu.home.game.id, first.id)
   await until(contents, function secondCover() {
     return document.activeElement?.dataset.id === 'game-1' && document.querySelector('.all b').textContent === '2' &&
       document.querySelector('.game.new img').naturalWidth > 0 && document.querySelectorAll('.game').length === 2

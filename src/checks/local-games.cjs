@@ -119,6 +119,13 @@ async function verifyAccess(desktop, selected, paint) {
   const original = desktop.live
   await desktop.home()
   menu.shelf(target)
+  await dispatch('settings')
+  assert.equal(menu.layer.key, 'settings')
+  await dispatch('home')
+  assert.ok(!menu.layer && menu.phase === 'home' && desktop.live === original && original.game.suspended)
+  assert.equal(menu.contextGame.id, selected.id)
+  assert.equal(menu.focus, menu.card)
+  menu.shelf(target)
   await dispatch('select')
   await dispatch('click-confirmSwitch')
   assert.equal(menu.layer.key, 'gameAccess')
