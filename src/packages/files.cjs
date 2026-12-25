@@ -69,6 +69,13 @@ function separateProject(folder, library) {
   assertDirect(name !== root && !name.startsWith(root + path.sep) && !root.startsWith(name + path.sep))
 }
 
+// Library.discover uses the path, even for an unplayed game whose ID
+// or title would place it elsewhere. Compare Unicode in normalized order.
+function pathOrder(a, b) {
+  return Buffer.compare(Buffer.from(a.normalize()), Buffer.from(b.normalize())) ||
+    Buffer.compare(Buffer.from(a), Buffer.from(b))
+}
+
 function folders(root, limit = 128) {
   directory(root)
   const names = []
@@ -82,8 +89,7 @@ function folders(root, limit = 128) {
       names.push(entry.name)
     }
   } finally { dir.closeSync() }
-  return names.sort((a, b) => Buffer.compare(Buffer.from(a.normalize()), Buffer.from(b.normalize())) ||
-    Buffer.compare(Buffer.from(a), Buffer.from(b)))
+  return names.sort(pathOrder)
 }
 
 function readDirect(file, limit, allowEmpty = false, observed) {
@@ -221,4 +227,4 @@ function installManifest(root, name, filename, bytes, verify) {
 }
 
 module.exports = { portable, directory, folders, readDirect, readLinkedEntry, readLocked, installManifest, info, local,
-  selection, separateProject }
+  selection, separateProject, pathOrder }

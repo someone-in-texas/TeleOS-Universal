@@ -7,6 +7,7 @@ const { artInfo } = require('./art.cjs')
 const { displayText } = require('./characters.cjs')
 
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
+const entryDigestLimit = 2 * 1024 ** 2
 const gameFields = ['title', 'developer', 'version', 'updated', 'genre', 'description',
   'controls', 'players', 'runtime', 'input', 'developerLog', 'icon', 'repository', 'updatePolicy',
   'minimumTeleOSVersion', 'shopListing']
@@ -204,9 +205,9 @@ function readGame(files, { shop = false } = {}) {
   const page = files.get(prefix + entry)
   check(page?.length, 'Missing cartridge entry')
   if (log) check(files.get(prefix + log)?.length, 'Missing or invalid developer log')
-  const entryHash = page.length <= 2 * 1024 ** 2 ? digest(page) : null
+  const entryHash = page.length <= entryDigestLimit ? digest(page) : null
   game.info = Object.freeze({ ...game.info, entryHash })
   return withCover(game, files, shop)
 }
 
-module.exports = { readGame, gameListing, gameID, claimedGameID, declaration }
+module.exports = { readGame, gameListing, gameID, claimedGameID, declaration, entryDigestLimit }

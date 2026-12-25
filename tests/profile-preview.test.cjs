@@ -82,6 +82,28 @@ test('CART-01 select each bundled game and its own cover by identity, including 
   assert.equal(home.game.id, ids[1])
 })
 
+test('CART-08 folder order and the unread digest limit are independent of package identity and asset checks', t => {
+  const { cwd, app } = setup(t)
+  const doc = pair(cwd)
+  const limit = 2 * 1024 ** 2
+  for (const [index, item] of doc.resources.entries()) {
+    item.destination = 'Cartridges/' + (index ? 'B' : 'A')
+    const bytes = Buffer.alloc(limit + index, 65 + index)
+    fs.writeFileSync(path.join(cwd, item.root + ' export', 'Sample', 'index.html'), bytes)
+    item.files['index.html'] = digest(bytes)
+  }
+  fs.writeFileSync(path.join(cwd, 'pair.local.json'), JSON.stringify(doc))
+  const dir = app(...selection)
+  const game = openHome(dir, target).games
+  assert.deepEqual(game.map(view => view.id), ['example.violet', 'example.cobalt'])
+  assert.equal(game[0].entryHash, doc.resources[0].files['index.html'])
+  assert.equal(game[1].entryHash, null)
+  assert.equal(openCartridge(dir, target, game[1].id).metadata.id, game[1].id)
+  const file = path.join(dir, '..', 'resources', doc.resources[1].destination, 'index.html')
+  fs.writeFileSync(file, Buffer.alloc(limit + 1, 67))
+  assert.throws(() => openCartridge(dir, target, game[1].id))
+})
+
 test('HOME-02 a controller-only bundle leaves the whole library available for personal games', t => {
   const { app, temp } = setup(t)
   const dir = app('--profile', 'minimal')

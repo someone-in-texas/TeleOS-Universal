@@ -146,6 +146,17 @@
       "sha256": "fbf6bc0fef375d804d6a43b76d35cd7789ed1c1f2f8730340e37740a50db25f5"
     }
   },
+  "library": {
+    "inputs": "6e53d6c1ef4dbc6b4a5a1a33db35b8d0fd348fc618db25dbb818fef63eb17a6d",
+    "scans": {
+      "rows": 7,
+      "sha256": "38766e228f14f43d158a1bc186c7126212a117a611594c1711fd0aea09eff617"
+    },
+    "shelves": {
+      "rows": 245,
+      "sha256": "1851d94133a2b78bb3be23d3b4188d1195133eb03024eb3ba4df2d9f51666115"
+    }
+  },
   "shops": {
     "inputs": "848d10bb70ef01b8cfb1adba6cc333efaa89b55f9d1f8ebb464e1c6c3ce88947",
     "catalogs": {

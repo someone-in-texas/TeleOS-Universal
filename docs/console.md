@@ -85,7 +85,7 @@ Home shows unplayed titles first, followed by recent games. All Games has a sepa
 
 A blue dot marks an unread update. Select a title to see its release, player count and last play time. A record with only daily totals shows the date. **Play** shows **Resume** for a paused game. **Go To** selects its cover on Home. **Developer Log** stays dimmed when there is no log. **Play Stats** opens the selected game's history.
 
-All Games shows the first library issue under the sort control. **Refresh Library** checks the included game, reviewed local folders and the console's own `MyCartridges` directory.
+All Games shows the first library issue under the sort control. **Refresh Library** checks all included games, reviewed local folders and the console's own `MyCartridges` directory. It shows up to four issues. In a [fork preview](resources.md#preview-a-fork-on-home), unplayed bundled games follow destination folder order. Entry pages up to 2 MiB contribute to the unread indicator. Every bundled entry is verified at launch regardless of size.
 
 ### New games in MyCartridges
 

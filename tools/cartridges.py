@@ -79,6 +79,7 @@ def metadata(plan):
         check(runtime.get("network", "offline") == "offline", "online cartridges require separate review")
         web_root = runtime.get("root", ".")
         folder = prefix if web_root == "." else prefix + safe(web_root) + "/"
+        entry = runtime.get("entry", "index.html")
         assets = {name[len(folder):]: value for name, value in plan.manifest["files"].items()
                   if name.startswith(folder)}
         buttons = xml.find("input")
@@ -98,7 +99,8 @@ def metadata(plan):
             "directory": item["destination"],
             "manifest": sha(files["cartridge.xml"]),
             "root": folder.rstrip("/"),
-            "entry": runtime.get("entry", "index.html"),
+            "entry": entry,
+            "entryBytes": len(plan.files[folder + entry]),
             "log": xml.find("developerLog").get("src") if xml.find("developerLog") is not None else None,
             "assets": assets,
             "maxPlayers": int(players.get("max", 1)),

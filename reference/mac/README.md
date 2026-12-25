@@ -23,6 +23,7 @@ node tests/mac-switch.cjs
 node tests/mac-power.cjs
 node tests/mac-shortcuts.cjs
 node tests/mac-history.cjs
+node tests/mac-library.cjs
 node tests/mac-identity.cjs
 node tests/mac-releases.cjs
 node tests/mac-shops.cjs
@@ -33,6 +34,8 @@ node tests/mac-assets.cjs
 The [profile check](../../tests/mac-profiles.cjs) exercises personal controller XML and compares decoded inputs at the bit precision of a Swift `Float`. The [Switch check](../../tests/mac-switch.cjs) compares decoded axes and buttons as well as output bytes. The [power check](../../tests/mac-power.cjs) supplies simulated power sources and controller status bytes. None opens a physical device. The [shortcut check](../../tests/mac-shortcuts.cjs) exercises logical Mac bindings on every target. Check the local keyboard and system shortcuts separately.
 
 The [shop check](../../tests/mac-shops.cjs) compares the parsed fields and revision digests of synthetic repository catalogs. Both readers accept a catalog with no collections and reject a collection without members. Include a nonempty collection when publishing a shop.
+
+The [library check](../../tests/mac-library.cjs) compares the same seven temporary folder layouts with the pinned library reader. It covers direct manifests, hidden and reserved folders, duplicate IDs, path order, entry digests on both sides of 2 MiB and 245 unplayed and recent-game orders. Neither reader starts a game or opens a preference store.
 
 The [Play Stats check](../../tests/mac-history.cjs) changes the test process’s time zone during nine simulated sessions, then restores it. It covers leap day, clock changes, the eight library orders and 70 calendar grids. The offline test uses in-memory games. The live comparison writes those same fixtures in a temporary folder for Swift.
 

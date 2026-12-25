@@ -50,6 +50,10 @@ test('STAT-01 through STAT-03 reproduce split days, ordering, calendars and rank
   assert.equal(process.env.TZ, zone)
 })
 
+test('CART-01 and CART-08 reproduce folder discovery, shelf order and bounded entry digests', () => {
+  assert.deepEqual(require('./mac-library.cjs')(), { scans: 7, shelves: 245 })
+})
+
 test('PAD-02 through PAD-04 reproduce personal profile parsing, remapping and HID decoding', () => {
   assert.deepEqual(require('./mac-profiles.cjs')(), {
     accepted: 1027, rejected: 1124, reports: 4187, samples: 2314

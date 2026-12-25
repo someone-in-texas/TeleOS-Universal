@@ -143,9 +143,10 @@ test('CART-04 and CART-07 validate now, retain immutable bytes, revalidate befor
   const file = path.join(root, site, game.entry)
   fs.writeFileSync(xml, 'reviewed manifest')
   fs.writeFileSync(file, 'observed')
-  const input = { ...game, log: null, directory, root: site,
+  const input = { ...game, log: null, directory, root: site, entryBytes: 8,
     manifest: hash('reviewed manifest'), assets: { [game.entry]: hash('observed') } }
   const existing = capture(root, input)
+  assert.throws(() => capture(root, { ...input, entryBytes: 9 }))
   assert.throws(() => capture(root, { ...input, root: 'Cartridges/Other' }))
   assert.throws(() => capture(root, { ...input, root: directory + '/../Sample/site' }))
   fs.writeFileSync(file, 'replaced')

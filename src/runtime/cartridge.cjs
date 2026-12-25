@@ -3,7 +3,8 @@ const { createHash } = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
 const { relative, grant } = require('./assets.cjs')
-const { declaration } = require('../packages/cartridge.cjs')
+const { declaration, entryDigestLimit } = require('../packages/cartridge.cjs')
+const { pathOrder } = require('../packages/files.cjs')
 const { compareVersions } = require('../packages/identity.cjs')
 const { minimumVersion, parse } = require('../packages/xml.cjs')
 const { version } = require('../../package.json')
@@ -76,7 +77,8 @@ function capture(root, game, preview) {
     budget -= data.length
     assets.set(name, data)
   }
-  check(assets.has(game.entry) && (!game.log || (game.entry !== game.log && assets.has(game.log))))
+  check(assets.get(game.entry)?.length === game.entryBytes && game.entryBytes > 0 &&
+    (!game.log || (game.entry !== game.log && assets.has(game.log))))
   return grant(game, assets)
 }
 
@@ -116,6 +118,7 @@ function readCatalog(appDir, target) {
       item.version === (game.version || 'unversioned') && item.destination === game.directory))
     check(bundle.files[game.directory + '/cartridge.xml'] === game.manifest)
     check(relative(game.directory) && relative(game.root) && relative(game.entry) && Object.hasOwn(game.assets, game.entry))
+    check(Number.isSafeInteger(game.entryBytes) && game.entryBytes > 0)
     for (const [name, digest] of Object.entries(game.assets)) {
       check(bundle.files[game.root + '/' + name] === digest)
     }
@@ -151,15 +154,19 @@ function gameCard(game, index, root, bundle, media) {
     artInfo(bytes, name, false)
     media.set(cover, bytes)
   }
+  // Only the unread badge has a size cutoff. Every launch still verifies
+  // the complete page against its required asset digest.
+  const entryHash = game.entryBytes <= entryDigestLimit ? game.assets[game.entry] : null
   const selected = Object.freeze({ id, title, developer, description, controls, updated, genre, version, minPlayers,
-    maxPlayers, cover, hasLog: !!game.log, entryHash: game.assets[game.entry] })
+    maxPlayers, cover, hasLog: !!game.log, entryHash })
   return track(selected, path.join(root, game.directory, 'cartridge.xml'), path.join(root, game.root, game.entry))
 }
 
 function openHome(appDir, target) {
   const { folder, build, root, bundle, catalog, buildID } = readCatalog(appDir, target)
   const media = new Map()
-  const bundledGames = Object.freeze(catalog.games.map((game, i) => {
+  const ordered = catalog.games.sort((a, b) => pathOrder(a.directory, b.directory))
+  const bundledGames = Object.freeze(ordered.map((game, i) => {
     if (build.profilePreview) verifyGame(root, game, true)
     return gameCard(game, i, root, bundle, media)
   }))
