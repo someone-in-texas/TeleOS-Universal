@@ -1,6 +1,5 @@
 'use strict'
 const path = require('node:path')
-const { app } = require('electron')
 const { prepare } = require('../../tools/pads.cjs')
 const { ControllerHub } = require('../input/hub.cjs')
 const { PadService } = require('../input/service.cjs')
@@ -34,6 +33,7 @@ class Controllers {
     const value = process.argv.find(arg => arg.startsWith(flag))
     if (!value && !bundled) return
     if (value && bundled) throw new Error('Use one controller source')
+    const { app } = require('electron')
     this.mode = desktop.smoke ? 'virtual' : 'devices'
     const config = bundled ? bundled(app.getPath('temp')) :
       prepare(this.mode, value.slice(flag.length), app.getPath('temp'), path.resolve(desktop.root, '../../..'))
@@ -226,9 +226,15 @@ class Controllers {
     const response = feedback(desktop, key)
     if (key !== 'capture') menu.pad = true
     if (key === 'order') {
-      if (menu.phase === 'playing') await desktop.home()
-      if (menu.phase !== 'home' || hub.players[index]?.token !== token || desktop.log) return
-      menu.homeShelf()
+      const log = desktop.log
+      if (log) await log.reader?.handle('home')
+      else if (menu.phase === 'playing') await desktop.home()
+      // Closing a reader or suspending a game can yield to another
+      // window or connection. Only the requesting pad can open its seat.
+      if (!desktop.active || !controlsAvailable(desktop) || desktop.log ||
+          menu.phase !== 'home' || hub.players[index]?.token !== token) return
+      if (log) menu.dismissPanels()
+      else menu.homeShelf()
       menu.show('controllers')
       menu.showOrder(index)
       desktop.present('select')

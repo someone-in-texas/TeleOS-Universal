@@ -287,6 +287,29 @@ async function verifyControllers(desktop) {
   tap(1, 5)
   await changed(() => !menu.layer && menu.focus === 'game', 'leave Change Order')
 
+  // A second handoff starts inside the Developer Log. Home should
+  // dismiss the reader before showing the requested seat.
+  await desktop.dispatch('down')
+  await desktop.dispatch('right')
+  assert.equal(menu.focus, 'gallery')
+  await desktop.dispatch('log')
+  const reader = desktop.log?.reader
+  assert.ok(reader && !reader.closed)
+  await readyForPad()
+  const beforeScroll = hub.priority.firstUntil
+  tap(1, 12)
+  await changed(() => hub.priority.firstUntil > beforeScroll, 'navigate the log')
+  tap(3, 12)
+  await changed(() => hub.hintSeat === 2 && controllers.overlay.visible, 'third player in the log')
+  await changed(() => hub.now() >= hub.priority.firstUntil, 'player 1 finished scrolling')
+  tap(3, 5)
+  await panel('order')
+  assert.ok(!desktop.log && reader.closed)
+  assert.equal(menu.layer.focus, 'seat-2')
+  assert.equal(menu.focus, 'gallery')
+  tap(1, 5)
+  await changed(() => !menu.layer && menu.focus === 'game', 'leave Change Order after the log')
+
   // The controller's Capture button is independent of keyboard recording.
   await desktop.dispatch('settings')
   await desktop.dispatch('click-keys')
