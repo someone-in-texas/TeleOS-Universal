@@ -23,7 +23,7 @@ function chargeBadge(battery) {
   badge.classList.toggle('charging', battery.charging)
   badge.classList.toggle('critical', battery.critical)
   badge.setAttribute('role', 'img')
-  badge.setAttribute('aria-label', 'Battery ' + battery.label)
+  badge.setAttribute('aria-label', 'Battery ' + battery.label.replace(/^([0-4])\/4\b/, '$1 of 4 bars'))
   if (battery.fill === null) badge.append(icon('bolt'))
   else {
     const body = element('span', 'chargeMeter')
@@ -39,7 +39,7 @@ function playerDetail(text, rumble) {
   detail.append(element('span', '', text))
   if (rumble) {
     const tag = element('span', 'rumbleTag', 'Rumble')
-    tag.prepend(icon('haptic'))
+    tag.prepend(icon('vibration'))
     tag.setAttribute('role', 'img')
     tag.setAttribute('aria-label', 'Supports vibration')
     detail.append(tag)
@@ -62,7 +62,10 @@ function playerHeader(player) {
   const header = element('div', 'padHeader')
   header.dataset.seat = player.seat
   const info = element('div', 'padLabel')
-  info.append(element('strong', '', player.name), playerDetail(player.layout, player.rumble))
+  const layout = playerDetail(player.layout, player.rumble)
+  layout.title = player.hint
+  layout.firstChild.append(element('span', 'layoutHint', ', ' + player.hint))
+  info.append(element('strong', '', player.name), layout)
   header.append(icon('pad'), info)
   if (player.battery) header.append(chargeBadge(player.battery))
   return header

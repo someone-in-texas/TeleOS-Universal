@@ -161,7 +161,8 @@ async function verifyWireless(desktop) {
     const second = document.querySelector('[data-id="player-1"]')
     return first?.textContent.includes('Nintendo Switch Pro Controller') &&
       first.querySelector('.rumbleTag')?.getAttribute('aria-label') === 'Supports vibration' &&
-      second?.querySelector('.chargeBadge.critical')?.textContent === '1 of 4 bars · Critical' &&
+      second?.querySelector('.chargeBadge.critical')?.textContent === '1/4 · Critical' &&
+      second.querySelector('.chargeBadge').getAttribute('aria-label') === 'Battery 1 of 4 bars · Critical' &&
       second.querySelectorAll('.seatLamps .on').length === 2 && !second.querySelector('.rumbleTag')
   })
   assert.equal(menu.players[0].rumble, true)
@@ -196,7 +197,10 @@ async function verifyWireless(desktop) {
   await desktop.dispatch('click-player-1')
   await until(contents, function proActions() {
     return document.querySelector('.padHeader[data-seat="1"]')?.textContent.includes('Switch layout') &&
-      document.querySelector('[data-id^="light-"]')?.textContent.includes('Set Player 2 light') &&
+      document.querySelector('.padHeader .chargeBadge')?.textContent === '4/4 · Full' &&
+      document.querySelector('[data-id^="light-"] .name')?.textContent === 'Set Player 2 light' &&
+      document.querySelector('[data-id^="light-"] .padDetail')?.textContent === 'Bluetooth' &&
+      document.querySelectorAll('[data-panel="player"] .choice').length === 3 &&
       document.querySelector('[data-id^="sleep-"]')?.textContent.includes('Disconnect Controller')
   })
   await wait(120)
@@ -286,6 +290,13 @@ async function verifyControllers(desktop) {
   await changed(() => hub.seats.slots[0] === 2, 'promotion')
   assert.equal(menu.players[0].power.percent, 9)
   assert.deepEqual(hub.seats.slots, [2, 1, 3, 4])
+  await until(contents, function orderRows() {
+    const panel = document.querySelector('[data-panel="order"]')
+    const rows = Array.from(panel?.querySelectorAll('[data-seat]') || [])
+    return panel?.querySelector('[role=status]')?.textContent.includes('Player 2 is now Player 1.') &&
+      rows.length === 4 && rows.every((row, i) => row.querySelectorAll('.seatLamps .on').length === i + 1 &&
+        row.querySelector('.padDetail') && !row.querySelector('.chargeBadge, .rumbleTag'))
+  })
   await shot('order')
   assert.equal((await desktop.capture.take())?.origin.screen, 'Change Order')
   tap(2, 0)

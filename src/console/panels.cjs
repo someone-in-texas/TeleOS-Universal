@@ -290,15 +290,15 @@ function describe(menu, layer) {
       const disabled = menu.desktopBlocked
       const issues = home.profileIssues || []
       const detail = menu.controllerMode && menu.profilesChanged ? 'Restart to use the new mappings.' :
-        disabled ? 'Import with a keyboard or mouse in a normal window.' :
-          'Add a mapping from a local file or GitHub repository.'
+        issues[0] || 'Choose a profile for details. Refresh after editing a mapping in MyControllers.'
       return { title: 'Controller Types', detail, rows: [
         ...(issues.length ? [row('profileIssues', 'Review Skipped Profiles', String(issues.length))] : []),
-        ...profiles.map((p, i) => ({ ...row('profile-' + i, p.name, p.bundled ? 'Built in' : 'Personal'),
+        ...profiles.map((p, i) => ({ ...row('profile-' + i, p.name, p.bundled ? 'Built in' : 'Personal'), personal: !p.bundled,
           detail: (p.report ? (p.device?.transport || '') + ' HID' :
             p.driver === 'gamecontroller' ? 'OS mapping' : 'Bluetooth') + '  ·  v' + p.version })),
-        row('importProfile', 'Import Controller…', '', disabled),
-        row('refreshTypes', 'Refresh Controller Types'), row('openProfiles', 'Open MyControllers', '', disabled), done] }
+        { ...row('importProfile', 'Import Controller…', '', disabled), desktopOnly: true },
+        row('refreshTypes', 'Refresh Controller Types'),
+        { ...row('openProfiles', 'Open MyControllers', '', disabled), desktopOnly: true }] }
     }
     case 'profileIssues':
       return { title: 'Skipped Profiles', detail: 'Check these folders in MyControllers.',

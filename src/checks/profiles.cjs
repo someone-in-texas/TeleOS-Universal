@@ -4,9 +4,8 @@ const path = require('node:path')
 const { app } = require('electron')
 const assert = require('node:assert/strict')
 const { until } = require('./renderer.cjs')
-const { snapshot } = require('./snapshot.cjs')
 
-async function verifyProfiles(desktop) {
+async function verifyProfiles(desktop, paint) {
   const { storage, menu, profiles, contents } = desktop
   const home = app.getPath('temp')
   const root = storage.controllerFolder()
@@ -60,7 +59,7 @@ async function verifyProfiles(desktop) {
     return document.querySelector('#panelTitle')?.textContent === 'Import Arcade Pad?' &&
       document.activeElement.dataset.id === 'back'
   })
-  await snapshot(contents, 'import')
+  await paint(contents, 'import')
   await dispatch('select', true)
   assert.equal(menu.layer.key, 'types')
   assert.equal(menu.home.profiles.length, count)
@@ -83,9 +82,12 @@ async function verifyProfiles(desktop) {
   desktop.present()
   await until(contents, function added() {
     return document.activeElement?.textContent.includes('Arcade Pad') &&
+      document.activeElement.querySelector('use')?.getAttribute('href') === '#emptyPad' &&
+      document.querySelectorAll('[data-panel="types"] .desktopHint').length === 2 &&
+      document.querySelector('[data-id="importProfile"]').getAttribute('aria-description').includes('windowed') &&
       document.querySelector('[data-id="profileIssues"]')?.textContent.includes('1')
   })
-  await snapshot(contents, 'types')
+  await paint(contents, 'types')
   await dispatch('select')
   assert.equal(menu.layer.key, 'profile')
   await dispatch('back')

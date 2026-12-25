@@ -71,17 +71,17 @@ function volumeControl(choice, value) {
 function panelRows(panel) {
   const list = element('div', 'choices')
   const icons = new Map(Object.entries({
-    power: 'power', confirmQuit: 'power', library: 'grid', controllers: 'pad', keys: 'keys', test: 'pad',
-    types: 'pad', gallery: 'photos', stats: 'bars', gameStats: 'bars', shop: 'compass',
+    power: 'power', confirmQuit: 'power', library: 'grid', controllers: 'pad', keys: 'keys', test: 'testButtons',
+    types: 'layers', gallery: 'photos', stats: 'bars', gameStats: 'bars', shop: 'compass',
     settings: 'gear', add: 'plus', music: 'music', chimes: 'volume', full: 'expand', tvScale: 'television',
     fullAtLaunch: 'expand', reduced: 'motion', haptics: 'haptic', shops: 'shield', updates: 'update',
     help: 'question', consoleLog: 'book', log: 'book', updCheck: 'update', updHelp: 'question',
     play: 'startGame', go: 'goHome', mark: 'envelope', revealGame: 'folder', close: 'stop',
-    forgetGame: 'minusCircle', back: 'returnArrow',
+    forgetGame: 'minusCircle', back: 'returnArrow', profileIssues: 'caution',
     updDaily: 'calendar', updLogin: 'keys', updCopy: 'copy', updStop: 'stop', updInstall: 'update',
     updPrevious: 'folder', updOriginal: 'folder', updHide: 'visibility', updMute: 'bell',
-    paired: 'pair', bluetooth: 'bluetooth', search: 'antenna', refreshPairs: 'cycle', order: 'swap',
-    refreshTypes: 'cycle', openProfiles: 'folder', importProfile: 'update', lights: 'light',
+    paired: 'pair', bluetooth: 'adjust', search: 'antenna', refreshPairs: 'refresh', order: 'swap',
+    refreshTypes: 'refresh', openProfiles: 'folder', importProfile: 'importFile', lights: 'light',
     gameCalendar: 'calendar', refresh: 'cycle', catalogChecks: 'update', catalogDaily: 'calendar',
     catalogOnce: 'cycle', catalogPreview: 'cycle', catalogStop: 'stop', pkgUpdate: 'update', pkgInstall: 'plus'
   }))
@@ -99,8 +99,9 @@ function panelRows(panel) {
       choice.classList.toggle('hasUpdate', !!row.notice)
     } else if (Number.isInteger(row.seat)) {
       choice.dataset.seat = row.seat
-      choice.append(icon('pad'))
-    } else if (row.key.startsWith('pair-') || row.key.startsWith('profile-')) choice.append(icon('pad'))
+      choice.append(icon(row.lights || row.key.startsWith('pair-') ? 'pad' : 'emptyPad'))
+    } else if (row.key.startsWith('pair-') || row.key.startsWith('profile-')) choice.append(icon(row.personal ? 'emptyPad' : 'pad'))
+    else if (row.key === 'back' && (row.label === 'Done' || panel.key === 'order')) choice.append(icon('checkmark'))
     else if (row.key.startsWith('sleep-')) choice.append(icon('moon'))
     else if (row.key.startsWith('light-')) choice.append(icon('light'))
     else if (row.cover) choice.append(picture(row.cover))
@@ -131,6 +132,12 @@ function panelRows(panel) {
       }
       if (row.key === 'updates' && row.value !== 'GitHub') choice.classList.add('hasUpdate')
       choice.append(value)
+    } else if (row.desktopOnly) {
+      const hint = icon('desktopWindow')
+      hint.classList.add('desktopHint')
+      choice.title = 'Use a mouse or keyboard in windowed mode'
+      choice.setAttribute('aria-description', choice.title)
+      choice.append(hint)
     } else if (!row.disabled && row.checked === undefined) {
       const tail = element('span', 'arrow', '›')
       tail.setAttribute('aria-hidden', 'true')
@@ -349,7 +356,7 @@ function basicPanel(panel) {
     const body = element('div')
     if (panel.detail) {
       const detail = element('p', 'byline', panel.detail)
-      if (panel.key === 'paired' || panel.key === 'controllers') detail.setAttribute('role', 'status')
+      if (['paired', 'controllers', 'order', 'types'].includes(panel.key)) detail.setAttribute('role', 'status')
       body.append(detail)
     }
     if (panel.address) {

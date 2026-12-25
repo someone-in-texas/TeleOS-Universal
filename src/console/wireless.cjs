@@ -24,7 +24,9 @@ class Wireless extends PairedControllers {
     const layer = menu.layer
     this.sync(allowed ? layer : undefined)
     if (layer?.key === 'paired' && !menu.items.some(item => item.key === layer.focus)) {
-      menu.point('back')
+      // Never land on a different controller when a device disappears.
+      const fallback = menu.items.find(row => ['refreshPairs', 'bluetooth', 'back'].includes(row.key))
+      if (fallback) menu.point(fallback.key)
     }
     return allowed
   }

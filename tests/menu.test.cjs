@@ -283,7 +283,7 @@ test('PAD-09 order selects sparse sources, all destinations and cancels an inter
   assert.equal(menu.view().panel.tester.name, 'Game Controller')
   menu.controllersChanged([null, null, null, null], 'virtual', 0)
   assert.equal(menu.layer.key, 'player')
-  assert.equal(menu.view().panel.detail, 'Disconnected')
+  assert.match(menu.view().panel.detail, /Controller disconnected.*wake it/)
   go(menu, 'select')
   assert.equal(menu.layer.key, 'controllers')
   assert.equal(menu.layer.focus, 'order')
@@ -329,6 +329,51 @@ test('PAD-09 a seat change cancels a pending swap while a status update leaves i
   assert.equal(menu.pad, false)
   assert.equal(menu.layer.focus, 'back')
   assert.doesNotMatch(panel().detail, /Press X/)
+})
+
+test('PAD-11 a retired paired row returns to a safe control even when the desktop becomes unavailable', () => {
+  const { Wireless } = require('../src/console/wireless.cjs')
+  const menu = build()
+  const host = { active: true, ready: true, menu, window: { isDestroyed: () => false,
+    isFullScreen: () => false, isMinimized: () => false } }
+  const wireless = menu.wireless = new Wireless(host, { list: true, change: true, settings: true })
+  wireless.rows = () => [{ key: 'pair-other', label: 'Other device', value: 'Connect' }]
+  go(menu, 'controllers', 'click-paired')
+  menu.layer.focus = 'pair-retired'
+  assert.equal(wireless.syncDesktop(), true)
+  assert.equal(menu.layer.focus, 'refreshPairs')
+  menu.pad = true
+  assert.equal(wireless.syncDesktop(), false)
+  assert.deepEqual(menu.items.map(row => row.key), ['back'])
+  assert.equal(menu.layer.focus, 'back')
+  menu.pad = false
+  assert.equal(wireless.syncDesktop(), true)
+  assert.equal(menu.layer.focus, 'refreshPairs')
+})
+
+test('PAD-01 Controller Types distinguishes personal profiles and window-only actions', () => {
+  const menu = build()
+  menu.home.profiles = [{ ...profiles[0], bundled: true, driver: 'switch-pro', report: undefined },
+    { ...profiles[0], device: { transport: 'USB' } }]
+  go(menu, 'controllers', 'click-types')
+  const panel = () => menu.view().panel
+  assert.match(panel().detail, /Refresh after editing/)
+  const [first, second] = panel().rows
+  assert.equal(first.personal, false)
+  assert.equal(first.detail, 'Bluetooth  ·  v1')
+  assert.equal(second.personal, true)
+  assert.equal(second.detail, 'USB HID  ·  v1')
+  assert.equal(first.value, 'Built in')
+  assert.equal(second.value, 'Personal')
+  assert.deepEqual(menu.items.slice(2).map(row => row.key), ['importProfile', 'refreshTypes', 'openProfiles'])
+  menu.pad = true
+  assert.deepEqual(panel().rows.filter(row => row.desktopOnly && row.disabled).map(row => row.key),
+    ['importProfile', 'openProfiles'])
+  menu.home.profileIssues = ['Check a mapping']
+  assert.equal(panel().detail, 'Check a mapping')
+  assert.equal(panel().rows[0].key, 'profileIssues')
+  go(menu, 'back')
+  assert.equal(menu.layer.focus, 'types')
 })
 
 test('MENU-01 separate music buttons adjust one step only on Settings and the main label cycles', () => {
@@ -510,6 +555,10 @@ test('HOST-08 preserve four charge bands, separate critical and charging status 
   assert.equal(battery({ status: 1, percent: -1 }), undefined)
   assert.deepEqual(battery({ status: 3, percent: -1 }),
     { fill: null, critical: false, charging: true, label: 'Charging' })
+  assert.deepEqual(battery({ status: 4, percent: -1 }),
+    { fill: null, critical: false, charging: false, label: 'Full' })
+  assert.equal(battery({ status: 4, percent: 99 }).label, '99% · Full')
+  assert.equal(battery({ status: 4, bars: 4 }).label, '4/4 · Full')
   for (let percent = 0; percent <= 100; percent++) {
     const result = battery({ status: 1, percent })
     assert.equal(result.fill, Math.round(percent / 25))
@@ -520,6 +569,7 @@ test('HOST-08 preserve four charge bands, separate critical and charging status 
     for (const status of [1, 3]) {
       const result = battery({ status, bars })
       assert.equal(result.fill, bars)
+      assert.equal(result.label, bars + '/4' + (status === 3 ? ' · Charging' : bars <= 1 ? ' · Critical' : ''))
       assert.equal(result.charging, status === 3)
       assert.equal(result.critical, status === 1 && bars <= 1)
     }

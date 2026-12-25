@@ -1,22 +1,37 @@
-[data-seat="0"], .players b:nth-child(1) { --player: #32dfff }
-[data-seat="1"], .players b:nth-child(2) { --player: #c089ff }
-[data-seat="2"], .players b:nth-child(3) { --player: #91ff78 }
-[data-seat="3"], .players b:nth-child(4) { --player: #ffc43d }
+[data-seat="0"], .players b:nth-child(1) { --player: #65edff }
+[data-seat="1"], .players b:nth-child(2) { --player: #bb95ff }
+[data-seat="2"], .players b:nth-child(3) { --player: #30d367 }
+[data-seat="3"], .players b:nth-child(4) { --player: #ffda0a }
 .players b.connected { background: var(--player); box-shadow: 0 0 .9rem var(--player) }
-.choice[data-seat] svg { color: var(--player) }
-.choice[data-seat]:disabled svg { color: var(--mist) }
+:is([data-panel="types"], [data-panel="order"], [data-panel="paired"], [data-panel="player"]) .sheet {
+  padding: 3.1rem;
+}
+:is([data-panel="types"], [data-panel="order"], [data-panel="paired"], [data-panel="player"]) .choices {
+  padding-bottom: .7rem;
+}
+:is([data-panel="types"], [data-panel="order"], [data-panel="paired"],
+    [data-panel="player"], [data-panel="controllers"]) .byline {
+  color: var(--mist); font-size: 1.75rem; font-weight: 500; line-height: 2.1rem;
+  letter-spacing: -.018em; text-wrap: balance; overflow-wrap: anywhere;
+}
+.choice:is([data-seat], [data-id^="profile-"]) > svg { height: 3.2rem }
+.choice:is([data-id^="light-"], [data-id^="sleep-"]) > svg { fill: currentColor }
+.choice[data-id="test"] > svg { height: 3rem }
+.choice .desktopHint { height: 2.25rem; width: 2.25rem; color: inherit }
 :is([data-panel="controllers"], [data-panel="paired"], [data-panel="order"],
     [data-panel="player"], [data-panel="types"]) .choices { grid-template-columns: minmax(0, 1fr) }
 .choice.twoLines { min-height: 7.2rem }
 [data-panel="controllers"] .choice.twoLines { min-height: 5.3rem }
 .padHeader, .padTitle, .padDetail, .chargeBadge, .rumbleTag { display: flex; align-items: center; gap: 1.4rem }
 .padLabel { display: grid; gap: .3rem; min-width: 0; margin-right: auto; grid-template-columns: minmax(0, 1fr) }
-.padHeader > svg { color: var(--player); width: 4.6rem; height: 4rem }
+.padHeader > svg { color: var(--player); width: 6rem; height: 4.6rem; transform: scaleX(1.18) }
+.padHeader .padDetail { font-size: 1.6rem }
+.padHeader .layoutHint { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 .padHeader strong {
-  font-size: 1.95rem; overflow-wrap: anywhere; overflow: hidden; display: -webkit-box;
+  font-size: 1.9rem; font-weight: 650; overflow-wrap: anywhere; overflow: hidden; display: -webkit-box;
   -webkit-line-clamp: 2; -webkit-box-orient: vertical;
 }
-.padDetail { color: var(--mist); font-size: 1.7rem; font-weight: 510; gap: 1.2rem }
+.padDetail { color: var(--mist); font-size: 1.7rem; font-weight: 500; gap: 1.2rem }
 .padDetail > :first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; unicode-bidi: isolate }
 .choice .padTitle .name { margin: 0; unicode-bidi: isolate }
 .padLabel .seatLamps { flex: none; margin: 0; gap: .4rem }

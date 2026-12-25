@@ -1087,7 +1087,7 @@ async function verifyConsole(desktop) {
   assert.ok(game.contents.isDestroyed())
   assert.equal(menu.phase, 'home')
   assert.equal(desktop.live, null)
-  const personalAxis = await require('./profiles.cjs').verifyProfiles(desktop)
+  const personalAxis = await require('./profiles.cjs').verifyProfiles(desktop, paint)
   const simulatedPairing = await require('./paired.cjs').verifyPaired(desktop, { paint, changed })
   return { temporaryRoot: true, simulatedPairing, isolated: true, home: true, layout: true, guide: true, navigation: true,
     accessibilityTree: true, simulatedContrast: true, coverMenu: true, homeMotion: true, homeHeader: true,
