@@ -9,6 +9,7 @@ const { ReportService } = require('../input/report-service.cjs')
 const { InputSources } = require('../input/sources.cjs')
 const { Notice, playerHint } = require('./notice.cjs')
 const { padCommand, feedback } = require('./feedback.cjs')
+const { controlsAvailable } = require('./commands.cjs')
 
 class Controllers {
   readers = new Map()
@@ -156,6 +157,7 @@ class Controllers {
       // The confirmation overlay retains the initiating listing and
       // connection. All other panel transitions invalidate the prompt.
       panel: panel === 'packagePad' ? 'listing' : panel, usingPad: menu.pad,
+      allowHandoff: !log && controlsAvailable(this.desktop),
       haptics: menu.settings.haptics, lights: menu.settings.lights })
     if (panel !== 'test' || !active || transitioning || sheetOpen) this.cancelHold()
   }
@@ -226,7 +228,7 @@ class Controllers {
     if (key === 'order') {
       if (menu.phase === 'playing') await desktop.home()
       if (menu.phase !== 'home' || hub.players[index]?.token !== token || desktop.log) return
-      menu.shelf()
+      menu.homeShelf()
       menu.show('controllers')
       menu.showOrder(index)
       desktop.present('select')

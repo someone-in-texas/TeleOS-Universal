@@ -171,6 +171,12 @@ class ConsoleMenu {
     this.layers = []
   }
 
+  homeShelf() {
+    // The next Select should resume the suspended game even if a
+    // different cover was selected before this panel opened.
+    this.shelf(this.suspendedID || this.games[0]?.id)
+  }
+
   shelf(id = this.home.game?.id) {
     this.dismissPanels()
     const index = Math.max(0, this.games.findIndex(game => game.id === id))
@@ -645,9 +651,7 @@ class ConsoleMenu {
     }
     if (command === 'home') {
       if (!layer && this.suspended) return this.contextGame?.id === this.suspendedID ? 'play' : 'resume'
-      // The next Select should resume the suspended game even if a
-      // different cover was selected before this panel opened.
-      return this.shelf(this.suspendedID || this.games[0]?.id)
+      return this.homeShelf()
     }
     if (layer?.key === 'stats') {
       if (command === 'today' || command === 'close') return this.activate('today')

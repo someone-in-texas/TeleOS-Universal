@@ -133,20 +133,24 @@ class ControllerHub {
     return true
   }
 
-  context({ active, playing, count, panel, usingPad, haptics, lights = true }) {
+  context({ active, playing, count, panel, usingPad, haptics, lights = true, allowHandoff = true }) {
     if (this.#shutdown) return
     // Like Mac, reset navigation priority on play state changes. Opening
     // a panel, moving controllers or refilling a seat stays within Home.
-    if (playState(playing, panel) !== playState(this.playing, this.panel)) {
-      this.priority = new NavigationPriority()
-    }
+    const state = playState(playing, panel)
+    const stateChanged = state !== playState(this.playing, this.panel)
+    if (stateChanged) this.priority = new NavigationPriority()
     const transition = this.active !== active || this.playing !== playing || this.panel !== panel
     if (transition || !usingPad) this.consent?.cancel()
     const first = Math.min(this.count, count)
     const limitChanged = count !== this.count
     if (this.haptics && !haptics && !this.playing) this.stop()
+    // A different player may still be following the visible Home hint.
+    // Opening a panel must stop held inputs without restarting its timer.
+    const keepHint = allowHandoff && usingPad && this.active && active &&
+      state === 'home' && !stateChanged && !limitChanged
     Object.assign(this, { active, playing, count, panel, usingPad, haptics, lights })
-    if (transition || limitChanged) this.release(transition ? 0 : first)
+    if (transition || limitChanged) this.release(transition ? 0 : first, { keepHint })
   }
 
   stop(first = 0) {
@@ -180,8 +184,8 @@ class ControllerHub {
     return this.#shutdown
   }
 
-  release(first = 0) {
-    this.clearHint()
+  release(first = 0, { keepHint = false } = {}) {
+    if (!keepHint) this.clearHint()
     for (const player of this.players.slice(first)) {
       player?.gate.suppress()
       player?.motor?.stop()

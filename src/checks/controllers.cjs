@@ -266,6 +266,27 @@ async function verifyControllers(desktop) {
   desktop.power.receive({ kind: 'desktop' })
   assert.equal(desktop.power.warnings.current, null)
 
+  // Player 1 can continue into Controllers while the second player
+  // reads the hint. Opening the panel must not consume the shortcut.
+  await desktop.dispatch('home')
+  await desktop.dispatch('right')
+  assert.notEqual(menu.card, 'game')
+  await readyForPad()
+  tap(1, 12)
+  await focus('controllers')
+  tap(2, 12)
+  await changed(() => hub.hintSeat === 1 && controllers.overlay.visible, 'second player at Home')
+  tap(1, 0)
+  await panel('controllers')
+  assert.ok(controllers.overlay.visible && hub.hintSeat === 1)
+  await changed(() => hub.now() >= hub.priority.firstUntil, 'player 1 finished navigating')
+  tap(2, 5)
+  await panel('order')
+  assert.equal(menu.layer.focus, 'seat-1')
+  assert.equal(menu.card, 'game')
+  tap(1, 5)
+  await changed(() => !menu.layer && menu.focus === 'game', 'leave Change Order')
+
   // The controller's Capture button is independent of keyboard recording.
   await desktop.dispatch('settings')
   await desktop.dispatch('click-keys')

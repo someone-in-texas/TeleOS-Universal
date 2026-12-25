@@ -782,7 +782,7 @@ class Desktop {
     if (effect?.type === 'repository') menu.repositories.action(effect.key)
     if (effect?.type === 'package') menu.packages?.action(effect.key, pad && player)
     if (effect?.type === 'gameAccess') return this.gameAccess.choose(effect.key)
-    if (pad && key === 'down' && !previous) this.controllers.hub.release()
+    if (pad && key === 'down' && !previous) this.controllers.hub.release(0, { keepHint: true })
     if (pad && previous?.key === 'order' && menu.layer !== previous) this.controllers.hub.release()
     switch (effect) {
       case 'refocus': return this.present()

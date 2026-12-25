@@ -259,6 +259,51 @@ test('HOME-07 changing seats preserves the first seat’s original deadline', ()
   }
 })
 
+test('PAD-09 opening a Home panel keeps the second player’s shortcut but neutralizes held buttons', () => {
+  for (const [elapsed, expected] of [[2300, 'order'], [4099, 'order'], [4100, 'home']]) {
+    const { hub, show, at, press, send, hints, actions } = fixture()
+    press(1, 15)
+    send(1)
+    at(100)
+    press(2, 14)
+    assert.deepEqual(hints, [1])
+    at(250)
+    press(1, 0)
+    show({ panel: 'controllers', usingPad: true })
+    assert.deepEqual(hints, [1])
+    at(2250)
+    hub.tick()
+    press(1, 0)
+    press(2, 14)
+    assert.deepEqual(actions, [['right', 0, 1], ['select', 0, 1]])
+    send(1)
+    send(2)
+    at(elapsed)
+    send(2, { home: true })
+    assert.deepEqual(actions.at(-1), [expected, 1, 2])
+  }
+})
+
+test('PAD-09 focus loss, review, changing players and desktop activity end a pending handoff', () => {
+  for (const change of ['inactive', 'review', 'count', 'play', 'desktop']) {
+    const { hub, press, send, at, show, actions, hints } = fixture()
+    press(1, 15)
+    press(2, 14)
+    assert.deepEqual(hints, [1])
+    if (change === 'inactive') show({ active: false, usingPad: true })
+    if (change === 'review') show({ panel: 'packageReview', usingPad: true, allowHandoff: false })
+    if (change === 'count') show({ count: 2, usingPad: true })
+    if (change === 'play') show({ playing: true, usingPad: true })
+    if (change === 'desktop') hub.desktop(true)
+    assert.deepEqual(hints, [1, null])
+    show({ panel: null, active: true, playing: false, allowHandoff: true })
+    send(2)
+    at(2001)
+    send(2, { home: true })
+    assert.deepEqual(actions.at(-1), ['home', 1, 2])
+  }
+})
+
 test('PAD-09 a guest has one four-second Home shortcut and seven-second hint cooldown', () => {
   const { hub, show, send, at, actions, hints } = fixture()
   show({ playing: true, count: 1 })
