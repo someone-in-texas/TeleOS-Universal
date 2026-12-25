@@ -70,6 +70,20 @@ test('PHOTO-05 Neon Glow spreads colored edges over a darkened background', () =
   edge.forEach((c, i) => assert.ok(pixel(result, 24 + i, 50).every(v => Math.abs(c - v) <= 2)))
 })
 
+test('PHOTO-05 Neon Glow keeps alternating halo samples on both axes at the minimum radius', () => {
+  // The same opaque grid and translucent lines as the PhotoStore comparison.
+  const grid = image(256, 256, (x, y) => [17 * (x % 16), y & 240, 17 * ((x >> 4) ^ (y % 16)), 255])
+  const glow = render(grid, 'Neon Glow')
+  for (const [x, y, red] of [[245, 224, 33], [244, 224, 148], [246, 224, 0], [245, 223, 162], [245, 225, 53]]) {
+    assert.ok(Math.abs(pixel(glow, x, y)[0] - red) <= 2)
+  }
+
+  const lines = image(243, 255, (x, y) => x % 31 === 0 || y % 17 === 0 ? [255, 255, 25, 235] : [80, 30, 220, 0])
+  const neon = render(lines, 'Neon Glow')
+  const blue = [43, 103, 115, 106, 63, 0]
+  blue.forEach((value, i) => assert.ok(Math.abs(pixel(neon, 31, i + 6)[2] - value) <= 4))
+})
+
 test('PHOTO-05 bloom preserves flat fields at every boundary, including thin photos', () => {
   const source = [1.3, -3.9, 10.2, .27]
   const rgba = new Float64Array(4)

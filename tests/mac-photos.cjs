@@ -179,7 +179,10 @@ function compare() {
   for (const group of [report.opaque, report.translucent]) {
     for (const [effect, { mean, peak, alpha }] of Object.entries(group.errors)) {
       if (effect === 'Instant') assert.ok(peak <= 15, 'Instant peak channel difference exceeds 15')
-      const budget = effect === 'Instant' ? 1.5 : effect === 'Neon Glow' ? 1 : .75
+      if (effect === 'Neon Glow' && group === report.translucent) {
+        assert.ok(peak <= 8, 'Neon Glow translucent peak channel difference exceeds 8')
+      }
+      const budget = effect === 'Instant' ? 1.5 : effect === 'Neon Glow' ? .5 : .75
       assert.ok(mean <= budget, effect + ' mean channel difference exceeds ' + budget)
       const allowance = group === report.translucent && ['Neon Glow', 'Pixel'].includes(effect) ? 2 : 0
       assert.ok(alpha <= allowance, effect + ' alpha difference exceeds ' + allowance)
