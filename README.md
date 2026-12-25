@@ -16,7 +16,13 @@ Use a trusted copy of this repository on a [matching desktop](docs/targets.md). 
 
 ### With an agent
 
-Have the agent follow the [preview setup guide](docs/agent-install-instructions.md) with you. This checkout is enough. You can skip Platform, the website, the Game Gallery and the other console edition.
+Open this folder in Codex or Claude Code and paste the following request.
+
+> Read docs/agent-install-instructions.md in this checkout. Help me run the TeleOS Universal preview on this computer. Check the desktop and prerequisites, test with a temporary library, then show me how to play Signal Bench and return Home. Preserve my existing installs and saves.
+
+[Read the setup guide](docs/agent-install-instructions.md) · [Make your first game](#make-your-first-game)
+
+This checkout is enough. You can skip Platform, the website, the Game Gallery and the other console edition.
 
 ### Install by hand
 
@@ -79,6 +85,10 @@ Use the arrow keys to move, Enter to select and Escape to go back. In a game, Es
 
 Open **Settings → Keyboard & Mouse** to [change a shortcut](docs/console.md#keyboard--mouse). Choose the action and press Ctrl with the key you want. Escape cancels the change. [See all controls](docs/console.md#playing).
 
+### Battery
+
+On a laptop, look beside the clock for the [battery indicator](docs/console.md#power-indicators). A lightning bolt means charging. A plug means external power. If the computer doesn’t report a battery, you might see no percentage.
+
 ### All Games
 
 Home puts unplayed titles first, followed by recent games. In [All Games](docs/console.md#library), press Left or Right to change the order. Select a title to play it, see its stats or choose **Go To** to jump to its cover. Use **Refresh Library** to check for changes.
@@ -105,7 +115,13 @@ Choose **Full Screen** on Home. In **Settings**, try **TV scaling** and **Start 
 
 ## Games and logs
 
-[Add a local game](docs/console.md#add-a-local-game) by choosing its `cartridge.xml`. To find several games, use **Find Games in a Folder**. Review the source before playing. Games start offline unless you [allow Internet access](docs/console.md#game-internet-access) for that launch.
+### Local games
+
+[Add a local game](docs/console.md#add-a-local-game) by choosing its `cartridge.xml`. The game stays in its own folder. To find several games, use **Find Games in a Folder**. Review the source before playing. Games start offline unless you [allow Internet access](docs/console.md#game-internet-access) for that launch.
+
+### Games from GitHub
+
+With the [channel helper](docs/updates.md#shop-markers) enabled, choose **Add Game → Add Manually → From GitHub**. Paste the repository address and [review the source](docs/console.md#add-from-github), revision and requested access. Installing creates a separate copy in your library.
 
 ### New games and blue update dots
 
@@ -135,7 +151,9 @@ The [project guide](docs/authoring.md#create-one-project) can start an empty sho
 
 ## Play Stats and saves
 
-[Play Stats](docs/console.md#play-stats) shows when you played and for how long. Games decide what progress to save. Suspending keeps your place only while the console stays open.
+[Play Stats](docs/console.md#play-stats) shows when you played and for how long. Move between dates with the arrows. Tab to a game and press Enter to see just that game’s history.
+
+Games decide what progress to save. Suspending keeps your place only while the console stays open.
 
 The interactive preview keeps settings, history and game data in [`.local/console-v1/`](docs/console.md#data-and-limits) inside this checkout. **Git doesn't back up that folder.** Close the console before backing it up. Keep your own game projects safe separately. Universal leaves TeleOS for Mac libraries alone.
 
