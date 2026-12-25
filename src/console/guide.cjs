@@ -37,7 +37,8 @@ function guide(menu) {
   const full = shortcuts.values.fullScreen && shortcuts.hint('fullScreen')
   return [
     ['Move', 'Use arrows or the left stick. Enter or A selects. Escape or B goes back. I or X shows details.'],
-    ['All Games', 'Press G or move down twice from the games on Home. Right-click a cover for details.'],
+    ['All Games', 'On Home, press G or move down twice. Right-click a cover for details. ' +
+      'L opens the selected game’s log. F6 moves to its controls.'],
     ['Suspend or resume', [home, mac ? '⌘Return' : 'Ctrl+Enter', 'Home'].filter(Boolean).join(' or ') +
       '. On a controller without Home, press Menu and View together. Escape stays with the game.'],
     ['Screenshots', 'Use Capture or ' + (mac ? '⇧⌘S' : 'Ctrl+Shift+S') +

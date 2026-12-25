@@ -93,6 +93,16 @@ test('LOG-01 F6 moves once between log and controls without taking game or docum
   }
 })
 
+test('LOG-01 the retry dialog owns Tab traversal even when a Home tool was selected', () => {
+  for (const mac of [true, false]) {
+    for (const onTool of [true, false]) {
+      const menu = { onTool, layer: { key: 'logError' } }
+      assert.equal(shortcut({ code: 'Tab' }, 'home', mac, menu), 'down')
+      assert.equal(shortcut({ code: 'Tab', shift: true }, 'home', mac, menu), 'up')
+    }
+  }
+})
+
 test('MENU-07 consume releases and repeats across focus changes, even while editing or recording', () => {
   const held = new Map()
   const home = new EventEmitter(), game = new EventEmitter()

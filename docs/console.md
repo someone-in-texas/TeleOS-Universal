@@ -12,7 +12,7 @@ Press **Enter** to play. **Ctrl+Enter** suspends the game and moves focus back t
 
 With a game selected, **L** opens its Developer Log if available. On the included Signal Bench, **Tab** should announce the “Start the check” link. Press **F6** to move to the log controls. **Tab** or **Shift+Tab** moves between Home, Back (when available), Reload and Play or Resume. **Enter** activates the focused button. Press **F6** again to return to the document. **Escape** goes back or returns to Home. The log and the console toolbar use separate documents. Some desktop accessibility tools report focus in both at once.
 
-In Orca’s Browse mode, arrow keys can move the reading cursor. Use **Tab** and listen for the button name before pressing **Enter**. For example, if the log fails to open while a game is suspended, **Tab** moves from Try Again to Resume.
+In Orca’s Browse mode, arrow keys can move the reading cursor. Use **Tab** and listen for the button name before pressing **Enter**. For example, if the log fails to open while a game is suspended, **Tab** moves from Try Again to Resume. **Shift+Tab** moves back to Try Again.
 
 The [Linux desktop adapter](../src/host/linux-desktop.cjs) reads the `ScreenReaderEnabled` property of `org.a11y.Status` on a local session bus through an optional system copy of `/usr/bin/gdbus`. It waits up to 350 ms for that command. Missing or unrecognized replies leave Chromium’s defaults in place. The console never writes the setting. The automatic check runs only at launch and skips smoke tests. In this mode the window detaches hidden content from the desktop accessibility tree and places notices in the same window. Each game supplies its own accessible content.
 

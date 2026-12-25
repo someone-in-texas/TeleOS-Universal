@@ -156,6 +156,7 @@ test('MENU-02 separate the current build from the Mac release log and preserve p
     const tips = help.guide.flat().join(' ')
     assert.ok(tips.includes(menu.shortcuts.hint('home')))
     assert.ok(!tips.includes('F11'))
+    assert.ok(tips.includes('F6'))
     assert.equal(tips.includes('AirPlay'), menu.mac)
     go(menu, 'select')
     assert.equal(menu.layer.focus, 'help')

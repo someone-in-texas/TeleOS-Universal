@@ -310,7 +310,8 @@ async function guide(desktop) {
   await desktop.dispatch('back')
   await desktop.dispatch('help', false, true)
   await until(contents, function instructions() {
-    return document.querySelectorAll('.guide dt').length === 6 && document.activeElement.dataset.id === 'back'
+    return document.querySelectorAll('.guide dt').length === 6 && document.activeElement.dataset.id === 'back' &&
+      document.querySelector('.guide dl').textContent.includes('F6')
   })
   await paint(contents, 'help')
   await desktop.dispatch('select')
@@ -665,6 +666,10 @@ async function verifyLogRetry(desktop) {
     return document.activeElement.dataset.id === 'log' && document.activeElement.textContent.includes('Try Again') &&
       document.querySelector('#layer [data-id="play"]')?.textContent.includes('Resume')
   })
+  keys(contents, 'Tab')
+  await until(contents, function skipLog() { return document.activeElement.dataset.id === 'play' })
+  keys(contents, 'Tab', ['shift'])
+  await until(contents, function retryLog() { return document.activeElement.dataset.id === 'log' })
   assert.ok(desktop.menus.main.getMenuItemById('refresh').enabled)
   await desktop.dispatch('refresh', false, true)
   const reader = desktop.log.reader

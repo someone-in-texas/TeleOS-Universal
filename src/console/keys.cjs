@@ -24,6 +24,7 @@ function plain(input, area, mac, menu) {
   if (panel === 'logError' && code === 'KeyX') return 'details'
   if (code === 'Tab') {
     if (panel === 'stats') return // The calendar owns a local tab order.
+    if (panel === 'logError') return input.shift ? 'up' : 'down'
     return menu?.onTool ? 'up' : 'down'
   }
   if (panel === 'gallery') {
