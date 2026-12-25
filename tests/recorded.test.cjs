@@ -64,6 +64,10 @@ test('SHOP-01 and SHOP-02 reproduce the recorded catalog fields, grouping and re
   assert.deepEqual(require('./mac-shops.cjs')(), { accepted: 254, rejected: 255 })
 })
 
+test('SHOP-03 and SHOP-16 reproduce developer log text and length decisions', () => {
+  assert.equal(require('./mac-excerpts.cjs')(), 102)
+})
+
 test('missing cases or disagreement with a live reader cannot establish a reference', () => {
   const cases = { quiet: ['message'] }
   const actual = { quiet: [true] }

@@ -13,6 +13,19 @@ test('SHOP-03 the developer excerpt is plain text with no scripts, navigation or
   assert.equal(previewLog(Buffer.from('<p>one</p><p>two</p>')), 'one two')
 })
 
+test('SHOP-03 match scalar filtering, visible character counts and the separate UTF-8 limit', () => {
+  const excerpt = value => previewLog(Buffer.from('<html><body>' + value + '</body></html>'))
+  const prefix = 'a'.repeat(3999)
+  for (const glyph of ['e\u0301', '👍🏽', '🇮🇳', '1️⃣', '春']) {
+    assert.equal(excerpt(prefix + glyph + 'extra'), prefix + glyph)
+  }
+  assert.equal(excerpt('<p>' + prefix.slice(1) + '</p><p>e&#x301;nd</p>'), prefix.slice(1) + ' e\u0301')
+  assert.equal(excerpt('one\u0085two\u200b. 👩‍💻 &amp; snow\u2028today'), 'one two. 👩💻 & snow today')
+  assert.equal(excerpt('👍🏽'.repeat(2000)), '👍🏽'.repeat(2000))
+  assert.equal(excerpt('👍🏽'.repeat(2000) + 'x'), undefined)
+  assert.equal(excerpt('a' + '\u0301'.repeat(9000)), undefined)
+})
+
 test('SHOP-03 unavailable excerpts do not expose binary, declarations or unfinished scripts', () => {
   for (const input of ['<head>secret', '<script>alert(1)', 'Hi</svg>', 'hi<bad', '\0', 'one<?xml ?>',
     '<!doctype docs><p>x', '<!ENTITY hi>', '<!-- secret', '<style>code', '<iframe>'.repeat(60), '<br>',

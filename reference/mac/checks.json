@@ -157,6 +157,13 @@
       "sha256": "1851d94133a2b78bb3be23d3b4188d1195133eb03024eb3ba4df2d9f51666115"
     }
   },
+  "excerpts": {
+    "inputs": "30dfd73ae5f84e102d127cda236ddbef001a0cead85dd126a17c320dd6c645f2",
+    "text": {
+      "rows": 102,
+      "sha256": "6b62008086028a817a7dbf7bad9307bd69ea66fb11badb1f1e5a5cec11f69fac"
+    }
+  },
   "shops": {
     "inputs": "848d10bb70ef01b8cfb1adba6cc333efaa89b55f9d1f8ebb464e1c6c3ce88947",
     "catalogs": {

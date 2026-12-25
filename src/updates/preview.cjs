@@ -6,6 +6,7 @@ const { personalProfile } = require('../input/manifest.cjs')
 const { artInfo } = require('../packages/art.cjs')
 const { imagePath, mediaPath } = require('../packages/listing.cjs')
 const { previewLog } = require('../packages/preview-log.cjs')
+const { boundedLabel } = require('../packages/characters.cjs')
 const { packageVersion } = require('../packages/identity.cjs')
 const { identity, packageInfo } = require('./check.cjs')
 const { verifiedTag } = require('./releases.cjs')
@@ -80,8 +81,7 @@ function renderPreview(item, record, now = Date.now()) {
   const primary = path ? image(icon, path) : pkg.icon?.bytes && image(pkg.icon.bytes)
   const artwork = cover ? image(cover) : primary
   check(Array.isArray(images) && images.length === (details === undefined ? 0 : frames.length))
-  check(log === undefined || (details !== undefined && pkg.log && typeof log === 'string' && log.length > 0 &&
-    !/[\p{Cc}\p{Bidi_Control}]/u.test(log) && Array.from(log).length <= 4000))
+  check(log === undefined || (details !== undefined && pkg.log && boundedLabel(log, 4000)))
   const pictures = images.map((bytes, i) => ({ image: image(bytes, frames[i].path), caption: frames[i].caption }))
   const assets = new Set([primary, artwork, ...pictures.map(p => p.image)].filter(Boolean))
   let size = 0, pixels = 0

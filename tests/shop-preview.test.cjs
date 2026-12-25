@@ -75,6 +75,11 @@ test('SHOP-16 a broken branch image, changed identity or missing log leaves the 
 
 test('SHOP-03 a mismatched pin, manifest, identity, receipt, date or path cannot supply cached details', async () => {
   const { record } = await loadPreview(item, { ...previewSource(), details: true })
+  const full = 'e\u0301'.repeat(4000)
+  assert.equal(renderPreview(item, { ...record, log: full }).log, full)
+  for (const log of [full + 'x', '👍🏽'.repeat(2001), '\u200b', 'a\u2028b', '\ud800']) {
+    assert.throws(() => renderPreview(item, { ...record, log }))
+  }
   for (const change of [{ commit: revised }, { subdirectory: 'game' }, { identity: { ...item.identity, owner: '1' } },
     { expectedID: 'example.two' }, { previews: [] }, { access: {} }, { folder: 'here' }]) {
     assert.throws(() => renderPreview({ ...item, ...change }, record))

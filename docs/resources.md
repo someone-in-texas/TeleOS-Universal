@@ -181,6 +181,8 @@ With the same source export, run `node tests/mac-shops.cjs`. This [offline compa
 
 Canonically equivalent accents can describe the same entry on multiple shelves. Discover groups equivalent spellings of a genre and shows the first spelling. A curated shelf replaces an automatic one only when their titles match without case and list the same items in the same order. File reads use the exact spelling of the first declaration of each path. The manifest digest still covers the original bytes, including any repeated declarations.
 
+For developer log previews, run `node tests/mac-excerpts.cjs` with that export. The [comparison](../tests/mac-excerpts.cjs) compiles the pinned private Swift extractor in a test entry point. Both readers process 102 synthetic HTML documents offline, including accents, emoji, hidden elements, format characters and excerpts near the 4,000-character and 16,000-byte limits. Universal reads static text only. The comparison does not cover every malformed document or replace testing the installed game's own log. The regular test suite checks the [recorded results](../reference/mac/checks.json) on every host.
+
 ### Compare cartridge manifests
 
 With the same export, run `node tests/mac-cartridges.cjs`. The [comparison](../tests/mac-cartridges.cjs) reads temporary manifests, pages and logs. It checks defaults, paths, the entry digest, player limits, network declarations, selectors, scheduling and version requirements. On Apple Silicon the readers agreed on all 167 test cases. They returned matching fields for 83 games, including literal percent signs in local file and folder names, and rejected the same 84 invalid packages.

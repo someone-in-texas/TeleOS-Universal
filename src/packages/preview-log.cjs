@@ -1,4 +1,7 @@
 'use strict'
+const { boundedLabel } = require('./characters.cjs')
+const characters = new Intl.Segmenter('en', { granularity: 'grapheme' })
+const limit = 4000
 const hidden = new Set(['head', 'script', 'style', 'template', 'object', 'iframe', 'svg', 'canvas', 'noscript'])
 const entities = new Map([['quot', '"'], ['apos', "'"], ['amp', '&'], ['lt', '<'], ['gt', '>'], ['nbsp', ' '],
   ['hellip', '…'], ['rsquo', '’'], ['lsquo', '‘'], ['mdash', '—'], ['ndash', '–']])
@@ -8,7 +11,7 @@ function words(text) {
     if (!name.startsWith('#')) return entities.get(name) ?? whole
     const n = /^#x/i.test(name) ? parseInt(name.slice(2), 16) : Number(name.slice(1))
     return n > 0 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff) ? String.fromCodePoint(n) : ''
-  }).replace(/\s/gu, ' ').replace(/[\p{Cc}\p{Bidi_Control}]/gu, '').replace(/ +/g, ' ').trim()
+  }).replace(/\p{White_Space}/gu, ' ').replace(/[\p{Cc}\p{Cf}]/gu, '').replace(/ +/g, ' ').trim()
 }
 
 // Read an optional static excerpt. No DOM, external resources or retained
@@ -21,16 +24,23 @@ function previewLog(bytes) {
   if (/\0|<\?|<!\s*(doctype|entity)/i.test(html)) return
   const skip = [], result = []
   const name = /<(\/?)([a-z][a-z0-9:-]*)\b/iy
-  let pos = 0, left = 4000
+  let pos = 0, left = limit
   while (pos < html.length && left > 0) {
     if (html[pos] !== '<') {
       const next = html.indexOf('<', pos)
       const end = next === -1 ? html.length : next
       if (!skip.length) {
-        const text = Array.from(words(html.slice(pos, end))).slice(0, left).join('').trim()
+        const text = words(html.slice(pos, end))
         if (text) {
-          result.push(text)
-          left -= Array.from(text).length + 1
+          // Swift counts visible characters after removing formatting controls.
+          // Reserve one space between chunks and keep the final cluster intact.
+          let length = 0
+          for (const { segment } of characters.segment(text)) {
+            length += segment.length
+            if (--left === 0) break
+          }
+          result.push(text.slice(0, length).trimEnd())
+          left--
         }
       }
       pos = end
@@ -70,7 +80,10 @@ function previewLog(bytes) {
       pos = close.lastIndex
     } else if (!empty && skip.push(key) > 48) return
   }
-  if (!skip.length && result.length) return result.join(' ')
+  if (!skip.length && result.length) {
+    const excerpt = result.join(' ')
+    if (boundedLabel(excerpt, limit)) return excerpt
+  }
 }
 
 module.exports = { previewLog }
