@@ -55,7 +55,7 @@ if (require.main === module) {
   const profile = takeProfile(input)
   const flags = input.filter(value => ['--theme', '--orbit', '--linked'].includes(value))
   const args = input.filter(value => !flags.includes(value))
-  const id = args.shift()
+  const id = args[0] === '--bundle' ? undefined : args.shift()
   const linked = flags.includes('--linked')
   if (linked && id && id !== host().id) throw new Error('Use --linked only for this computer')
   if (new Set(flags).size !== flags.length || (args.length && (args.length !== 2 || args[0] !== '--bundle'))) {

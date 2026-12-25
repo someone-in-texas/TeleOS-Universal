@@ -34,7 +34,7 @@ npm run console:smoke -- --linked
 npm run console -- --linked
 ```
 
-Supply the same resource selection to each command, for example `--profile minimal` or `--bundle official --theme`. The test still runs in a disposable library. The interactive command uses the usual library for this checkout and selection.
+Each command defaults to this computer. Supply the same resource selection to all three, for example `--profile minimal` or `--bundle official --theme` after [staging the official files](resources.md). The test still runs in a disposable library. The interactive command uses the usual library for this checkout and selection.
 
 The [development record](../tools/linked-build.cjs) stays under `.local/linked-<digest>/link.json`. It contains the target, full build digest, intended `MyCartridges` path and a local HEAD value when available. The note records a commit ID from a direct Git directory. It makes no claim about local edits. Some worktrees and unsupported ref formats have no value. Universal skips remote addresses and never follows a Git directory pointer or runs Git for this check.
 
