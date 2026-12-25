@@ -1,5 +1,59 @@
 'use strict'
 
+// In synthetic one-pixel stripes, the glow of a line depends on both
+// where the line falls and which pixel we sample. The variation repeats
+// every two or four pixels. Approximate it with odd and even terms in
+// the distance from the line, mirrored across each sampling block.
+function phase(period, source, dest, x) {
+  const y = x * x
+  if (period === 2) {
+    const input = x * (-.009 + .006 * y)
+    const output = x * (-.0125 + .009 * y)
+    return (source & 1 ? -input : input) + (dest & 1 ? -output : output)
+  }
+  const angle = n => (n + .5) * Math.PI / 2
+  return Math.sin(angle(source)) * x * (.018 - .0125 * y) +
+    Math.cos(angle(source)) * (-.0015 + y * (.007 - .003 * y)) +
+    Math.sin(angle(dest)) * x * (-.013 + .010 * y) +
+    Math.cos(angle(dest)) * (-.0024 + y * (.011 - .003 * y))
+}
+
+// Estimate the weights once per photo. The reference rounds the spread
+// and tapers the tail in steps. Its extended image sets the phase origin.
+function aligned(sigma) {
+  const units = sigma <= 4 ? 50 : 20
+  // Recover the integer long side before rounding. Half steps round
+  // down and an exact multiple of 48 pixels adds no extra padding.
+  const extent = Math.round(144 * sigma)
+  const q = Math.ceil(extent * units / 144 - .5) / units
+  const narrow = q < 5.75
+  const period = narrow ? 2 : 4
+  const offset = Math.ceil(extent / 48)
+  const ratio = q / period
+  const variance = q * q + (narrow ? .087 : .065)
+  const edge = narrow ? 3 + [3.04, 3.82, 4.35, 5.05].filter(limit => q >= limit).length
+    : q < 7.15 ? 4 : 5
+  const lift = (narrow ? .035 : .039) * (ratio - 1.15) + .015 * (3 * ratio - edge - .5)
+  const radius = Math.ceil(3.9 * q)
+  const base = Float64Array.from({ length: radius + 1 }, (_, i) => {
+    const tail = i / period - edge
+    const peak = tail - (narrow ? .59 : .1)
+    const cut = Math.max(0, tail - (narrow ? .6 : 1.07 - .42 * ratio))
+    return Math.exp(-.5 * i * i / variance - .43 * cut ** 2.5) *
+      (1 + lift * Math.exp(-peak * peak * (narrow ? 2.45 : 3.85)))
+  })
+  return Array.from({ length: period }, (_, i) => {
+    const dest = i + offset
+    const taps = Float64Array.from({ length: 2 * radius + 1 }, (_, j) => {
+      const d = radius - j
+      const correction = phase(period, dest - d, dest, d / q) / ratio ** 3
+      return base[Math.abs(d)] * Math.max(0, 1 + correction)
+    })
+    const sum = taps.reduce((t, v) => t + v, 0)
+    return taps.map(v => v / sum)
+  })
+}
+
 // A separate RGBA plane for every full-size intermediate would cost hundreds
 // of MB at the capture limit. Keep the bright edge itself at full resolution
 // and blur only its halo on a coarser grid. Each source pixel contributes
@@ -16,6 +70,7 @@ function kernels(sigma, step) {
     const weights = even.map(v => v / sum)
     return [weights, weights.slice().reverse()]
   }
+  if (step === 1) return aligned(sigma)
   // The reduction and bilinear reconstruction also spread a point. Remove
   // the variance of those two triangular kernels from the target variance.
   const variance = (sigma ** 2 - (step ** 2 - 1) / 3) / step ** 2

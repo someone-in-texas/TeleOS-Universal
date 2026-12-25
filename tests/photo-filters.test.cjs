@@ -84,6 +84,32 @@ test('PHOTO-05 Neon Glow keeps alternating halo samples on both axes at the mini
   blue.forEach((value, i) => assert.ok(Math.abs(pixel(neon, 31, i + 6)[2] - value) <= 4))
 })
 
+test('PHOTO-05 Neon Glow follows thin stripes as the radius grows above its minimum', () => {
+  // Green samples from synthetic images processed by the pinned PhotoStore.
+  // Test both orientations and the change from two to four repeating phases.
+  const stripes = (x, y) => {
+    const bright = x % 79 === 12 || x % 53 === 32
+    const red = x % 83 < 39 ? 242 : 102
+    return [y % 31 === 14 ? 180 : red, bright ? 252 : 92, bright ? 197 : 86, 255]
+  }
+  for (const [length, samples] of [
+    [433, [[76, 0], [305, 35]]],
+    [624, [[42, 4], [338, 30]]],
+    [702, [[498, 26], [548, 2]]],
+    [823, [[261, 6], [228, 8]]],
+    [834, [[578, 25], [228, 23]]],
+    [1021, [[600, 28], [999, 14]]],
+    [1151, [[208, 11], [741, 42]]]
+  ]) {
+    const across = render(image(length, 47, stripes), 'Neon Glow')
+    const down = render(image(47, length, (x, y) => stripes(y, x)), 'Neon Glow')
+    for (const [x, expected] of samples) {
+      assert.ok(Math.abs(pixel(across, x, 23)[1] - expected) <= 4, `column ${x} of ${length}`)
+      assert.ok(Math.abs(pixel(down, 23, x)[1] - expected) <= 4, `row ${x} of ${length}`)
+    }
+  }
+})
+
 test('PHOTO-05 odd and even halo samples agree after transposing either end of a stripe', () => {
   // Give each channel its own stripe so a shifted color or the last
   // unpaired output at an odd width cannot disappear into a flat field.
