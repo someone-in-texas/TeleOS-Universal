@@ -136,6 +136,42 @@ test('CART-08 a standalone preview only marks a game in its own existing library
   assert.equal(fs.readFileSync(path.join(base, 'owner'), 'utf8'), 'other owner')
 })
 
+test('CART-08 a preview command finishes a remote reply before the browser can start', async t => {
+  const { previewMark } = require('../src/console/mark-command.cjs')
+  const { cwd, app, close } = setup(t)
+  const dir = app()
+  const root = path.dirname(dir)
+  const data = path.join(cwd, 'App Data')
+  fs.mkdirSync(data)
+  const base = previewBase(data, root)
+  const library = path.join(base, 'console-v1')
+  const owner = openStorage(base)
+  close.push(owner)
+  const names = fs.readdirSync(library).sort()
+  const id = 'example.bench'
+  // Simulate an external owner replying on the second poll. Chromium
+  // can begin initializing the profile as soon as we return to the loop.
+  const stat = fs.lstatSync
+  let polls = 0, started = false
+  t.mock.method(fs, 'lstatSync', (file, options) => {
+    if (path.dirname(file) === library && file.endsWith('.reply') && ++polls === 2) {
+      const stem = file.slice(0, -6)
+      assert.equal(fs.readFileSync(stem + '.id', 'utf8'), id)
+      assert.equal(fs.statSync(stem + '.ready').size, 0)
+      fs.writeFileSync(file, '{"status":0}\n', { flag: 'wx' })
+    }
+    return stat(file, options)
+  })
+  t.mock.method(console, 'log', () => {})
+  const next = setImmediate(() => { started = true })
+  try {
+    assert.equal(await previewMark(dir, target, root, data, { id }), 0)
+    assert.equal(started, false)
+    assert.ok(polls >= 2)
+    assert.deepEqual(fs.readdirSync(library).sort(), names)
+  } finally { clearImmediate(next) }
+})
+
 test('CART-08 only an approved, available local game can receive a playtest mark', async t => {
   const { cwd, app, temp, close } = setup(t)
   const dir = app()

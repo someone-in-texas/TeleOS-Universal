@@ -173,7 +173,7 @@ function existingBase(local, scope) {
   return base
 }
 
-function requestMark(base, id) {
+function requestMark(base, id, { beforeReady = false } = {}) {
   const root = path.join(base, 'console-v1')
   const original = libraryID(root)
   const lock = path.join(root, 'running')
@@ -184,7 +184,7 @@ function requestMark(base, id) {
     sameLibrary()
     requireSafe(read(lock, 64) === owner)
   }
-  return require('./unread.cjs').request(root, owner.split(' ')[1], current, id, { sameLibrary })
+  return require('./unread.cjs').request(root, owner.split(' ')[1], current, id, { sameLibrary, beforeReady })
 }
 
 function openStorage(base) {

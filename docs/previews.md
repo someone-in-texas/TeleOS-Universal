@@ -94,7 +94,7 @@ If you tested a game for the player in this preview, select **Mark as Unread** i
 | Mac archive | `./TeleOS-Universal.command --mark-unread example.bench` |
 | Locally signed app on Mac | `"./TeleOS Universal Preview.app/Contents/MacOS/TeleOS Universal Preview" --mark-unread example.bench` |
 
-Run a preview normally at least once before using this command. It uses only the preview’s library on this account. A running console handles the request itself. The command exits without opening a game or a window. It returns 0 for a confirmed mark, 64 for an unknown ID or incorrect arguments and 74 if the write cannot be confirmed. Windows may show no terminal output. Check the dot on Home. A [checkout playtest](authoring.md#after-a-playtest) uses a separate library and command.
+Run a preview normally at least once before using this command. It uses only the preview’s library on this account. A running console handles the request itself. The command waits up to five seconds for its reply and exits without starting a browser session or opening a window. It returns 0 for a confirmed mark, 64 for an unknown ID or incorrect arguments and 74 if the write cannot be confirmed. Windows may show no terminal output. Check the dot on Home. A [checkout playtest](authoring.md#after-a-playtest) uses a separate library and command.
 
 ## What the checks establish
 

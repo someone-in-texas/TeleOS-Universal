@@ -15,7 +15,7 @@ function previewRequest(app, argv) {
   return { id: args[1] }
 }
 
-async function markInstalled(app, target, local, id) {
+async function markInstalled(app, target, local, id, options) {
   if (!gameID(id)) throw new Error('Invalid cartridge ID')
   const home = openHome(app, target)
   const base = local && existingBase(local, home.profilePreview)
@@ -24,7 +24,7 @@ async function markInstalled(app, target, local, id) {
   try {
     storage = openStorage(base)
   } catch (error) {
-    if (error.code === 'CONSOLE_RUNNING') return requestMark(base, id)
+    if (error.code === 'CONSOLE_RUNNING') return requestMark(base, id, options)
     throw error
   }
   try {
@@ -58,7 +58,7 @@ async function previewMark(app, target, root, appData, request) {
   }
   try {
     const base = previewBase(appData, root, true)
-    return report(await markInstalled(app, target, base, request.id), request.id)
+    return report(await markInstalled(app, target, base, request.id, { beforeReady: true }), request.id)
   } catch { return failed() }
 }
 

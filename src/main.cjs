@@ -122,9 +122,8 @@ function fail(error) {
 
 assert.equal(process.versions.electron, electron)
 if (badge) {
-  // Start before ready. On Linux, exiting from the ready handler races
-  // Chromium's creation of userData, leaving an empty profile behind.
-  // Only a request to an open console needs to wait for a reply.
+  // Finish before ready, including a bounded wait for an open console.
+  // On Linux Chromium can otherwise recreate userData after cleanup.
   const { previewMark } = require('./console/mark-command.cjs')
   const data = process.env.TELEOS_PREVIEW_CHECK === '1' ? null : appData
   if (process.platform === 'darwin') app.whenReady().then(() => app.dock.hide())

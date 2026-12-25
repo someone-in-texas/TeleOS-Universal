@@ -67,7 +67,7 @@ function accepted(value) {
   throw new Error('Invalid console reply')
 }
 
-async function request(root, session, active, id, { timeout = 5000, sameLibrary = active } = {}) {
+async function request(root, session, active, id, { timeout = 5000, sameLibrary = active, beforeReady = false } = {}) {
   if (!gameID(id)) throw new Error('Invalid cartridge ID')
   const base = path.join(root, '.unread-' + session + '-' + randomUUID().replaceAll('-', ''))
   const sent = new Map()
@@ -82,8 +82,14 @@ async function request(root, session, active, id, { timeout = 5000, sameLibrary 
     const start = performance.now()
     const until = start + timeout
     let wake = 0
+    // A standalone CLI request has no window or listener of its own.
+    // Its reply comes from another process. Keep Chromium from starting
+    // and recreating userData during teardown. In the console itself
+    // always yield to the event loop so the listener can answer.
+    const pause = beforeReady && new Int32Array(new SharedArrayBuffer(4))
     while (performance.now() < until) {
-      await wait(40)
+      if (pause) Atomics.wait(pause, 0, 0, 40)
+      else await wait(40)
       sameLibrary()
       const reply = info(base + '.reply')
       if (!reply || reply.size === 0) {
