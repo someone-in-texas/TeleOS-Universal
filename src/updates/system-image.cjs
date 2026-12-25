@@ -12,7 +12,7 @@ const MiB = 1024 ** 2
 const index = 'teleos-preview.json'
 const entry = { win32: 'TeleOS-Universal.exe', linux: 'TeleOS-Universal', darwin: 'TeleOS-Universal.command' }
 const mac = 'Electron.app/Contents/MacOS/Electron'
-const cpu = { win32: [0x8664, 0xaa64], linux: [62, 183], darwin: [0x1000007, 0x100000c] }
+const { matchesCPU } = require('../../tools/targets.cjs')
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
 const blocked = new Set(['myphotos', 'myshops', 'mycontrollers', 'mycartridges', 'node_modules',
   'contributor.local.conf', 'website.local.conf', 'localcartridges.txt', 'repository.json'])
@@ -32,20 +32,6 @@ function record(bytes, hash) {
   return data
 }
 
-function header(data, target) {
-  const { platform, arch } = target
-  const machine = cpu[platform][arch === 'x64' ? 0 : 1]
-  if (platform === 'linux') {
-    check(data.subarray(0, 6).equals(Buffer.from([127, 69, 76, 70, 2, 1])) && data.readUInt16LE(18) === machine)
-  } else if (platform === 'darwin') {
-    check(data.readUInt32LE(0) === 0xfeedfacf && data.readUInt32LE(4) === machine)
-  } else {
-    const start = data.readUInt32LE(60)
-    check(data.readUInt16LE(0) === 0x5a4d && start >= 64 && start + 6 <= data.length &&
-      data.readUInt32LE(start) === 0x4550 && data.readUInt16LE(start + 4) === machine)
-  }
-}
-
 function fileHash(file, stat, block, target) {
   const hash = createHash('sha256')
   const initial = identity(stat)
@@ -58,7 +44,7 @@ function fileHash(file, stat, block, target) {
     while (pos < Number(stat.size)) {
       const size = fs.readSync(fd, block, 0, Math.min(block.length, Number(stat.size) - pos), pos)
       check(size > 0)
-      if (pos === 0 && target) header(block.subarray(0, Math.min(size, 65536)), target)
+      if (pos === 0 && target) check(matchesCPU(block.subarray(0, Math.min(size, 65536)), target))
       hash.update(block.subarray(0, size))
       pos += size
     }

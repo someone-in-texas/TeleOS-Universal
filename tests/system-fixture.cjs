@@ -110,4 +110,4 @@ function installHome(t) {
   return { root, library, base, trust, initial, input, make }
 }
 
-module.exports = { home, packageAt, installHome }
+module.exports = { home, packageAt, installHome, header }

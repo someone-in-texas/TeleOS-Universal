@@ -1,8 +1,26 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { validate, verifyDependencies, select, host } = require('../tools/targets.cjs')
+const { validate, verifyDependencies, select, host, matchesCPU } = require('../tools/targets.cjs')
 const matrix = require('../targets.json')
+const { header } = require('./system-fixture.cjs')
+
+test('BUILD-01 distinguish native program headers for all six targets', () => {
+  for (const target of validate()) {
+    const bytes = header(target)
+    for (const selected of validate()) {
+      assert.equal(matchesCPU(bytes, selected), selected === target)
+    }
+    for (const n of [0, 1, 6, 7]) assert.equal(matchesCPU(bytes.subarray(0, n), target), false)
+    assert.equal(matchesCPU(bytes, { ...target, arch: 'unknown' }), false)
+    assert.equal(matchesCPU(bytes, { ...target, platform: 'unknown' }), false)
+    if (target.platform === 'win32') {
+      assert.equal(matchesCPU(bytes.subarray(0, 85), target), false)
+      bytes.writeUInt32LE(0xffffffff, 60)
+      assert.equal(matchesCPU(bytes, target), false)
+    }
+  }
+})
 
 test('six distinct runtime artifacts and extractors, including four primary targets', () => {
   verifyDependencies()
