@@ -325,11 +325,13 @@
     </section>
     <div role="toolbar" aria-label="Game controls">
       <div class="shelf" role="group" aria-label="Games">
-        <button class="cover game" data-id="game">
-          <span class="placeholder"></span><img id="cover" alt="" hidden>
-          <span class="unread" hidden></span><span class="suspended" hidden>Ⅱ &nbsp;Suspended</span>
-        </button>
-        <button class="cover add" data-id="add" title="Add Game"><svg aria-hidden="true"><use href="#plus"/></svg>Add Game</button>
+        <div class="shelfRow" role="presentation">
+          <button class="cover game" data-id="game">
+            <span class="placeholder"></span><img id="cover" alt="" hidden>
+            <span class="unread" hidden></span><span class="suspended" hidden>Ⅱ &nbsp;Suspended</span>
+          </button>
+          <button class="cover add" data-id="add" title="Add Game"><svg aria-hidden="true"><use href="#plus"/></svg>Add Game</button>
+        </div>
       </div>
       <div class="tools" role="group" aria-label="Console shortcuts"></div>
       <footer>

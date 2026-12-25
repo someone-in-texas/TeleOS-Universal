@@ -165,17 +165,22 @@ h1 {
 .meta svg { width: 2.2rem; height: 2.2rem; margin-right: .7rem }
 #genre:not(:empty)::after { content: ""; display: inline-block; margin: 0 1.5rem .32rem; width: .45rem; height: .45rem; background: #fff9; border-radius: 50% }
 .shelf {
-  top: 45.5%; inset-inline: 0; gap: 3.7rem; padding: 4.6rem var(--margin);
-  display: grid; grid-auto-flow: column; grid-auto-columns: 26.4rem; grid-template-rows: 26.4rem; justify-items: center;
+  top: 45.5%; inset-inline: 0; display: block;
   mask-image: linear-gradient(to right, transparent, black 3.5%, black 96%, transparent);
+}
+/* Keep the fade fixed and slide the entire row in one transition. */
+.shelfRow {
+  display: grid; grid-auto-flow: column; grid-auto-columns: 26.4rem; grid-template-rows: 26.4rem;
+  gap: 3.7rem; padding: 4.6rem var(--margin); place-items: center;
+  transition: translate .27s cubic-bezier(.18,.89,.27,1);
 }
 /* Paint the focused art at its display size. Scaling a composited cover
    softens the image while its arrival border animates. Keep the grid fixed. */
 .cover {
   position: relative; width: 100%; height: 100%; border-radius: 2.8rem;
   background: linear-gradient(45deg, #4438b8, #1665ed, #16caee); box-shadow: 0 1rem 1.7rem #0005;
-  translate: var(--shift, none); text-align: center;
-  transition: translate .27s cubic-bezier(.18,.89,.27,1), width .16s ease-out, height .16s ease-out, box-shadow .16s;
+  text-align: center;
+  transition: width .16s ease-out, height .16s ease-out, box-shadow .16s;
 }
 .cover::after, .cover::before { content: ""; position: absolute; border-radius: inherit; pointer-events: none; z-index: 1 }
 .cover::after { inset: 0; border: .17rem solid #fff5 }

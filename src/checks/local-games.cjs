@@ -304,7 +304,8 @@ async function verifyLocalGames(desktop, { keys, paint }) {
   desktop.present()
   await until(contents, function lastCard() {
     const node = document.querySelector('.add.current')
-    if (!node || !node.classList.contains('visible') || node.getAnimations().length) return false
+    if (!node || !node.classList.contains('visible') || node.getAnimations().length ||
+        node.closest('.shelfRow').getAnimations().length) return false
     const add = node.getBoundingClientRect()
     const previous = node.previousElementSibling.getBoundingClientRect()
     const scale = Math.min(innerWidth / 1440, innerHeight / 810)

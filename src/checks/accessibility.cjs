@@ -101,6 +101,8 @@ async function homeMotion(contents, themed) {
             const lights = motions(halo)
             const sparkles = motions(notice)
             const art = notice.querySelector('use').getBBox()
+            const track = getComputedStyle(document.querySelector('.shelfRow'))
+            const item = getComputedStyle(document.querySelector('.cover.game'))
             const rings = lights.filter(a => a.animationName.endsWith('Ring')).map(animation => {
               const { duration, delay } = animation.effect.getTiming()
               const node = animation.effect.target
@@ -120,6 +122,8 @@ async function homeMotion(contents, themed) {
             })
             return {
               settings, rings, twinkling: motions(star).length,
+              slide: track.transitionProperty === 'translate' && track.transitionDuration === '0.27s',
+              individualSlide: item.transitionProperty.includes('translate'),
               timings: lights.map(a => Math.round(a.effect.getTiming().duration)).sort((a, b) => a - b),
               pulse: motions(document.querySelector('.cover.new.current')).filter(a => a.animationName === 'arrival').length,
               visible: art.width > 20 && art.height > 20 && notice.getBoundingClientRect().width > 0 &&
@@ -130,6 +134,7 @@ async function homeMotion(contents, themed) {
           } finally { renderShelf(state) }
         })
         assert.deepEqual(values, { settings: false, twinkling: reduced ? 0 : 54,
+          slide: !reduced, individualSlide: false,
           rings: themed && !reduced ? [[1190, 497, '0.32', '0'], [1519, 163, '0.32', '0']] : [],
           timings: themed && !reduced ? [12000, 14000, 17000, 19000, 19600, 23800, 26600, 28000, 34000] : [],
           pulse: reduced ? 0 : 1, visible: true, shimmer: reduced ? [] : [4050], wallpaper: !reduced })
@@ -241,6 +246,9 @@ async function quietHeader(desktop) {
     for (const area of document.querySelectorAll('.heading, .homeMessage, #message')) {
       window.monitor.observe(area, { subtree: true, characterData: true, childList: true })
     }
+    window.monitor.observe(document.querySelector('.shelf'), {
+      attributes: true, childList: true, characterData: true, subtree: true
+    })
   })
   desktop.present()
   desktop.present()
@@ -252,7 +260,7 @@ async function quietHeader(desktop) {
     delete window.announced
     return count
   })
-  assert.equal(changes, 0, 'An unchanged view repeated a live announcement')
+  assert.equal(changes, 0, 'An unchanged view rewrote the shelf or a live announcement')
 }
 
 async function homeReceipts(desktop) {

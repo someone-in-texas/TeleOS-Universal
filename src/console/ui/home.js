@@ -50,14 +50,20 @@ document.addEventListener('visibilitychange', tick)
 window.addEventListener('focus', tick)
 tick()
 
+// A power or controller update can arrive while focus stays on the same
+// cover. Avoid repeating its name and selection in the accessibility tree.
+function setAttributeIfChanged(node, name, value) {
+  if (node.getAttribute(name) !== value) node.setAttribute(name, value)
+}
+
 function markSelection(container, key) {
   let selected
   for (const node of container.querySelectorAll('[data-id]')) {
     const current = node.dataset.id === key
     node.classList.toggle('current', current)
-    node.tabIndex = current ? 0 : -1
+    setAttributeIfChanged(node, 'tabindex', current ? '0' : '-1')
     if (current) {
-      node.setAttribute('aria-current', 'true')
+      setAttributeIfChanged(node, 'aria-current', 'true')
       selected = node
     } else node.removeAttribute('aria-current')
   }
@@ -65,7 +71,7 @@ function markSelection(container, key) {
 }
 
 function showArt(node, file) {
-  node.hidden = !file
+  node.toggleAttribute('hidden', !file)
   if (!file && node.hasAttribute('src')) node.removeAttribute('src')
   if (file && node.getAttribute('src') !== file) node.src = file
 }
@@ -77,7 +83,7 @@ function playerCount({ minPlayers, maxPlayers }) {
 
 // Follow the Mac shelf's whole-cover count and center the selection
 // between the two stops. Keep the same position while using shortcuts.
-const shelfRow = $('.shelf')
+const shelfRow = $('.shelfRow')
 function positionShelf() {
   if (!state || !shelfRow.clientWidth) return
   const style = getComputedStyle(shelfRow)
@@ -88,7 +94,7 @@ function positionShelf() {
   const { card, cards } = state
   const index = card === 'add' ? cards.length : cards.findIndex(item => item.key === card)
   const start = Math.max(0, Math.min(index - Math.floor((visible - 1) / 2), cards.length + 1 - visible))
-  shelfRow.style.setProperty('--shift', start ? -step * start + 'px 0' : 'none')
+  shelfRow.style.translate = start ? -step * start + 'px 0' : 'none'
   Array.from(shelfRow.children).forEach((node, i) => node.classList.toggle('visible', i >= start && i < start + visible))
 }
 new ResizeObserver(positionShelf).observe(shelfRow)
@@ -147,19 +153,20 @@ function renderCovers(cards) {
       if (i) node.querySelector('img').removeAttribute('id')
       add.before(node)
     }
-    node.dataset.id = card.key
-    node.title = card.title
+    setAttributeIfChanged(node, 'data-id', card.key)
+    setAttributeIfChanged(node, 'title', card.title)
     const name = [card.title, playerCount(card), card.suspended && 'Suspended',
       card.unplayed && 'New, never played', card.unread && 'Updated'].filter(Boolean).join(', ')
-    if (node.getAttribute('aria-label') !== name) node.setAttribute('aria-label', name)
+    setAttributeIfChanged(node, 'aria-label', name)
     node.classList.toggle('new', card.unplayed)
-    node.querySelector('.placeholder').textContent = card.title
-    node.querySelector('.placeholder').hidden = !!card.cover
-    node.querySelector('.unread').hidden = !card.unread
-    node.querySelector('.suspended').hidden = !card.suspended
+    const placeholder = node.querySelector('.placeholder')
+    setText(placeholder, card.title)
+    placeholder.toggleAttribute('hidden', !!card.cover)
+    node.querySelector('.unread').toggleAttribute('hidden', !card.unread)
+    node.querySelector('.suspended').toggleAttribute('hidden', !card.suspended)
     showArt(node.querySelector('img'), card.cover)
   }
-  $('.all b').textContent = cards.length
+  setText($('.all b'), String(cards.length))
   positionShelf()
 }
 
@@ -229,7 +236,7 @@ function renderShelf(view) {
   $('[data-action=select] kbd').textContent = pad ? 'A' : '↵'
   const selected = cards.find(item => item.key === focus)
   const addLabel = pad ? 'Discover' : 'Add'
-  $('.cover.add').setAttribute('aria-label', pad ? 'Add Game, open Discover' : 'Add Game')
+  setAttributeIfChanged($('.cover.add'), 'aria-label', pad ? 'Add Game, open Discover' : 'Add Game')
   $('#primary').textContent = selected ? selected.suspended ? 'Resume' : 'Play' : focus === 'add' ? addLabel : 'Select'
   return markSelection(home, focus)
 }
