@@ -1,10 +1,12 @@
 'use strict'
 
+const minimum = Object.freeze({ width: 850, height: 510 })
+
 // Use display-independent coordinates. The Mac window extends behind the
 // native controls. Other desktops already exclude their system title bar.
 function initialSize({ width, height }) {
-  const w = Math.max(850, Math.floor(Math.min(1440, width * .88, height * 1.51)))
-  return { width: w, height: Math.max(510, Math.ceil(w * 9 / 16)) }
+  const w = Math.max(minimum.width, Math.floor(Math.min(1440, width * .88, height * 1.51)))
+  return { width: w, height: Math.max(minimum.height, Math.ceil(w * 9 / 16)) }
 }
 
 function layout([width, height], mac, full, tvScale, viewport, hint = '') {
@@ -111,5 +113,5 @@ function showDocuments(host) {
   showView(host, screen, !playing && !(host.screenReader && host.log), true)
 }
 
-module.exports = { initialSize, layout, noticeFrame, toolbarCommand, barURL, DisplayRequests,
+module.exports = { minimum, initialSize, layout, noticeFrame, toolbarCommand, barURL, DisplayRequests,
   showDocuments, showView, detachView }

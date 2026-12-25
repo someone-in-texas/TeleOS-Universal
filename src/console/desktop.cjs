@@ -37,7 +37,7 @@ const { PublicManager } = require('./public-manager.cjs')
 const { RepositoryManager } = require('./repository-manager.cjs')
 const { updateRepository, publicSnapshot, repositorySnapshot, shopSnapshot } = require('../updates/github.cjs')
 const { Power } = require('./power.cjs')
-const { initialSize, layout, DisplayRequests, showDocuments, detachView } = require('./window.cjs')
+const { minimum, initialSize, layout, DisplayRequests, showDocuments, detachView } = require('./window.cjs')
 const { watchDisplays, restoreX11, showConsole } = require('./displays.cjs')
 const { Toolbar } = require('./toolbar.cjs')
 const { Menus } = require('./menus.cjs')
@@ -72,7 +72,7 @@ class Desktop {
     // Offscreen surfaces can include the parent frame (37 px on Weston).
     // Only the hidden check needs its outer and content sizes to match.
     this.window = new BaseWindow({ title: 'TeleOS Universal', backgroundColor: '#060a25',
-      show: false, ...work, useContentSize: true, minWidth: 850, minHeight: 510,
+      show: false, ...work, useContentSize: true, minWidth: minimum.width, minHeight: minimum.height,
       ...(smoke ? { frame: false } : this.menu.mac ? { titleBarStyle: 'hiddenInset' } : {}) })
     this.serial = 0
     this.navigation = 0
@@ -239,7 +239,7 @@ class Desktop {
           if (view !== undefined && !current(view)) return
           return this.dispatch(key)
         })
-      }, (id, source) => this.run(() => menu.repositories.submit(id, source)), focus)
+      }, (id, source) => this.run(() => menu.repositories.submit(id, source)), focus, this.displays?.workArea)
     })
     await deadline(Promise.all([contents.loadURL(protocol.entry), this.toolbar.open(), ready]), 15000, 'Home did not start')
     await Promise.all([this.controllers.open(prepareControllers), this.power.start()])

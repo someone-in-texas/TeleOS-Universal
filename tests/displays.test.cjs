@@ -141,6 +141,84 @@ test('HOST-03 let Wayland manage placement while maintaining display refresh and
   assert.deepEqual(records, [])
 })
 
+test('HOST-03 ask Wayland to shrink an oversized window on a smaller work area without moving it', t => {
+  const { watcher, window, displays, timers, events, records } = fixture(t, false)
+  const small = { x: 1600, y: 0, width: 1280, height: 720 }
+  displays.push(small)
+  let size = [1359, 832]
+  const requests = []
+  window.getBounds = window.getNormalBounds = () => assert.fail('No global coordinates')
+  window.getSize = () => size
+  window.getContentSize = () => [size[0], size[1] - 67]
+  window.setSize = (...pair) => {
+    requests.push(pair)
+    size = pair
+  }
+
+  // A display that disappeared during the move and a fabricated size
+  // cannot change the frame. The compositor retains global placement.
+  watcher.workArea(1041, 628)
+  watcher.workArea(1280, 720)
+  displays.pop()
+  watcher.settle()
+  assert.deepEqual(requests, [])
+  displays.push(small)
+  watcher.workArea(1280, 720)
+  assert.deepEqual(requests, [])
+  timers.at(-1)()
+  assert.deepEqual(requests, [[1087, 679]])
+  assert.deepEqual(events.slice(-2), ['resize', 'present'])
+  watcher.workArea(1280, 720)
+  watcher.workArea(1440, 850)
+  watcher.settle()
+  assert.equal(requests.length, 1)
+  watcher.save()
+  assert.deepEqual(records, [])
+})
+
+test('HOST-03 keep Wayland in charge of full screen, minimized windows, dialogs and refused requests', t => {
+  const { host, watcher, window, displays, screen, events } = fixture(t, false)
+  displays.push({ x: 1600, y: 0, width: 1280, height: 720 })
+  window.getSize = () => [925, 830]
+  window.getContentSize = () => [925, 763]
+  const requested = []
+  window.setSize = (...size) => {
+    requested.push(size)
+    throw new Error('compositor declined')
+  }
+  watcher.workArea(1280, 720)
+  host.transitioning = true
+  watcher.settle()
+  host.transitioning = false
+  host.sheetOpen = true
+  watcher.settle()
+  host.sheetOpen = false
+  window.minimized = true
+  watcher.settle()
+  assert.deepEqual(events, [])
+
+  window.minimized = false
+  window.full = true
+  watcher.settle()
+  window.full = false
+  window.maximized = true
+  window.emit('leave-full-screen')
+  watcher.settle()
+  assert.deepEqual(requested, [])
+  window.maximized = false
+  window.emit('unmaximize')
+  watcher.settle()
+  watcher.settle()
+  assert.deepEqual(requested, [[925, 679]])
+  assert.deepEqual(events.slice(-2), ['resize', 'present'])
+
+  watcher.close()
+  watcher.workArea(1440, 850)
+  screen.emit('display-metrics-changed')
+  watcher.settle()
+  assert.equal(requested.length, 1)
+})
+
 test('HOST-03 follow late menu resizing in both directions without changing window placement', t => {
   const { host, window, watcher, moves, timers } = fixture(t)
   const heights = []

@@ -307,6 +307,66 @@ test('Home waits for only its own current paint and always removes pending recei
   assert.equal(ipc.listenerCount('console:painted'), 0)
 })
 
+test('HOST-03 Home can report a work area only from its current main frame', () => {
+  const frame = { url: entry }
+  const sizes = []
+  const home = Object.assign(new EventEmitter(), {
+    mainFrame: frame, ipc: new EventEmitter(), getURL: () => entry, isDestroyed: () => false,
+    setWindowOpenHandler() {}, setWebRTCIPHandlingPolicy() {}
+  })
+  const event = { sender: home, senderFrame: frame }
+  listen(home, assert.fail, null, null, (...args) => sizes.push(args))
+  const send = (...args) => home.ipc.emit('console:area', event, ...args)
+  for (const args of [[1000], [1000, 700, 2], ['1000', 700], [0, 600], [4.5, 800], [{}, 720],
+    [1280, NaN], [Infinity, 640], [1600, -1], [1600, 65537]]) send(...args)
+  home.ipc.emit('console:area', { ...event, senderFrame: { ...frame } }, 1280, 720)
+  home.ipc.emit('console:area', { ...event, sender: {} }, 1280, 720)
+  frame.detached = true
+  send(1280, 720)
+  frame.detached = false
+  frame.url = 'teleos://example.bench/'
+  send(1280, 720)
+  frame.url = entry
+  send(1280, 720)
+  assert.deepEqual(sizes, [[1280, 720]])
+})
+
+test('HOST-03 the isolated Linux Home preload reports only the available dimensions', () => {
+  const fs = require('node:fs')
+  const path = require('node:path')
+  const vm = require('node:vm')
+  const code = fs.readFileSync(path.join(__dirname, '../src/console/preload.cjs'), 'utf8')
+  for (const platform of ['linux', 'darwin', 'win32']) {
+    const areas = []
+    let menu, changed
+    const screen = { availWidth: 1600, availHeight: 900, label: 'Private', addEventListener(name, listener) {
+      assert.equal(name, 'change')
+      changed = listener
+    } }
+    const context = {
+      process: { platform, sandboxed: true, contextIsolated: true, isMainFrame: true },
+      location: { href: entry }, screen, window: { addEventListener() {} },
+      require(id) {
+        assert.equal(id, 'electron')
+        return { ipcRenderer: { on() {}, send(key, ...args) { if (key === 'console:area') areas.push(args) } },
+          contextBridge: { exposeInMainWorld(_, api) { menu = api } } }
+      }
+    }
+    vm.runInNewContext(code, context)
+    menu.start(() => {}, () => {})
+    if (platform === 'linux') {
+      screen.availWidth = 1280
+      screen.availHeight = 720
+      changed({ isTrusted: false })
+      changed({ isTrusted: true })
+      assert.deepEqual(areas, [[1600, 900], [1280, 720]])
+    } else {
+      assert.deepEqual(areas, [])
+      assert.equal(changed, undefined)
+    }
+  }
+})
+
 test('PHOTO-02 Home hides reader notices throughout the capture wait', () => {
   const fs = require('node:fs')
   const path = require('node:path')

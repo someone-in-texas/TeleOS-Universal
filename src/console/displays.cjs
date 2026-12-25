@@ -1,5 +1,6 @@
 'use strict'
 const { setTimeout: wait } = require('node:timers/promises')
+const { minimum, initialSize } = require('./window.cjs')
 const { activeX11, wayland } = require('../host/linux-desktop.cjs')
 
 // Use Electron's desktop-independent units throughout. Keep monitor IDs,
@@ -32,8 +33,8 @@ function constrain(saved, workAreas) {
     }
   }
   if (!best) return
-  const width = Math.max(850, Math.min(bounds.width, best.width))
-  const height = Math.max(510, Math.min(bounds.height, best.height))
+  const width = Math.max(minimum.width, Math.min(bounds.width, best.width))
+  const height = Math.max(minimum.height, Math.min(bounds.height, best.height))
   const offset = (at, size, limit) => Math.max(0, largest > 0 ?
     Math.min(at, limit - size) : Math.floor((limit - size) / 2))
   return {
@@ -54,6 +55,25 @@ function place(window, screen, saved) {
   if (next && Object.keys(next).some(key => current[key] !== next[key])) window.setBounds(next)
 }
 
+// Wayland manages placement. When the window moves to a smaller
+// output, compare Home's reported work area with the desktop list.
+// Only ask to shrink an oversized window, using the same proportions
+// as a fresh launch and accounting for the actual menu and frame.
+function fitSize(window, screen, area) {
+  const { width, height } = area
+  const known = screen.getAllDisplays().some(({ workArea }) =>
+    workArea?.width === width && workArea?.height === height)
+  if (!known) return
+  const [w, h] = window.getSize()
+  if (w <= width && h <= height) return
+  const [cw, ch] = window.getContentSize()
+  if (cw < 1 || ch < 1 || cw > w || ch > h) return
+  const size = initialSize(area)
+  const nextWidth = Math.min(w, Math.max(minimum.width, Math.min(width, size.width + w - cw)))
+  const nextHeight = Math.min(h, Math.max(minimum.height, Math.min(height, size.height + h - ch)))
+  if (nextWidth < w || nextHeight < h) window.setSize(nextWidth, nextHeight)
+}
+
 function remember(window, storage) {
   const prior = storage.values.windowBounds
   try {
@@ -72,14 +92,17 @@ function remember(window, storage) {
 // notifications. Never drag a full screen, minimized or modal window.
 function watchDisplays(host, screen, power, { move = movable(), schedule = setTimeout } = {}) {
   const { window } = host
-  let closed = false, dirty = false, timer
+  let closed = false, dirty = false, timer, area
   function live() {
     return !closed && !host.ending && !window.isDestroyed()
   }
   function adjust(saved) {
-    if (!move || window.isFullScreen() || window.isMaximized()) return
+    if (window.isFullScreen() || window.isMaximized()) return
     // Screen APIs can be momentarily unavailable at wake or hot unplug.
-    try { place(window, screen, saved) } catch { /* Keep OS placement. */ }
+    try {
+      if (move) place(window, screen, saved)
+      else if (area) fitSize(window, screen, area)
+    } catch { /* Keep OS placement. */ }
   }
   function settle() {
     if (!dirty || !live() || host.transitioning || host.sheetOpen || window.isMinimized()) return
@@ -118,6 +141,11 @@ function watchDisplays(host, screen, power, { move = movable(), schedule = setTi
   }
   return {
     close, settle,
+    workArea: move ? undefined : (width, height) => {
+      if (!live()) return
+      area = { width, height }
+      update()
+    },
     restore() {
       const saved = frame(host.storage.values.windowBounds)
       if (saved && live()) adjust(saved)

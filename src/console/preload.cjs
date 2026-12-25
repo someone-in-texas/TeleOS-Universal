@@ -7,6 +7,13 @@ if (process.sandboxed && process.contextIsolated && process.isMainFrame && locat
     start(render, report) {
       if (started || typeof render !== 'function' || typeof report !== 'function') return
       started = true
+      if (process.platform === 'linux') {
+        const measure = () => ipcRenderer.send('console:area', screen.availWidth, screen.availHeight)
+        screen.addEventListener('change', event => {
+          if (event.isTrusted) measure()
+        })
+        measure()
+      }
       let waiting, rendered, selected, pointing
       // Readers can focus a row directly. Pointer presses already have
       // their own click and dwell handling, including drag-away cancellation.

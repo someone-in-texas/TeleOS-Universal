@@ -116,11 +116,15 @@ function painted(contents, view, { timeout = 1500, hideReceipts = false } = {}) 
   })
 }
 
-function listen(contents, callback, review, focus) {
+function listen(contents, callback, review, focus, workArea) {
   limitNavigation(contents)
   contents.ipc.on('console:action', (event, ...args) => {
     const key = action(contents, event, args)
     if (key) callback(key)
+  })
+  if (workArea) contents.ipc.on('console:area', (event, ...args) => {
+    if (fromHome(contents, event) && args.length === 2 &&
+        args.every(n => Number.isSafeInteger(n) && n > 0 && n <= 65536)) workArea(...args)
   })
   if (focus) contents.ipc.on('console:focus', (event, ...args) => {
     if (!fromHome(contents, event) || args.length !== 2) return

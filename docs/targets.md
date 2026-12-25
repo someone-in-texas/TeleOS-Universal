@@ -49,6 +49,17 @@ Discover opens without a bundled shop in the starter. With the official selectio
 
 To validate a copy in TeleOS Platform run `python3 teleos.py results FILE`, replacing `FILE` with the path to that JSON file. Neither collecting nor validating updates the dashboard. Record the hardware model, connection, visible and audible observations and reference comparison separately before any parity review.
 
+### Check two displays
+
+Use a fresh development checkout and run `npm run console` with the starter selection. The [Signal Bench counter](../vendor/contract/fixtures/Bench/site/bench.js) starts at zero every time the page loads. It can reveal an unexpected reload even when the game looks the same.
+
+1. Start on the larger desktop. Move the window to a screen with a smaller work area. For example, 2560 × 1440 at 200% has less room than 1600 × 900 at 100%. Check the bottom hints and the right edge of Home. Record any manual resize.
+2. Enter full screen with F11 (Control+Command+F on Mac). Open Signal Bench and send a test pulse. Look for **Pulse 1**. Check that pointer hits line up with the button. Capture the game with Ctrl+Shift+S (Command+Shift+S on Mac).
+3. Return to Home with Ctrl+Enter (Command+Return on Mac). Check the suspended badge and resume. Send another pulse. Look for **Pulse 2**. Leave full screen and confirm the title, Home control and game are reachable.
+4. If the test setup permits it, disconnect the secondary display during play. Record whether the desktop moved the window, whether play paused on a focus change and where audio went. Resume if needed. The next pulse should be **Pulse 3**. Reconnect and check both screens again.
+
+Open Gallery from Home and inspect the capture for missing edges and overlays. Note the saved image dimensions, desktop scale and window mode. Keep screenshots and display identifiers private. Repeat in a fresh session on each desktop, including X11 and Wayland separately on Linux. The hidden report cannot establish these observations.
+
 ## Reproducible build boundary
 
 `npm run build -- all` assembles the six content-addressed application directories and staged fixture sets without compiling or executing a foreign binary. It uses a reviewed file list, the locked Platform contract and a per-target build.json with runtime checksum and payload hashes. Reuse requires byte equality. A changed directory is preserved and rejected. These outputs require the development launcher and a matching Electron runtime. They are **not distributable installers**.
