@@ -401,7 +401,13 @@ function monthGrid(calendar) {
   }
   calendarView.append(month)
   const days = element('div', 'days')
-  for (const weekday of calendar.weekdays) days.append(element('span', 'weekday', weekday))
+  // Each date already names its weekday. Reading the seven short column
+  // headings again joins them into a single word in some screen readers.
+  for (const weekday of calendar.weekdays) {
+    const heading = element('span', 'weekday', weekday)
+    heading.setAttribute('aria-hidden', 'true')
+    days.append(heading)
+  }
   for (const [i, day] of calendar.data.entries()) {
     const tile = button('day-' + i, String(day.day), 'date', true)
     tile.dataset.date = day.key
@@ -513,10 +519,12 @@ function statPanel(panel) {
   const layout = element('div', 'statBody')
   layout.append(monthGrid(calendar), playTotals(calendar))
   const legend = element('div', 'statLegend')
+  legend.setAttribute('aria-hidden', 'true')
   const pad = calendar.pad
   const help = element('span', 'statSpeech', pad
-    ? 'Move by day with the arrows. Use L and R for months, X for games and A for periods.'
-    : 'Move by day with the arrows. Use Tab to reach the period buttons and ranked games.')
+    ? 'Use the D-pad to move by day or week. L and R change months. X changes games. A changes the period. B goes back.'
+    : 'Arrow keys move by day or week. Brackets change months. T jumps to today. I changes games. ' +
+      'Enter on a date changes the period. Tab reaches the period buttons and ranked games. Escape goes back.')
   help.id = 'statHelp'
   for (const [keys, action] of [['← ↑ ↓ →', 'Day'], [pad ? 'L / R' : '[  ]', 'Month'], [pad ? 'X' : 'I', 'Game'],
     [pad ? 'A' : '↵', 'Period'], [pad ? 'B' : 'Esc', 'Back']]) {

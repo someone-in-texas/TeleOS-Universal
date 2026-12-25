@@ -138,6 +138,13 @@ async function verifyStatistics(desktop, { keys, paint, pointer, changed }) {
         document.querySelectorAll('.date:not([tabindex="-1"])').length,
         cursor.getAttribute('aria-describedby'), getComputedStyle(document.querySelector('#layer')).backdropFilter]
     }), ['hidden', 1, 'statFilter statTotal', 'none'])
+    assert.deepEqual(await read(contents, function calendarSpeech() {
+      const grid = document.querySelector('.days')
+      return [grid.querySelectorAll('.weekday[aria-hidden="true"]').length,
+        grid.querySelectorAll('.date[aria-label]').length,
+        document.querySelector('.statLegend').getAttribute('aria-hidden'),
+        document.querySelector('#statHelp').textContent.includes('Tab reaches the period buttons and ranked games.')]
+    }), [7, 42, 'true', true])
     keys(contents, 'Tab')
     keys(contents, 'Tab', ['shift'])
     await until(contents, function focusDate() { return document.activeElement.matches('.date.current') })
