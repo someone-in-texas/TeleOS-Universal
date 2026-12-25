@@ -44,11 +44,26 @@ async function verifyProfile(desktop) {
     return document.activeElement.dataset.id === 'add' && document.getElementById('title').textContent === 'Add Game' &&
       document.querySelector('.meta').hidden && document.querySelector('[data-action=details]').hidden
   })
-  for (const type of ['keyDown', 'keyUp']) contents.sendInputEvent({ type, keyCode: 'Return' })
+  function press(keyCode) {
+    for (const type of ['keyDown', 'keyUp']) contents.sendInputEvent({ type, keyCode })
+  }
+  press('Return')
   await until(contents, function add() { return !!document.querySelector('[data-panel="add"]') })
   await dispatch('back')
   await dispatch('library')
-  assert.equal(menu.layer.focus, games.length ? 'libraryGame' : 'add')
+  const first = games.length ? 'libraryGame' : 'add'
+  assert.equal(menu.layer.focus, first)
+  const order = menu.order
+  press('Down')
+  await until(contents, function secondRow() {
+    return document.querySelectorAll('[data-panel="library"] .choice')[1] === document.activeElement
+  })
+  press('Right')
+  await until(contents, function sorted() {
+    return document.querySelector('[data-panel="library"] .choice') === document.activeElement
+  })
+  assert.notEqual(menu.order, order)
+  assert.equal(menu.layer.focus, first)
   await dispatch('click-refresh')
   assert.equal(menu.layer.key, 'library')
   await dispatch('back')

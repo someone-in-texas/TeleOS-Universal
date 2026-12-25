@@ -136,7 +136,7 @@ class ConsoleMenu {
       Object.assign(layer, { cursor, filter, period: this.history.timeline(filter)[cursor] ? 0 : 1 })
     }
     this.layers.push(layer)
-    layer.focus = key === 'welcome' ? 'continue' : key === 'library' && this.games.length ? 'libraryGame' : this.items[0]?.key
+    layer.focus = key === 'welcome' ? 'continue' : this.items[0]?.key
     this.shops.start(layer)
   }
 
@@ -277,7 +277,7 @@ class ConsoleMenu {
 
   sort(delta) {
     this.order = cycle(this.order, delta, orders.length)
-    this.point('libraryGame')
+    this.layer.focus = this.items[0]?.key
   }
 
   volume(value) {
