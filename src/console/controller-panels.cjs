@@ -26,7 +26,7 @@ function playerRow(key, index, pad, value, disabled = false) {
 }
 
 function controllerPanel(menu, layer, row) {
-  const { players, controllerMode, settings, home, wireless, desktopBlocked } = menu
+  const { players, controllerMode, wireless, desktopBlocked } = menu
   const count = players.filter(Boolean).length
   const done = row('back', 'Done')
   const player = players[layer.index]
@@ -45,12 +45,10 @@ function controllerPanel(menu, layer, row) {
           join ? 'Join' : controllerMode ? 'Wake to join' : 'Open', !p && !join))
       const search = wireless?.searchable ? [row('search', wireless.scanning ? 'Stop searching' : 'Find Controllers',
         '', desktopBlocked || !controllerMode || wireless.busy && !wireless.scanning)] : []
-      return { title: 'Controllers', detail: wireless?.message || detail,
-        rows: [row('order', 'Change Order', '', !controllerMode && !count), ...rows,
-          ...search, ...paired,
-          row('types', 'Controller Types', home.profiles.length + ' installed'),
-          { ...row('importProfile', 'Import Controller…', '', desktopBlocked), desktopOnly: true },
-          row('lights', 'Restore lights on connect', settings.lights ? 'On' : 'Off'), ...bluetooth] }
+      rows.unshift(row('order', 'Change Order', '', !controllerMode && !count))
+      rows.push(...search, ...paired)
+      if (rows.every(item => item.disabled)) rows.push(done)
+      return { title: 'Controllers', detail: wireless?.message || detail, rows }
     }
     case 'paired': {
       const prompt = desktopBlocked ? 'Use a mouse or keyboard in a window to manage connections.' :

@@ -47,15 +47,16 @@ test('MENU-04 screen reader Tab visits controller choices from either Home entry
     const menu = build('linux-arm64')
     menu.screenReader = true
     menu.wireless = {}
+    menu.controllersChanged([null, null, null, null], 'virtual')
     const tab = (shift = false) => shortcut({ code: 'Tab', shift }, 'home', false, menu)
     if (tool) go(menu, tab(), 'select')
     else menu.action('controllers', false, true)
     assert.equal(menu.onTool, tool)
-    assert.equal(menu.layer.focus, 'paired')
+    assert.equal(menu.layer.focus, 'order')
     menu.action(tab())
-    assert.equal(menu.layer.focus, 'types')
-    menu.action(tab(true))
     assert.equal(menu.layer.focus, 'paired')
+    menu.action(tab(true))
+    assert.equal(menu.layer.focus, 'order')
     menu.action('back')
     assert.equal(tab(), tool ? 'up' : 'down')
     menu.screenReader = false
@@ -459,7 +460,7 @@ test('HOME-08 a first directional pad press starts at the actual desktop row', (
   ]) {
     const menu = build()
     menu.home.profiles = [...profiles, { ...profiles[0], id: 'example.two', name: 'Second Pad' }]
-    go(menu, 'controllers', 'click-types')
+    go(menu, 'settings', 'click-category-controllers', 'click-types')
     assert.equal(menu.point(start), true)
     menu.action(command, true)
     assert.equal(menu.layer.focus, expected)
@@ -558,8 +559,10 @@ test('HOME-08 closing a player or paired devices restores the first available Co
     assert.equal(menu.layer.key, 'paired')
     menu.action('back', pad)
     assert.equal(menu.layer.focus, 'order')
-    go(menu, 'click-types', 'back')
-    assert.equal(menu.layer.focus, 'types')
+    go(menu, 'click-types', 'click-importProfile', 'click-bluetooth', 'click-lights')
+    assert.equal(menu.layer.key, 'controllers')
+    assert.equal(menu.layer.focus, 'order')
+    assert.equal(menu.settings.lights, true)
   }
   const menu = build()
   menu.wireless = { rows: () => [] }
@@ -572,7 +575,7 @@ test('PAD-09 order selects sparse sources, all destinations and cancels an inter
   const one = { name: 'Game Controller', switchLayout: false }
   const four = { name: 'Switch Layout Controller', switchLayout: true, power: { status: 3, percent: 74 } }
   go(menu, 'controllers')
-  assert.equal(menu.layer.focus, 'types')
+  assert.equal(menu.layer.focus, 'back')
   menu.controllersChanged([one, null, null, four], 'virtual')
   assert.equal(menu.view().panel.rows[4].battery.label, '74% · Charging')
   go(menu, 'click-order')
@@ -663,7 +666,7 @@ test('PAD-01 Controller Types distinguishes personal profiles and window-only ac
   const menu = build()
   menu.home.profiles = [{ ...profiles[0], bundled: true, driver: 'switch-pro', report: undefined },
     { ...profiles[0], device: { transport: 'USB' } }]
-  go(menu, 'controllers', 'click-types')
+  go(menu, 'settings', 'click-category-controllers', 'click-types')
   const panel = () => menu.view().panel
   assert.match(panel().detail, /Refresh after editing/)
   const [first, second] = panel().rows

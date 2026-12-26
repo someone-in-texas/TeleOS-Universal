@@ -48,6 +48,9 @@
   min-height: 9.6rem; border-radius: 1.9rem; background-color: #e5f0ff12;
 }
 .settingsBody .choice { padding: 1.85rem 2.2rem; gap: 1.9rem; font-size: 2.48rem }
+.settingsPage[data-category="controllers"] .settingsBody { padding-block: 2.4rem; gap: 1.6rem }
+.settingsPage[data-category="controllers"] .choices { gap: .9rem }
+.settingsPage[data-category="controllers"] .choice { min-height: 7.2rem; padding-block: .7rem }
 .settingsBody .choice > svg { width: 3.4rem; height: 3.4rem }
 .settingsBody .choice .name, .settingsScreen .padDetail > :first-child {
   white-space: normal; overflow-wrap: anywhere; text-overflow: clip; overflow: visible;

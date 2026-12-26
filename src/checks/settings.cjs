@@ -91,6 +91,15 @@ async function verifySettings(desktop, { paint, pointer, keys }) {
       await layout(850, 480)
       assert.equal(await read(contents, function focused() { return document.activeElement.dataset.id }), first)
       await paint(contents, 'settings' + id[0].toUpperCase() + id.slice(1))
+      if (id === 'controllers') {
+        assert.ok(await read(contents, function setupFits() {
+          const page = document.querySelector('.settingsPage')
+          return page.scrollHeight <= page.clientHeight + 1 &&
+            page.querySelectorAll('.choice').length === 6 &&
+            page.querySelector('[data-id="lights"]').hasAttribute('aria-pressed') &&
+            page.querySelectorAll('.desktopHint').length === 2
+        }))
+      }
     }
     await desktop.dispatch('click-category-system')
     await until(contents, function system() { return document.activeElement.dataset.id === 'about' })
@@ -116,7 +125,7 @@ async function verifyControllerScroll(desktop, keys) {
     name: 'Test ' + index, version: '1', driver: 'gamecontroller', id: 'test.' + index
   }))
   try {
-    for (const row of ['category-controllers', 'controllers', 'types']) await desktop.dispatch('click-' + row)
+    for (const row of ['category-controllers', 'types']) await desktop.dispatch('click-' + row)
     await desktop.dispatch('hover-profile-10')
     await until(contents, function scrolled() { return document.activeElement.dataset.id === 'profile-10' })
     const offset = await read(contents, function setOffset() {
@@ -133,9 +142,8 @@ async function verifyControllerScroll(desktop, keys) {
       return document.activeElement.closest('.choices').scrollTop
     }), offset)
     await desktop.dispatch('back')
-    await desktop.dispatch('back')
     assert.equal(menu.settingsPane, 'controllers')
-    assert.equal(menu.layer.focus, 'controllers')
+    assert.equal(menu.layer.focus, 'types')
   } finally { menu.home.profiles = original }
 }
 

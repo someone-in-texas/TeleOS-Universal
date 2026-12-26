@@ -37,7 +37,8 @@ class ProfileManager {
     const { menu, window, ready, active, ending, transitioning, log } = this.host
     return ready && active && !ending && !transitioning && !log && !window.isDestroyed() &&
       !window.isMinimized() && !window.isFullScreen() && menu.phase === 'home' &&
-      !menu.full && !menu.pad && menu.layer === layer
+      !menu.desktopBlocked && menu.layer === layer &&
+      (layer?.key !== 'settings' || menu.settingsPane === 'controllers')
   }
 
   sync() {
@@ -74,7 +75,8 @@ class ProfileManager {
       } else if (layer?.key === 'types' && effect === 'openProfiles' && this.reveal) {
         const error = await this.reveal(storage.controllerFolder())
         if (error && this.available(layer)) throw new Error('Folder unavailable')
-      } else if (['types', 'controllers'].includes(layer?.key) && effect === 'importProfile' && this.choose) {
+      } else if ((layer?.key === 'types' || menu.settingsPane === 'controllers') &&
+          effect === 'importProfile' && this.choose) {
         const result = await this.choose(pickerOptions(process.platform))
         if (!this.available(layer) || !result || result.canceled || result.filePaths.length !== 1) return
         const profile = this.catalog.preview(result.filePaths[0])

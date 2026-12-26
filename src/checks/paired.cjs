@@ -32,6 +32,10 @@ async function verifyPaired(desktop, { paint, changed }) {
   menu.controllerMode = 'virtual'
   try {
     await send('controllers')
+    assert.deepEqual(menu.rows.map(item => item.key),
+      ['order', 'player-0', 'player-1', 'player-2', 'player-3', 'search', 'paired'])
+    await send('click-bluetooth')
+    assert.equal(settings, 0)
     await send('click-player-0')
     assert.equal(wireless.scanning, true)
     await until(contents, function finding() {
@@ -120,6 +124,19 @@ async function verifyPaired(desktop, { paint, changed }) {
     assert.equal(desktop.capture.permitted(), undefined)
     await send('back')
     assert.equal(menu.layer, undefined)
+    await send('settings')
+    await send('click-category-controllers')
+    await send('click-bluetooth')
+    await changed(function settingsOpened() { return settings === 2 && !wireless.busy })
+    await send('click-bluetooth', true)
+    assert.equal(menu.layer.focus, 'types')
+    await desktop.display(true)
+    await send('click-bluetooth')
+    await desktop.display(false)
+    await send('click-category-sound')
+    await wireless.action('bluetooth')
+    assert.equal(settings, 2)
+    await send('home')
     return true
   } finally {
     wireless.close()

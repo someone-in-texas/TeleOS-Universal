@@ -62,7 +62,7 @@ Open the gear, press **Ctrl+Comma** (**⌘,** on Mac) or use your own Settings s
 
 **Settings → Help & About → TeleOS Developer Log** shows the running Universal package version and its 16-character build ID. The ID comes from the verified build manifest. The table below it summarizes the [Mac release history](../reference/mac/README.md). Those entries describe the official Mac edition. Back and Done return to the same Settings row without resuming a game. The nearby controls guide uses your current shortcuts, with AirPlay guidance on Mac and display help elsewhere. Closing the guide returns to its row under Help & About.
 
-Opening **Settings → Controllers → Manage controllers** preserves your selected row when you return from a player or Paired Controllers. Opening Controllers directly from Home keeps its original behavior. Leaving a player or Paired Controllers there returns to the first available row. With controller input enabled, that’s **Change Order**. Leaving Controller Types instead restores **Controller Types**.
+**Settings → Controllers** brings together menu haptics, automatic player lights, controller profiles, imports and Bluetooth Settings. Choose **Manage controllers** to assign players, test buttons or manage connections. Back returns to your selected player or Paired Controllers. If you opened Controllers directly from Home, Back from those screens returns to the first available row, usually **Change Order**.
 
 Choose **Settings → Accessibility → Reduce motion** to stop the moving lights and focus transitions. The operating system’s reduced motion preference works independently. Unplayed games keep their amber outlines, and new arrivals or saved reminders still show sparkles on Discover.
 
@@ -98,7 +98,7 @@ Online games can load new scripts and send anything the game can read, including
 
 From a development checkout, [build and verify the channel helper](updates.md#shop-markers) and start `npm run console -- --channels BUILD_ID`. Use the local build digest in place of `BUILD_ID`. Close any running game, including a suspended one, and let photo writes finish.
 
-1. In a normal window, choose **Add Game → Add Manually → From GitHub…** or **Controllers → Import Controller… → From GitHub…**.
+1. In a normal window, choose **Add Game → Add Manually → From GitHub…** or **Settings → Controllers → Import Controller… → From GitHub…**.
 2. Enter the repository URL in the form `https://github.com/owner/project`. Use a public repository unless [GitHub CLI access](updates.md#optional-account-access) is enabled. Omit credentials, branch names, file paths and query strings. **Review Address** shows the destination locally. Escape cancels.
 3. **Check Source** contacts GitHub anonymously by default. If [GitHub CLI access](updates.md#optional-account-access) is on, both the source check and download review identify the use of your login. The package needs a root `cartridge.xml` or `Controller.xml`. Review the owner and repository IDs, branch, selected revision, access and update policy. Scroll or use Page Down to see the remaining fields. Only continue if you trust the source.
 4. Select the checkbox and choose **Install Game** or **Import Controller**. Each review starts with Cancel selected. Full screen, losing focus or switching to a controller ends review. A game gets an independent copy in `MyCartridges`. Only the mapping XML goes into `MyControllers`.
@@ -391,9 +391,9 @@ Developers with the official bundle can try [Switch input](controllers.md#switch
 
 The [optional SDL helper](controllers.md) adds four player seats, Change Order, button and stick testing, reserved actions and ordinary dual rumble. The console works without it. Controller input is off by default. See the separate virtual test and explicit device opt-in before trying hardware.
 
-**Controllers → Controller Types** lists the bundled and personal mappings. Use **Import Controller…** here or directly from **Controllers** with a keyboard or mouse in a normal window. Choose **Choose Local…** or [**From GitHub…**](#add-from-github). The [profile review](controllers.md#personal-profiles) defaults to Cancel. Refresh repeats the scan and lists skipped profiles. Restart with the helper to apply changed aliases.
+**Settings → Controllers → Controller Types** lists the bundled and personal mappings. Choose **Import Controller…** from that list or directly from **Settings → Controllers** with a keyboard or mouse in a normal window. Choose **Choose Local…** or [**From GitHub…**](#add-from-github). The [profile review](controllers.md#personal-profiles) defaults to Cancel. Refresh repeats the scan and lists skipped profiles. Restart with the helper to apply changed aliases.
 
-**Controllers → Paired Controllers** shows how to manage connections in Bluetooth Settings. An [optional local helper](controllers.md#paired-controllers) can list paired Classic controllers here. Find Controllers waits up to 25 seconds for a device to join. A keyboard or mouse in a normal window is required to start a search or change a connection.
+To pair a new controller, open **Settings → Controllers → Bluetooth Settings**. To manage a paired device from Home, choose **Controllers → Paired Controllers**. An [optional local helper](controllers.md#paired-controllers) can list paired Classic controllers here. Find Controllers waits up to 25 seconds for a device to join. A keyboard or mouse in a normal window is required to start a search or change a connection.
 
 ## Contrast and focus
 

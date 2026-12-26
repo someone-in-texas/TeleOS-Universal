@@ -18,10 +18,30 @@ function setup(t) {
     window: { isFullScreen: () => false, isDestroyed: () => false, isMinimized: () => false } }
   const result = { canceled: false, filePaths: [path.resolve(__dirname, '../vendor/contract/fixtures/Keys/Controller.xml')] }
   const manager = new ProfileManager(host, async () => result)
-  menu.action('controllers')
+  menu.action('settings')
+  menu.action('click-category-controllers')
   menu.action('click-types')
   return { host, menu, manager, result, root: storage.controllerFolder() }
 }
+
+test('PAD-02 an import belongs to the Controllers settings page, even while the chooser is open', async t => {
+  const { menu, manager, result } = setup(t)
+  let resolve
+  manager.choose = () => new Promise(done => { resolve = done })
+  menu.action('home')
+  menu.action('controllers')
+  await manager.action('importProfile')
+  assert.equal(resolve, undefined)
+  menu.action('home')
+  menu.action('settings')
+  menu.action('click-category-controllers')
+  const pending = manager.action('importProfile')
+  menu.action('click-category-sound')
+  resolve(result)
+  await pending
+  assert.equal(menu.settingsPane, 'sound')
+  assert.deepEqual(menu.home.profiles, [])
+})
 
 test('PAD-02 manual imports cannot reuse a game ID before or after preview', async t => {
   const { manager, menu, root } = setup(t)

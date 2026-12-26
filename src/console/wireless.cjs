@@ -22,7 +22,8 @@ class Wireless extends PairedControllers {
       !menu.desktopBlocked && menu.phase === 'home' && !window.isDestroyed() &&
       !window.isFullScreen() && !window.isMinimized()
     const layer = menu.layer
-    this.sync(allowed ? layer : undefined)
+    const relevant = layer?.key !== 'settings' || menu.settingsPane === 'controllers'
+    this.sync(allowed && relevant ? layer : undefined)
     if (layer?.key === 'paired' && !menu.items.some(item => item.key === layer.focus)) {
       // Never land on a different controller when a device disappears.
       const fallback = menu.items.find(row => ['refreshPairs', 'bluetooth', 'back'].includes(row.key))
@@ -34,6 +35,7 @@ class Wireless extends PairedControllers {
   action(key) {
     if (!this.syncDesktop()) return
     if (key === 'bluetooth') {
+      if (!this.host.menu.items.some(item => item.key === key)) return
       if (this.scanning) this.discover().catch(this.host.fail)
       return this.openSettings().catch(this.host.fail)
     }

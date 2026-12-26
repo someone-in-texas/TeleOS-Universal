@@ -45,7 +45,8 @@ async function fixture(t, controller = false, options = {}, login) {
   }
   function open() {
     if (controller) {
-      send('controllers')
+      send('settings')
+      send('click-category-controllers')
       send('click-importProfile')
       send('click-githubProfile')
     } else {
@@ -109,6 +110,9 @@ for (const controller of [false, true]) {
       assert.equal(menu.layer.key, 'types')
       assert.equal(menu.home.profiles[0].name, 'Field Pad')
       assert.deepEqual(fs.readdirSync(h.target), ['Controller.xml'])
+      send('back')
+      assert.equal(menu.settingsPane, 'controllers')
+      assert.equal(menu.layer.focus, 'importProfile')
     } else {
       assert.equal(menu.layer, undefined)
       assert.equal(menu.home.game.id, 'example.one')

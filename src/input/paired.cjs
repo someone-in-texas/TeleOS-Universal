@@ -79,7 +79,7 @@ class PairedControllers {
 
   // Only the visible, active, windowed desktop panel owns a request.
   sync(panel) {
-    if (this.#closed || !['controllers', 'paired', 'player'].includes(panel?.key)) panel = undefined
+    if (this.#closed || !['controllers', 'paired', 'player', 'settings'].includes(panel?.key)) panel = undefined
     if (this.#panel === panel) return
     this.#panel = panel
     this.#pads = []

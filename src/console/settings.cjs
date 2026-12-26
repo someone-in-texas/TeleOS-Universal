@@ -40,13 +40,23 @@ function settingsPanel(menu, row) {
           pad || changing), detail: 'Use a keyboard or mouse to change the current window.' }
       ]
       break
-    case 'controllers':
+    case 'controllers': {
+      const { desktopBlocked, wireless } = menu
+      const windowHint = 'Use a keyboard or mouse in a window.'
+      const pairing = !wireless?.settings ? 'Open Bluetooth settings on your computer to pair a controller.' :
+        desktopBlocked ? windowHint : wireless.message || 'Pair a controller on your computer.'
       page.rows = [
         link('controllers', 'Manage controllers', 'Change player order, test buttons and manage connections.', shortcut('controllers')),
-        toggle('haptics', 'Menu haptics', 'Feel a light pulse on supported controllers.')
+        toggle('haptics', 'Menu haptics', 'Feel a light pulse on supported controllers.'),
+        toggle('lights', 'Restore lights on connect', 'Show player numbers on supported controllers.'),
+        link('types', 'Controller Types', 'View installed controller profiles.', menu.home.profiles.length + ' installed'),
+        { ...row('importProfile', 'Import Controller…', '', desktopBlocked), desktopOnly: true,
+          detail: desktopBlocked ? windowHint : 'Add a mapping from your computer or GitHub.' },
+        { ...row('bluetooth', 'Bluetooth Settings', '', desktopBlocked || !wireless?.settings || wireless.busy),
+          desktopOnly: true, detail: pairing }
       ]
-      page.note = 'Use a keyboard or mouse in a window for pairing and profile imports.'
       break
+    }
     case 'keyboard':
       page.rows = [link('keys', 'Edit shortcuts', 'Change, clear or restore keyboard shortcuts.')]
       page.note = 'Right-click a cover for game details. Move the pointer to the top of a game to reach Home.'

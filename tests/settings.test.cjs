@@ -44,7 +44,8 @@ test('P01 shared category and navigation contract on each host configuration', (
 
 test('P01 preview is read only, each original command appears once and hidden routes cannot activate', () => {
   const expected = {
-    sound: ['music', 'chimes'], display: ['tvScale', 'fullAtLaunch', 'full'], controllers: ['controllers', 'haptics'],
+    sound: ['music', 'chimes'], display: ['tvScale', 'fullAtLaunch', 'full'],
+    controllers: ['controllers', 'haptics', 'lights', 'types', 'importProfile', 'bluetooth'],
     keyboard: ['keys'], accessibility: ['reduced'], shops: ['shops'], updates: ['updates'],
     system: ['about'], help: ['help', 'consoleLog']
   }
@@ -75,7 +76,8 @@ test('P01 preview is read only, each original command appears once and hidden ro
 })
 
 test('P02 Back restores nested pages, their parent row, a shortcut caller and a suspended selection', () => {
-  for (const [category, child] of [['controllers', 'controllers'], ['keyboard', 'keys'], ['shops', 'shops'],
+  for (const [category, child] of [['controllers', 'controllers'], ['controllers', 'types'],
+    ['keyboard', 'keys'], ['shops', 'shops'],
     ['updates', 'updates'], ['system', 'about'], ['help', 'help'], ['help', 'consoleLog']]) {
     const menu = build()
     menu.suspended = true
@@ -87,8 +89,7 @@ test('P02 Back restores nested pages, their parent row, a shortcut caller and a 
     go(menu, 'click-category-' + category, 'click-' + child)
     assert.equal(menu.layer.key, child)
     if (child === 'controllers') {
-      go(menu, 'click-types', 'back')
-      assert.equal(menu.layer.focus, 'types')
+      assert.deepEqual(menu.rows.map(row => row.key), ['order', 'player-0', 'player-1', 'player-2', 'player-3', 'back'])
     } else if (child === 'keys') {
       go(menu, 'click-bind-settings', 'back')
       assert.equal(menu.recording, undefined)
@@ -166,16 +167,39 @@ test('P02 held Right does not carry into the volume control and fresh keys repea
 test('P02 a removed controller profile leaves focus near its old position, skipping disabled actions', () => {
   const menu = build()
   menu.home.profiles = Array.from({ length: 3 }, (_, i) => ({ id: 'test.' + i, name: 'Pad ' + i, version: '1' }))
-  go(menu, 'settings', 'click-category-controllers', 'click-controllers', 'click-types', 'hover-profile-2')
+  go(menu, 'settings', 'click-category-controllers', 'click-types', 'hover-profile-2')
   assert.equal(menu.view().panel.focus, 'profile-2')
   menu.home.profiles.pop()
   menu.displayMode(true, false)
   assert.equal(menu.rows[2].key, 'importProfile')
   assert.equal(menu.rows[2].disabled, true)
   assert.equal(menu.layer.focus, 'profile-1')
-  go(menu, 'back', 'back')
-  assert.equal(menu.layer.focus, 'controllers')
+  go(menu, 'back')
+  assert.equal(menu.layer.focus, 'types')
   assert.equal(menu.settingsPane, 'controllers')
+})
+
+test('P02 player lights work from the pad and controller setup stays window-only', () => {
+  const menu = build()
+  go(menu, 'settings', 'click-category-controllers')
+  assert.equal(menu.rows.at(-1).disabled, true)
+  menu.wireless = { settings: true, busy: false }
+  assert.deepEqual(menu.action('click-bluetooth'), { type: 'wireless', key: 'bluetooth' })
+  for (const key of ['importProfile', 'bluetooth']) {
+    menu.action('hover-' + key)
+    assert.equal(menu.layer.focus, key)
+    assert.equal(menu.action('select', true), 'refocus')
+    assert.equal(menu.layer.focus, 'types')
+    assert.equal(menu.settingsPane, 'controllers')
+  }
+  menu.action('up', true)
+  assert.equal(menu.layer.focus, 'lights')
+  assert.equal(menu.action('select', true), 'settings')
+  assert.equal(menu.settings.lights, false)
+  menu.displayMode(true, false)
+  go(menu, 'click-importProfile', 'click-bluetooth')
+  assert.equal(menu.settingsPane, 'controllers')
+  assert.deepEqual(menu.items.map(row => row.key), ['controllers', 'haptics', 'lights', 'types'])
 })
 
 test('P03 window changes and controller loss leave a safe, enabled selection', () => {
@@ -219,13 +243,13 @@ test('P04 existing profile keys, remapping and explicit clears survive edits and
   assert.equal(shortcut({ code: 'Comma', key: ',', control: true }, 'home', false, menu), undefined)
   go(menu, 'settings', 'click-category-accessibility', 'click-reduced', 'click-category-sound', 'click-quieter',
     'click-chimes', 'click-category-display', 'click-tvScale', 'click-fullAtLaunch', 'click-category-controllers',
-    'click-haptics', 'click-exitSettings')
+    'click-haptics', 'click-lights', 'click-exitSettings')
   assert.equal(menu.layer, undefined)
   store.close()
   const second = openStorage(base)
   try {
     const restored = build('windows-arm64', second)
-    assert.deepEqual(restored.settings, { music: 4, previousVolume: 4, chimes: true, haptics: true, lights: false,
+    assert.deepEqual(restored.settings, { music: 4, previousVolume: 4, chimes: true, haptics: true, lights: true,
       tvScale: true, fullAtLaunch: false, reduced: false })
     assert.deepEqual(restored.shortcuts.overrides(), keyboardShortcuts)
     assert.deepEqual(second.values, { ...before, settings: restored.settings })
