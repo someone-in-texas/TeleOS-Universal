@@ -92,6 +92,7 @@ function saveValidator(codec) {
     const value = d.slice(0,4) + '-' + d.slice(4,6) + '-' + d.slice(6,8)
     return d.length === 8 && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().startsWith(value)
   }
+  const quantity = (n, noun) => n + ' ' + noun + (n === 1 ? '' : 's')
   function pilot(p) {
     check(display(p.name, 14) && p.name.length <= 14 && p.circuit === 2)
     check(!p.daily || validDay(p.daily.day))
@@ -110,7 +111,7 @@ function saveValidator(codec) {
       replay(r.trace)
     }
     const stars = p.wins.reduce((n, v) => n + (v & 1) + ((v >> 1) & 1) + ((v >> 2) & 1), 0)
-    return stars + '/42 stars · ' + p.credits + ' credits' +
+    return stars + '/42 stars · ' + quantity(p.credits,'credit') +
       (r ? ' · Course ' + (r.level + 1) + ' at ' + Math.floor(r.t) + 's' : '')
   }
 
@@ -149,7 +150,7 @@ function saveValidator(codec) {
     for (const key of Object.keys(p.lamps)) check(p.cleared.includes(key))
     for (const card of Object.values(p.club.cards)) check(card.history.length + card.redo.length <= 256 &&
       (!card.clean || (card.best > 0 && card.clean >= card.best)))
-    return p.cleared.length + ' rooms cleared · ' + p.xp + ' XP' + (p.route ? ' · ' + p.route : '')
+    return quantity(p.cleared.length,'room') + ' cleared · ' + p.xp + ' XP' + (p.route ? ' · ' + p.route : '')
   }
 
   // The two independent series cannot overwrite one another. The slot is
@@ -181,7 +182,7 @@ function saveValidator(codec) {
     check(p.visited.includes(p.chapter) && p.done.every(k => p.visited.includes(k)))
     check(p.replay === null || (p.replay === p.chapter && p.done.includes(p.replay)))
     check(!p.visit || (p.mode === 'walk' && p.bookmark === null))
-    return p.done.length + ' chapters complete · ' + Object.keys(p.puzzles).length + ' puzzle boards'
+    return quantity(p.done.length,'chapter') + ' complete · ' + quantity(Object.keys(p.puzzles).length,'puzzle board')
   }
 
   function cassette(p) {
@@ -315,8 +316,7 @@ function saveValidator(codec) {
         if (id) { check(!used.has(id)); used.add(id) }
       }
     })
-    return players.size + '/12 players · ' + book.results.length +
-      (book.results.length===1 ? ' record sheet' : ' record sheets')
+    return players.size + '/12 players · ' + quantity(book.results.length,'record sheet')
   }
 
   // ID-specific semantic checks live in the trusted host. Fixtures prove
@@ -340,8 +340,8 @@ function saveValidator(codec) {
       check(payload.records.every(record => players.has(record.player)))
     }
     if (c.model === 'shared' && Array.isArray(payload.players)) {
-      const unlocks = Array.isArray(payload.unlocks) ? ' · ' + payload.unlocks.length + ' unlocks' : ''
-      return payload.players.length + ' players' + unlocks
+      const unlocks = Array.isArray(payload.unlocks) ? ' · ' + quantity(payload.unlocks.length,'unlock') : ''
+      return quantity(payload.players.length,'player') + unlocks
     }
     return 'Schema ' + c.schema + ' · ' + bytes(canonical(payload)) + ' bytes'
   }

@@ -1,7 +1,7 @@
 {
   "format": 1,
   "upstream": "https://github.com/someone-in-texas/TeleOS-Platform",
-  "revision": "9022d6c74f6fed609dc7cdc0d38ee28d0484ddc5",
+  "revision": "d53b1062146b2754c21863ce7e4ffffe96df28fa",
   "files": {
     "contract/__init__.py": "4ac1a574e1684af997b18e71621e62ddf064f1158d4c83e3500673ba621e04ef",
     "contract/bundle.py": "02d9e8eecc691cf0b6f9bb7479b9a1745b3bc42ce376e81a72032a739a09cd1e",
@@ -29,9 +29,9 @@
     "contract/saves/v1/SaveGallery.js": "d7f7d4073bd6dc1dac972a28f4fcd46925b658ef7fc4ce3eec5ca8b0680e6b3a",
     "contract/saves/v1/SavePlanner.js": "6e64ddd07ae4cec9debcd65a5bd8e75a2c2af6fe3c27e0120638613bc28c6cce",
     "contract/saves/v1/SaveService.js": "7cf5e43528f4f49434bfa2050d5a5e8131767d4eaceda558762b9cd4e4967962",
-    "contract/saves/v1/SaveValidator.js": "a802c62c5b311968371283befe764f382fc4c06c0c7a4f9d16a57834ed7252b4",
+    "contract/saves/v1/SaveValidator.js": "5554a6bca6c92ccdf77ae2c0b0fec438dd4073445d095a9f76d74d07d9c7cc08",
     "contract/saves/v1/collection-1.schema.json": "a54d5e0a2ee14e812c0b214a76feafe898a1315dd4f9341c48c173e94fd84b82",
-    "contract/saves/v1/conformance.cjs": "d726b5d6063675a4d379c4cfd9fb8441133d3ec665c9715cc39b25560e505e68",
+    "contract/saves/v1/conformance.cjs": "daa2ceedf7cfa24bd7335e88872e779880416cb3c3041bb80afe0eb99f71aa22",
     "contract/saves/v1/exchange-2.schema.json": "a41741d75d5a58db3a74e8c3a6a1013b65b20ff24ba2d0e698141435edaec6f8",
     "contract/saves/v1/fixtures/adventure-v1.json": "5b8481c2b6110ce1828c6362f6de0b4a8a7a92e21e8fdba5a94d80380cf7107e",
     "contract/saves/v1/fixtures/book-v1.json": "d5e703096996f4336be1b6ba33a05188a83e4725b66b6111d6c465b23cea9dac",

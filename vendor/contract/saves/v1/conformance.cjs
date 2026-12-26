@@ -598,6 +598,14 @@ function islandProfile(c) {
   d.tx(()=>d.db.adopt(c,raw.map(()=>null),null,validator.probe(c,raw)))
   return d
 }
+test('S10 readable progress for one item and empty or multiple records',()=>{
+  assert.equal(validator.validate(comet,{...r1.payload,credits:1}),'0/42 stars · 1 credit')
+  const c=lanternFiles()
+  assert.equal(validator.validate(c,visitFile,1),'0 chapters complete · 0 puzzle boards')
+  assert.equal(validator.validate(c,{journey:{...visitFile.journey,done:['blue']}},1),
+    '1 chapter complete · 0 puzzle boards')
+  assert.equal(validator.validate(c,dayFile,4),'1 day · 2 activities · Latest 2024-02-29')
+})
 test('S05/S14/S16 independent calendars can move between books and never into journeys, including recovery',()=>{
   const c=lanternFiles(),a=islandProfile(c),b=islandProfile(c)
   a.write(1,visitFile,'Blue Bank')
@@ -706,6 +714,20 @@ test('S06/S10/S18 exact legacy approval, reserved slots, selected calendar expor
   const set=d.act('publish').effect
   assert.equal(set.files,2)
   assert.deepEqual(open(d.state.members[0]).entries.map(e=>e.slot),[1,4])
+
+  // An independent calendar remains eligible after removing the journey.
+  d.screen('game',c.id)
+  d.choose('Willow Journey')
+  d.choose('Delete save')
+  d.act('confirm')
+  d.screen('backup')
+  assert.match(d.choose('Create backup').effect.reason,/mindfulness activities and dates/)
+  d.act('cancel')
+  assert.deepEqual(open(d.state.members[0]).entries.map(e=>e.slot),[1,4])
+  d.choose('Create backup')
+  d.act('confirm')
+  assert.equal(d.act('publish').effect.files,1)
+  assert.deepEqual(open(d.state.members[0]).entries.map(e=>e.slot),[4])
 })
 
 test('S06/S15 reviewed club recovery sets, ownership, retired credits and frozen room layout',()=>{
