@@ -4,6 +4,12 @@ Choose one project with its author. Read the [player agreement](../player/AGENTS
 
 For a first game, use only the Universal checkout and the chosen game folder. The starter and checker ship here. You can skip Platform, the website, the Game Gallery, other games and the Mac checkout. The specification links below are reading material.
 
+## Plan progress with the player
+
+**Use [Universal Saves spec 1](game-saves.md) by default for every game with persistent progress.** Choose independent campaigns or a single shared scorebook. Ship the validator and API integration in the selected game. Test a cold relaunch, an offline transfer and a damaged file. Protect existing keys and custom backups. Only migrate after the player can review the change. Keep API 1 working for an unchanged game as later versions appear.
+
+Read the [player guide](save-data.md) for the controls and recovery steps. A controller can inspect all data. Use a keyboard or mouse in windowed mode for transfer, deletion or replacement. Keep console code, other projects and the player's real data untouched.
+
 ## Start with the player
 
 Ask one or two questions at a time. What should the player do in the opening seconds? Who will play, how many people are at the same TV, and which keys or controllers will they use? Agree on a title, one short goal and an easy retry. Ask about reading level, movement, audio, and rights to any supplied artwork. Try a first playable round together before deciding what to add.

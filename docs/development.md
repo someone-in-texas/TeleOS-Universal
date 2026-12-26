@@ -18,6 +18,23 @@ The lockfile and [matrix](../targets.json) pin Electron and the release archive 
 
 For a [local desktop report](targets.md#collect-a-local-desktop-report), preview the checks with `npm run desktop:check -- --plan windows-arm64`. Replace the target ID to suit the computer. On physical hardware, confirm its native OS and CPU before repeating with `--native` in place of `--plan`. In a virtual machine with the same CPU architecture as the host, use `--virtualized` for a separate guest report. If the CPU is emulated, select `--emulated`. Reports stay in ignored local storage. No command uploads test data.
 
+## Check Universal Saves
+
+Read the [game contract](game-saves.md) and [player procedure](save-data.md). Use only the disposable test profile. The vendored API 1 suite and the native adapter suite can run independently.
+
+```sh
+node --test vendor/contract/saves/v1/conformance.cjs
+node --test tests/saves.test.cjs
+python3 -I tools/official.py --check
+npm run play:smoke -- --bundle official macos-arm64
+npm run storage:smoke -- --bundle official macos-arm64
+npm run console:smoke -- --bundle official --theme --snapshot macos-arm64
+```
+
+Select your actual target. The offline official bundle is a prerequisite for Comet Run. [The reviewed overlay](../reference/comet-v1.json) describes the portable pilot changes applied during packaging to the verified public game. The base reference remains pinned. Use the ordinary console smoke on the sample bundle too. Keep the long simulated handoff test separate from evidence on two physical machines.
+
+In a normal window, try File 02 to File 05 and back, a full set of occupied files, a canceled replacement, a restored version, an interrupted backup and a gallery conflict. Use a physical controller to inspect every detail and try to confirm a restricted operation. Verify the desktop-only explanation and unchanged data. Record native Windows and Linux x64 and ARM64 separately from emulation. Mac Universal runs are development checks.
+
 ## Stage a resource bundle
 
 Run `python3 -I tools/resources.py stage --profile fork --out sample` in a fresh checkout, or use `py -3` in place of `python3` on Windows. [Offline builds](resources.md) use the locked Platform contract and redistributable fixtures without npm, network access or a sibling checkout.

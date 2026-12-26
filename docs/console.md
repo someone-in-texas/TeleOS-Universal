@@ -66,6 +66,12 @@ Open the gear, press **Ctrl+Comma** (**⌘,** on Mac) or use your own Settings s
 
 Choose **Settings → Accessibility → Reduce motion** to stop the moving lights and focus transitions. The operating system’s reduced motion preference works independently. Unplayed games keep their amber outlines, and new arrivals or saved reminders still show sparkles on Discover.
 
+### Manage storage and progress
+
+Open **Settings → Save Data** or **Game Details → Save Data**. Check game sizes, active files, history, screenshots and available space. Close the game before a transfer. Browse with a controller. Use a keyboard or mouse in a window for file selection, exports, imports, restoration and removal. Review every proposed change before confirming it.
+
+Follow the [offline transfer and recovery guide](save-data.md) for Comet Run, whole scorebooks, library backups, gallery copies and older builds. A backup of active files excludes screenshots and inactive history. Export those separately.
+
 ### Check Home audio
 
 In **Settings → Sound**, use the minus and plus buttons or Left and Right on **Home music**. Each step stops at Off or 5. Select the row itself to cycle through all six levels. On Home, click the speaker to mute or restore the last audible level.
