@@ -82,7 +82,7 @@ function saveCatalog(host, codec, validator, planner) {
     label: s.record?.label ?? null, savedAt: s.record?.savedAt ?? null })
   const head = r => ({ saveId: r.saveId, state: r.state, base: r.base, lineage: r.lineage, revisionId: r.revisionId })
   function record(c, entry) {
-    const summary = validator.validate(c, entry.payload)
+    const summary = validator.validate(c, entry.payload, entry.slot)
     codec.exportable(c.id, c.model, entry)
     const state = fingerprint(c.id, entry)
     const { payload, ...meta } = entry
@@ -91,7 +91,7 @@ function saveCatalog(host, codec, validator, planner) {
     if (old === null || old === undefined) check(host.write(key, body), 'IO')
     check(host.read(key) === body, 'IO')
     const players = c.model === 'shared' && Array.isArray(payload.players)
-      ? payload.players.slice(0, 256).map((p,i) =>
+      ? payload.players.slice(0, 256).filter(p => p !== null).map((p,i) =>
         (display(p?.name, 64) ? p.name : 'Player ' + (i + 1)) +
         (integer(p?.score, 0, Number.MAX_SAFE_INTEGER) ? ' · ' + p.score + ' points' : '')) : []
     return { ...meta, state, summary, players, size: bytes(canonical(entry)), payloadBytes: bytes(body) }
@@ -103,7 +103,7 @@ function saveCatalog(host, codec, validator, planner) {
     check(body != null && bytes(body) === payloadBytes, 'IO')
     const entry = { ...meta, payload: parse(body, 8 * codec.MiB) }
     check(validateEntry(c.id, c.model, entry).state === state && bytes(canonical(entry)) === size, 'IO')
-    validator.validate(c, entry.payload)
+    validator.validate(c, entry.payload, entry.slot)
     return entry
   }
   function activate(b, r, sealed = head(r)) {
@@ -155,36 +155,43 @@ function saveCatalog(host, codec, validator, planner) {
 
   // A first run with any existing key, a changed source or later legacy
   // edits always needs a second inventory and an explicit host decision.
-  function review(c, values) {
+  function review(c, values, inspected) {
     validator.contract(c)
     const b = read(c.id)
     check(!b || compatible(b, c), 'UNSUPPORTED')
-    const inventory = validator.inventory(c, values)
+    const inventory = validator.inventory(c, values, inspected)
     const changed = inventory.filter((x,i) => b ? b.ledger[i]?.digest !== x.digest : x.status !== 'empty')
     const sourceChanged = !!b && b.contract.source !== c.source
     const blocked = inventory.filter(x => x.status === 'damaged' || x.status === 'unsupported').length
     return { needsApproval: !!changed.length || sourceChanged, adopted: !!b, sourceChanged,
       warning: b?.warning || false, changed: changed.length, blocked,
       readable: changed.filter(x => x.status === 'ready').length,
-      digest: hash([c, b?.generation ?? null, inventory.map(x => [x.key, x.digest])]) }
+      sources: inventory.flatMap((x,i) => {
+        if (!x.source || !changed.includes(x)) return []
+        if (inventory.length === 1 || validator.slotKind(c,i+1) === 'calendar') return [x.source]
+        return [(validator.slotName(c,i+1) || 'File ' + (i+1)) + ' · ' + x.source]
+      }),
+      digest: hash([c, b?.generation ?? null, inventory.map(x => x.source
+        ? [x.key,x.digest,x.status,x.sourceKey,x.label,hash(x.payload)] : [x.key,x.digest,x.status])]) }
   }
-  function adopt(c, values, consent) {
-    const preview = review(c, values)
+  function adopt(c, values, consent, inspected) {
+    const preview = review(c, values, inspected)
     check(!preview.needsApproval || consent === preview.digest, 'CANCELLED')
     const prior = read(c.id)
     if (prior && !preview.needsApproval && prior.contract.slots === c.slots &&
         prior.contract.version === c.version && prior.contract.title === c.title) return
     const b = prior || { format: 1, contract: c, slots: [], history: [], sequence: 0, retired: [],
       ledger: [], receipts: Object.create(null), warning: false, recovery: [] }
-    const inventory = validator.inventory(c, values)
+    const inventory = validator.inventory(c, values, inspected)
     space(b, inventory.reduce((n,i) => n + (i.payload ? bytes(canonical(i.payload)) : 0), 0))
     transaction(b, () => {
       if (!prior) put(registry, [...games(), c.id])
       b.contract = c
       while (b.slots.length < c.slots) b.slots.push(newSlot())
-      inventory.forEach(({ key, digest, status, label, payload }, i) => {
+      inventory.forEach(({ key, digest, status, label, payload, sourceKey }, i) => {
         if (prior && b.ledger[i].digest === digest) return
         const ledger = { key, digest, status }
+        if (sourceKey) ledger.source = sourceKey
         if (prior) b.recovery.push(b.ledger[i])
         b.ledger[i] = ledger
         if (status === 'empty') return
@@ -377,6 +384,7 @@ function saveCatalog(host, codec, validator, planner) {
     check(integer(slot, 1, c.slots))
     const current = b.slots[slot - 1]
     let entry = materialize(b, h.record)
+    check(validator.slotKind(c,slot) === validator.slotKind(c,entry.slot), 'STALE')
     const copy = action === 'copy'
     check(copy || action === 'restore' || action === 'switch')
     if (copy) {

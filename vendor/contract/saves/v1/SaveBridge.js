@@ -20,7 +20,7 @@ function saveBridge(options, post, unavailable) {
         return value
       })
     } catch { fail('INVALID') }
-    if (typeof text !== 'string' || text.length > (request.method === 'inventory' || request.method === 'adopt'
+    if (typeof text !== 'string' || text.length > (['probe','inventory','adopt'].includes(request.method)
       ? 64 : 16) * 1024 * 1024) fail('QUOTA')
     return text
   }
@@ -35,15 +35,39 @@ function saveBridge(options, post, unavailable) {
       return response.value
     } finally { active-- }
   }
-  function inventory() {
-    if (options.id !== 'teleos.comet-run') return []
-    try {
-      return Array.from({ length: 6 }, (_, i) => localStorage.getItem('comet.pilot.1.' + (i + 1)))
-    } catch { fail('IO') }
+  // The host validates the legacy JSON first. Let the game use its own
+  // format-specific decoder, in its original origin, on detached copies.
+  // No new API member, file access or cross-cartridge storage is exposed.
+  async function inventory() {
+    const get = key => {
+      try { return localStorage.getItem(key) } catch { fail('IO') }
+    }
+    if (options.id === 'teleos.comet-run')
+      return Array.from({length:6},(_,i) => get('comet.pilot.1.' + (i+1)))
+    if (schema !== 1 || !['games.splitstone','games.lantern-isles',
+      'games.soccer-breaker','games.sustain'].includes(options.id)) return []
+    const groups = await exchange({method:'groups'})
+    const values = groups.map(keys => keys.map(get))
+    const states = await exchange({method:'probe',values})
+    const results = states.map((row,i) => {
+      if (row.includes('unsupported') || !row.includes('ok')) return null
+      let result
+      const copies = values[i].map((value,j) => row[j] === 'ok' ? value : null)
+      const detail = Object.freeze({slot:i+1,copies:Object.freeze(copies),states:Object.freeze(row),
+        propose(value) {
+          if (result !== undefined) fail('INVALID')
+          result = value
+        }})
+      window.dispatchEvent(new CustomEvent('teleos:saves-legacy-v1',{detail}))
+      if (result == null) fail('UNSUPPORTED')
+      return result
+    })
+    if (groups.some((keys,i) => keys.some((key,j) => get(key) !== values[i][j]))) fail('STALE')
+    return results
   }
   async function start() {
-    await exchange({ method: 'inventory', values: inventory() })
-    await exchange({ method: 'adopt', values: inventory() })
+    await exchange({ method: 'inventory', values: await inventory() })
+    await exchange({ method: 'adopt', values: await inventory() })
     caughtUp = true
   }
   function clean(method, value) {

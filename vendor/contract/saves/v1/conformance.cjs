@@ -576,3 +576,188 @@ test('gallery index supports idempotent merges and refuses foreign paths or chan
   assert.throws(()=>run({...request,text:text.replace('12','11'),action:'open'}))
   assert.throws(()=>run({...request,action:'pack',members:[{...item,path:'../photo.png'}]}))
 })
+
+// Small protocol fixtures. The production cartridge also validates the world,
+// puzzle boards, visits and per-day activity names before opening a file.
+function lanternFiles() {
+  const obj = (properties,required=Object.keys(properties)) =>
+    ({type:'object',properties,required,additionalProperties:false})
+  const str={type:'string',maxLength:32}
+  const list=items=>({type:'array',items,maxItems:32})
+  const rules=JSON.stringify(obj({
+    calendar:obj({version:{type:'integer',const:1},days:list(obj({date:str,activities:list(str)}))}),
+    journey:obj({visited:list(str),done:list(str),chapter:str,replay:{type:'null'},puzzles:obj({})})
+  },[]))
+  return {...single,id:'games.lantern-isles',title:'Lantern Isles',slots:6,rules}
+}
+const dayFile={calendar:{version:1,days:[{date:'2024-02-29',activities:['scroll','breath']}]}}
+const visitFile={journey:{chapter:'blue',visited:['blue'],done:[],replay:null,puzzles:{}}}
+function islandProfile(c) {
+  const d=model(c,false)
+  const raw=validator.groups(c).map(names=>names.map(()=>null))
+  d.tx(()=>d.db.adopt(c,raw.map(()=>null),null,validator.probe(c,raw)))
+  return d
+}
+test('S05/S14/S16 independent calendars can move between books and never into journeys, including recovery',()=>{
+  const c=lanternFiles(),a=islandProfile(c),b=islandProfile(c)
+  a.write(1,visitFile,'Blue Bank')
+  a.write(4,dayFile,'Mindfulness')
+  assert.throws(()=>a.write(1,dayFile))
+  assert.throws(()=>a.write(6,visitFile))
+  assert.throws(()=>a.write(6,{...dayFile,...visitFile}))
+  for(const days of [
+    [{date:'2026-02-29',activities:['scroll']}],
+    [{date:'2026-02-28',activities:['scroll','scroll']}],
+    [...dayFile.calendar.days,...dayFile.calendar.days]
+  ]) assert.throws(()=>a.write(6,{calendar:{version:1,days}}))
+  const [calendar]=a.send(4)
+  assert.equal(canonical(open(calendar).entries.map(x=>x.payload)),canonical([dayFile]))
+  const both=b.preview(...a.send(1,4))
+  assert.deepEqual(both.rows.find(r=>r.role==='journey').free,[1,2,3])
+  const review=b.preview(calendar)
+  assert.deepEqual(review.first.free,[4,5,6])
+  assert.throws(()=>review.choose('add',1))
+  review.choose('add',6)
+  assert.equal(canonical(b.read(6).entry.payload),canonical(dayFile))
+  assert.equal(b.read(1).entry,null)
+  assert.equal(b.preview(calendar).first.kind,'Already here')
+  const forged=pack(c.id,c.model,[{...open(calendar).entries[0],slot:2}])
+  assert.equal(b.preview(forged).first.kind,'Invalid game data')
+  b.manage('erase',6)
+  const version=b.snapshot().history[0].record.revisionId
+  assert.throws(()=>b.manage('restore',1,version))
+  b.manage('restore',5,version)
+  assert.equal(canonical(b.read(5).entry.payload),canonical(dayFile))
+})
+test('S06/S10/S18 exact legacy approval, reserved slots, selected calendar export and complete backup',async()=>{
+  const c=lanternFiles(),d=harness()
+  d.env.games=[{id:c.id,title:c.title,c,size:100}]
+  let altered=false, newest=dayFile, reviewed=0
+  const original=JSON.stringify({version:1,days:{'2024-02-29':['scroll','breath']}})
+  const values=new Map([['lantern-isles.willow.bak','{"version":2}'],
+    ['lantern-isles.alder','{"version":2,"version":4}'],
+    ['lantern-isles.birch','{"version":7}'],
+    ['lantern-isles.mindfulness.willow',original]])
+  const windowBefore=globalThis.window, storage=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+  globalThis.window=new EventTarget()
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:key=>values.get(key)??null}})
+  window.addEventListener('teleos:saves-legacy-v1',({detail:{slot,copies,propose}})=>{
+    if(slot===1) {
+      assert.deepEqual(copies,[null,values.get('lantern-isles.willow.bak'),null])
+      propose({index:1,label:'Blue',payload:visitFile})
+    } else {
+      assert.equal(slot,4)
+      propose({index:0,label:'Mindfulness',payload:newest})
+    }
+  })
+  async function boot(change) {
+    const session=randomUUID()
+    const call=(op,rest={})=>d.run({op,session,...rest})
+    call('begin',{id:c.id,c})
+    const {api}=source('SaveBridge')({id:c.id,saves:{session,model:c.model,schema:1,capacity:6}},
+      async text=>{
+        try {
+          let response=call('message',{text})
+          if(response.ask){
+            assert.match(response.reason,/Mindfulness dates/)
+            reviewed++
+            response=call('message',{text,confirmed:true})
+            if(!altered) change()
+            altered=true
+          }
+          return JSON.stringify(response)
+        } catch(e) { return JSON.stringify({error:e.code}) }
+      },()=>false)
+    try {return await api.list()} finally {call('end')}
+  }
+  try {
+    await assert.rejects(boot(()=>{values.set('lantern-isles.willow.bak','{"version":1}')}),{code:'STALE'})
+    values.set('lantern-isles.willow.bak','{"version":2}')
+    altered=false
+    await assert.rejects(boot(()=>{newest={calendar:{version:1,days:[]}}}),{code:'STALE'})
+    newest=dayFile
+    const rows=await boot()
+    assert.deepEqual(rows.map(s=>s.status),['ready','damaged','unsupported','ready','empty','empty'])
+    assert.deepEqual(await boot(),rows)
+    assert.equal(reviewed,3)
+    assert.equal(values.get('lantern-isles.mindfulness.willow'),original)
+  }finally {
+    if(windowBefore===undefined) delete globalThis.window
+    else globalThis.window=windowBefore
+    if(storage) Object.defineProperty(globalThis,'localStorage',storage)
+    else delete globalThis.localStorage
+  }
+  const page=d.screen('game',c.id)
+  assert(page.rows.some(r=>r.label.startsWith('Willow Journey')))
+  assert(page.rows.some(r=>r.label==='Willow Calendar'))
+  d.choose('Willow Calendar',false)
+  assert.equal(d.choose('Export save',false).title,'Mouse or keyboard required')
+  d.screen('game',c.id)
+  d.choose('Willow Calendar')
+  d.choose('Export save')
+  d.choose('Export…')
+  d.act('confirm')
+  assert.equal(d.act('publish').effect.files,1)
+  assert.deepEqual(open(d.state.members[0]).entries.map(e=>e.slot),[4])
+  const page2=d.screen('backup')
+  assert.match(page2.detail,/mindfulness activities and dates/)
+  d.choose('Create backup')
+  d.act('confirm')
+  const set=d.act('publish').effect
+  assert.equal(set.files,2)
+  assert.deepEqual(open(d.state.members[0]).entries.map(e=>e.slot),[1,4])
+})
+
+test('S06/S15 reviewed club recovery sets, ownership, retired credits and frozen room layout',()=>{
+  // Deliberately small structural fixture. The real cartridge additionally
+  // enumerates all 100 valid layout keys and each club collectible.
+  const mark={date:'2026-12-26',instant:0}
+  const room={done:null,started:true,elapsed:124,turns:2,marks:0,keys:0,failures:0,split:0,items:0,warps:0,
+    ball:{x:50,y:50,vx:0,vy:1,spin:0,angle:0,skin:1},weights:[],ring:[],
+    map:{w:26,h:13,tiles:[],devices:[],hazards:[],items:[]}}
+  const pause={id:'main.sky',version:1,model:canonical(room)}
+  const run={campaign:'core.main',room:pause.id,layout:'0/main.sky/1/26/13/0/0/0/0',
+    owner:'player1',index:0,runID:'visit2',cleared:[],snapshot:pause,checkpoint:null}
+  const row=(key,value)=>({key,value})
+  const person={id:'player1',slot:0,name:'Alex',earned:[],shirts:[],party:{shirts:[],wins:[]},
+    arcade:[],trips:[row('core.main',{run,practice:[],bests:[]})]}
+  const payload={serial:7,players:[person],history:[],cabinet:[],
+    boards:[row('core.case',[row('case.sky',{first:mark,people:[row('player1',mark)]})])],
+    results:[row('party.v1',{key:'party.v1',title:'Match',rows:[
+      {name:'Alex',slot:0,id:null,retired:'player3'}]})],
+    rack:{hints:[],pair:[34,38],order:'regulation cherry away custard grounds grape bubblegum tangerine mint walnut nickel midnight'
+      .split(' ').map(k=>'club.'+k)}}
+  function shape(v) {
+    if (Array.isArray(v)) return {type:'array',maxItems:64,items:shape(v[0]??'')}
+    if (v===null) return {type:'null'}
+    if (typeof v==='string') return {type:'string',maxLength:4096}
+    if (typeof v!=='object') return {type:typeof v}
+    return {type:'object',required:Object.keys(v),additionalProperties:false,
+      properties:Object.fromEntries(Object.entries(v).map(([k,item])=>[k,shape(item)]))}
+  }
+  const c={...shared,id:'games.soccer-breaker',rules:JSON.stringify(shape(payload))}
+  const probe=(first,other)=>validator.probe(c,[[first,other]])
+  const book={index:1,label:'Club',payload}
+  assert.deepEqual(validator.groups(c),[['games.soccer-breaker.book.0','games.soccer-breaker.book.1']])
+  assert.equal(validator.inventory(c,[book],probe('?','{"format":1}'))[0].source,'Book 2')
+  assert.equal(validator.inventory(c,[null],probe('{"format":2}','{"format":1}'))[0].status,'unsupported')
+  assert.match(validator.validate(c,payload),/1\/12 players/)
+  for (const mutate of [
+    b=>b.players[0].trips[0].value.run.owner='player3',
+    b=>b.players[0].trips[0].value.run.index++,
+    b=>b.players[0].trips[0].value.run.snapshot.version++,
+    b=>b.players[0].trips[0].value.run.snapshot.model=canonical({...room,ball:{...room.ball,x:-5}}),
+    b=>b.boards[0].value[0].value.people[0].key='player3',
+    b=>b.boards[0].value[0].value.first.date='2025-02-29',
+    b=>b.results[0].value.rows[0].retired='player1',
+    b=>b.results.push(b.results[0])
+  ]) {
+    const bad=JSON.parse(JSON.stringify(payload))
+    mutate(bad)
+    assert.throws(()=>validator.validate(c,bad))
+  }
+  assert.deepEqual(validator.probe({...c,id:'games.splitstone',slots:6,model:'independent'},
+    Array.from({length:6},()=>['{"curve":3}','{"version":2}']))[0].states,['unsupported','ok'])
+  assert.deepEqual(validator.probe({...c,id:'games.sustain',model:'independent'},
+    [['{"version":2}','{"version":3}']])[0].states,['ok','unsupported'])
+})

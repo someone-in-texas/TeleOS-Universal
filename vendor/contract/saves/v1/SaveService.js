@@ -22,7 +22,7 @@ function saveService(host) {
     check(envelope.session === state.session && state.c, 'STALE')
     const { request } = envelope
     check(codec.object(request))
-    if (request.method !== 'inventory' && request.method !== 'adopt') {
+    if (!['groups','probe','inventory','adopt'].includes(request.method)) {
       check(text.length <= codec.packageLimit && codec.bytes(text) <= codec.packageLimit)
       check(state.adopted,'BUSY')
     }
@@ -44,25 +44,39 @@ function saveService(host) {
     check(state.phase === 'live', 'BUSY')
     const request = input(state,text)
     const { c } = state
+    if (request.method === 'groups' || request.method === 'probe') {
+      check(!state.adopted && !state.legacy && validator.groups(c), 'UNSUPPORTED')
+      if (request.method === 'groups') {
+        keys(request,'method')
+        return { value: validator.groups(c) }
+      }
+      keys(request,'method values')
+      state.inspected = validator.probe(c,request.values)
+      return { value:state.inspected.map(x => x.states) }
+    }
     if (request.method === 'inventory' || request.method === 'adopt') {
       keys(request,'method values')
       check(!state.adopted && !state.legacy, 'STALE')
-      const info = db.review(c,request.values)
+      const info = db.review(c,request.values,state.inspected)
       if (request.method === 'inventory') {
         if (info.needsApproval && !confirmed) {
           return { ask: 'adopt', info, title: info.adopted ? 'Review this installation' : 'Use Save Data?',
             reason: info.readable + ' readable · ' + info.blocked + ' protected · ' + info.changed + ' changed. ' +
+              (info.sources.length ? info.sources.join(' · ') + '. ' : '') +
+              (validator.slotKind(c,4) === 'calendar' ?
+                'Mindfulness dates and activities are separate calendar files included in Back Up All Saves. ' : '') +
               (info.sourceChanged ? 'Only continue if you trust this replacement game. It can read your saves. ' : '') +
               (info.adopted ? 'Keep changes to old files as pinned copies in History. ' :
-                'New progress will use Save Data. Cancel keeps the old pilot files active. ') +
+                'New progress will use Save Data. Cancel keeps the original files active. ') +
               'Original files stay in place. Older versions may show outdated progress.', accept:'Continue' }
         }
         state.consent = info.digest
       } else {
         check(state.consent && info.digest === state.consent,'STALE')
-        db.adopt(c, request.values, state.consent)
+        db.adopt(c, request.values, state.consent, state.inspected)
         state.adopted = true
       }
+      delete state.inspected
       return { value: true }
     }
     if (request.method === 'write') return { value:write(state, request,false) }

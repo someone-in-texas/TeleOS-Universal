@@ -65,6 +65,12 @@ Keep player IDs stable. Check uniqueness and every internal reference before loa
 
 The v1 validator dialect requires a typed, closed object at the root and explicit types throughout. Each object declares `properties` and `additionalProperties: false`. Use `required` for mandatory keys. Bound every array with `items` and `maxItems`, and every string with `maxLength`. The dialect also supports `minItems`, `minLength`, numeric `minimum` and `maximum`, `enum`, `const` and a type paired with `null`. No references, extensions, regexes or network. Limit validators to 128 KiB, 32 levels and 4,096 schema nodes. Validate your own game rules as well.
 
+## Files players can choose separately
+
+Keep optional personal data separate when progress can work without it. In the Universal Saves edition of Lantern Isles, slots 1–3 are journeys. Slots 4–6 are calendars with dates and activity names. Export Selected can take either file or both. Back Up All Saves includes every eligible active calendar, including one with no journey. Explain the contents of plaintext backups before collecting this kind of data. Leave controls and device preferences local.
+
+The host and game both enforce those slot types for Lantern Isles. An independent slot in a new game is interchangeable with every other slot by default. If a new title needs placement restrictions, arrange support and test import, duplication, restoration and recovery on both hosts before distributing it. For data that must always travel together, use a shared book like Soccer Breaker's linked club, or one self-contained file like Sustain's cassette.
+
 ## Integrate a single persistence layer
 
 Feature-detect `window.TeleOS?.saves` in the main frame. Keep `TeleOS.version` at 1. The save API has its own version. When the capability is absent on an older host or in a browser, keep that game's existing storage behavior. An incompatible version or rejected request on a capable host must surface a useful error. Never silently fall back to another store or create a blank file after a failed read.

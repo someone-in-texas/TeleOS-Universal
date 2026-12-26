@@ -10,15 +10,15 @@ function savePlanner(codec, validator, conversions = []) {
       const step = conversions.find(s => s.id === c.id && s.from === entry.schema && s.to <= c.schema)
       check(step && step.to > step.from, 'UNSUPPORTED')
       const source = { ...c, schema: step.from, rules: step.before }
-      validator.validate(source, entry.payload)
+      validator.validate(source, entry.payload, entry.slot)
       const migrated = step.convert(parse(canonical(entry.payload)))
       const parent = { ...entry, state: fingerprint(c.id, entry) }
       entry = stamp(c.id, c.model, { ...entry, schema: step.to, payload: migrated }, parent)
-      validator.validate({ ...c, schema: step.to, rules: step.after }, entry.payload)
+      validator.validate({ ...c, schema: step.to, rules: step.after }, entry.payload, entry.slot)
       codec.exportable(c.id, c.model, entry)
     }
     check(entry.schema === c.schema, 'UNSUPPORTED')
-    return { entry, summary: validator.validate(c, entry.payload) }
+    return { entry, summary: validator.validate(c, entry.payload, entry.slot) }
   }
 
   // Accept a stream of verified members so multi-cartridge backups need
@@ -32,6 +32,7 @@ function savePlanner(codec, validator, conversions = []) {
         const old = unique.get(key)
         if (old) {
           old.count++
+          if (old.role !== validator.slotKind(c,original.slot)) old.disabled = 'Invalid file type'
           old.sources.push(pkg.sha256)
           if (old.sourceSlot !== original.slot) old.sourceSlot = null
           for (const field of ['label','savedAt','gameVersion']) {
@@ -42,7 +43,7 @@ function savePlanner(codec, validator, conversions = []) {
         }
         const { saveId, slot: sourceSlot, label, savedAt, gameVersion } = original
         const row = { key, saveId, sourceSlot, label, savedAt, gameVersion, count: 1, sources: [pkg.sha256],
-          originalState: fingerprint(c.id, original), originalSchema: original.schema }
+          role: validator.slotKind(c,sourceSlot), originalState: fingerprint(c.id, original), originalSchema: original.schema }
         unique.set(key, row)
         try {
           const { entry, summary } = normalize(c, original)
@@ -62,14 +63,14 @@ function savePlanner(codec, validator, conversions = []) {
   function plan(c, book, rows) {
     const shared = c.model === 'shared'
     const occupied = book.slots.flatMap((s, i) => s.record ? [{ ...s.record, slot: i + 1 }] : [])
-    const free = book.slots.flatMap((s, i) => i < c.slots && s.status === 'empty' ? [i + 1] : [])
+    const empty = book.slots.flatMap((s, i) => i < c.slots && s.status === 'empty' ? [i + 1] : [])
     const local = new Map(occupied.map(r => [r.saveId, r]))
     const groups = new Map(), preferred = new Map()
     for (const r of rows) {
       if (r.disabled) continue
       if (!groups.has(r.saveId)) groups.set(r.saveId, [])
       groups.get(r.saveId).push(r)
-      if (free.includes(r.sourceSlot) && !local.has(r.saveId)) {
+      if (empty.includes(r.sourceSlot) && !local.has(r.saveId)) {
         preferred.set(r.sourceSlot, (preferred.get(r.sourceSlot) || 0) + 1)
       }
     }
@@ -79,6 +80,7 @@ function savePlanner(codec, validator, conversions = []) {
       tips.set(id, series.filter(r => !parents.has(r.revision)))
     }
     return rows.map(r => {
+      const free = empty.filter(n => validator.slotKind(c,n) === (r.role ?? null))
       const current = local.get(r.saveId)
       const same = occupied.find(o => o.state === r.state)
       const receipt = book.receipts[r.key]
@@ -86,6 +88,10 @@ function savePlanner(codec, validator, conversions = []) {
       const result = (kind, actions = [], suggested = null, target = current) =>
         ({ ...r, current: target || null, kind, actions, free, suggested })
       if (r.disabled) return result(r.disabled)
+      if (r.role && ((current && validator.slotKind(c,current.slot) !== r.role) ||
+          groups.get(r.saveId).some(x => x.role !== r.role) ||
+          book.history.some(h => h.record.saveId === r.saveId && validator.slotKind(c,h.record.slot) !== r.role)))
+        return result('Different file type')
       if (current?.state === r.state || previousCopy?.state === r.state) {
         return result('Already here', [], null, current || previousCopy)
       }

@@ -22,6 +22,20 @@ Use a controller to browse the lists, enter details, scroll and go back. To pick
 
 For example, Ivy can leave File 02, play in File 05 elsewhere and return to File 02. Two different pilots called Ivy are separate saves. For a shared game, player names and records stay in one book. You cannot merge two friends' scorebooks by importing both.
 
+## What travels with each game?
+
+These entries describe the Universal Saves editions. If an older copy still manages its own files, use its in-game backup instructions.
+
+| Game | Files you can take | What stays on this device |
+| --- | --- | --- |
+| Comet Run | Any of six pilots, including the Hangar, ghosts and a flight in progress | Quick Race data and the last pilot selected |
+| Splitstone | Any of six campaigns with the party, route, room, XP and Puzzle Club cards | Arcade scores and wardrobe presets |
+| Soccer Breaker: Rebound | One scorebook for the whole club, including 12 seats, paused runs, records, patches, the Ball Rack and Arcade cards | Input bindings, volume and accessibility preferences |
+| Lantern Isles | A journey and a separate mindfulness calendar for each of Willow, Alder and Birch | Sound, display, control and mindfulness preferences |
+| Sustain | One cassette with your current walk and first finished recording, including the timing of the music | Rumble, volume and other device choices |
+
+**Taking a Lantern Isles journey without its calendar** is as simple as choosing **Export Selected** and selecting only the journey. You can also take a calendar by itself. A calendar goes into a calendar position, even when its matching journey is empty. The two files have separate histories. **Back Up All Saves includes every eligible calendar.** A calendar contains local dates and activity names, such as Breathing or Scroll to Sleep. Anyone with the backup can read them.
+
 ## Recover or free space
 
 Open **Save History** to inspect inactive versions. Pin an important snapshot before taking a risk. The newest ten unpinned versions per identity are retained in addition to pins. Ordinary gameplay saves update current progress. They do not create a timeline of every autosave. Restore a version, export it without playing it or restore a separate copy into an empty independent file when offered.
@@ -36,6 +50,6 @@ Choose **Gallery → Export gallery**. Copy the entire `.teleos-gallery` directo
 
 ## Older games and rollback
 
-For Comet Run, review the first prompt to bring the six local pilot files into Save Data. Original pilot keys are preserved during adoption. Damaged files stay protected. Canceling the initial migration keeps the old game route. A later edit made by an old game needs separate review. Quick Race and local choices stay on each console.
+At the first prompt, review the files the game found before continuing. TeleOS copies readable progress into Save Data and leaves the originals in place. Unreadable or newer files stay protected. Canceling the first transfer keeps the old game storage active. If an older game later changes a file, you can review it separately. It cannot replace your current progress automatically.
 
 Before returning to an older build, close games and keep verified exports plus the current installation and profile. Old builds may show only their pre-migration progress. They cannot read subsequent managed changes. Avoid playing two branches unintentionally. To recover, reopen a compatible build with the original profile, review its current saves and history, then import a verified copy if needed. A newer game schema can require a compatible game version. Never discard an unreadable original.
