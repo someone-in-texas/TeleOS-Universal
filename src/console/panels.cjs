@@ -7,7 +7,7 @@ const { shopPanel } = require('./shop-panels.cjs')
 const { updatePanel } = require('./update-panels.cjs')
 const { releases, buildLabel, guide, helpTitle } = require('./guide.cjs')
 const row = (key, label, value = '', disabled = false) => ({ key, label, value, disabled })
-const onOff = flag => flag ? 'On' : 'Off'
+const { settingsPanel } = require('./settings.cjs')
 const periodNames = ['Day', 'Month', 'All time']
 const format = fields => new Intl.DateTimeFormat(undefined, { calendar: 'gregory', timeZone: 'UTC', ...fields })
 const medium = format({ dateStyle: 'medium' })
@@ -113,7 +113,7 @@ function libraryValue(menu, game) {
 }
 
 function describe(menu, layer) {
-  const { home, settings, suspended, history, mac } = menu
+  const { home, suspended, history, mac } = menu
   const { profiles } = home
   const selected = menu.contextGame
   const game = selected || home.game
@@ -226,19 +226,7 @@ function describe(menu, layer) {
       return { title: 'Remove ' + layer.review.title + '?', detail: layer.review.id,
         text: 'This removes the library reference only. The game files, saves and play history stay on this computer.',
         rows: [cancel, row(layer.action, 'Remove from Library', '', menu.desktopBlocked)] }
-    case 'settings':
-      return { title: 'Settings', rows: [
-        row('music', 'Home music', settings.music ? settings.music + ' / 5' : 'Off'),
-        row('chimes', 'Menu sounds', onOff(settings.chimes)), row('haptics', 'Menu haptics', onOff(settings.haptics)),
-        { ...row('tvScale', 'TV scaling', onOff(settings.tvScale)),
-          detail: 'Enlarge menus in compatible games on big displays.' },
-        row('fullAtLaunch', 'Start in full screen', onOff(settings.fullAtLaunch)),
-        row('reduced', 'Reduce motion', onOff(settings.reduced)),
-        row('keys', 'Keyboard & Mouse'),
-        { ...row('shops', 'Manage Shops'), detail: 'Choose which shops you trust for games.' },
-        row('updates', 'Updates', menu.software?.badge || 'GitHub'),
-        row('help', helpTitle(mac)), { ...row('consoleLog', 'TeleOS Developer Log'), detail: buildLabel(menu) }
-      ] }
+    case 'settings': return settingsPanel(menu, row)
     case 'keys': {
       const { shortcuts, recording } = menu
       const rows = []
@@ -266,7 +254,8 @@ function describe(menu, layer) {
         releases, rows: [done] }
     case 'about':
       return { title: 'TeleOS Universal', detail: buildLabel(menu) + '  ·  ' + menu.target,
-        text: 'Play an offline cartridge, open its developer log, or return Home and resume. TeleOS for Mac remains the recommended edition on macOS.',
+        text: 'Created by someone-in-texas. Games run in Chromium with Electron.' +
+          (mac ? ' TeleOS for Mac remains the recommended edition on macOS.' : ''),
         rows: [row('consoleLog', 'TeleOS Developer Log'),
           ...(mac ? [row('getMac', 'Get TeleOS for Mac', '↗', menu.desktopBlocked)] : []), done] }
     case 'updates':

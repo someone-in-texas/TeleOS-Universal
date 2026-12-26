@@ -340,7 +340,8 @@ class Desktop {
     }
     const gallery = menu.phase === 'home' && menu.layer?.key === 'gallery' && !this.log
     if (gallery && !this.gallery.active) this.gallery.open().catch(this.fail)
-    if (!gallery && this.gallery.active) this.gallery.close()
+    const returningToGallery = menu.settingsRoot?.caller.at(-1)?.key === 'gallery'
+    if (!gallery && !returningToGallery && this.gallery.active) this.gallery.close()
     const playing = menu.phase === 'playing'
     const foreground = active && !this.log && !this.sheetOpen && !this.transitioning && menu.phase !== 'shutdown'
     contents.setAudioMuted(!foreground || playing)
@@ -762,9 +763,10 @@ class Desktop {
       if (key === 'refresh') key = 'details'
     }
     if (command && key === 'log' && menu.phase === 'home') return this.openLog()
-    if (command && ['controllers', 'gallery', 'stats', 'shop', 'settings', 'add', 'help', 'about', 'close'].includes(key)
+    if (command && ['controllers', 'gallery', 'stats', 'shop', 'add', 'about', 'close'].includes(key)
         && menu.layer) menu.dismissPanels()
-    if (this.gallery.active && menu.layer?.key === 'gallery' && key !== 'home') {
+    const settingsCommand = command && ['settings', 'help'].includes(key)
+    if (this.gallery.active && menu.layer?.key === 'gallery' && key !== 'home' && !settingsCommand) {
       menu.pad = pad
       if (await this.gallery.command(key) === 'exit') menu.back()
       this.present(key === 'back' ? 'back' : key === 'select' ? 'select' : undefined)
@@ -777,9 +779,9 @@ class Desktop {
     }
     const before = menu.layer?.focus || menu.focus
     const previous = menu.layer
-    if (['help', 'about'].includes(key) && command) {
-      if (key === 'help') menu.show('settings')
-      menu.show(key)
+    if (['settings', 'help', 'about'].includes(key) && command) {
+      if (key === 'help') menu.openSetting('help', 'help')
+      else menu.show(key)
       return this.present('select')
     }
     const previousToast = menu.toast

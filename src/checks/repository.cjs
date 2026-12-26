@@ -178,6 +178,7 @@ async function verifyRepository(desktop, { paint, changed, pointer, keys }) {
     return { select: () => revision, inspect: () => ({ ...revision, ...info }) }
   }
   await send('settings')
+  await click('category-updates')
   await click('updates')
   const index = software.items.findIndex(item => item.id === game)
   assert.ok(index >= 0)

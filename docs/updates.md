@@ -24,7 +24,7 @@ npm run console -- --channels BUILD_ID --github-cli "ABSOLUTE_GH_PROGRAM" "ABSOL
 
 Replace the two placeholders with local paths. The program must be named `gh` or `gh.exe` on Windows. The second argument is the directory normally selected by [GH_CONFIG_DIR](https://cli.github.com/manual/gh_help_environment). Do not supply a token. Sign in separately with [GitHub CLI](https://cli.github.com/manual/gh_auth_login) if necessary.
 
-- In a normal window, choose **Settings → Updates → GitHub CLI access**. Cancel has focus first. **Enable Access** checks the active github.com login. Access lasts until you turn it off or quit. Selecting the setting again during a lookup cancels it.
+- In a normal window, choose **Settings → Updates → Review updates → GitHub CLI access**. Cancel has focus first. **Enable Access** checks the active github.com login. Access lasts until you turn it off or quit. Selecting the setting again during a lookup cancels it.
 - Access covers direct imports and updates for public and private games and controllers. Each source review and each confirmed transfer uses a fresh lookup. Changing the access setting cancels an open review. It also covers their daily checks if separately enabled. Switching accounts in GitHub CLI changes which account the next lookup uses. Turn access off before switching. Review every source and use only an account you trust for these requests.
 - A failed lookup stops the authenticated read. Turn access off to check anonymously again. Catalogs, shop previews and installations from listings always use anonymous requests. Approval lasts for the current session. Select the account separately in GitHub CLI.
 

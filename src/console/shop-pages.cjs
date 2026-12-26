@@ -205,6 +205,31 @@ class ShopPages {
     }
   }
 
+  // Settings can open the manager and browse a different shelf in the
+  // very same shop. Save only the cursor, never a trust decision or review.
+  bookmark() {
+    if (!this.active || !this.current) return
+    const memory = this.positions.get(this.current)
+    return { store: this.current, shelf: memory?.key, item: memory?.choices.get(memory.key), wish: this.wishCursor }
+  }
+
+  restore({ store, shelf, item, wish }) {
+    const index = this.stores.indexOf(store)
+    if (index < 0) {
+      this.menu.show('shop')
+      return
+    }
+    this.index = index
+    this.wishCursor = wish
+    const memory = this.positions.get(store)
+    if (memory && shelf && item) {
+      memory.key = shelf
+      memory.choices.set(shelf, item)
+    }
+    const layer = this.menu.layer
+    if (layer?.key === 'shop' && layer.focus?.startsWith('store-')) this.choose(index)
+  }
+
   start(layer) {
     if (layer.key === 'shop') {
       if (this.current) this.choose(this.stores.indexOf(this.current))

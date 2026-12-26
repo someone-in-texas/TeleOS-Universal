@@ -185,6 +185,7 @@ async function verifyPower({ contents, power }) {
 
 async function verifyShortcuts(desktop, command) {
   const { menu, contents, storage } = desktop
+  await desktop.dispatch('click-category-keyboard')
   await desktop.dispatch('click-keys')
   await until(contents, function editing() { return document.activeElement.dataset.id === 'bind-home' })
   await paint(contents, 'keysDefault')
@@ -265,6 +266,7 @@ async function verifyShortcuts(desktop, command) {
   await desktop.dispatch('back')
   keys(contents, ',', command)
   await changed(function defaultSettings() { return menu.layer?.key === 'settings' })
+  await desktop.dispatch('click-category-keyboard')
   await desktop.dispatch('click-keys')
   await desktop.dispatch('click-reset-controllers')
   assert.deepEqual(storage.values.keyboardShortcuts, { home: null })
@@ -286,6 +288,7 @@ async function guide(desktop) {
   assert.ok(live.game.suspended && !desktop.log)
   await desktop.display(true)
   await desktop.dispatch('settings')
+  await desktop.dispatch('click-category-help')
   const row = menu.view().panel.rows.at(-1)
   assert.equal(row.key, 'consoleLog')
   const manifest = readFileSync(path.join(desktop.root, '..', 'build.json'))
@@ -330,8 +333,9 @@ async function guide(desktop) {
   await paint(contents, 'help')
   await desktop.dispatch('select')
   assert.equal(menu.layer.key, 'settings')
-  assert.equal(menu.layer.focus, 'music')
-  await until(contents, function settingsStart() { return document.activeElement.dataset.id === 'music' })
+  assert.equal(menu.layer.focus, 'help')
+  await until(contents, function settingsHelp() { return document.activeElement.dataset.id === 'help' })
+  await desktop.dispatch('back')
   await desktop.dispatch('back')
   await desktop.display(false)
   assert.ok(!desktop.log && desktop.live === live && live.game.suspended)
@@ -485,6 +489,8 @@ async function shortcutFocus(desktop, command) {
   await changed(function statsMenu() { return menu.layer?.key === 'stats' })
   keys(contents, ',', command)
   await changed(function settingsMenu() { return menu.layer?.key === 'settings' })
+  keys(contents, 'Escape')
+  await changed(function restoreStats() { return menu.layer?.key === 'stats' })
   keys(contents, 'Escape')
   await tool()
   keys(contents, 'Tab')
@@ -652,6 +658,13 @@ async function verifyGallery(desktop, gameShot) {
   assert.ok(details.includes(gameShot.width + ' × ' + gameShot.height))
   if (gameShot.origin.version) assert.ok(details.startsWith('v' + gameShot.origin.version))
   await paint(contents, 'photo')
+  await desktop.dispatch('settings', false, true)
+  await until(contents, function overGallery() { return !!document.querySelector('.settingsScreen') })
+  assert.ok(desktop.live.game.suspended)
+  await desktop.dispatch('back')
+  await until(contents, function sameViewer() { return !!document.querySelector('.mainPhoto img') })
+  assert.equal(gallery.mode, 'viewer')
+  assert.equal(gallery.selected.id, gameShot.id)
   await desktop.dispatch('openPhotos')
   assert.equal(folders.length, 1)
   desktop.openPhotoFolder = null
@@ -967,6 +980,10 @@ async function verifyConsole(desktop, stage) {
   await until(contents, function dismissed() { return document.querySelector('#layer').hidden })
   stage('settings')
   await desktop.dispatch('settings')
+  await until(contents, function settingsRail() { return document.activeElement.dataset.id === 'category-sound' })
+  await paint(contents, 'settings')
+  await require('./settings.cjs').verifySettings(desktop, { paint, pointer, keys })
+  keys(contents, 'Right')
   await until(contents, function settings() { return document.activeElement.dataset.id === 'music' })
   assert.deepEqual(menu.settings, { music: 2, previousVolume: 2, chimes: true, haptics: true, lights: true,
     tvScale: true, fullAtLaunch: false, reduced: false })
@@ -975,7 +992,6 @@ async function verifyConsole(desktop, stage) {
       node.querySelector('svg') && node.querySelector('.name').scrollWidth <= node.querySelector('.name').clientWidth &&
       node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight + 1)
   }), true)
-  await paint(contents, 'settings')
   await accessibleHome(contents, 'settings', 'Settings')
   await contrast(contents, 'Settings')
   for (const [name, expected] of [['Louder', 3], ['Quieter', 2]]) {
@@ -999,11 +1015,13 @@ async function verifyConsole(desktop, stage) {
   await changed(function volume() { return storage.values.settings?.music === 1 })
   stage('keys')
   await verifyShortcuts(desktop, command)
+  await desktop.dispatch('click-category-accessibility')
   await desktop.dispatch('click-reduced')
   await until(contents, function still() {
     return document.body.classList.contains('reduced') &&
       document.getAnimations().every(animation => animation.playState !== 'running')
   })
+  await desktop.dispatch('back')
   await desktop.dispatch('back')
   await until(contents, function reducedHome() {
     const cover = document.querySelector('.cover.new.current')

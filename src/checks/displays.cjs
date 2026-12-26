@@ -118,10 +118,12 @@ async function verifyTV(desktop) {
   for (const enabled of [false, true]) {
     await desktop.home()
     await desktop.dispatch('settings')
+    await desktop.dispatch('click-category-display')
     await desktop.dispatch('click-tvScale')
     assert.equal(menu.settings.tvScale, enabled)
     assert.equal(live.game.suspended, true)
     assert.ok(Math.abs(contents.getZoomFactor() - desktop.bounds().zoom) < .001)
+    await desktop.dispatch('back')
     await desktop.dispatch('back')
     await desktop.dispatch('home')
     const after = await read(contents, async () => {

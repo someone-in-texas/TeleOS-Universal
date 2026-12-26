@@ -156,6 +156,9 @@ test('HOME-03 open only a visible update count and return through Settings witho
   go(menu, 'back')
   assert.equal(menu.layer.focus, 'updates')
   go(menu, 'back')
+  assert.equal(menu.layer.focus, 'category-updates')
+  go(menu, 'back')
+  assert.equal(menu.layer, undefined)
   assert.equal(menu.focus, 'add')
 })
 
@@ -181,7 +184,7 @@ test('HOST-02 remove power and focus an enabled action when the desktop becomes 
   assert.equal(menu.layer.focus, 'revealGame')
   menu.displayMode(true, false)
   assert.equal(menu.layer.focus, 'play')
-  go(menu, 'home', 'settings', 'click-keys', 'click-bind-home')
+  go(menu, 'home', 'settings', 'click-category-keyboard', 'click-keys', 'click-bind-home')
   assert.equal(menu.recording, 'home')
   menu.displayMode(true, true)
   assert.equal(menu.recording, undefined)
@@ -208,9 +211,9 @@ test('MENU-02 separate the current build from the Mac release log and preserve p
     const menu = build(target, { edition: 'universal' })
     menu.home.buildID = '1'.repeat(16)
     menu.suspended = true
-    go(menu, 'settings')
+    go(menu, 'settings', 'click-category-help')
     const rows = menu.view().panel.rows
-    assert.deepEqual(rows.slice(-5).map(item => item.key), ['keys', 'shops', 'updates', 'help', 'consoleLog'])
+    assert.deepEqual(rows.map(item => item.key), ['help', 'consoleLog'])
     assert.equal(rows.at(-1).detail, 'Version ' + require('../package.json').version + '  ·  Build ' + menu.home.buildID)
     go(menu, 'click-consoleLog')
     const log = menu.view().panel
@@ -236,7 +239,7 @@ test('MENU-02 separate the current build from the Mac release log and preserve p
     assert.equal(tips.includes('AirPlay'), menu.mac)
     go(menu, 'select')
     assert.equal(menu.layer.key, 'settings')
-    assert.equal(menu.layer.focus, 'music')
+    assert.equal(menu.layer.focus, 'help')
     assert.ok(menu.suspended)
     assert.deepEqual(menu.history.records, {})
   }
@@ -245,7 +248,7 @@ test('MENU-02 separate the current build from the Mac release log and preserve p
 test('MENU-06 edit, cancel, clear and reset shortcuts without losing settings position', () => {
   const values = {}
   const menu = build('windows-x64', values)
-  go(menu, 'settings', 'click-keys', 'select')
+  go(menu, 'settings', 'click-category-keyboard', 'click-keys', 'select')
   assert.equal(menu.recording, 'home')
   assert.equal(menu.action('click-clear-home', true), undefined)
   assert.equal(menu.recording, 'home')
@@ -284,7 +287,7 @@ test('MENU-06 edit, cancel, clear and reset shortcuts without losing settings po
 test('MENU-06 while recording, pointer controls stay explicit and keyboard hints follow the desktop', () => {
   for (const target of ['macos-arm64', 'windows-x64', 'linux-arm64']) {
     const menu = build(target, { edition: 'universal' })
-    go(menu, 'settings', 'click-keys')
+    go(menu, 'settings', 'click-category-keyboard', 'click-keys')
     const panel = () => menu.view().panel
     const mac = target.startsWith('macos')
     assert.ok(panel().detail.includes((mac ? '⌘ Return' : 'Ctrl+Enter') + ' and Home'))
@@ -387,13 +390,16 @@ test('HOME-13 and SHOP-05 Discover replaces Add Game and returns to its Home sho
   }
 })
 
-test('SHOP-05 Manage Shops restores Settings and then the Discover button', () => {
+test('SHOP-05 Manage Shops restores Settings and then the invoking gear', () => {
   const menu = build()
-  go(menu, 'click-settings', 'click-shops', 'back')
+  go(menu, 'click-settings', 'click-category-shops', 'click-shops', 'back')
   assert.equal(menu.layer.key, 'settings')
   assert.equal(menu.layer.focus, 'shops')
   menu.action('back')
-  assert.equal(menu.focus, 'shop')
+  assert.equal(menu.layer.focus, 'category-shops')
+  menu.action('back')
+  assert.equal(menu.layer, undefined)
+  assert.equal(menu.focus, 'settings')
 })
 
 test('HOME-13 Add Game explains each source and when a desktop is required', () => {
@@ -481,7 +487,7 @@ test('HOME-08 and HOME-12 Home selects the suspended cover or the first game whe
 
 test('MENU-06 on a controller Back cancels a binding and Home leaves the panel', () => {
   const menu = build()
-  go(menu, 'settings', 'click-keys', 'click-bind-controllers')
+  go(menu, 'settings', 'click-category-keyboard', 'click-keys', 'click-bind-controllers')
   menu.action('back', true)
   assert.equal(menu.layer.key, 'keys')
   assert.equal(menu.layer.focus, 'bind-controllers')
@@ -683,12 +689,12 @@ test('MENU-01 separate music buttons adjust one step only on Settings and the ma
   const menu = build('linux-arm64', values)
   go(menu, 'click-quieter', 'settings')
   assert.equal(menu.view().panel.rows[0].value, '2 / 5')
-  go(menu, 'down', 'right', 'left', 'next')
+  go(menu, 'right', 'down', 'right')
   assert.equal(menu.layer.focus, 'chimes')
   go(menu, 'click-louder')
   assert.equal(menu.layer.focus, 'music')
   assert.equal(menu.settings.music, 3)
-  go(menu, 'previous', 'click-quieter', 'click-quieter', 'click-quieter')
+  go(menu, 'left', 'click-quieter', 'click-quieter', 'click-quieter')
   assert.equal(menu.view().panel.rows[0].value, 'Off')
   go(menu, ...Array(6).fill('click-louder'))
   assert.equal(menu.settings.music, 5)
@@ -696,7 +702,7 @@ test('MENU-01 separate music buttons adjust one step only on Settings and the ma
   assert.equal(menu.settings.music, 0)
   menu.action('click-louder', true)
   assert.equal(menu.settings.music, 0)
-  go(menu, 'click-keys', 'click-louder')
+  go(menu, 'click-category-keyboard', 'click-keys', 'click-louder')
   assert.equal(menu.settings.music, 0)
   const reopened = build('linux-arm64', values)
   go(reopened, 'mute')
@@ -719,11 +725,12 @@ test('MENU-01 volume, restore and toggles respect defaults, bounds and persisten
   const values = {}
   const menu = build('linux-arm64', values)
   assert.deepEqual(preferences({ music: -1, reduced: 1 }), menu.settings)
-  go(menu, 'settings', 'left', 'left', 'left')
+  go(menu, 'settings', 'right', 'left', 'left', 'left')
   assert.equal(menu.settings.music, 0)
-  go(menu, 'right', 'right', 'right', 'back', 'mute', 'mute')
+  go(menu, 'right', 'right', 'right', 'back', 'back', 'mute', 'mute')
   assert.equal(menu.settings.music, 3)
-  go(menu, 'settings', 'click-reduced', 'click-chimes', 'click-tvScale')
+  go(menu, 'settings', 'click-category-accessibility', 'click-reduced', 'click-category-sound', 'click-chimes',
+    'click-category-display', 'click-tvScale')
   const next = build('linux-arm64', values)
   assert.equal(next.settings.reduced, true)
   assert.equal(next.settings.chimes, false)

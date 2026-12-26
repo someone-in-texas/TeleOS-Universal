@@ -72,6 +72,7 @@ async function verifySharedProject(desktop, { paint, changed }) {
     await repositories.finished
   }
   await send('settings')
+  await click('category-updates')
   await click('updates')
   const index = software.items.findIndex(item => item.id === id)
   assert.ok(index >= 0 && software.scan.project(software.items[index]))

@@ -199,9 +199,7 @@ class UpdateManager {
         layer.focus = 'back'
       }
     }
-    if (['updates', 'updateItem'].includes(layer?.key) && !menu.items.some(item => item.key === layer.focus)) {
-      layer.focus = menu.items[0]?.key
-    }
+    if (['updates', 'updateItem'].includes(layer?.key)) menu.restoreFocus()
   }
 
   daily() {
@@ -220,7 +218,8 @@ class UpdateManager {
       menu.back()
       // Keep the desktop event loop available for Stop while reading.
       const result = software.approve(request)
-      if (!software.busy) this.unavailable()
+      if (software.busy) menu.point('updStop')
+      else this.unavailable()
       result.catch(this.host.fail)
       return
     }

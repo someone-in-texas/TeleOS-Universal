@@ -66,6 +66,7 @@ async function notice(desktop, api, target, version, changed, paint) {
   const click = key => desktop.dispatch('click-' + key)
   await desktop.dispatch('home')
   await desktop.dispatch('settings')
+  await click('category-updates')
   await click('updates')
   await click('updItem-' + index)
   const selected = menu.layer.item

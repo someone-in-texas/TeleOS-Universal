@@ -26,6 +26,7 @@ async function finishFirst(desktop, api, choose, paint, item) {
   assert.ok(![...menu.home.games, ...menu.home.profiles].some(row => row.id === id))
   await send('home')
   await send('settings')
+  await click('category-updates')
   await click('updates')
   assert.equal(menu.layer.focus, 'updRecover')
   await click('updRecover')

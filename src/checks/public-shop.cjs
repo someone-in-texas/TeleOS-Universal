@@ -250,6 +250,7 @@ async function verifyPublicShop(desktop, { paint, keys, changed }) {
     assert.equal(api.requests[0].previous, game.commit)
     await send('home')
     await send('settings')
+    await click('category-updates')
     await click('updates')
     await click('updItem-' + software.items.indexOf(inventory()))
     await click('updCheck')

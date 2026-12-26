@@ -9,7 +9,7 @@ const { githubSource } = require('../packages/identity.cjs')
 const origin = scheme + '://home/'
 const entry = origin + 'index.html'
 const sources = ['index.html', 'home.css', 'panels.css', 'home.js', 'panels.js', 'sound.js', 'gallery.js', 'gallery.css',
-  'shops.js', 'shops.css', 'pointer.js',
+  'shops.js', 'shops.css', 'pointer.js', 'settings.js', 'settings.css',
   'notice.html', 'notice.css', 'controllers.css', 'controllers.js', 'contrast.css', 'toolbar.html', 'toolbar.css']
 const direct = new Set(['ready', 'left', 'right', 'up', 'down', 'back', 'previous', 'next', 'select',
   'wheelNext', 'wheelPrevious', 'openPhotos',

@@ -57,6 +57,7 @@ async function verifyOwnedUpdates(desktop, { paint, changed }) {
 
     async function attempt(interrupt) {
       await send('settings')
+      await click('category-updates')
       await click('updates')
       const at = software.items.findIndex(item => item.id === id)
       const before = software.items[at]
@@ -105,6 +106,7 @@ async function verifyOwnedUpdates(desktop, { paint, changed }) {
     assert.ok(![...menu.home.games, ...menu.home.profiles].some(item => item.id === id))
     await send('home')
     await send('settings')
+    await click('category-updates')
     await click('updates')
     assert.equal(menu.layer.focus, 'updRecover')
     assert.equal(repositories.reason, 'Finish update recovery')

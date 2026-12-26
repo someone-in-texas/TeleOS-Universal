@@ -2,6 +2,7 @@
 const { History, dateKey, summary, orders, validDay, shift } = require('./history.cjs')
 const { describe, periodNames, statControls } = require('./panels.cjs')
 const { Shortcuts, chordFor } = require('./shortcuts.cjs')
+const { SettingsNavigation, nearestEnabled } = require('./settings.cjs')
 const { ShopPages } = require('./shop-pages.cjs')
 const { shopReading } = require('./shop-panels.cjs')
 const { shopKey } = require('./wishlist.cjs')
@@ -27,6 +28,7 @@ function preferences(data) {
 
 class ConsoleMenu {
   #power = 0
+  #rowPositions = new WeakMap()
 
   constructor(home, storage, target) {
     this.home = home.shops ? home : { ...home, shops: [] }
@@ -34,6 +36,7 @@ class ConsoleMenu {
     this.history = new History(storage)
     this.target = target
     this.mac = target.startsWith('macos-')
+    this.settingsNav = new SettingsNavigation()
     this.settings = preferences(storage.values.settings)
     this.shortcuts = new Shortcuts(this.mac, storage.values.keyboardShortcuts)
     this.mutedShops = new Set(Array.isArray(storage.values.mutedShops) ?
@@ -60,6 +63,11 @@ class ConsoleMenu {
   }
 
   get layer() { return this.layers.at(-1) }
+  get settingsRoot() { return this.layers[0]?.key === 'settings' ? this.layers[0] : undefined }
+  get settingsPane() {
+    if (this.layer?.key === 'settings') return this.settingsNav.onRail(this.layer) ? 'rail' : this.settingsNav.category.id
+  }
+  get inputContext() { return this.settingsPane ? 'settings-' + this.settingsPane : this.layer?.key }
   get games() { return this.history.shelf(this.home.games || (this.home.game ? [this.home.game] : [])) }
   get cards() { return [...this.games.map((_, index) => slot('game', index)), 'add'] }
   get libraryGames() { return this.history.ordered(this.games, this.order) }
@@ -110,6 +118,11 @@ class ConsoleMenu {
     }))
     const layer = this.layer
     const panel = layer ? { key: layer.key, ...describe(this, layer), focus: layer.focus } : null
+    if (panel && this.settingsRoot) {
+      const index = panel.rows?.findIndex(row => row.key === layer.focus)
+      if (index >= 0) this.#rowPositions.set(layer, index)
+      panel.settingsDepth = this.layers.length
+    }
     const shopMusic = this.shopTrack && !this.shopMuted && this.shopTrack
     const shortcuts = Object.fromEntries(Object.keys(this.shortcuts.values).map(name =>
       [name, this.shortcuts.values[name] ? this.shortcuts.hint(name) : null]))
@@ -131,6 +144,14 @@ class ConsoleMenu {
     // Only a shop keeps its place under the close confirmation.
     // Cancel elsewhere returns to the existing Home selection.
     if ((key === 'confirmClose' || key === 'confirmSwitch') && !this.browsing) this.dismissPanels()
+    // Keep the invoking screen out of the active stack. In particular a
+    // background shop must not own the shoulders, audio or input here.
+    if (key === 'settings') {
+      const caller = this.settingsRoot?.caller ?? this.layers
+      const shop = this.settingsRoot ? this.settingsRoot.shop : this.shops.bookmark()
+      this.layers = [{ key, caller, shop, focus: this.settingsNav.key }]
+      return
+    }
     const parent = this.layers.findIndex(layer => layer.key === key)
     if (parent >= 0) this.layers.length = parent
     const layer = { key, ...fields }
@@ -145,6 +166,11 @@ class ConsoleMenu {
     this.shops.start(layer)
   }
 
+  openSetting(category, key) {
+    this.show('settings')
+    if (this.point('category-' + category) && this.point(key)) return this.activate(key)
+  }
+
   problem(title, text) {
     this.phase = 'home'
     this.show('problem', { title, text })
@@ -155,9 +181,23 @@ class ConsoleMenu {
     this.changing = changing
     this.cancelRecording()
     if ((full || changing) && this.layer?.key === 'power') this.back()
-    if (!this.layer) return
-    const enabled = this.items
-    if (!enabled.some(row => row.key === this.layer.focus)) this.layer.focus = enabled[0]?.key
+    this.restoreFocus()
+  }
+
+  fallback(rows, index) {
+    if (!this.settingsRoot) return rows.find(row => !row.disabled)?.key
+    return nearestEnabled(rows, index >= 0 ? index : this.#rowPositions.get(this.layer) ?? 0)?.key
+  }
+
+  restoreFocus() {
+    if (!this.layer || this.settingsNav.onRail(this.layer)) return
+    // The current display switch is only disabled for the transition.
+    // A second press must not land on the launch preference beside it.
+    if (this.changing && this.layer.key === 'settings') return
+    const rows = this.rows
+    const at = rows.findIndex(row => row.key === this.layer.focus)
+    if (at >= 0 && !rows[at].disabled) return
+    this.layer.focus = this.fallback(rows, at)
   }
 
   realign(id) {
@@ -202,14 +242,21 @@ class ConsoleMenu {
       return this.showOrder(this.layer.source)
     }
     if (this.layer?.key === 'welcome') this.chooseEdition('universal')
-    const first = ['help', 'player', 'paired'].includes(this.layer?.key)
-    this.shops.leaving(this.layer)
-    this.layers.pop()
-    this.shops.sync()
-    if (['shopWishes', 'shop'].includes(this.layer?.key)) this.shops.start(this.layer)
-    if (this.layer && (first || !this.items.some(item => item.key === this.layer.focus))) {
-      this.layer.focus = this.items[0]?.key
+    if (this.layer?.key === 'settings' && !this.settingsNav.onRail(this.layer)) {
+      this.layer.focus = this.settingsNav.key
+      return
     }
+    const first = ['player', 'paired'].includes(this.layer?.key) && !this.settingsRoot
+    this.shops.leaving(this.layer)
+    const child = this.layers.pop()
+    if (child?.key === 'settings') {
+      this.layers = child.caller
+      if (child.shop) this.shops.restore(child.shop)
+    }
+    this.shops.sync()
+    if (child?.key !== 'settings' && ['shopWishes', 'shop'].includes(this.layer?.key)) this.shops.start(this.layer)
+    if (this.layer && first) this.layer.focus = this.items[0]?.key
+    else this.restoreFocus()
   }
 
   showOrder(index, feedback) {
@@ -231,7 +278,7 @@ class ConsoleMenu {
       const status = players[changed] ? ' connected.' : ' disconnected.'
       this.showOrder(undefined, 'Player ' + (changed + 1) + status)
     }
-    if (!this.items.some(row => row.key === this.layer?.focus)) this.layer.focus = this.items[0]?.key
+    this.restoreFocus()
   }
 
   chooseEdition(edition) {
@@ -240,6 +287,7 @@ class ConsoleMenu {
   }
 
   point(key) {
+    if (this.layer?.key === 'settings') return this.settingsNav.focus(this, key)
     if (this.layer) {
       if (!this.items.some(item => item.key === key)) return false
       this.layer.focus = key
@@ -276,6 +324,7 @@ class ConsoleMenu {
   // A new input method can disable the row under the pointer. A vertical
   // step starts there. Select must wait for a second press on a new row.
   recoverFocus(command) {
+    if (this.settingsNav.onRail(this.layer)) return false
     const { layer, rows } = this
     const at = rows.findIndex(row => row.key === layer.focus)
     if (at >= 0 && !rows[at].disabled) return false
@@ -286,7 +335,7 @@ class ConsoleMenu {
       layer.focus = (command === 'up' ? above || below : below || above)?.key
       return true
     }
-    layer.focus = rows.find(enabled)?.key
+    layer.focus = this.fallback(rows, at)
     if (command === 'select') {
       // If the game disappeared, the log error has only a Back button.
       return !(layer.key === 'logError' && layer.focus === 'back')
@@ -381,6 +430,10 @@ class ConsoleMenu {
 
   activate(key) {
     const layer = this.layer
+    if (this.settingsNav.onRail(layer) && key === layer.focus) {
+      this.settingsNav.move(this, 'select')
+      return
+    }
     if (layer && !this.items.some(item => item.key === key)) return
     if ((layer?.key === 'manual' && key === 'githubGame') ||
         (layer?.key === 'shops' && key === 'githubShop') ||
@@ -536,11 +589,7 @@ class ConsoleMenu {
         return
       }
       case 'today': return this.selectDate(dateKey(new Date()))
-      case 'shops':
-        // Manage Shops keeps Settings as its immediate parent. Leaving
-        // Settings afterward returns to the same shortcut as Discover.
-        if (layer?.key === 'settings') this.focus = 'shop'
-        return this.show('shops')
+      case 'shops': return this.show('shops')
       case 'enterShop': return this.shops.browse(this.shops.index)
       case 'openManager': return this.show('shops')
       case 'checkShop': return this.shops.refresh()
@@ -626,14 +675,16 @@ class ConsoleMenu {
     }
     if (command.startsWith('click-')) {
       const key = command.slice(6)
+      if (!pad && layer?.key === 'settings' && key === 'exitSettings') {
+        layer.focus = this.settingsNav.key
+        return this.back()
+      }
       if (!pad && layer?.key === 'settings' && (key === 'quieter' || key === 'louder')) {
         if (this.point('music')) this.movePanel(key === 'quieter' ? 'left' : 'right')
         return
       }
       if (key === 'updateBadge' && !layer && !pad && this.software?.badge) {
-        this.show('settings')
-        if (this.point('updates')) this.activate('updates')
-        return
+        return this.openSetting('updates', 'updates')
       }
       if (key === 'shopMute' && !pad && ['browseShop', 'listing', 'shopPreview', 'shopAbout'].includes(layer?.key)) {
         return this.toggleShopMusic()
@@ -648,6 +699,8 @@ class ConsoleMenu {
       this.point('settings')
       if (['select', 'left', 'right', 'previous', 'next'].includes(command)) return
     }
+    if (layer?.key === 'settings' && ['up', 'down', 'left', 'right', 'previous', 'next', 'select'].includes(command)
+        && this.settingsNav.move(this, command)) return
     if (['up', 'down', 'left', 'right'].includes(command)) return this.move(command)
     if (command === 'select') {
       if (layer?.key === 'stats') return this.activate('period')
@@ -678,7 +731,7 @@ class ConsoleMenu {
       return
     }
     if (this.browsing && this.shops.shortcut(command)) return
-    if (layer && ['library', 'settings'].includes(layer.key) && ['next', 'previous'].includes(command)) {
+    if (layer?.key === 'library' && ['next', 'previous'].includes(command)) {
       return this.movePanel(command === 'next' ? 'right' : 'left')
     }
     if (command === 'log' && layer?.key !== 'gameAccess' && this.contextGame?.hasLog) return 'log'

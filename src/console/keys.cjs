@@ -29,7 +29,7 @@ function plain(input, area, mac, menu) {
     if (panel === 'stats') return // The calendar owns a local tab order.
     // Orca can use arrows for reading. Let Tab move within the open
     // panel regardless of which Home button opened it.
-    if (panel === 'logError' || (panel && menu.screenReader)) return input.shift ? 'up' : 'down'
+    if (panel === 'settings' || panel === 'logError' || (panel && menu.screenReader)) return input.shift ? 'up' : 'down'
     return menu?.onTool || menu?.focus === 'library' ? 'up' : 'down'
   }
   if (panel === 'gallery') {
@@ -89,6 +89,7 @@ function routeKeys(contents, mac, area, run, { menu, held = new Map(), record, c
     else if (held.has(code)) {
       event.preventDefault()
       const prior = held.get(code)
+      if (prior.context !== menu?.inputContext) prior.action = undefined
       if (prior.owner === owner && repeatable.has(prior.action) && !menu?.recording &&
           shortcut(input, area(), mac, menu) === prior.action) run(prior.action, false)
       return
@@ -107,7 +108,12 @@ function routeKeys(contents, mac, area, run, { menu, held = new Map(), record, c
     const action = command || plain(input, current, mac, menu)
     if (!action) return
     event.preventDefault()
-    held.set(code, { owner, action })
+    // A repeat first seen after a focus change doesn't own a Settings edit.
+    if (isAutoRepeat && menu?.settingsRoot) {
+      held.set(code, { owner, passRelease: true })
+      return
+    }
+    held.set(code, { owner, action, context: menu?.inputContext })
     if (!isAutoRepeat || repeatable.has(action)) run(action, Boolean(command))
   })
 }

@@ -151,7 +151,7 @@ class Controllers {
   sync() {
     if (!this.mode) return
     const { menu, live, active, transitioning, ending, log, sheetOpen } = this.desktop
-    const panel = log ? 'reader' : menu.phase === 'home' ? menu.layer?.key || null : menu.phase
+    const panel = log ? 'reader' : menu.phase === 'home' ? menu.inputContext || null : menu.phase
     this.hub.context({ active: active && !transitioning && !ending && !sheetOpen,
       playing: menu.phase === 'playing', count: live?.game.playerCount ?? 4,
       // The confirmation overlay retains the initiating listing and

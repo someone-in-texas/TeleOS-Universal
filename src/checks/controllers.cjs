@@ -310,8 +310,26 @@ async function verifyControllers(desktop) {
   tap(1, 5)
   await changed(() => !menu.layer && menu.focus === 'game', 'leave Change Order after the log')
 
-  // The controller's Capture button is independent of keyboard recording.
+  // A held direction enters the page once. Repeat timers in the previous
+  // pane cannot change the volume. A fresh shoulder press switches pages.
   await desktop.dispatch('settings')
+  await desktop.dispatch('hover-category-sound')
+  await readyForPad()
+  const volume = menu.settings.music
+  set(1, 1 << 14)
+  await changed(() => menu.settingsPane === 'sound', 'enter Sound with the D-pad')
+  await wait(570)
+  set(1)
+  assert.equal(menu.settings.music, volume)
+  tap(1, 10)
+  await changed(() => menu.settingsPane === 'display', 'next category')
+  tap(1, 9)
+  await changed(() => menu.settingsPane === 'sound', 'previous category')
+  assert.equal(menu.settings.music, volume)
+  tap(1, 1)
+  await focus('category-sound')
+  // The controller's Capture button is independent of keyboard recording.
+  await desktop.dispatch('click-category-keyboard')
   await desktop.dispatch('click-keys')
   await desktop.dispatch('click-bind-home')
   await until(contents, function recording() {
@@ -447,6 +465,7 @@ async function verifyControllers(desktop) {
   service.simulate('attach', 4)
   await changed(() => hub.seats.slots[3] === 6, 'reconnect')
   await desktop.dispatch('settings')
+  await desktop.dispatch('click-category-controllers')
   await desktop.dispatch('click-haptics')
   await desktop.dispatch('home')
   if (menu.home.shops.length) {

@@ -1,0 +1,95 @@
+/* The sky stays at its Home scale. The shelf and its hit targets are absent. */
+#home:has(~ #layer[data-panel="settings"]:not([hidden])) { visibility: hidden }
+#layer[data-panel="settings"] {
+  background: linear-gradient(110deg, #050926eb 4%, #0b1235c9 45%, #0a0d2c7a 100%);
+}
+.settingsScreen {
+  width: calc(100% - var(--margin) * 2); height: 100%; min-width: 0; min-height: 0;
+  display: grid; grid-template-columns: 36.8rem minmax(0, 1fr);
+  grid-template-rows: 10.8rem minmax(0, 1fr) 8.5rem; column-gap: 3.8rem;
+}
+.settingsTitle, .settingsHints, .settingsPaging, .settingsHint {
+  display: flex; align-items: center;
+}
+.settingsTitle, .settingsHints { grid-column: 1/-1 }
+.settingsTitle { gap: 1.6rem }
+.settingsTitle > svg { width: 4rem; height: 4rem; color: var(--ice) }
+.settingsTitle h2 { font-size: 4rem; letter-spacing: -.11rem }
+.settingsTitle .dismiss { width: 4.6rem; height: 4.6rem; font-size: 3.2rem }
+.settingsRail, .settingsPage {
+  min-width: 0; min-height: 0; overflow: hidden auto; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: #b8d4ff80 transparent;
+}
+.settingsRail { display: flex; flex-direction: column; gap: .55rem; padding: .4rem .5rem .4rem 0 }
+.category {
+  flex: 1 0 auto; justify-content: start; gap: 1.55rem; padding: .9rem 1.8rem; min-height: 5.9rem;
+  font-size: 2.32rem; font-weight: 600; color: var(--mist); border-radius: 1.65rem;
+  text-align: left; overflow-wrap: anywhere; line-height: 1.18;
+}
+.category > svg { width: 3rem; height: 3rem }
+.category .arrow { margin-left: auto; visibility: hidden; font-size: 3rem; line-height: 1 }
+.category:hover:not([aria-pressed=true]) { color: white }
+.category[aria-pressed=true] { background: #73faff22; color: var(--ice) }
+.category[aria-pressed=true] .arrow { visibility: visible; opacity: 1 }
+.category.current { box-shadow: inset 0 0 0 .28rem var(--ice); color: white }
+.category.current svg, .category.current .arrow { color: var(--ice) }
+.categoryBadge { font-size: 1.65rem; color: var(--night); background: var(--amber); border-radius: 1rem; padding: .36rem .85rem }
+.settingsPage {
+  border-radius: 3rem; border: max(1px, .14rem) solid #d3e6ff3d;
+  background: linear-gradient(138deg, #213569e8 0%, #141e49ed 53%, #111438d9 100%);
+  box-shadow: 0 1.5rem 5rem #02051e40;
+}
+.settingsBody { padding: 3.9rem 4rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.6rem }
+.settingsBody h3 { font-size: 3.9rem; letter-spacing: -.09rem; line-height: 1.15; overflow-wrap: anywhere }
+.settingsBody .choices {
+  gap: 1.25rem; max-height: none; overflow: visible; padding: 0; grid-template-columns: minmax(0, 1fr);
+}
+.settingsBody .choice, .settingsBody .volumeRow {
+  min-height: 9.6rem; border-radius: 1.9rem; background-color: #e5f0ff12;
+}
+.settingsBody .choice { padding: 1.85rem 2.2rem; gap: 1.9rem; font-size: 2.48rem }
+.settingsBody .choice > svg { width: 3.4rem; height: 3.4rem }
+.settingsBody .choice .name, .settingsScreen .padDetail > :first-child {
+  white-space: normal; overflow-wrap: anywhere; text-overflow: clip; overflow: visible;
+}
+.settingsScreen .padDetail { font-size: 1.93rem; line-height: 1.32; margin-top: .28rem }
+.settingsBody .choice .value { font-size: 2.06rem; flex: none; white-space: normal; overflow-wrap: anywhere }
+.settingsBody .choice[aria-pressed] .value { display: flex; align-items: center; gap: 1.2rem }
+.settingsBody .choice[aria-pressed] .value::after {
+  content: ""; width: 5.1rem; height: 3rem; border-radius: 3rem;
+  background: radial-gradient(circle at 1.5rem, white 1rem, transparent 1.08rem), #ffffff42;
+}
+.settingsBody .choice[aria-pressed=true] .value::after {
+  background: radial-gradient(circle at 3.6rem, var(--night) 1rem, transparent 1.08rem), var(--ice);
+}
+.settingsBody .choice:disabled { opacity: .76 }
+.settingsBody .volumeRow { gap: .8rem; padding-right: 1.9rem }
+.settingsBody .volumeRow .choice { padding-right: .4rem }
+.settingsBody .volumeRow .value { font-size: 2.15rem; min-width: 5.8rem; font-weight: 620 }
+.levelMeter { display: flex; gap: .45rem }
+.levelMeter i { width: 2.7rem; height: .95rem; background: #ffffff38; border-radius: .3rem }
+.levelMeter .filled { background: var(--ice) }
+.settingsBody .volumeStep { width: 5rem; height: 5rem }
+.settingsBody .volumeStep > svg { width: 3.5rem; height: 3.5rem }
+.settingsNote { color: var(--mist); font-size: 2.04rem; line-height: 1.4; overflow-wrap: anywhere }
+.systemInfo { display: grid; grid-template-columns: 1fr auto; line-height: 1.4; gap: 1.8rem; font-size: 2.25rem }
+.systemInfo dt { color: var(--mist) }
+.systemInfo dd { text-align: right; font-weight: 620 }
+.settingsHints { gap: 3rem; font-size: 2.1rem; font-weight: 600; color: var(--mist) }
+.settingsPaging { margin-right: auto; gap: .85rem }
+.settingsHint { gap: 1rem; min-height: 4.5rem }
+.settingsHint span:empty { display: none }
+.settingsHint:hover { color: var(--ice) }
+.settingsHint kbd {
+  display: grid; place-items: center; font: 700 1.9rem/1 system-ui; min-width: 3.3rem; height: 3.3rem;
+  padding: 0 .8rem; border-radius: .75rem; background: #d9ecff; color: var(--night);
+}
+.settingsHints.pad > .settingsHint kbd { border-radius: 50% }
+.settingsHints.pad .settingsPaging kbd { border-radius: 1.2rem; min-width: 4.6rem }
+@media (prefers-contrast: more), (forced-colors: active) {
+  .settingsPage { background: var(--night); border: max(1px, .18rem) solid currentColor }
+  .category.current { outline: var(--ring) solid var(--selection); outline-offset: calc(-1 * var(--ring)) }
+  .category[aria-pressed=true] span:first-of-type { text-decoration: underline }
+  .settingsBody .choice[aria-pressed] .value::after, .levelMeter { display: none }
+  .settingsBody .volumeRow .choice { border: 0 }
+}

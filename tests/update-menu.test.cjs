@@ -25,6 +25,7 @@ function setup(t, github) {
     return result
   }
   press('settings')
+  press('click-category-updates')
   press('click-updates')
   return { ...fixture, host, menu, manager, copies, calls, press }
 }

@@ -50,17 +50,27 @@ If a pointer leaves focus on **Full Screen** or **Windowed**, picking up a contr
 
 Move the mouse and rest it on a cover for 180 ms to focus it. Scroll either way along the Home shelf or through Gallery photos. In Discover, scroll vertically for shelves and horizontally for listings. Pixel scrolling uses the dominant axis and a 50-pixel threshold. Each deliberate scroll that reaches the threshold moves one place. The console ignores [inertial events](https://github.com/chromium/chromium/blob/156.0.8078.159/third_party/blink/renderer/core/events/wheel_event.cc#L95-L106). If an event supplies neither momentum nor gesture phase information, a continuous burst in one direction advances once until a 150 ms pause. Physical trackpad and wheel behavior still need checking on each desktop.
 
-**Settings → TeleOS Developer Log** shows the running Universal package version and its 16-character build ID. The ID comes from the verified build manifest. The table below it summarizes the [Mac release history](../reference/mac/README.md). Those entries describe the official Mac edition. Back and Done return to the same Settings row without resuming a game. The nearby controls guide uses your current shortcuts, with AirPlay guidance on Mac and display help elsewhere. Closing that guide returns to Home music at the top of Settings.
+### Navigate Settings
 
-Leaving a player or Paired Controllers returns to the first available row in Controllers. With controller input enabled, that’s **Change Order**. Leaving Controller Types instead restores **Controller Types**.
+Open the gear, press **Ctrl+Comma** (**⌘,** on Mac) or use your own Settings shortcut. The menu fills the console window and remembers your last category until you quit. The first visit starts on Sound. Opening the menu leaves the window mode alone.
 
-Choose **Settings → Reduce motion** to stop the moving lights and focus transitions. The operating system’s reduced motion preference works independently. Unplayed games keep their amber outlines, and new arrivals or saved reminders still show sparkles on Discover.
+- Move up or down to preview categories. Press Right, A, Enter or Space to enter a page. Click a category or an action to select it with the mouse. Each column scrolls independently.
+- Switch categories with the shoulder buttons or **[** and **]**. Lists with their own paging controls keep those controls. Use Tab or Shift+Tab to move within a pane.
+- Press B or Escape to go back one level. A child screen returns to its row. A page returns to the categories. Back there returns to the screen that opened Settings. Left also returns to the categories unless you are adjusting a value.
+- **Display** controls TV scaling and launch mode. Use a keyboard or mouse to change the current window mode. **System** shows the platform, game runtime and display mode.
+- **Shops → Manage Shops** uses Discover’s existing review and subscription controls. **Updates → Review updates** opens the list directly accessible from the Home update count. Opening the list leaves checks and installations up to you.
+
+**Settings → Help & About → TeleOS Developer Log** shows the running Universal package version and its 16-character build ID. The ID comes from the verified build manifest. The table below it summarizes the [Mac release history](../reference/mac/README.md). Those entries describe the official Mac edition. Back and Done return to the same Settings row without resuming a game. The nearby controls guide uses your current shortcuts, with AirPlay guidance on Mac and display help elsewhere. Closing the guide returns to its row under Help & About.
+
+Opening **Settings → Controllers → Manage controllers** preserves your selected row when you return from a player or Paired Controllers. Opening Controllers directly from Home keeps its original behavior. Leaving a player or Paired Controllers there returns to the first available row. With controller input enabled, that’s **Change Order**. Leaving Controller Types instead restores **Controller Types**.
+
+Choose **Settings → Accessibility → Reduce motion** to stop the moving lights and focus transitions. The operating system’s reduced motion preference works independently. Unplayed games keep their amber outlines, and new arrivals or saved reminders still show sparkles on Discover.
 
 ### Check Home audio
 
-In **Settings**, use the minus and plus buttons, Left and Right, or the shoulder buttons on **Home music**. Each step stops at Off or 5. Select the row itself to cycle through all six levels. On Home, click the speaker to mute or restore the last audible level.
+In **Settings → Sound**, use the minus and plus buttons or Left and Right on **Home music**. Each step stops at Off or 5. Select the row itself to cycle through all six levels. On Home, click the speaker to mute or restore the last audible level.
 
-With the optional [Home theme](resources.md) installed, run `npm run console -- --theme` and select Signal Bench. Set **Settings → Home music** to Off and leave **Menu sounds** on. Press Enter to launch, Ctrl+Enter to return Home and Enter again to resume. Listen for the launch chime, Home sound and shorter selection sound. Ctrl+Shift+S in the game should play the shutter sound on a successful capture.
+With the optional [Home theme](resources.md) installed, run `npm run console -- --theme` and select Signal Bench. Set **Settings → Sound → Home music** to Off and leave **Menu sounds** on. Press Enter to launch, Ctrl+Enter to return Home and Enter again to resume. Listen for the launch chime, Home sound and shorter selection sound. Ctrl+Shift+S in the game should play the shutter sound on a successful capture.
 
 Turn off **Menu sounds** to silence those cues. Raise **Home music** to hear the loop again. To compare the two [example shops](resources.md#optional-offline-shop-example), start with `npm run console -- --bundle official --theme --orbit` after preparing all three exports. In Discover, switch shops quickly and listen for the last selection after the fade. Press M to mute just that shop. Return Home and check that the loop resumes where it left off.
 
@@ -138,7 +148,7 @@ After [preparing the optional Orbit Arcade export](resources.md#optional-offline
 
 ### Manage shops
 
-Open **Manage Shops** in Discover or Settings. Up, Down and the shoulder buttons move between shops. You can also click a name. Left and Right move through the available actions for that shop. Changing the selection leaves your permissions alone. Check the source and version before you act, especially when names repeat. **Browse** opens the selected catalog. Back returns to the manager.
+Open **Manage Shops** in Discover or **Settings → Shops**. Up, Down and the shoulder buttons move between shops. You can also click a name. Left and Right move through the available actions for that shop. Changing the selection leaves your permissions alone. Check the source and version before you act, especially when names repeat. **Browse** opens the selected catalog. Back returns to the manager.
 
 If a catalog is missing, its subscription stays in this list so you can repair or remove it. Use a keyboard or mouse in a normal window to change subscriptions, trust and controller approvals. Adding shops and opening projects are available alongside the selected shop’s controls.
 
@@ -246,7 +256,7 @@ The calendar splits sessions at local midnight. Recorded days stay fixed through
 
 To check package sources from a checkout, first [build and verify the update channel helper](updates.md#shop-markers). Run `npm run console -- --channels BUILD_ID` with that exact local build. Without it, including in a portable preview, Universal cannot distinguish a direct source from a moved shop export and skips these checks. Shop refresh and previews are separate.
 
-Choose **Settings → Updates** in a normal window. This list includes direct imports, shared copies with a declared public GitHub repository and public shop packages with a matching receipt, channel marker and accepted listing. Local Git checkouts remain under **Managed Locally**. Bundled packages update with the host. The console itself has no online update service.
+Choose **Settings → Updates → Review updates** in a normal window. This list includes direct imports, shared copies with a declared public GitHub repository and public shop packages with a matching receipt, channel marker and accepted listing. Local Git checkouts remain under **Managed Locally**. Bundled packages update with the host. The console itself has no online update service.
 
 - Choose **Check Now** for all eligible items or open an item and check just that one. Review the repository names with a mouse or keyboard. GitHub receives those names. Cancel has focus first. **Stop Checking** retains your previous reminders.
 - **Automatic checks** starts off. Turning it on requires a separate review and starts a check. The same approved packages can be checked again after 24 hours while you are on Home. Changed installations and new sources need another review. Turn the setting off and on to revise the list.
@@ -259,9 +269,9 @@ A direct import can use a private GitHub repository. The review shows **Private 
 
 For an eligible shop offer, **Review & Install** opens the [source and package review](#updating-a-gallery-package). Close any game and let photo saves finish before installing.
 
-If a new copy stopped installing, keep the folder, hidden files and settings together. In a window, close the game and choose **Settings → Updates → Review Interrupted Installation**. For a managed copy use the same channel helper. Check the title, version and source when shown. Cancel leaves the copy inactive. **Finish Installation** checks the original files offline. A controller change takes effect after restart. Missing or changed files can prevent recovery. Back up the folder and settings before investigating.
+If a new copy stopped installing, keep the folder, hidden files and settings together. In a window, close the game and choose **Settings → Updates → Review updates → Review Interrupted Installation**. For a managed copy use the same channel helper. Check the title, version and source when shown. Cancel leaves the copy inactive. **Finish Installation** checks the original files offline. A controller change takes effect after restart. Missing or changed files can prevent recovery. Back up the folder and settings before investigating.
 
-If an exchange stopped before its receipt was saved, leave both folders in place. Launch with the same channel helper and choose **Settings → Updates → Review Interrupted Update** in a normal window. Check the title, source and versions. Cancel has focus. **Restore Previous Version** puts the original back. If it is already in place, choose **Keep Current Version**. Universal keeps the unfinished update in its [recovery folder](updates.md#replacing-an-export). Restart after restoring a mapping to reload it. If the files or records no longer match, preserve the installation for manual inspection.
+If an exchange stopped before its receipt was saved, leave both folders in place. Launch with the same channel helper and choose **Settings → Updates → Review updates → Review Interrupted Update** in a normal window. Check the title, source and versions. Cancel has focus. **Restore Previous Version** puts the original back. If it is already in place, choose **Keep Current Version**. Universal keeps the unfinished update in its [recovery folder](updates.md#replacing-an-export). Restart after restoring a mapping to reload it. If the files or records no longer match, preserve the installation for manual inspection.
 
 If you opened an external game by its local manifest, an eligible update can install a separate copy in MyCartridges. **Review & Install** checks the source, original files and exact update. Read the repository address and the change in update policy, if any. The confirmation starts on Cancel with the trust box clear. **Update Game** switches the library to the new copy. The game keeps its storage and the original project stays in place. Choose **Show Original Game Folder** to locate the previous project while its declaration still matches. Edits to that project no longer affect the installed game. Git checkouts and games you placed directly in MyCartridges stay under local management.
 
@@ -317,7 +327,7 @@ On Linux a native chooser can finish before the desktop returns focus. The conso
 
 ### Keyboard & Mouse
 
-Open Settings → Keyboard & Mouse. Select any of the six actions and hold Ctrl (⌘ on Mac) with a letter, number, symbol or punctuation key. Escape cancels. Delete or Backspace clears. Left and right reach Clear and Reset. Up and down change rows. Restore All Defaults removes all overrides. Ctrl+Enter (⌘↩ on Mac) remains available for Home even after clearing its shortcut. Home also works from a game. Tab switches between cards and tools.
+Open **Settings → Keyboard & Mouse → Edit shortcuts**. Select any of the six actions and hold Ctrl (⌘ on Mac) with a letter, number, symbol or punctuation key. Escape cancels. Delete or Backspace clears. Left and right reach Clear and Reset. Up and down change rows. Restore All Defaults removes all overrides. Ctrl+Enter (⌘↩ on Mac) remains available for Home even after clearing its shortcut. Home also works from a game. Tab switches between cards and tools.
 
 With a controller, press **B** to stop recording and keep the current shortcut selected. Press **Home** to leave Keyboard & Mouse and return to the shelf. Neither action changes the binding. If your controller has a mapped Capture button, you can take a screenshot of the shortcut panel without assigning or canceling a key.
 

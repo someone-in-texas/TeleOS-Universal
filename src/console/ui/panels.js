@@ -555,11 +555,26 @@ function statPanel(panel) {
 // during a click can discard its mouseup or reset the scroll position.
 function panelRenderer(layer) {
   let previous
+  const settings = settingsRenderer(layer)
+  const offsets = []
   new ResizeObserver(() => fitShopText(layer)).observe(layer)
   return panel => {
     layer.toggleAttribute('hidden', !panel)
     if (panel?.calendar) setAttributeIfChanged(layer, 'aria-describedby', 'statHelp')
     else layer.removeAttribute('aria-describedby')
+    // The same kind of sheet can appear both under and inside Settings.
+    // Remember each list by its depth, then discard it when leaving the stack.
+    const depth = panel?.settingsDepth ?? 0
+    if (depth > offsets.length) {
+      offsets[depth - 1] = layer.querySelector('.choices')?.scrollTop
+    }
+    const restored = offsets[depth]
+    offsets.length = depth
+    if (panel?.key === 'settings') {
+      previous = null
+      return settings.show(panel)
+    }
+    settings.remember()
     if (!panel) {
       if (layer.firstChild) layer.replaceChildren()
       previous = null
@@ -568,7 +583,7 @@ function panelRenderer(layer) {
     const { focus, ...body } = panel
     const signature = JSON.stringify(body, (key, value) => key === 'selected' && panel.shop ? undefined : value)
     if (previous !== signature) {
-      const top = layer.dataset.panel === panel.key && layer.querySelector('.choices')?.scrollTop
+      const top = restored ?? (layer.dataset.panel === panel.key && layer.querySelector('.choices')?.scrollTop)
       // Keep the list in place when the period changes. Filtering to a
       // single game starts a new list with at most one result.
       const rankingTop = panel.calendar && !panel.calendar.filtered && layer.querySelector('.rankings')?.scrollTop
@@ -580,7 +595,7 @@ function panelRenderer(layer) {
       layer.dataset.panel = panel.key
       layer.replaceChildren(view)
       if (panel.store || panel.shop || panel.selector || panel.manager) fitShopText(layer)
-      if (top) layer.querySelector('.choices').scrollTop = top
+      if (top && layer.querySelector('.choices')) layer.querySelector('.choices').scrollTop = top
       if (rankingTop) view.querySelector('.rankings').scrollTop = rankingTop
       if (position && check === view.querySelector('[role=checkbox]')?.dataset.id) {
         view.querySelector('.description').scrollTop = position
