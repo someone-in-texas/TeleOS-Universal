@@ -52,7 +52,8 @@ function reviewedGame(files, { reviewNetwork = false } = {}) {
   }
   const access = grant(game, assets)
   const reader = sourceMount(game, files, assets)
-  const cartridge = Object.freeze({ access, reader, metadata: game.metadata, network: game.network })
+  const cartridge = Object.freeze({ access, reader, metadata: game.metadata, network: game.network,
+    ...(game.saves && { saves:game.saves }) })
   if (game.network === 'https') requests.add(cartridge)
   return cartridge
 }

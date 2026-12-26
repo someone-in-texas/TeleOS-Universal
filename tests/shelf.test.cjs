@@ -195,7 +195,7 @@ test('HOME-10 game actions retain the paused title and show an unavailable log w
   const { title, rows } = menu.view().panel
   assert.equal(title, gamma.title)
   assert.deepEqual(rows.map(row => [row.label, row.value]), [
-    ['Play', 'Resume'], ['Go To', ''], ['Developer Log', 'No log'], ['Play Stats', '']
+    ['Play', 'Resume'], ['Go To', ''], ['Developer Log', 'No log'], ['Play Stats', ''], ['Save Data', '']
   ])
   assert.equal(rows[2].disabled, true)
   assert.equal(press(menu, 'click-log'), undefined)

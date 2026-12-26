@@ -9,6 +9,7 @@ import unicodedata
 from xml.etree import ElementTree as ET
 
 from .safety import Invalid, check, safe, sha
+from . import validators
 
 MANIFEST = {"cartridge": "cartridge.xml", "controller": "Controller.xml", "shop": "TeleOS-Shop.xml"}
 LIMITS = {"cartridge": 8 * 1024**2, "controller": 65536, "shop": 262144}
@@ -122,7 +123,7 @@ def number(node, name, low, high, default=None):
 
 def cartridge(root, files, shop_listing=False):
     shape(root, "schema id", "title version developer updated genre description controls players runtime "
-          "developerLog icon input updatePolicy repository minimumTeleOSVersion")
+          "developerLog icon input updatePolicy repository minimumTeleOSVersion portableSaves")
     identity = identifier(root.get("id"))
     field(root, "title", 80, True)
     version = field(root, "version", 32)
@@ -145,6 +146,11 @@ def cartridge(root, files, shop_listing=False):
         number(runtime, "viewportWidth", 640, 3840)
     site = runtime.get("root", ".")
     base = "" if site == "." else safe(site) + "/"
+    saves = root.find("portableSaves")
+    if saves is not None:
+        shape(saves, "api model slots schema validator")
+        validators.declaration(saves.attrib)
+        validators.validator(files.get(base + safe(saves.get("validator")), b""))
     entry = runtime.get("entry", "index.html")
     pages = [entry]
     log = root.find("developerLog")

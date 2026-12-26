@@ -141,10 +141,12 @@ test('CART-04 and CART-07 validate now, retain immutable bytes, revalidate befor
   fs.mkdirSync(path.join(root, site), { recursive: true })
   const xml = path.join(root, directory, 'cartridge.xml')
   const file = path.join(root, site, game.entry)
-  fs.writeFileSync(xml, 'reviewed manifest')
+  const manifest = '<cartridge schema="1" id="' + game.id + '"><title>Sample</title>' +
+    '<runtime type="web" root="site" entry="' + game.entry + '"/></cartridge>'
+  fs.writeFileSync(xml, manifest)
   fs.writeFileSync(file, 'observed')
   const input = { ...game, log: null, directory, root: site, entryBytes: 8,
-    manifest: hash('reviewed manifest'), assets: { [game.entry]: hash('observed') } }
+    manifest: hash(manifest), assets: { [game.entry]: hash('observed') } }
   const existing = capture(root, input)
   assert.throws(() => capture(root, { ...input, entryBytes: 9 }))
   assert.throws(() => capture(root, { ...input, root: 'Cartridges/Other' }))
@@ -156,7 +158,7 @@ test('CART-04 and CART-07 validate now, retain immutable bytes, revalidate befor
   fs.writeFileSync(file, 'observed')
   fs.writeFileSync(xml, 'another identity')
   assert.throws(() => capture(root, input))
-  fs.writeFileSync(xml, 'reviewed manifest')
+  fs.writeFileSync(xml, manifest)
   const other = path.join(root, 'other')
   fs.renameSync(path.join(root, site), other)
   assert.throws(() => capture(root, input))

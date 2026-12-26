@@ -12,7 +12,7 @@ const expectedTour = Object.freeze({
 // Run inside the isolated cartridge. Steer with the exposed simulation
 // inputs and buy upgrades with earned credits. The game still owns the
 // clock, collisions, score, unlocks, recordings and every award.
-function flyTour() {
+async function flyTour() {
   const pilot = Circuit.pilot('Starlight')
   const scores = []
   let upgrades = 0
@@ -48,7 +48,10 @@ function flyTour() {
       if (Circuit.buy(pilot, id)) upgrades++
     }
   }
-  localStorage.setItem(Circuit.slotKey(1), JSON.stringify(pilot))
+  if (TeleOS.saves) {
+    const { token } = await TeleOS.saves.read(2)
+    await TeleOS.saves.write({ slot:2, token, label:pilot.name, payload:pilot })
+  } else localStorage.setItem(Circuit.slotKey(1), JSON.stringify(pilot))
   return { scores, stars: Circuit.stars(pilot), upgrades, cleared: Circuit.cleared(pilot),
     tracks: pilot.ghosts.map(ghost => [ghost.lanes, ghost.scores]) }
 }
@@ -78,8 +81,9 @@ function verifyTour(result) {
 }
 
 async function checkTour(contents, scores) {
-  const result = await read(contents, function bests() {
-    const pilot = Circuit.readPilot(localStorage.getItem(Circuit.slotKey(1)))
+  const result = await read(contents, async function bests() {
+    const pilot = TeleOS.saves ? (await TeleOS.saves.read(2)).entry.payload :
+      Circuit.readPilot(localStorage.getItem(Circuit.slotKey(1)))
     const ghosts = Circuit.tour.map((stage, level) => {
       const best = pilot.ghosts[level]
       const race = Circuit.create('tour', pilot, { level })

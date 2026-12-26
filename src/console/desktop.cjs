@@ -13,6 +13,9 @@ const { GameLibrary } = require('../runtime/library.cjs')
 const { LocalShops } = require('../runtime/local-shops.cjs')
 const { galleryStore } = require('../runtime/shops.cjs')
 const { GameSession, deadline } = require('../runtime/session.cjs')
+const { SaveProfile, sha, explanation } = require('../saves/store.cjs')
+const { SaveCenter } = require('../saves/center.cjs')
+const { exclusions } = require('../host/portable.cjs')
 const { createView, fitView, attachGame } = require('../runtime/view.cjs')
 const { LogOverlay } = require('../runtime/log-overlay.cjs')
 const protocol = require('./protocol.cjs')
@@ -60,7 +63,7 @@ function homeView(home, smoke, previews) {
 }
 
 class Desktop {
-  constructor(target, storage, smoke, fail, home, subscriptions, login, services) {
+  constructor(target, storage, smoke, fail, home, subscriptions, login, services, progress) {
     this.storage = storage
     this.smoke = smoke
     this.screenReader = target.platform === 'linux' && app.commandLine.hasSwitch('force-renderer-accessibility')
@@ -90,6 +93,7 @@ class Desktop {
     this.profiles = new ProfileManager(this, choose,
       smoke ? null : folder => shell.openPath(folder))
     this.library = new GameLibrary(this.root, target.id, storage, home)
+    this.progress = new SaveProfile(progress, storage)
     const temp = app.getPath('temp')
     const helper = process.argv.find(value => value.startsWith('--channels='))
     if (services?.channel) {
@@ -102,6 +106,10 @@ class Desktop {
       this.library.channels = Object.freeze({ read: () => 'direct' })
     }
     const confirm = smoke ? null : options => this.withSheet(() => dialog.showMessageBox(this.window, options))
+    this.confirmSave = confirm
+    this.saves = new SaveCenter(this,{choose,confirm,temp,
+      documents:smoke ? undefined : () => app.getPath('documents'),
+      excluded:exclusions(this.root,temp,app.getPath('sessionData'))})
     this.updates = new UpdateManager(this, smoke ? null : updateRepository,
       smoke ? null : url => require('electron').clipboard.writeText(url),
       smoke ? null : folder => shell.showItemInFolder(folder), login && { access: login, confirm })
@@ -320,6 +328,7 @@ class Desktop {
     this.serial++
     this.profiles.sync()
     this.gamesManager.sync()
+    this.saves.sync()
     this.gameAccess.sync()
     this.shopManager.sync()
     this.management.sync()
@@ -331,7 +340,7 @@ class Desktop {
     this.controllers.sync()
     menu.wireless?.syncDesktop()
     const protectedScreen = !!menu.browsing || ['updateReview', 'updateItem', 'importReview', 'localReview',
-      'foundGames', 'forgetGame', 'gameAccess', 'paired', 'repository', 'repositoryReview'].includes(menu.layer?.key)
+      'foundGames', 'forgetGame', 'gameAccess', 'paired', 'repository', 'repositoryReview', 'saves'].includes(menu.layer?.key)
     const leavingProtectedScreen = this.capture.blocked && !protectedScreen
     this.capture.protect(protectedScreen)
     if (leavingProtectedScreen) {
@@ -524,11 +533,17 @@ class Desktop {
       if (cartridge.network === 'https' && decision?.cartridge !== cartridge) {
         return this.gameAccess.ask(cartridge, fragment)
       }
+      const saves = this.progress.launch(cartridge, this.library.includesGame(id) ? 'bundle' :
+        sha(path.dirname(this.library.manifest(id))))
       menu.phase = 'loading'
       this.present('launch')
       const view = createView(cartridge, { storage: this.storage, permission: decision?.permission,
         zoomFactor: this.bounds(cartridge.metadata.viewportWidth).zoom })
       const game = new GameSession(view.webContents, cartridge, {
+        saves,
+        confirmSave:options => this.live === live && ['loading','playing'].includes(menu.phase) &&
+          !this.log && !this.profiles.busy && this.window.isFocused() ? this.confirmSave?.(options) : undefined,
+        saveWarning:() => this.toast('Save not confirmed. Check Save Data before continuing.'),
         files: this.smoke ? null : fileDialogs(this.window, cartridge.metadata.title, () =>
           this.live === live && menu.phase === 'playing' && !menu.full && !this.log && this.active &&
           !this.transitioning && !this.ending && !this.profiles.busy, show => this.withSheet(show)),
@@ -614,7 +629,8 @@ class Desktop {
     if (this.smoke) return this.fail(error)
     await this.stop()
     this.menu.problem('Couldn’t open ' + this.menu.home.game.title,
-      'Check that the reviewed cartridge and its local assets are available, then try again.')
+      error?.code && ['DOWNGRADE','UNSUPPORTED','IO','BUSY'].includes(error.code) ? explanation(error) :
+        'Check the game files, save declaration and storage access. Keep any existing progress.')
     this.present('back')
   }
 
@@ -786,6 +802,7 @@ class Desktop {
     }
     const previousToast = menu.toast
     const effect = command && key === 'refresh' ? 'refresh' : menu.action(key, pad, command)
+    if (effect?.type === 'saves') return this.saves.action(effect,pad)
     if (menu.toast && previousToast !== menu.toast) this.toast(menu.toast)
     if (effect?.type === 'reorder') this.controllers.reorder(effect.from, effect.to)
     if (effect?.type === 'wireless') menu.wireless.action(effect.key)
@@ -946,16 +963,18 @@ class Desktop {
     await this.capture.drain()
     await this.photos.close()
     await this.stop()
+    this.saves.close()
+    this.progress.close()
     this.window.destroy()
   }
 }
 
-async function runConsole(target, storage, smoke, fail, login, scope, distribution) {
+async function runConsole(target, storage, smoke, fail, login, scope, distribution, progress) {
   const home = openHome(app.getAppPath(), target.id)
   if (scope !== home.profilePreview) throw new Error('The profile changed before launch')
   const subscriptions = new LocalShops(home, storage)
   await subscriptions.open()
-  const desktop = new Desktop(target, storage, smoke, fail, home, subscriptions, login, distribution?.services)
+  const desktop = new Desktop(target, storage, smoke, fail, home, subscriptions, login, distribution?.services, progress)
   await desktop.open(distribution?.prepareControllers)
   if (!smoke) return
   try {

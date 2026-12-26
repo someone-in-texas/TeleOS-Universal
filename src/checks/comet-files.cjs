@@ -55,8 +55,9 @@ async function playSixth(game) {
     document.getElementById('file5').click()
     document.getElementById('pilot-name').value = 'Six'
     document.getElementById('save-name').click()
-    document.getElementById('launch').click()
   })
+  await until(contents, function sixthCreated() { return !!document.getElementById('launch') })
+  await read(contents, function launchSixth() { document.getElementById('launch').click() })
   await until(contents, function flying() { return document.body.dataset.page === 'flight' })
   await until(contents, function advanced() {
     return document.getElementById('timer').textContent === Circuit.time(Circuit.tour[0].seconds - 1)
@@ -128,12 +129,13 @@ async function checkQuota(contents) {
       size = result.size
     }
     assert.equal(size, 0, 'Quota was not reached within the test budget')
-    return await read(contents, function saveAtQuota() {
+    return await read(contents, async function saveAtQuota() {
       if (!document.getElementById('warning').hidden) return false
       document.getElementById('save-name').click()
+      await new Promise(resolve => setTimeout(resolve,0))
       const warning = document.getElementById('warning')
-      return !warning.hidden && warning.textContent.includes('Storage unavailable') &&
-        document.body.dataset.page === 'files'
+      return !warning.hidden && warning.textContent.includes('protected') &&
+        document.body.dataset.page === 'name'
     })
   } finally {
     let clean = true
@@ -180,7 +182,12 @@ async function checkFiles(game, store, phase) {
     assert.ok(test.sixth > 0)
     assert.ok(await checkQuota(contents), 'Missing save failure warning')
     assert.deepEqual(await fingerprints(contents), test.files)
+    // The failed rename stays editable. Cancel it without changing a pilot.
+    for (const type of ['keyDown','keyUp']) contents.sendInputEvent({type,keyCode:'Escape'})
+    await until(contents, function manage() { return document.body.dataset.page === 'manage' })
     assert.ok(await read(contents, function restart() {
+      document.getElementById('done').click()
+      document.getElementById('manage').click()
       document.getElementById('file5').click()
       const launch = document.getElementById('launch')
       if (!launch.textContent.includes('Continue flight')) return false
@@ -203,4 +210,4 @@ async function checkFiles(game, store, phase) {
   return { slots: 6, protectedSlots: true, quotaWarning: phase === 'reopen' }
 }
 
-module.exports = { checkFiles, checkQuota }
+module.exports = { checkFiles, checkQuota, fingerprints }

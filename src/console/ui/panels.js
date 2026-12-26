@@ -112,6 +112,12 @@ function panelRows(panel) {
     else if (row.key.startsWith('sleep-')) choice.append(icon('moon'))
     else if (row.key.startsWith('light-')) choice.append(icon('light'))
     else if (row.cover) choice.append(picture(row.cover))
+    else if (row.key.startsWith('saves-')) choice.append(icon(({
+      'saves-all':'grid','saves-import':'importFile','saves-gallery':'photos','saves-history':'calendar',
+      'saves-storage':'folder','saves-removed':'layers','saves-export':'copy','saves-backup':'shield'
+    })[row.key] || 'saveDisk'))
+    else if (row.key.startsWith('progress-')) choice.append(icon(row.danger ? 'caution' : row.desktopOnly ? 'keys' :
+      ({photos:'photos',history:'calendar',info:'information',storage:'layers',game:'videoGame'})[row.icon] || 'saveDisk'))
     else if (row.key.startsWith('libraryGame')) choice.append(icon('pad'))
     else if (row.key.startsWith('found-')) choice.append(icon('videoGame'))
     else if (row.key.startsWith('missing-')) choice.append(icon('caution'))
@@ -122,7 +128,7 @@ function panelRows(panel) {
     else if (row.key.startsWith('confirmPower-')) choice.append(icon('power'))
     else if (icons.has(row.key)) choice.append(icon(icons.get(row.key)))
     else choice.append(element('i', 'bullet'))
-    if (row.key.startsWith('confirm') || ['removeLocalShop', 'removePublicShop', 'removeGallery'].includes(row.key)) {
+    if (row.danger || row.key.startsWith('confirm') || ['removeLocalShop', 'removePublicShop', 'removeGallery'].includes(row.key)) {
       choice.classList.add('danger')
     }
     if (row.detail || (row.key.startsWith('pair-') && Number.isInteger(row.seat))) {
@@ -151,7 +157,7 @@ function panelRows(panel) {
       choice.title = 'Use a mouse or keyboard in windowed mode'
       choice.setAttribute('aria-description', choice.title)
       choice.append(hint)
-    } else if (!row.disabled && row.checked === undefined) {
+    } else if (!row.readOnly && !row.disabled && row.checked === undefined) {
       const tail = element('span', 'arrow', '›')
       tail.setAttribute('aria-hidden', 'true')
       choice.append(tail)

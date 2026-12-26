@@ -25,6 +25,12 @@ def compile_preload(project, name):
         raise ValueError("Mac bridge differs from reviewed revision")
     source = data.decode("utf-8")
     changes = {
+        "  const api = Object.freeze({": """  const pilots = options.saves ? saveBridge(options, progress,
+    () => suspended || closing) : null
+  const api = Object.freeze({
+    ...(pilots ? { saves: pilots.api } : {}),""",
+        "    suspend, resume, displayMode,": """    suspend, resume, displayMode,
+    ...(pilots ? { saveCheckpoint: pilots.checkpoint } : {}),""",
         "window.webkit.messageHandlers.consoleHost.postMessage(message)": "post(message)",
         "window.webkit.messageHandlers.gamepadRumble.postMessage(JSON.stringify({ index, id, effect }))":
             "playRumble(JSON.stringify({ index, id, effect }))",
@@ -37,4 +43,7 @@ def compile_preload(project, name):
     marker = "/* INSERT PINNED GAME API */"
     if template.count(marker) != 1:
         raise ValueError("invalid game preload template")
-    return template.replace(marker, source).encode("utf-8")
+    extension = project / "vendor/contract/saves/v1/SaveBridge.js"
+    if extension.resolve() != extension or not extension.is_file() or extension.stat().st_nlink != 1:
+        raise ValueError("expected reviewed save bridge")
+    return template.replace(marker, extension.read_text(encoding="utf-8") + "\n;\n" + source).encode("utf-8")

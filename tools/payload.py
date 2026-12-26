@@ -16,6 +16,14 @@ from notice_index import notice_index
 
 # Changes to the application surface must be explicit. Never copy the checkout.
 APP_FILES = (
+    "src/saves/store.cjs", "src/saves/session.cjs",
+    "src/saves/transfer.cjs", "src/saves/inventory.cjs",
+    "src/saves/center.cjs",
+    "src/checks/saves.cjs",
+    "vendor/contract/saves/v1/SaveCodec.js", "vendor/contract/saves/v1/SaveValidator.js",
+    "vendor/contract/saves/v1/SavePlanner.js", "vendor/contract/saves/v1/SaveCatalog.js",
+    "vendor/contract/saves/v1/SaveArchive.js", "vendor/contract/saves/v1/SaveGallery.js",
+    "vendor/contract/saves/v1/SaveDesk.js", "vendor/contract/saves/v1/SaveService.js",
     "LICENSE", "NOTICE", "package.json", "package-lock.json", "targets.json",
     "src/main.cjs", "src/preload.cjs", "src/host/isolation.cjs", "src/host/services.cjs",
     "src/host/transfers.cjs", "src/host/file-dialogs.cjs", "src/host/portable.cjs", "src/host/channels.cjs",
@@ -241,6 +249,7 @@ def build(target_id, label=None, theme=False, orbit=False, *, profile=None, root
     revision = verify()
     sys.path.insert(0, str(VENDOR))
     from cartridges import metadata, preview, selection
+    from comet import with_portable_pilots
     if (profile is not None and (label is not None or orbit)) or (roots and profile is None):
         raise ValueError("use --root with --profile and omit the bundle label and --orbit")
     matrix = json.loads((PROJECT / "targets.json").read_text(encoding="utf-8"))
@@ -256,6 +265,8 @@ def build(target_id, label=None, theme=False, orbit=False, *, profile=None, root
     # cannot select files, grant trust or replace source verification.
     payload = application()
     plan = selection(PROJECT, label) if profile is None else preview(PROJECT, profile, roots)
+    if profile is None:
+        plan = with_portable_pilots(PROJECT, plan)
     catalog = (json.dumps(metadata(plan), sort_keys=True, indent=2) + "\n").encode()
     if max(len(plan.content), len(catalog)) > 2 * 1024**2:
         raise ValueError("resource index exceeds the runtime limit")

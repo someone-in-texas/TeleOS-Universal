@@ -31,10 +31,10 @@ function fixture(capacity, { fail, conflict, warning = true } = {}) {
   active['save-name'] = { click() {
     assert.equal(active['pilot-name'].value, 'Long Starlight')
     calls.push('save')
-    if (warning) active.warning = { hidden: false, textContent: 'Storage unavailable' }
+    if (warning) active.warning = { hidden: false, textContent: 'Your last good save is protected.' }
   } }
-  const context = vm.createContext({ localStorage,
-    document: { body: { dataset: { page: 'files' } }, getElementById: key => active[key] } })
+  const context = vm.createContext({ localStorage, setTimeout,
+    document: { body: { dataset: { page: 'name' } }, getElementById: key => active[key] } })
   const contents = { executeJavaScript(source) {
     writes.push(0)
     if (conflict && values.has('q3')) values.set(conflict, 'Preserve this')

@@ -10,8 +10,8 @@ const { routeKeys, shortcut } = require('../src/console/keys.cjs')
 const { openStorage } = require('../src/console/storage.cjs')
 const { scratch } = require('../tools/scratch.cjs')
 
-// TeleOS Platform 78eff67. Keep the shared input trace runnable offline.
-const bytes = fs.readFileSync(path.join(__dirname, 'fixtures/settings-v1.json'))
+// TeleOS Platform, Save Data navigation. Keep the shared trace runnable offline.
+const bytes = fs.readFileSync(path.join(__dirname, 'fixtures/settings-saves-v1.json'))
 const trace = JSON.parse(bytes)
 const game = { id: 'test.settings', title: 'Example', version: '1', entryHash: 'fixture', hasLog: true }
 const home = () => ({ game, media: new Map(), shops: [], profiles: [] })
@@ -22,7 +22,7 @@ function go(menu, ...commands) {
 }
 
 test('P01 shared category and navigation contract on each host configuration', () => {
-  assert.equal(createHash('sha256').update(bytes).digest('hex'), '41af3fa04b74bc88a710ff5b10e38b711fb895079e5207bd9a9be3c1364196ba')
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), 'a8d83b469bbca0eacc6e25ff1c2cce1e037dbe06c9986182f1fe5ae777d45d40')
   assert.equal(trace.format, 1)
   for (const os of ['windows', 'linux', 'macos']) for (const cpu of ['x64', 'arm64']) for (const pad of [false, true]) {
     const menu = build(os + '-' + cpu)
@@ -46,6 +46,7 @@ test('P01 preview is read only, each original command appears once and hidden ro
   const expected = {
     sound: ['music', 'chimes'], display: ['tvScale', 'fullAtLaunch', 'full'],
     controllers: ['controllers', 'haptics', 'lights', 'types', 'importProfile', 'bluetooth'],
+    saveData: ['all','import','export','backup','history','storage','gallery','removed'].map(key => 'saves-' + key),
     keyboard: ['keys'], accessibility: ['reduced'], shops: ['shops'], updates: ['updates'],
     system: ['about'], help: ['help', 'consoleLog']
   }
@@ -53,7 +54,7 @@ test('P01 preview is read only, each original command appears once and hidden ro
     const menu = build(target, { values: { edition: 'universal' }, write: assert.fail })
     go(menu, 'click-settings')
     for (const category of trace.categories) {
-      go(menu, 'hover-category-' + category, 'click-category-saveData', 'click-saveData')
+      go(menu, 'hover-category-' + category, 'click-category-unknown', 'click-saveData')
       assert.equal(menu.settingsPane, 'rail')
       assert.equal(menu.layer.focus, 'category-' + category)
       assert.deepEqual(menu.rows.map(row => row.key), expected[category])

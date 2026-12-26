@@ -70,6 +70,10 @@ class GameSession {
     this.failure = null
     this.initialPending = false
     this.choosers = new FileChoosers(this, callbacks.files)
+    if (callbacks.saves) {
+      const { GameSaves } = require('../saves/session.cjs')
+      this.saves = new GameSaves(this, callbacks.saves, owned, deadline)
+    }
     trackEditing(this)
     contents.ipc.on('game:initial', (event, ...args) => {
       // This synchronous request only copies bounded in-memory fields.
@@ -80,6 +84,7 @@ class GameSession {
             owned(contents, this.access, event)) {
           this.initialPending = false
           const config = options(this.metadata, this.immersive)
+          if (this.saves) config.saves = this.saves.options
           config.frames = this.inputs.resume().slice()
           result = { config, suspended: this.suspended }
         }
@@ -92,11 +97,13 @@ class GameSession {
       if (details.isMainFrame && !details.isSameDocument) {
         this.initialPending = false
         this.ready = false
+        this.saves?.end()
         this.callbacks.stopRumble?.()
       }
     })
     contents.on('did-navigate', () => {
       if (this.closing || this.failure || !this.access.document(contents.getURL())) return
+      try { this.saves?.start() } catch (error) { this.failed(error); return }
       this.ready = false
       this.initialPending = true
       this.playerCount = this.metadata.maxPlayers
@@ -118,6 +125,7 @@ class GameSession {
   failed(error) {
     if (this.closing || this.failure) return
     this.failure = error
+    this.saves?.end(true)
     this.#stopped.resolve()
     this.ready = false
     this.callbacks.stopRumble?.()
@@ -211,11 +219,17 @@ class GameSession {
     this.suspended = true
     this.callbacks.stopRumble?.()
     this.contents.setAudioMuted(true)
-    if (this.ready) await this.#send('suspend')
+    if (this.saves) await this.saves.drain()
+    if (this.ready && this.suspended && !this.closing) {
+      await deadline(this.#send('suspend'), 1500, 'Suspend reply timed out')
+    }
   }
 
   async resume() {
     if (this.closing || !this.suspended) return
+    if (this.saves?.draining) await this.saves.draining
+    if (this.closing || !this.suspended) return
+    this.saves?.resume()
     this.suspended = false
     this.contents.setAudioMuted(false)
     if (this.ready) await this.#send('resume', this.inputs.resume())
@@ -227,9 +241,11 @@ class GameSession {
     this.#stopped.resolve()
     this.choosers.invalidate()
     this.callbacks.stopRumble?.()
-    this.finished = deadline(this.#send('close'), 1500, 'Close reply timed out')
+    const finish = () => deadline(this.#send('close'), 1500, 'Close reply timed out')
+    this.finished = (this.saves ? Promise.resolve(this.saves.drain()).then(finish) : finish())
       .catch(() => { this.callbacks.closeTimeout?.() })
       .finally(() => {
+        this.saves?.end()
         if (!this.contents.isDestroyed()) {
           this.contents.session?.flushStorageData()
           this.contents.stop()

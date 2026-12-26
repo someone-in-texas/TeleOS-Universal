@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TeleOS collection 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "version",
+    "members",
+    "excluded",
+    "sha256"
+  ],
+  "properties": {
+    "format": {
+      "const": "teleos.backup"
+    },
+    "version": {
+      "const": 1
+    },
+    "members": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "cartridgeId",
+          "bytes",
+          "sha256"
+        ],
+        "properties": {
+          "cartridgeId": {
+            "type": "string",
+            "maxLength": 120,
+            "pattern": "^[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?)*$"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16777216
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      },
+      "minItems": 1,
+      "maxItems": 512
+    },
+    "excluded": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "cartridgeId",
+          "reason"
+        ],
+        "properties": {
+          "cartridgeId": {
+            "type": "string",
+            "maxLength": 120,
+            "pattern": "^[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?)*$"
+          },
+          "reason": {
+            "enum": [
+              "busy",
+              "unavailable",
+              "damaged",
+              "unsupported",
+              "game-managed",
+              "failed"
+            ]
+          }
+        }
+      }
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

@@ -34,13 +34,13 @@ function fixture(id, version, broken = false) {
   return { metadata, access: grant(metadata, assets) }
 }
 
-function open(window, cartridge, files, permission) {
+function open(window, cartridge, files, permission, saves) {
   const view = createView(cartridge, { permission })
   window.contentView.addChildView(view)
   view.setBounds({ x: 0, y: 0, width: 800, height: 450 })
   const contents = view.webContents
   const requests = []
-  const game = new GameSession(contents, cartridge, { home: flag => requests.push(flag), files })
+  const game = new GameSession(contents, cartridge, { home: flag => requests.push(flag), files, saves })
   let closing
   function close() {
     return closing ??= retire(contents, () => {

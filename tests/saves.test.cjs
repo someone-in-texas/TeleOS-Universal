@@ -1,0 +1,352 @@
+'use strict'
+// Keep API 1 compatibility in the default suite when new versions arrive.
+require('../vendor/contract/saves/v1/conformance.cjs')
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const { randomUUID } = require('node:crypto')
+const { scratch } = require('../tools/scratch.cjs')
+const { ConsoleMenu } = require('../src/console/menu.cjs')
+const { declaration, saveContract } = require('../src/packages/cartridge.cjs')
+const { SaveProfile, SaveStore, sha } = require('../src/saves/store.cjs')
+const { SaveCenter } = require('../src/saves/center.cjs')
+const { SaveBatch, publish } = require('../src/saves/transfer.cjs')
+const { usage } = require('../src/saves/inventory.cjs')
+const { PhotoStore } = require('../src/photos/store.cjs')
+const { Photos } = require('../src/photos/worker.cjs')
+const { encode } = require('../src/photos/pixels.cjs')
+
+const sample = path.resolve(__dirname,'../reference/comet-v1')
+const xml = fs.readFileSync(path.join(sample,'cartridge.xml'))
+const game = declaration(xml)
+const contract = saveContract(game,fs.readFileSync(path.join(sample,'site',game.portable.path)))
+const cartridge = { metadata:game.metadata, saves:contract }
+const { id } = game
+const pkg = fs.readFileSync(path.join(__dirname,'../vendor/contract/saves/v1/fixtures/ivy-01.json'))
+const pilot = JSON.parse(pkg).entries[0].payload
+
+test('authoring guide examples pass installed cartridge checks on API 1', () => {
+  const guide = fs.readFileSync(path.join(__dirname,'../docs/game-saves.md'),'utf8')
+  const blocks = type => [...guide.matchAll(new RegExp('```'+type+'\\n([^\x60]+?)\\n```','g'))].map(m=>m[1])
+  const samples = blocks('xml'), rules = blocks('json')
+  assert.equal(samples.length,2)
+  assert.equal(rules.length,2)
+  for (const [i,model] of ['independent','shared'].entries()) {
+    const input = xml.toString().replace(/<portableSaves[^>]*\/>/,samples[i])
+      .replace('teleos.comet-run','example.guide')
+    const info = declaration(Buffer.from(input),{installed:true})
+    const c = saveContract(info,Buffer.from(rules[i]))
+    assert.deepEqual([c.api,c.model,c.schema,c.slots],[1,model,1,1])
+  }
+})
+
+function sandbox(t) {
+  const root = fs.mkdtempSync(path.join(scratch().temp,'save-check-'))
+  t.after(() => fs.rmSync(root,{recursive:true,force:true}))
+  const dir = name => {
+    const file = path.join(root,name)
+    fs.mkdirSync(file,{mode:0o700})
+    return file
+  }
+  return {root,dir}
+}
+
+function session(profile) {
+  const {store,c} = profile.launch(cartridge,'bundle')
+  const session = randomUUID()
+  const run = (op,opts = {}) => store.run({op,session,...opts})
+  const send = request => run('message',{text:JSON.stringify({session,request})}).value
+  run('begin',{id,c})
+  for (const method of ['inventory','adopt']) send({method,values:Array(6).fill(null)})
+  return {run,send}
+}
+
+test('S03/S08/S09 native writer guard, rollback, restart, immutable scope and downgrade refusal',t => {
+  const {root} = sandbox(t)
+  const profile = new SaveProfile(root)
+  const store = profile.open()
+  const {send,run} = session(profile)
+  const token = send({method:'list'})[1].token
+  const put = {method:'write',slot:2,token,label:'Ivy',payload:pilot}
+  assert.throws(() => new SaveStore(profile.root))
+  const original = store.db.exec.bind(store.db)
+  store.db.exec = sql => {
+    if (sql === 'COMMIT') throw new Error('interrupted before commit')
+    return original(sql)
+  }
+  assert.throws(() => send(put))
+  assert.throws(() => run('snapshot',{id}))
+  store.close()
+  const other = new SaveProfile(root)
+  const connection = other.open()
+  const current = session(other)
+  assert.equal(current.send({method:'list'})[1].token,token)
+  const ack = current.send(put)
+  assert.throws(() => current.send(put),{code:'STALE'})
+  const exec = connection.db.exec.bind(connection.db)
+  connection.db.exec = sql => {
+    const result = exec(sql)
+    if (sql === 'COMMIT') throw new Error('interrupted after commit')
+    return result
+  }
+  assert.throws(() => current.send({...put,token:ack.token,payload:{...pilot,name:'Fern'}}))
+  connection.close()
+  const reopened = new SaveProfile(root)
+  t.after(() => reopened.close())
+  const resume = session(reopened)
+  const restored = resume.send({method:'read',slot:2})
+  assert.equal(restored.entry.payload.name,'Fern')
+  assert.equal(restored.entry.saveId,ack.saveId)
+  resume.run('end')
+  assert.throws(() => reopened.launch({metadata:game.metadata},'bundle'),{code:'DOWNGRADE'})
+  assert.throws(() => reopened.open().run({op:'begin',id,session:randomUUID(),c:{...contract,schema:2}}),
+    {code:'UNSUPPORTED'})
+  assert.throws(() => reopened.open().run({op:'begin',id,session:randomUUID(),c:{...contract,api:2}}),
+    {code:'UNSUPPORTED'})
+  assert.throws(() => saveContract(game,Buffer.from('{"type":"object","$ref":"file:///rule"}')))
+  assert.throws(() => declaration(Buffer.from(xml.toString().replace('api="1"','api="2"'))))
+})
+
+test('S08 an alias invalidates this profile until a fresh verified open',t => {
+  const {root} = sandbox(t)
+  const a = new SaveProfile(root)
+  t.after(()=>a.close())
+  const live = session(a)
+  const before = live.send({method:'list'})
+  const other = path.join(root,'aliased')
+  fs.linkSync(a.open().file,other)
+  assert.throws(()=>live.send({method:'list'}))
+  fs.unlinkSync(other)
+  assert.throws(()=>live.send({method:'list'}),{code:'REOPEN'})
+  a.close()
+  const b = new SaveProfile(root)
+  t.after(()=>b.close())
+  assert.deepEqual(session(b).send({method:'list'}),before)
+})
+
+test('S07/S18 snapshot inputs, no replacement, contiguous members, links, tamper, BOM and output verification',t => {
+  const {root,dir} = sandbox(t)
+  const temp = dir('staging'), output = dir('output'), sources = dir('folder.teleos-backup')
+  const sample = path.join(root,'input.teleos-save')
+  fs.writeFileSync(sample,pkg)
+  const batch = new SaveBatch(temp)
+  batch.load(sample,false)
+  assert.equal(batch.member(0),pkg.toString())
+  fs.writeFileSync(sample,'different')
+  assert.throws(() => batch.verifySource(),{code:'STALE'})
+  assert.equal(batch.member(0),pkg.toString())
+  const name = batch.publish(output,null)
+  assert.match(name,/^TeleOS-\d{8}-\d{6}-[a-f0-9]{8}\.teleos-save$/)
+  assert.throws(() => publish(output,name,Buffer.from('unrelated')),{code:'EEXIST'})
+  assert.deepEqual(fs.readFileSync(path.join(output,name)),pkg)
+  assert.equal(usage(output),pkg.length)
+  fs.writeFileSync(path.join(batch.folder,batch.name(0)),'tamper')
+  assert.throws(() => batch.member(0))
+  batch.close()
+  const index = path.join(sources,'index.json')
+  const first = path.join(sources,'000001.teleos-save')
+  fs.writeFileSync(index,'{}')
+  fs.writeFileSync(first,pkg)
+  const extra = path.join(sources,'photo.png')
+  fs.writeFileSync(extra,pkg)
+  function rejected() {
+    const set = new SaveBatch(temp)
+    try { assert.throws(() => set.load(index,true)) } finally { set.close() }
+  }
+  rejected()
+  fs.unlinkSync(extra)
+  fs.linkSync(first,path.join(root,'linked'))
+  rejected()
+  fs.unlinkSync(first)
+  fs.writeFileSync(first,pkg)
+  fs.writeFileSync(index,'\ufeff{}')
+  rejected()
+  fs.writeFileSync(index,Buffer.of(0xff))
+  rejected()
+  assert.throws(() => publish(output,'../destination',pkg))
+  if (process.platform !== 'win32') {
+    fs.symlinkSync(sources,path.join(output,'link'))
+    assert.throws(() => usage(output))
+    assert.throws(() => publish(path.join(output,'link'),'bad',pkg))
+  }
+})
+
+function consoleFixture(t) {
+  const {root,dir} = sandbox(t)
+  const folder = dir('photos'), temp = dir('staging'), external = dir('transfer')
+  const storage = { photoFolder:()=>folder, checkCurrent() {}, values:{edition:'universal'},
+    approvalScope:sha(root), write() {} }
+  const menu = new ConsoleMenu({game:game.metadata, media:new Map(), shops:[], profiles:[]},storage,'linux-arm64')
+  menu.startShelf()
+  const progress = new SaveProfile(root,storage)
+  const photos = new Photos(storage)
+  t.after(async () => { await photos.close(); progress.close() })
+  const controller = { root,menu,progress,storage,photos,active:true,smoke:true,
+    window:{isDestroyed:()=>false,isFullScreen:()=>false,isMinimized:()=>false},
+    gallery:{saving:false}, capture:{pending:new Set()}, present() {},
+    library:{includesGame:()=>true, open:()=>cartridge, manifest:()=>path.join(sample,'cartridge.xml')} }
+  const state = {path:external,accept:false,dialogs:0,pickers:0}
+  const center = new SaveCenter(controller,{temp,excluded:[],choose:async () => {
+    state.pickers++
+    return {filePaths:[state.path],canceled:false}
+  },confirm:async options => {
+    assert.equal(options.buttons[0],'Cancel')
+    assert.equal(options.defaultId,0)
+    assert.equal(options.cancelId,0)
+    assert.ok(options.detail)
+    state.dialogs++
+    return {response:state.accept ? 1 : 0}
+  }})
+  t.after(() => center.close())
+  const action = async (command,pad = false) => {
+    menu.pad = pad
+    await center.action(command,pad)
+    return center.page
+  }
+  const open = section => action({section,id:section === 'game' ? id : undefined})
+  const choose = (label,pad) => {
+    const row = menu.rows.find(item => item.label.startsWith(label))
+    assert.ok(row, 'Missing ' + label + ' on ' + menu.view().panel.title)
+    return action({key:row.key},pad)
+  }
+  const back = () => action({back:true},true)
+  const file = ext => path.join(external,fs.readdirSync(external).find(item => item.endsWith(ext)))
+  return {center,progress,folder,temp,state,external,open,choose,back,file,menu}
+}
+
+test('S09 publication on a volume without hard links offers a fresh local copy with cancellation',async t => {
+  const a = consoleFixture(t)
+  await a.open('game')
+  const batch = new SaveBatch(a.temp)
+  t.after(()=>batch.close())
+  batch.append(0,pkg)
+  const media = path.join(a.external,'removable')
+  fs.mkdirSync(media)
+  const link = fs.linkSync
+  t.mock.method(fs,'linkSync',(from,to)=>{
+    if (path.dirname(to) === media) throw Object.assign(new Error('Unsupported'),{code:'ENOTSUP'})
+    return link(from,to)
+  })
+  const attempt = () => a.center.publish(a.menu.layer,batch,media,null)
+  await assert.rejects(attempt(),{code:'CANCELLED'})
+  assert.equal(a.state.pickers,0)
+  a.state.accept = true
+  const result = await attempt()
+  assert.equal(result.folder,a.external)
+  assert.equal(a.state.pickers,1)
+  assert.deepEqual(fs.readFileSync(path.join(result.folder,result.name)),pkg)
+  assert.deepEqual(fs.readdirSync(media),[])
+})
+
+test('S10/S17/S18 controller inspection, native cancellation, backup, approved import, recovery and replay',async t => {
+  const a = consoleFixture(t)
+  const launch = session(a.progress)
+  const token = launch.send({method:'list'})[1].token
+  const ack = launch.send({method:'write',slot:2,token,label:'Ivy',payload:pilot})
+  assert.match((await a.open('game')).detail,/Close game first/)
+  launch.run('end')
+  const snapshot = () => a.progress.open().run({op:'snapshot',id})
+  assert.equal((await a.open('storage')).rows.find(r => r.game === id).value.endsWith('B'),true)
+  assert.match((await a.choose('Comet Run',true)).detail,/Managed/)
+  assert.match((await a.choose('File 02',true)).detail,/bytes/)
+  for(const label of ['Export save','Delete save','Pin a snapshot']) {
+    assert.equal((await a.choose(label,true)).title,'Mouse or keyboard required')
+    await a.back()
+  }
+  a.menu.full = true
+  assert.equal((await a.choose('Delete save')).title,'Mouse or keyboard required')
+  await a.back()
+  a.menu.full = false
+  assert.equal(a.state.dialogs + a.state.pickers,0)
+  const prior = snapshot()
+  await a.choose('Delete save')
+  assert.deepEqual(snapshot(),prior)
+  assert.equal(a.state.dialogs,1)
+  a.state.accept = true
+  await a.open('backup')
+  const backedUp = await a.choose('Create backup')
+  assert.equal(backedUp?.title,'Export saved')
+  const folder = a.file('teleos-backup')
+  assert.deepEqual(fs.readdirSync(folder).sort(),['000001.teleos-save','index.json'])
+  const incoming = JSON.parse(fs.readFileSync(path.join(folder,'000001.teleos-save')))
+  assert.equal(incoming.entries[0].saveId,ack.saveId)
+  assert.deepEqual(incoming.entries[0].payload,pilot)
+  const b = consoleFixture(t)
+  session(b.progress).run('end')
+  b.state.path = path.join(folder,'index.json')
+  const preview = async () => {
+    await b.open('import')
+    assert.equal((await b.choose('Open backup',true)).title,'Mouse or keyboard required')
+    assert.equal(b.state.pickers,b.state.opened || 0)
+    await b.back()
+    assert.equal((await b.choose('Open backup')).title,'Review games')
+    b.state.opened = b.state.pickers
+    return b.choose('Comet Run',true)
+  }
+  await preview()
+  await b.choose('Ivy',true)
+  await b.choose('Add save · File 05')
+  const review = await b.choose('Review changes',true)
+  assert.equal(review.rows[review.focus].label,'Cancel')
+  const result = () => b.progress.open().run({op:'snapshot',id})
+  const empty = result()
+  await b.choose('Import 1')
+  assert.deepEqual(result(),empty)
+  b.state.accept = true
+  await b.choose('Import 1')
+  assert.equal(result().slots[4].record.saveId,ack.saveId)
+  const after = result()
+  assert.match((await preview()).rows[0].detail,/Already here/)
+  assert.deepEqual(result(),after)
+  await a.open('game')
+  await a.choose('File 02')
+  await a.choose('Delete save')
+  assert.equal(snapshot().slots[1].status,'empty')
+  await a.choose('Save History')
+  await a.choose('Ivy')
+  await a.choose('Restore to File 02')
+  assert.notEqual(snapshot().slots[1].record.saveId,ack.saveId)
+  assert.equal(snapshot().slots[1].record.state,prior.slots[1].record.state)
+  assert.deepEqual(fs.readdirSync(a.temp),[])
+})
+
+test('Gallery storage, keyboard confirmations, exact bytes, append-only import, duplicate and conflict protection',async t => {
+  const a = consoleFixture(t)
+  const store = new PhotoStore(a.folder)
+  const input = {width:32,height:24,rgba:Buffer.alloc(32*24*4,99)}
+  const meta = store.capture(encode(input),{source:'Game',title:'Comet Run',gameID:id,screen:'Flight'},'1')
+  const name = store.known.get(meta.id).name
+  const original = fs.readFileSync(path.join(a.folder,name))
+  const page = await a.open('gallery')
+  assert.match(page.detail,/1 screenshot · .*bytes/)
+  await a.choose('Export gallery',true)
+  await a.back()
+  assert.equal(a.state.dialogs+a.state.pickers,0)
+  a.state.accept = true
+  assert.equal((await a.choose('Export gallery')).title,'Gallery exported')
+  const dir = a.file('teleos-gallery')
+  assert.deepEqual(fs.readFileSync(path.join(dir,'000001.png')),original)
+  await a.back()
+  await a.choose('Comet Run')
+  a.state.accept = false
+  await a.choose('Delete screenshot')
+  assert.deepEqual(fs.readFileSync(path.join(a.folder,name)),original)
+  a.state.accept = true
+  await a.choose('Delete screenshot')
+  assert.equal(store.index().photos.length,0)
+  await a.back()
+  a.state.path = path.join(dir,'index.json')
+  assert.equal((await a.choose('Import gallery')).title,'Gallery imported')
+  assert.equal(store.index().photos[0].id,meta.id)
+  assert.deepEqual(fs.readFileSync(path.join(a.folder,store.known.get(meta.id).name)),original)
+  await a.back()
+  assert.equal((await a.choose('Import gallery')).title,'No new screenshots')
+  await a.back()
+  const photo = path.join(a.folder,store.known.get(meta.id).name)
+  fs.writeFileSync(photo,require('../src/photos/png.cjs').annotate(encode({...input,rgba:Buffer.alloc(32*24*4,0)}),meta))
+  const changed = fs.readFileSync(photo)
+  assert.match((await a.choose('Import gallery')).detail,/1 conflict skipped/)
+  assert.deepEqual(fs.readFileSync(photo),changed)
+  assert.deepEqual(fs.readdirSync(a.temp),[])
+})

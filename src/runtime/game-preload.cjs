@@ -5,7 +5,7 @@ const { contextBridge, ipcRenderer } = require('electron')
 
 // Electron serializes this function into the page world before page scripts.
 // The build inserts the reviewed game API here. No Node objects cross worlds.
-function installGame(config, post, playRumble) {
+function installGame(config, post, playRumble, progress) {
   /* INSERT PINNED GAME API */
 }
 
@@ -167,7 +167,11 @@ if (process.sandboxed && process.contextIsolated && process.isMainFrame &&
       return await ipcRenderer.invoke('game:rumble', body) === 'complete' ? 'complete' : 'preempted'
     } catch { return 'preempted' }
   }
-  contextBridge.executeInMainWorld({ func: installGame, args: [config, post, rumble] })
+  async function saveMessage(text) {
+    if (typeof text !== 'string' || text.length > 64 * 1024 ** 2) return '{"error":"INVALID"}'
+    return ipcRenderer.invoke('game:progress',text)
+  }
+  contextBridge.executeInMainWorld({ func: installGame, args: [config, post, rumble, saveMessage] })
   contextBridge.executeInMainWorld({ func: installMedia })
   if (initial.suspended) contextBridge.executeInMainWorld({ func: () => window.__teleos.suspend() })
 }

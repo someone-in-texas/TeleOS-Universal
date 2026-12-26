@@ -435,6 +435,11 @@ class ConsoleMenu {
       return
     }
     if (layer && !this.items.some(item => item.key === key)) return
+    if (layer?.key === 'saves' && key !== 'back') return { type:'saves', key }
+    if (layer && key.startsWith('saves-')) {
+      const section = key.slice(6)
+      return { type:'saves', section, id:section === 'game' ? this.contextGame.id : undefined }
+    }
     if ((layer?.key === 'manual' && key === 'githubGame') ||
         (layer?.key === 'shops' && key === 'githubShop') ||
         (layer?.key === 'profileSource' && key === 'githubProfile') ||
@@ -635,6 +640,18 @@ class ConsoleMenu {
     }
     const layer = this.layer
     if (pad && layer?.key === 'power') return
+    if (layer?.key === 'saves') {
+      if (command === 'back' || command === 'left') return {type:'saves',back:true}
+      if (command === 'right' && !this.items.find(row => row.key === layer.focus)?.desktopOnly) {
+        return this.activate(layer.focus)
+      }
+      if (command === 'next' || command === 'previous') {
+        const index = this.items.findIndex(row => row.key === layer.focus)
+        const step = command === 'next' ? 5 : -5
+        layer.focus = this.items[clamp(index+step,this.items.length-1)].key
+        return
+      }
+    }
     if (layer?.key === 'logError') {
       if (command === 'home') return this.back()
       if (command === 'log' || command === 'details') return this.activate('log')

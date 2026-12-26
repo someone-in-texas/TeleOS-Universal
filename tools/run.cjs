@@ -147,8 +147,9 @@ function accepted(line, phase) {
     result.temporaryRoot && result.isolated && result.navigation && result.theme === theme &&
     (selection.name !== 'minimal' || result.firstGame)
   if (storage) return result.phase === phase && result.temporaryRoot && result.indexedDB && result.domStorage &&
-    (result.id !== 'teleos.comet-run' || (result.pilots?.slots === (phase === 'write' ? 5 : 6) &&
-      (phase === 'write' || result.pilots.protectedSlots) && (phase !== 'reopen' || result.pilots.quotaWarning)))
+    (result.id !== 'teleos.comet-run' || (result.pilots?.managed && result.pilots.slots === (phase === 'write' ? 5 : 6) &&
+      (phase === 'write' ? result.pilots.sharedBoundary : result.pilots.protectedSlots) &&
+      (phase !== 'reopen' || result.pilots.quotaWarning)))
   if (consoleMode) return result.temporaryRoot && result.isolated && result.home && result.navigation &&
     result.interruptedLaunch && result.audioFocus && result.desktopMenus && result.keyboardNavigation &&
     result.personalAxis === -0.75 && result.unreadOnResume && result.incompatibleUpdate &&
@@ -225,7 +226,10 @@ function launch(phase) {
     const args = phase ? [...options, '--' + phase] : options
     child = spawn(electron, args, { cwd: root, env, stdio: ['ignore', 'pipe', 'inherit'] })
     let passed = false
-    const expired = guardRuntime(child, smoke && (consoleMode ? 90000 : play ? 60000 : 30000))
+    // Writing the full set of review images adds about 30 s on a local SSD.
+    // Leave the ordinary console and individual transition deadlines intact.
+    const consoleLimit = snapshot ? 120000 : 90000
+    const expired = guardRuntime(child, smoke && (consoleMode ? consoleLimit : play ? 60000 : 30000))
     const lines = require('node:readline').createInterface({ input: child.stdout })
     lines.on('line', line => {
       console.log(line)
@@ -255,6 +259,7 @@ function preview() {
     'contrastSelector.png', 'forcedSelector.png', 'contrastShop.png', 'forcedShop.png', 'wishlist.png', 'emptyWishlist.png',
     'settingsSound.png', 'settingsDisplay.png', 'settingsControllers.png', 'settingsKeyboard.png', 'settingsAccessibility.png',
     'settingsShops.png', 'settingsUpdates.png', 'settingsSystem.png', 'settingsHelp.png',
+    'settingsSaveData.png', 'saveStorage.png', 'saveGallery.png', 'saveFiles.png', 'saveDetail.png', 'saveBackup.png',
     'consoleLog.png', 'settingsEnd.png', 'settingsSmall.png', 'settingsTV.png', 'settingsScroll.png', 'help.png', 'localShop.png', 'manageShop.png', 'copy.png', 'developer.png', 'power.png', 'shutdown.png',
     'updates.png', 'updateItem.png', 'updateReview.png', 'updateBadge.png', 'rankings.png', 'record.png',
     'catalogReview.png', 'catalogChecks.png', 'checkedListing.png', 'shopLog.png', 'search.png', 'paired.png',
@@ -272,7 +277,7 @@ function preview() {
     : play ? ['game.png', 'log.png', 'race.png'] : ['probe.png']
   for (const file of files) {
     const source = path.join(profile, file)
-    if (['race.png', 'selector.png', 'collections.png', 'shopPreview.png', 'shopDetails.png', 'shopAbout.png', 'trust.png',
+    if (['race.png', 'saveDetail.png', 'selector.png', 'collections.png', 'shopPreview.png', 'shopDetails.png', 'shopAbout.png', 'trust.png',
       'contrastShop.png', 'forcedShop.png', 'wishlist.png', 'emptyWishlist.png', 'wireless.png', 'player.png',
       'homeReminder.png', 'padAlert.png',
       'packageSource.png', 'padAccess.png', 'packageReview.png', 'packageChecked.png', 'trustedGame.png',

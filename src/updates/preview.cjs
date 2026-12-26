@@ -1,7 +1,7 @@
 'use strict'
 const { createHash } = require('node:crypto')
 const { isDeepStrictEqual } = require('node:util')
-const { declaration } = require('../packages/cartridge.cjs')
+const { declaration, saveContract } = require('../packages/cartridge.cjs')
 const { personalProfile } = require('../input/manifest.cjs')
 const { artInfo } = require('../packages/art.cjs')
 const { imagePath, mediaPath } = require('../packages/listing.cjs')
@@ -41,6 +41,7 @@ function plan(item, bytes) {
   const pages = game ? [pkg.entry, pkg.log].filter(Boolean).map(path => pkg.prefix + path) : []
   const icons = [...new Set([pkg.icon?.src, listing?.icon].filter(Boolean).map(imagePath))]
   const names = [...pages, ...icons, manifestFor(item.kind)]
+  if (pkg.portable) names.push(pkg.prefix + pkg.portable.path)
   check(new Set(names.map(s => s.normalize().toLowerCase())).size === names.length)
   const curated = item.screenshots
   const own = !curated && listing?.screenshots.length
@@ -76,6 +77,8 @@ function renderPreview(item, record, now = Date.now()) {
   if (release.policy === 'release') verifiedTag(release.tag, item.commit, release.version)
   else check(release.tag === undefined)
   const { pkg, icon: path, images: frames } = plan(item, manifest)
+  if (pkg.portable) saveContract(pkg,record.validator)
+  else check(record.validator === undefined)
   check((icon !== undefined) === !!path && (head === undefined || validCommit(head)))
   check(cover === undefined || (item.cover?.mode !== 'override' && head && head !== item.commit && Buffer.isBuffer(cover)))
   const primary = path ? image(icon, path) : pkg.icon?.bytes && image(pkg.icon.bytes)
@@ -174,7 +177,7 @@ async function resolvePreview(item, options) {
 async function previewFiles(item, pin, { signal, details = false, previous, now = Date.now }) {
   const key = previewKey(item)
   const { snapshot, bytes: manifest, release, prefix } = pin
-  const { pages, icons, icon: path, images: frames } = plan(item, manifest)
+  const { pkg, pages, icons, icon: path, images: frames } = plan(item, manifest)
   const prior = previous?.record
   if (prior) {
     renderPreview(item, prior, now())
@@ -186,6 +189,7 @@ async function previewFiles(item, pin, { signal, details = false, previous, now 
   const art = await branchArt(item, pin, prior, now, signal)
   const record = { key, release, manifest, icon, ...art, images: prior?.images ?? [],
     details: prior?.details, log: prior?.log }
+  if (pkg.portable) record.validator = await snapshot.file(prefix + pkg.prefix + pkg.portable.path,131072,prior?.validator)
   if (details) {
     record.images = []
     for (const { path } of frames) {
@@ -215,6 +219,7 @@ function encodePreview({ record }) {
   const { branch, tag } = release
   const data = bytes => bytes?.toString('base64')
   const bytes = Buffer.from(JSON.stringify({ format: 1, key, branch, tag, manifest: data(manifest), icon: data(icon),
+    validator: data(record.validator),
     head, cover: data(cover), date, images: images.map(data), details, log }) + '\n')
   check(bytes.length <= maximum)
   return { bytes, digest: hash(bytes) }
@@ -235,6 +240,7 @@ function decodePreview(item, bytes, digest, now) {
   const manifest = data(raw.manifest)
   const release = describe(item, manifest, branch, tag)
   return renderPreview(item, { key, release, date, head, manifest, icon: data(raw.icon), cover: data(raw.cover),
+    ...(raw.validator !== undefined && {validator:data(raw.validator)}),
     details, images: images.map(data), log }, now)
 }
 

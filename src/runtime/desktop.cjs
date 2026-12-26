@@ -1,5 +1,6 @@
 'use strict'
-const { app, BaseWindow } = require('electron')
+const { app, BaseWindow, dialog } = require('electron')
+const { SaveProfile } = require('../saves/store.cjs')
 const { openCartridge } = require('./cartridge.cjs')
 const { GameSession } = require('./session.cjs')
 const { createView } = require('./view.cjs')
@@ -26,7 +27,11 @@ async function play(target, smoke, fail) {
       if (!window.isDestroyed() && !window.isFocused()) await game.suspend()
     }
   }
+  const profile = new SaveProfile(app.getPath('temp'))
   const game = new GameSession(contents, cartridge, {
+    saves:profile.launch(cartridge,'bundle'),
+    confirmSave:options => !smoke && !sheetOpen && window.isFocused() && !window.isFullScreen()
+      ? present(() => dialog.showMessageBox(window, options)) : undefined,
     files: smoke ? null : fileDialogs(window, cartridge.metadata.title, () => !quitting && !log.reader, present),
     players: smoke ? count => players.push(count) : undefined,
     home: () => { if (!sheetOpen) window.minimize() },
@@ -65,7 +70,7 @@ async function play(target, smoke, fail) {
   })
   window.once('closed', () => {
     log.close()
-    game.close()
+    game.close().finally(() => profile.close())
   })
   window.on('enter-full-screen', () => game.displayMode(true).catch(fail))
   window.on('leave-full-screen', () => game.displayMode(false).catch(fail))

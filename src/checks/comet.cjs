@@ -143,6 +143,7 @@ async function race(game, stage) {
 
 async function startFlight(game) {
   const { contents } = game
+  await until(contents, function pilotsReady() { return !document.body.hasAttribute('aria-busy') })
   assert.ok(await read(contents, function empty() {
     return localStorage.getItem(Circuit.slotKey(0)) === null && localStorage.getItem(Circuit.slotKey(1)) === null
   }))
@@ -151,8 +152,9 @@ async function startFlight(game) {
     document.getElementById('file0').click()
     document.getElementById('pilot-name').value = 'Test flight'
     document.getElementById('save-name').click()
-    document.getElementById('launch').click()
   })
+  await until(contents, function created() { return !!document.getElementById('launch') && !document.body.hasAttribute('aria-busy') })
+  await read(contents, function launch() { document.getElementById('launch').click() })
   await until(contents, function firstFlight() { return document.body.dataset.page === 'flight' })
   await until(contents, pixels)
   for (const type of ['keyDown', 'keyUp']) contents.sendInputEvent({ type, keyCode: 'Space' })
@@ -163,13 +165,22 @@ async function campaign(game) {
   const { contents } = game
   await startFlight(game)
   await game.suspend()
-  const result = await read(contents, function checkpoint() {
-    const pilot = Circuit.readPilot(localStorage.getItem(Circuit.slotKey(0)))
+  if (game.saves) await game.resume()
+  const result = await read(contents, async function checkpoint() {
+    const pilot = TeleOS.saves ? (await TeleOS.saves.read(1)).entry.payload :
+      Circuit.readPilot(localStorage.getItem(Circuit.slotKey(0)))
     return [pilot.name, pilot.live?.t, pilot.live?.trace?.lanes.length, document.getElementById('warning').hidden]
   })
   assert.equal(result[0], 'Test flight')
   assert.ok(result[1] > 0 && result[2] > 1 && result[3])
-  return { checkpoint: result[1], ...await completeTour(contents) }
+  const tour = await completeTour(contents)
+  if (game.saves) {
+    await game.suspend()
+    result[1] = await read(contents, function finalTick() {
+      return JSON.parse(window.__teleos.saveCheckpoint()).request.payload.live.t
+    })
+  }
+  return { checkpoint: result[1], ...tour }
 }
 
 async function verifyComet(game, { window, view, appDir, target, stage }) {
@@ -189,13 +200,14 @@ async function verifyComet(game, { window, view, appDir, target, stage }) {
   })
   stage('replay')
   const cartridge = openCartridge(appDir, target)
-  const second = open(window, cartridge)
+  const second = open(window, cartridge, undefined, undefined, game.callbacks.saves)
   try {
     await second.game.load()
     await checkTour(second.contents, scores)
-    const saved = await read(second.contents, function restored() {
-      const pilot = Circuit.readPilot(localStorage.getItem(Circuit.slotKey(0)))
-      const replay = Circuit.readPilot(localStorage.getItem(Circuit.slotKey(1)))
+    await until(second.contents, function adopted() { return !document.body.hasAttribute('aria-busy') })
+    const saved = await read(second.contents, async function restored() {
+      const pilot = (await TeleOS.saves.read(1)).entry.payload
+      const replay = (await TeleOS.saves.read(2)).entry.payload
       const ghost = Circuit.ghost(Circuit.create('tour', replay, { seed: 15 }), replay)
       document.getElementById('campaign').click()
       document.getElementById('file0').click()

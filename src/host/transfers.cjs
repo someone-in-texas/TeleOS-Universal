@@ -79,4 +79,4 @@ function exportFile(file, bytes, excluded) {
   }
 }
 
-module.exports = { limit, selection, exportName, exportFile }
+module.exports = { limit, selection, exportName, exportFile, external }

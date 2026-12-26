@@ -59,8 +59,14 @@ function verifyGame(root, game, preview) {
   check(/^[a-z][a-z0-9.-]{0,119}$/.test(game.id) && /^Cartridges\/[^/]+$/.test(game.directory) &&
     (game.root === game.directory || game.root.startsWith(game.directory + '/')))
   const xml = readFile(root, game.directory + '/cartridge.xml', game.manifest, 8 * 1024 ** 2)
-  if (!preview) return
   const pkg = declaration(xml)
+  if (pkg.portable) {
+    const name = pkg.portable.path
+    check(Object.hasOwn(game.assets, name))
+    const rules = readFile(root, game.root + '/' + name, game.assets[name], 131072)
+    game.saves = require('../packages/cartridge.cjs').saveContract(pkg,rules)
+  }
+  if (!preview) return
   compatible(pkg.minimum)
   check(pkg.network === 'offline' && pkg.entry === game.entry && (pkg.log ?? null) === game.log &&
     (pkg.icon?.src ?? null) === game.icon && game.directory + '/' + pkg.prefix === game.root + '/' &&
@@ -167,7 +173,7 @@ function openHome(appDir, target) {
   const media = new Map()
   const ordered = catalog.games.sort((a, b) => pathOrder(a.directory, b.directory))
   const bundledGames = Object.freeze(ordered.map((game, i) => {
-    if (build.profilePreview) verifyGame(root, game, true)
+    verifyGame(root, game, build.profilePreview)
     return gameCard(game, i, root, bundle, media)
   }))
   for (const [name, digest] of Object.entries(build.files)) {
@@ -214,6 +220,7 @@ function openCartridge(appDir, target, selected) {
   const { id, title, version, maxPlayers, minPlayers, managed, rawHoripad, viewportWidth, panel, windowedOnly } = game
   return Object.freeze({
     access,
+    ...(game.saves && {saves:game.saves}),
     metadata: Object.freeze({ id, title, version, maxPlayers, minPlayers, managed,
       rawHoripad, viewportWidth, panel, windowedOnly })
   })

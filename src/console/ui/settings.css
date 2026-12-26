@@ -22,7 +22,7 @@
 }
 .settingsRail { display: flex; flex-direction: column; gap: .55rem; padding: .4rem .5rem .4rem 0 }
 .category {
-  flex: 1 0 auto; justify-content: start; gap: 1.55rem; padding: .9rem 1.8rem; min-height: 5.9rem;
+  flex: 1 0 auto; justify-content: start; gap: 1.55rem; padding: .65rem 1.8rem; min-height: 5.3rem;
   font-size: 2.32rem; font-weight: 600; color: var(--mist); border-radius: 1.65rem;
   text-align: left; overflow-wrap: anywhere; line-height: 1.18;
 }
@@ -51,6 +51,17 @@
 .settingsPage[data-category="controllers"] .settingsBody { padding-block: 2.4rem; gap: 1.6rem }
 .settingsPage[data-category="controllers"] .choices { gap: .9rem }
 .settingsPage[data-category="controllers"] .choice { min-height: 7.2rem; padding-block: .7rem }
+.settingsPage[data-category="saveData"] .choices { gap: .75rem }
+.settingsPage[data-category="saveData"] .choice { min-height: 7.7rem; padding-block: .85rem }
+#layer[data-panel="saves"] .sheet { width: min(103rem, 95%) }
+#layer[data-panel="saves"] :is(.titleBar, .description) { flex-shrink: 0 }
+#layer[data-panel="saves"] .choices { max-height: none; min-height: 0 }
+#layer[data-panel="saves"] :is(.byline, .name, .value, .padDetail > *, h2) {
+  white-space: normal; overflow-wrap: anywhere; overflow: visible; -webkit-line-clamp: unset;
+}
+#layer[data-panel="saves"] .choice { height: auto; padding-block: 1.4rem }
+#layer[data-panel="saves"] .choice .value { font-size: 2.15rem; max-width: 29%; flex-shrink: 0 }
+#layer[data-panel="saves"] .choice:is(.current,:hover) .desktopHint { color: currentColor }
 .settingsBody .choice > svg { width: 3.4rem; height: 3.4rem }
 .settingsBody .choice .name, .settingsScreen .padDetail > :first-child {
   white-space: normal; overflow-wrap: anywhere; text-overflow: clip; overflow: visible;

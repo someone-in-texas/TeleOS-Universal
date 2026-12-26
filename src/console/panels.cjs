@@ -139,7 +139,7 @@ function describe(menu, layer) {
     case 'details':
       return { title: game.title, heading: gameHeading(history, game), text: game.description, controls: game.controls,
         rows: [row('play', paused ? 'Resume Game' : 'Play Game'), ...confirm, ...(game.hasLog ? [log] : []),
-          row('gameStats', 'Play Stats'),
+          row('gameStats', 'Play Stats'), row('saves-game', 'Save Data'),
           ...(!history.status(game).unread ? [row('mark', 'Mark as Unread')] : []),
           row('revealGame', mac ? 'Show in Finder' : 'Show in Folder', '', menu.desktopBlocked),
           ...(game.external && !paused ? [forget] : [])] }
@@ -156,7 +156,7 @@ function describe(menu, layer) {
       if (!selected) return { title: 'Game', rows: [row('back', 'Back to All Games')] }
       return { title: game.title, heading: gameHeading(history, game), rows: [
         row('play', 'Play', paused ? 'Resume' : ''), { ...row('go', 'Go To'), detail: 'Select the cover on Home' },
-        log, row('gameStats', 'Play Stats')
+        log, row('gameStats', 'Play Stats'), row('saves-game', 'Save Data')
       ] }
     case 'confirmClose':
       return { title: 'Close ' + (menu.pausedGame?.title || 'the game') + '?', text: 'Any unsaved progress will be lost.',
@@ -227,6 +227,7 @@ function describe(menu, layer) {
         text: 'This removes the library reference only. The game files, saves and play history stay on this computer.',
         rows: [cancel, row(layer.action, 'Remove from Library', '', menu.desktopBlocked)] }
     case 'settings': return settingsPanel(menu, row)
+    case 'saves': return layer.panel
     case 'keys': {
       const { shortcuts, recording } = menu
       const rows = []

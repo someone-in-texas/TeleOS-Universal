@@ -50,6 +50,10 @@ const login = require('./host/github-cli.cjs').developerLogin(process.env,
   consoleMode && !smoke && !preview && process.argv.some(arg => arg.startsWith('--channels=')), home)
 const folder = fs.mkdtempSync(path.join(home, 'profile-'))
 const appData = preview && !smoke ? app.getPath('appData') : null
+// Resolve this before redirecting Chromium. Probes never use personal storage.
+const progress = smoke || !consoleMode ? home : process.platform === 'win32' ?
+  process.env.LOCALAPPDATA : process.platform === 'linux' ?
+    process.env.XDG_DATA_HOME || path.join(app.getPath('home'), '.local', 'share') : app.getPath('appData')
 function scratch(label) {
   const dir = path.join(folder, label)
   fs.mkdirSync(dir)
@@ -141,10 +145,10 @@ if (badge) {
   if (smoke && app.runningUnderARM64Translation) throw new Error('Translated binary, native test unavailable')
   if (smoke && process.platform === 'darwin') app.dock.hide()
   Menu.setApplicationMenu(null)
-  if (consoleMode) return require('./console/desktop.cjs').runConsole(target, store, smoke, fail, login, scope, distribution)
+  if (consoleMode) return require('./console/desktop.cjs').runConsole(target, store, smoke, fail, login, scope, distribution, progress)
   if (storage) {
     const phase = process.argv.includes('--reopen') ? 'reopen' : process.argv.includes('--read') ? 'read' : 'write'
-    return require('./checks/storage.cjs').checkStorage(target, store, phase)
+    return require('./checks/storage.cjs').checkStorage(target, store, phase, progress)
   }
   if (play) return require('./runtime/desktop.cjs').play(target, smoke, fail)
   const temporary = session.fromPartition('teleos-universal-probe', { cache: false })

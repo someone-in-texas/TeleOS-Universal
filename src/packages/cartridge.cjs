@@ -7,10 +7,12 @@ const { artInfo } = require('./art.cjs')
 const { displayText } = require('./characters.cjs')
 
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
+const codec = require('../../vendor/contract/saves/v1/SaveCodec.js')(digest)
+const validator = require('../../vendor/contract/saves/v1/SaveValidator.js')(codec)
 const entryDigestLimit = 2 * 1024 ** 2
 const gameFields = ['title', 'developer', 'version', 'updated', 'genre', 'description',
   'controls', 'players', 'runtime', 'input', 'developerLog', 'icon', 'repository', 'updatePolicy',
-  'minimumTeleOSVersion', 'shopListing']
+  'minimumTeleOSVersion', 'shopListing', 'portableSaves']
 const labels = new Set(['title', 'developer', 'genre', 'description', 'controls', 'version', 'updated'])
 const manifestLimit = 8 * 1024 ** 2
 const localText = {
@@ -111,6 +113,16 @@ function cover(icon, asset) {
 
 // An update check reads the declaration alone. It does not fetch artwork,
 // open the game or confer permission to run it.
+function saveContract(game, raw) {
+  if (!game.portable) return null
+  check(Buffer.isBuffer(raw) && raw.length && raw.length <= 131072, 'Missing or oversized save validator')
+  const rules = new TextDecoder('utf-8', { fatal:true, ignoreBOM:true }).decode(raw)
+  const { id, info: { title, version }, portable: { model, slots, schema } } = game
+  const c = { api:1, id, title, version:version || null, model, slots, schema, rules }
+  validator.contract(c)
+  return Object.freeze(c)
+}
+
 function declaration(bytes, { installed = false, localPaths = installed } = {}) {
   const asset = localPaths ? localAssetPath : mediaPath
   const root = parse(bytes, manifestLimit, installed ? installedXML : undefined)
@@ -127,6 +139,17 @@ function declaration(bytes, { installed = false, localPaths = installed } = {}) 
   check(['offline', 'https'].includes(network) && ['managed', 'cooperative'].includes(suspension))
   const prefix = site === '.' ? '' : asset(site) + '/'
   const entry = html(runtime.attrs.entry ?? 'index.html', asset)
+  const portable = single(root, 'portableSaves')
+  let saves
+  if (portable) {
+    structure(portable, ['api','model','slots','schema','validator'])
+    const { api, model, slots, schema, validator: path } = portable.attrs
+    check(api === '1' && ['shared','independent'].includes(model) && path &&
+      /^[1-9][0-9]{0,9}$/.test(slots) && /^[1-9][0-9]{0,9}$/.test(schema),
+    'Unsupported save declaration. Existing progress is protected')
+    saves = { model, slots:decimal(slots,1,model === 'shared' ? 1 : 32),
+      schema:decimal(schema,1,2147483647), path:asset(path) }
+  }
   const reader = single(root, 'developerLog')
   let log, source
   if (reader) {
@@ -175,6 +198,7 @@ function declaration(bytes, { installed = false, localPaths = installed } = {}) 
     viewportWidth: viewportWidth === undefined ? null : decimal(viewportWidth, 640, 3840)
   })
   return { id, info, metadata, entry, log, source, prefix, network, minimum, playersDeclared: !!players,
+    ...(saves && { portable:saves }),
     manifest: digest(bytes), repository: repository && githubSource(repository).url,
     policy: updatePolicy(declared, version), listing: packageListing(root),
     icon: cover(single(root, 'icon'), asset) }
@@ -195,6 +219,7 @@ function withCover(game, files, shop) {
 function gameListing(files, page) {
   const game = declaration(files.get('cartridge.xml'))
   const { prefix, entry, log } = game
+  if (game.portable) game.saves = saveContract(game, files.get(prefix + game.portable.path,131072))
   check(page(prefix + entry) === true && (!log || page(prefix + log) === true), 'Check the listed game pages')
   return withCover(game, files, true)
 }
@@ -202,6 +227,7 @@ function gameListing(files, page) {
 function readGame(files, { shop = false } = {}) {
   const game = declaration(files.get('cartridge.xml'), { installed: !shop })
   const { prefix, entry, log } = game
+  if (game.portable) game.saves = saveContract(game, files.get(prefix + game.portable.path,131072))
   const page = files.get(prefix + entry)
   check(page?.length, 'Missing cartridge entry')
   if (log) check(files.get(prefix + log)?.length, 'Missing or invalid developer log')
@@ -210,4 +236,4 @@ function readGame(files, { shop = false } = {}) {
   return withCover(game, files, shop)
 }
 
-module.exports = { readGame, gameListing, gameID, claimedGameID, declaration, entryDigestLimit }
+module.exports = { readGame, gameListing, gameID, claimedGameID, declaration, entryDigestLimit, saveContract }

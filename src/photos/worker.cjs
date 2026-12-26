@@ -8,6 +8,7 @@ if (!isMainThread) {
     try {
       let result
       if (kind === 'index') result = store.index()
+      else if (kind === 'usage') result = require('../saves/inventory.cjs').scan(store)
       else if (kind === 'capture') {
         const bytes = source => Buffer.from(source.buffer, source.byteOffset, source.byteLength)
         result = store.capture(bytes(data.bytes), data.origin, data.version, data.at, data.offset,

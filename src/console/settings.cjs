@@ -9,7 +9,7 @@ const sections = [
   ['controllers', 'Controllers', 'pad'],
   ['keyboard', 'Keyboard & Mouse', 'keys'],
   ['accessibility', 'Accessibility', 'accessibility'],
-  ['saveData', null],
+  ['saveData', 'Save Data', 'saveDisk'],
   ['shops', 'Shops', 'compass'],
   ['updates', 'Updates', 'update'],
   ['system', 'System', 'desktopWindow'],
@@ -64,6 +64,19 @@ function settingsPanel(menu, row) {
     case 'accessibility':
       page.rows = [toggle('reduced', 'Reduce motion', 'Keep highlights steady and turn off decorative movement.')]
       page.note = 'TeleOS also follows the reduced motion setting on your computer.'
+      break
+    case 'saveData':
+      page.rows = [
+        link('saves-all', 'All Saves', 'Browse by game, last played or size.'),
+        link('saves-import', 'Import Saves', 'Compare a file or backup before making changes.'),
+        link('saves-export', 'Export Selected', 'Choose the files or scorebooks to share.'),
+        link('saves-backup', 'Back Up All Saves', 'Check included files and exclusions.'),
+        link('saves-history', 'Save History', 'Review, pin or restore past versions.'),
+        link('saves-storage', 'Storage Management', 'Installed games, saves, history and free space.'),
+        link('saves-gallery', 'Gallery', 'Check space, export or import screenshots.'),
+        link('saves-removed', 'Saves for Uninstalled Games', 'Keep progress when a game leaves your library.')
+      ]
+      page.note = 'Use a mouse or keyboard in windowed mode to transfer or change data.'
       break
     case 'shops':
       page.rows = [link('shops', 'Manage Shops', 'Review subscriptions and choose which shops you trust.')]

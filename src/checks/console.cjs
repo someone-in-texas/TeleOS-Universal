@@ -1155,8 +1155,11 @@ async function verifyConsole(desktop, stage) {
   assert.equal(menus.launcher.getMenuItemById('resume').enabled, true)
   if (comet) {
     await until(game.contents, function checkpointed() {
-      return Circuit.readPilot(localStorage.getItem(Circuit.slotKey(0)))?.live?.t > 0 && TeleOS.suspended
+      return TeleOS.saves?.version === 1 && localStorage.getItem(Circuit.slotKey(0)) === null &&
+        JSON.parse(window.__teleos.saveCheckpoint()).request.payload.live.t > 0 && TeleOS.suspended
     })
+    const snapshot = desktop.progress.open().run({op:'snapshot', id:game.metadata.id})
+    assert.ok(snapshot.slots[0].record && !snapshot.warning && snapshot.activeBytes > 0)
   }
   const time = () => summary(menu.history.entry(menu.home.game)).total
   const elapsed = time()
@@ -1312,6 +1315,7 @@ async function verifyConsole(desktop, stage) {
   assert.ok(game.contents.isDestroyed())
   assert.equal(menu.phase, 'home')
   assert.equal(desktop.live, null)
+  await require('./saves.cjs').verifySaves(desktop,paint,comet,game.saves)
   const personalAxis = await require('./profiles.cjs').verifyProfiles(desktop, paint)
   const simulatedPairing = await require('./paired.cjs').verifyPaired(desktop, { paint, changed })
   return { temporaryRoot: true, simulatedPairing, isolated: true, home: true, layout: true, guide: true, navigation: true,

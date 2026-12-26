@@ -4,9 +4,9 @@ const { app, BaseWindow } = require('electron')
 const { openCartridge } = require('../runtime/cartridge.cjs')
 const { createView } = require('../runtime/view.cjs')
 const { GameSession } = require('../runtime/session.cjs')
-const { read, retire } = require('./renderer.cjs')
+const { read, retire, until } = require('./renderer.cjs')
 
-async function checkStorage(target, store, phase) {
+async function checkStorage(target, store, phase, progress) {
   const appDir = app.getAppPath()
   const cartridge = openCartridge(appDir, target.id)
   const window = new BaseWindow({ show: false, width: 960, height: 540 })
@@ -22,9 +22,138 @@ async function checkStorage(target, store, phase) {
   } finally {
     await retire(contents, () => game.close())
   }
+  if (pilots) {
+    // Reopen the very same Chromium partition, this time with the native API.
+    // The existing legacy exercise runs again in a new process at each phase.
+    const open = mode => checkCutover(window, openCartridge(appDir,target.id), store, progress, mode)
+    if (phase === 'write') await open('cancel')
+    await open(phase)
+    await open('verify-' + phase)
+    pilots.managed = true
+    if (phase === 'write') {
+      await checkSharedCapacity(window,store,progress)
+      pilots.sharedBoundary = true
+    }
+  }
   console.log('TELEOS_STORAGE ' + JSON.stringify({ phase, target: target.id, id: cartridge.metadata.id,
     temporaryRoot: true, indexedDB: true, domStorage: true, pilots }))
   window.destroy()
+}
+
+async function checkSharedCapacity(window,storage,progress) {
+  const { reviewedGame } = require('../runtime/package.cjs')
+  const { SaveProfile } = require('../saves/store.cjs')
+  const profile = new SaveProfile(progress,storage)
+  const xml = `
+    <cartridge schema="1" id="checks.one-book"><title>Whole book</title>
+      <runtime type="web" root="site" entry="index.html" network="offline"/>
+      <portableSaves api="1" model="shared" slots="1" schema="1" validator="book.json"/>
+    </cartridge>
+  `.trim()
+  const rules = '{"type":"object","properties":{"parts":{"type":"array","minItems":8,"maxItems":8,"items":{"type":"string","maxLength":1048576}}},"required":["parts"],"additionalProperties":false}'
+  const cartridge = reviewedGame(new Map([
+    ['cartridge.xml',Buffer.from(xml)],
+    ['site/index.html',Buffer.from('<!doctype html><title>Book probe</title>')],
+    ['site/book.json',Buffer.from(rules)]
+  ]))
+  const view = createView(cartridge,{storage})
+  window.contentView.addChildView(view)
+  const contents = view.webContents
+  const game = new GameSession(contents,cartridge,{saves:profile.launch(cartridge,'bundle')})
+  try {
+    await game.load()
+    assert.equal(await read(contents,async function book() {
+      const api = TeleOS.saves
+      const [row] = await api.list()
+      if (api.model !== 'shared' || api.capacity !== 1 || row.status !== 'empty') return false
+      const MiB = 1024 * 1024
+      const parts = Array(8).fill('')
+      const tail = MiB - JSON.stringify({parts}).length
+      for (let i=0; i<7; i++) parts[i] = String(i).repeat(MiB)
+      parts[7] = '7'.repeat(tail)
+      const request = {slot:1,token:row.token,label:'One book',payload:{parts}}
+      const ack = await api.write(request)
+      request.token = ack.token
+      parts[7] += 'x'
+      try { await api.write(request); return false } catch (e) {
+        if (!['INVALID','QUOTA'].includes(e.code)) return false
+      }
+      const {token,entry} = await api.read(1)
+      return token === ack.token && entry.saveId === ack.saveId &&
+        entry.payload.parts.every((v,i)=>v === parts[i].slice(0,i === 7 ? tail : MiB))
+    }),true,'8 MiB single book or oversized write guard')
+  } finally {
+    await retire(contents,()=>game.close())
+    profile.close()
+  }
+}
+
+async function checkCutover(window, cartridge, storage, progress, mode) {
+  const { SaveProfile } = require('../saves/store.cjs')
+  const { fingerprints } = require('./comet-files.cjs')
+  const profile = new SaveProfile(progress,storage)
+  const saves = profile.launch(cartridge,'bundle')
+  const snapshot = () => saves.store.run({op:'snapshot',id:cartridge.metadata.id})
+  const before = snapshot()
+  const view = createView(cartridge,{storage})
+  const contents = view.webContents
+  window.contentView.addChildView(view)
+  view.setBounds({x:0,y:0,width:960,height:540})
+  const prompts = []
+  const game = new GameSession(contents,cartridge,{saves,confirmSave: async prompt => {
+    assert.equal(prompt.defaultId,0)
+    assert.equal(prompt.cancelId,0)
+    assert.equal(prompt.buttons[0],'Cancel')
+    prompts.push(prompt.buttons[1])
+    return {response:mode === 'cancel' ? 0 : 1}
+  }})
+  try {
+    await game.load()
+    await until(contents,function pilotMenu() {
+      return document.body.dataset.page === 'title' && !document.body.ariaBusy
+    })
+    const original = await fingerprints(contents)
+    const expected = storage.values.pilotCheck.files
+    assert.deepEqual(original.slice(0,5),expected.slice(0,5))
+    if (mode === 'cancel') {
+      assert.deepEqual(prompts,['Continue'])
+      assert.equal(snapshot(),null)
+      assert.equal(await read(contents, function cancelled() {
+        document.getElementById('campaign').click()
+        return document.getElementById('file0').textContent.includes('Test flight')
+      }),true)
+    } else {
+      const rows = await read(contents,async function managed() {
+        return (await TeleOS.saves.list()).map(s=>s.status)
+      })
+      const erased = mode === 'verify-reopen'
+      assert.deepEqual(rows,[erased?'empty':'ready','ready','damaged','unsupported','ready','empty'])
+      if (mode === 'reopen') {
+        assert.equal(await read(contents,async function removeTestPilot() {
+          const [file] = await TeleOS.saves.list()
+          return (await TeleOS.saves.erase({slot:1,token:file.token})).status
+        }),'empty')
+      }
+      const after = snapshot()
+      if (mode.startsWith('verify-')) {
+        assert.deepEqual(prompts,[])
+        assert.equal(after.generation,before.generation)
+      } else {
+        assert.deepEqual(prompts,mode === 'reopen' ? ['Continue','Remove'] : ['Continue'])
+      }
+      const changed = after.history.filter(h=>h.pinned)
+      assert.equal(changed.length,mode.endsWith('write') ? 0 : mode.endsWith('read') ? 1 : 2)
+      if (changed.length) assert.ok(changed.every(h=>h.record.label === 'Six'))
+      if (!erased && mode !== 'reopen') {
+        assert.equal(after.slots[0].record.label,'Test flight')
+        if (before) assert.equal(before.slots[0].record.saveId,after.slots[0].record.saveId)
+      }
+    }
+    assert.deepEqual(await fingerprints(contents),original)
+  } finally {
+    await retire(contents,()=>game.close())
+    profile.close()
+  }
 }
 
 async function exercise(game, store, phase) {

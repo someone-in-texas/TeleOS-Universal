@@ -28,12 +28,12 @@ async function verifySettings(desktop, { paint, pointer, keys }) {
       const active = document.activeElement.getBoundingClientRect()
       const left = rail.getBoundingClientRect(), right = page.getBoundingClientRect()
       return [innerWidth, innerHeight, rail.children.length,
-        !document.querySelector('[data-id="category-saveData"]'), left.right < right.left,
+        !!document.querySelector('[data-id="category-saveData"]'), left.right < right.left,
         Math.max(left.bottom, right.bottom) <= footer.top + 1 && footer.bottom <= innerHeight + 1,
         active.top >= left.top - 1 && active.bottom <= left.bottom + 1,
         [rail, page, ...page.querySelectorAll('button')].every(el => el.scrollWidth <= el.clientWidth + 1)]
     }, width, height)
-    assert.deepEqual(result, [width, height, 9, true, true, true, true, true])
+    assert.deepEqual(result, [width, height, 10, true, true, true, true, true])
   }
   try {
     window.setMinimumSize(850, 480)
