@@ -43,6 +43,9 @@ function installed(library,menu,live) {
     const item = { id, title, version:version || null, origin:bundled ? 'Bundled game' :
       game.external ? 'Local game' : 'Installed game', size:null, busy:live?.revision.id === id,
       lastPlayed:menu.history.entry(game).lastPlayed || 0 }
+    if (item.lastPlayed) item.playedOn = new Date(item.lastPlayed).toLocaleDateString(undefined, {
+      year:'numeric', month:'short', day:'numeric'
+    })
     try {
       const root = path.dirname(library.manifest(id))
       const cartridge = library.open(id)

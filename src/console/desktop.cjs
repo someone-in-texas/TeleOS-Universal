@@ -890,6 +890,12 @@ class Desktop {
       case 'shopMusicOn': this.toast('Music on for this shop'); break
       case 'shopMusicOff': this.toast('Music off for this shop'); break
       case 'marked': this.toast('Marked as unread'); break
+      case 'website':
+        if (!pad && !this.smoke && !menu.desktopBlocked && !this.transitioning && !this.sheetOpen &&
+            menu.phase === 'home' && this.active && !this.window.isDestroyed() && !this.window.isFullScreen()) {
+          await shell.openExternal('https://www.teleos.games/').catch(() => this.toast('Couldn’t open the TeleOS website.'))
+        }
+        break
       case 'mac':
         if (menu.mac && !pad && !this.smoke && !menu.full) {
           await shell.openExternal(macEdition).catch(() => this.toast('Couldn’t open the Mac edition page.'))

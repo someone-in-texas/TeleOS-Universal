@@ -530,6 +530,10 @@ class ConsoleMenu {
       return this.show('shop')
     }
     switch (key) {
+      case 'website':
+        if (!this.desktopBlocked && (layer?.key === 'about' ||
+            (layer?.key === 'settings' && this.settingsPane === 'help'))) return 'website'
+        return
       case 'getMac':
         if (!this.mac) return
         if (layer.key === 'welcome') {

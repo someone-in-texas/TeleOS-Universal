@@ -5,7 +5,7 @@ const { controllerPanel } = require('./controller-panels.cjs')
 const { supportsUSB } = require('../input/usb.cjs')
 const { shopPanel } = require('./shop-panels.cjs')
 const { updatePanel } = require('./update-panels.cjs')
-const { releases, buildLabel, guide, helpTitle } = require('./guide.cjs')
+const { releases, buildLabel, guide, helpTitle, copyright, websiteRow } = require('./guide.cjs')
 const row = (key, label, value = '', disabled = false) => ({ key, label, value, disabled })
 const { settingsPanel } = require('./settings.cjs')
 const periodNames = ['Day', 'Month', 'All time']
@@ -255,9 +255,9 @@ function describe(menu, layer) {
         releases, rows: [done] }
     case 'about':
       return { title: 'TeleOS Universal', detail: buildLabel(menu) + '  ·  ' + menu.target,
-        text: 'Created by someone-in-texas. Games run in Chromium with Electron.' +
+        text: copyright() + '  ·  Games run in Chromium with Electron.' +
           (mac ? ' TeleOS for Mac remains the recommended edition on macOS.' : ''),
-        rows: [row('consoleLog', 'TeleOS Developer Log'),
+        rows: [row('consoleLog', 'TeleOS Developer Log'), websiteRow(menu, row),
           ...(mac ? [row('getMac', 'Get TeleOS for Mac', '↗', menu.desktopBlocked)] : []), done] }
     case 'updates':
     case 'updateItem':

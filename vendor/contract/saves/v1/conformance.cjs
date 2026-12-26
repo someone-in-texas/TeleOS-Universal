@@ -492,7 +492,15 @@ test('S10/S17 both entry points, space, gallery, history, uninstalled, active ga
   d.screen('all')
   assert(d.choose(comet.id,false).detail.includes('Close game'))
   session.call('end')
-  d.screen('game',comet.id)
+  const game=d.env.games.find(g=>g.id===comet.id)
+  game.size=13691010
+  const first=d.screen('game',comet.id).rows[0]
+  assert.equal(first.detail,'Not played yet · v'+game.version)
+  assert.equal(first.value,'13.1 MB')
+  game.playedOn='Dec 26, 2026'
+  const played=d.screen('game',comet.id).rows[0]
+  assert.equal(played.detail,'Last played Dec 26, 2026 · v'+game.version)
+  assert.equal(played.value,first.value)
   const details=d.choose('File 02',false)
   assert.match(details.detail,/bytes/)
   assert.equal(d.choose('Delete save',false).title,'Mouse or keyboard required')

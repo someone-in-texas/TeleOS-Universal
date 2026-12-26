@@ -1,5 +1,5 @@
 'use strict'
-const { buildLabel, helpTitle } = require('./guide.cjs')
+const { buildLabel, helpTitle, copyright, websiteRow } = require('./guide.cjs')
 
 // Stable IDs keep navigation independent of labels, localization and the
 // number of visible pages. No category or cursor is written to the profile.
@@ -96,8 +96,8 @@ function settingsPanel(menu, row) {
     }
     case 'help':
       page.rows = [link('help', helpTitle(mac), 'Learn the controls and how to mirror your display.'),
-        link('consoleLog', 'TeleOS Developer Log', buildLabel(menu))]
-      page.note = 'TeleOS Universal  ·  © 2026 someone-in-texas'
+        link('consoleLog', 'TeleOS Developer Log', buildLabel(menu)), websiteRow(menu, row)]
+      page.note = 'TeleOS Universal  ·  ' + copyright()
       break
   }
   return page

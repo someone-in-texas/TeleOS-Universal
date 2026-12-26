@@ -132,8 +132,9 @@ function saveDesk(host, codec, validator, planner, db, busy) {
   function gamePage(g) {
     const { s } = g
     page(g.title, g.status + (s ? ' · ' + g.count + ' · ' + size(g.bytes) : ''))
+    const played = g.playedOn ? 'Last played ' + g.playedOn : 'Not played yet'
     row(g.installed ? g.origin || 'Installed game' : 'Game uninstalled',g.installed ?
-      exact(g.size) + (g.version ? ' · v' + g.version : '') : 'Reinstall this title to play these saves.',
+      played + (g.version ? ' · v' + g.version : '') : 'Reinstall this title to play these saves.',
       g.installed ? size(g.size) : '',null,{icon:'game'})
     if (g.running) {
       row('Resume to save','Transfers require a closed game. Use Home to resume or close it.','')

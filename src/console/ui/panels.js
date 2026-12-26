@@ -77,7 +77,7 @@ function panelRows(panel) {
     types: 'layers', gallery: 'photos', stats: 'bars', gameStats: 'bars', shop: 'compass',
     settings: 'gear', add: 'plus', music: 'music', chimes: 'volume', full: 'expand', tvScale: 'television',
     fullAtLaunch: 'expand', reduced: 'motion', haptics: 'haptic', shops: 'shield', updates: 'update',
-    help: 'question', consoleLog: 'book', log: 'book', updCheck: 'refresh', updHelp: 'information',
+    help: 'question', website: 'link', consoleLog: 'book', log: 'book', updCheck: 'refresh', updHelp: 'information',
     updIssues: 'folder', updRecover: 'caution', about: 'information',
     play: 'startGame', go: 'goHome', mark: 'envelope', revealGame: 'folder', close: 'closeGame',
     confirmClose: 'closeGame', confirmSwitch: 'closeGame', getMac: 'link', continue: 'checkmark',

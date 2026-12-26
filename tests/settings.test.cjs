@@ -48,7 +48,7 @@ test('P01 preview is read only, each original command appears once and hidden ro
     controllers: ['controllers', 'haptics', 'lights', 'types', 'importProfile', 'bluetooth'],
     saveData: ['all','import','export','backup','history','storage','gallery','removed'].map(key => 'saves-' + key),
     keyboard: ['keys'], accessibility: ['reduced'], shops: ['shops'], updates: ['updates'],
-    system: ['about'], help: ['help', 'consoleLog']
+    system: ['about'], help: ['help', 'consoleLog', 'website']
   }
   for (const target of ['windows-x64', 'linux-arm64', 'macos-arm64']) {
     const menu = build(target, { values: { edition: 'universal' }, write: assert.fail })
@@ -70,9 +70,33 @@ test('P01 preview is read only, each original command appears once and hidden ro
     assert.equal(menu.full, false)
     go(menu, 'settings', 'click-category-system', 'click-about')
     const about = menu.view().panel
-    assert.match(about.text, /Created by someone-in-texas/)
+    assert.ok(about.text.startsWith('© ' + new Date().getFullYear()))
+    assert.ok(!about.text.includes('someone-in-texas'))
     assert.equal(about.text.includes('TeleOS for Mac'), menu.mac)
     assert.equal(about.rows.some(row => row.key === 'getMac'), menu.mac)
+  }
+})
+
+test('About and Help only open the fixed website from a desktop input in a window', () => {
+  for (const about of [false,true]) {
+    const menu = build()
+    go(menu,'settings',about ? 'click-category-system' : 'click-category-help')
+    if (about) go(menu,'click-about')
+    else assert.equal(menu.view().panel.note, 'TeleOS Universal  ·  © ' + new Date().getFullYear())
+    const link = () => menu.rows.find(r=>r.key==='website')
+    assert.equal(link().label,'www.teleos.games')
+    assert.equal(menu.action('click-website'),'website')
+    assert.equal(menu.action('select'),'website')
+    assert.notEqual(menu.action('select',true),'website')
+    assert.equal(link().disabled,true)
+    for (const key of ['changing','full']) {
+      menu[key]=true
+      assert.notEqual(menu.action('click-website'),'website')
+      assert.equal(link().disabled,true)
+      menu[key]=false
+    }
+    menu.dismissPanels()
+    assert.notEqual(menu.action('click-website'),'website')
   }
 })
 

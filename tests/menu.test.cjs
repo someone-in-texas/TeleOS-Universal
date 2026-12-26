@@ -214,12 +214,13 @@ test('MENU-02 separate the current build from the Mac release log and preserve p
     menu.suspended = true
     go(menu, 'settings', 'click-category-help')
     const rows = menu.view().panel.rows
-    assert.deepEqual(rows.map(item => item.key), ['help', 'consoleLog'])
-    assert.equal(rows.at(-1).detail, 'Version ' + require('../package.json').version + '  ·  Build ' + menu.home.buildID)
+    assert.deepEqual(rows.map(item => item.key), ['help', 'consoleLog', 'website'])
+    const logRow = rows.find(item => item.key === 'consoleLog')
+    assert.equal(logRow.detail, 'Version ' + require('../package.json').version + '  ·  Build ' + menu.home.buildID)
     go(menu, 'click-consoleLog')
     const log = menu.view().panel
     assert.equal(log.title, 'TeleOS Developer Log')
-    assert.ok(log.detail.includes(rows.at(-1).detail))
+    assert.ok(log.detail.includes(logRow.detail))
     assert.equal(log.releases.length, 20)
     assert.deepEqual(log.releases.map(row => row[1]), Array.from({ length: 20 }, (_, i) => 20 - i))
     assert.equal(log.releases[0][0], '2.1.0')

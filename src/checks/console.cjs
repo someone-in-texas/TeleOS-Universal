@@ -289,8 +289,10 @@ async function guide(desktop) {
   await desktop.display(true)
   await desktop.dispatch('settings')
   await desktop.dispatch('click-category-help')
-  const row = menu.view().panel.rows.at(-1)
-  assert.equal(row.key, 'consoleLog')
+  const rows = menu.view().panel.rows
+  const row = rows.find(item => item.key === 'consoleLog')
+  assert.ok(row)
+  assert.equal(rows.find(item => item.key === 'website').disabled, true)
   const manifest = readFileSync(path.join(desktop.root, '..', 'build.json'))
   assert.equal(row.detail, 'Version ' + require('../../package.json').version + '  ·  Build ' +
     createHash('sha256').update(manifest).digest('hex').slice(0, 16))

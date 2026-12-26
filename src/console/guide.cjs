@@ -52,4 +52,11 @@ function guide(menu) {
 
 function helpTitle(mac) { return mac ? 'Controls & AirPlay' : 'Controls & Display' }
 
-module.exports = { releases, buildLabel, guide, helpTitle }
+function copyright() { return '© ' + new Date().getFullYear() }
+
+function websiteRow(menu, row) {
+  return { ...row('website', 'www.teleos.games', '', menu.desktopBlocked), desktopOnly: true,
+    detail: menu.desktopBlocked ? 'Use a keyboard or mouse in a window.' : 'Open the TeleOS website in your browser.' }
+}
+
+module.exports = { releases, buildLabel, guide, helpTitle, copyright, websiteRow }
