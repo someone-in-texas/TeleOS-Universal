@@ -2,34 +2,50 @@
 
 [Official website · teleos.games](https://teleos.games/)
 
-> [!IMPORTANT]
-> **Development preview** for Windows and Linux on x64 and ARM64. Run it from source in a separate folder. There’s no public installer yet, and all four targets still need [testing on physical PCs](docs/targets.md#preview-status).
+Turn a Windows or Linux PC into a living-room game console. Pick a game, play solo or share the couch with friends. Press Home to pause, then come back to the same spot. Try **Signal Bench** with just a keyboard, or add **Comet Run** and browse free games in the [TeleOS Game Gallery](https://teleos.games/game-gallery/).
 
-TeleOS turns a PC into a living-room console. Pick a game, press Home to take a break, then jump back in where you left off. You can also make a game with HTML, CSS and JavaScript and play it on the same console.
+[**How to install**](#how-to-install) · [**Make Your First Game**](#make-your-first-game) · [Controls](#play) · [Saves and backups](#play-stats-and-saves)
 
-[**How to install**](#how-to-install) · [**Make Your First Game**](#make-your-first-game)
+> [!NOTE]
+> **Development preview** for Windows and Linux on x64 and ARM64. Run from source in a separate folder. There’s no public installer yet. See [what’s been tested](docs/targets.md#preview-status). **On a Mac?** Start with [TeleOS for Mac](https://github.com/someone-in-texas/TeleOS-for-Mac#how-to-install), the official Mac edition.
 
-Start with **Signal Bench**, the included offline game. You only need a keyboard to try it. [Comet Run and the Game Gallery](#build-options) are optional.
+**Pass the controller** · 2:52 · Turn on sound for narration and music.
 
-**On a Mac?** [TeleOS for Mac](https://github.com/someone-in-texas/TeleOS-for-Mac#how-to-install) is the official, recommended edition. You can also test Universal on Intel Macs and Apple Silicon. This is unofficial. On first launch, choose **Get TeleOS for Mac** or **Continue with Universal**. You can dismiss the notice. Universal remembers your choice in its own profile.
+https://github.com/user-attachments/assets/eb77dcc7-5fce-4105-ae2d-91f8e1ed3fcc
+
+[Download in 1080p](https://github.com/someone-in-texas/TeleOS-for-Mac/releases/download/v2.1.0/TeleOS-2.1.0-Overview.mp4) · [Transcript](https://github.com/someone-in-texas/TeleOS-for-Mac/blob/fc3e814f16f52e65c06a2c87944fab8f150630aa/docs/overview/Transcript.md) · [English captions](https://github.com/someone-in-texas/TeleOS-for-Mac/blob/fc3e814f16f52e65c06a2c87944fab8f150630aa/docs/overview/TeleOS.en.vtt)
+
+*The film and screenshots show TeleOS for Mac 2.0–2.1. Universal’s [optional Home theme](#build-options) uses the same artwork. The starter background, desktop shortcuts and newer Settings screens differ.*
 
 ## How to install
 
-Use a trusted copy of this repository on a [matching desktop](docs/targets.md). Use native Node.js with npm (24 recommended, 22.12 minimum) and Python 3.9 or newer. Check that Python runs as `py -3` on Windows or `python3` on Linux and macOS.
+Use a [supported desktop and CPU](docs/targets.md#preview-status), Git, native Node.js with npm (24 recommended, 22.12 minimum) and Python 3.9 or newer. Check that Python runs as `py -3` on Windows or `python3` on Linux. Start from a repository you trust. You need only this edition to play or create games.
 
-### With an agent
+### Recommended · Paste this into Codex or Claude Code
 
-Open this folder in Codex or Claude Code and paste the following request.
+> Help me set up TeleOS Universal on this Windows or Linux computer in a new folder. Use https://github.com/someone-in-texas/TeleOS-Universal or my existing trusted Universal checkout. Read docs/agent-install-instructions.md, check the prerequisites with me and try Signal Bench in a temporary library. Ask before any optional downloads. Preserve existing installations and saves.
 
-> Read docs/agent-install-instructions.md in this checkout. Help me run the TeleOS Universal preview on this computer. Check the desktop and prerequisites, test with a temporary library, then show me how to play Signal Bench and return Home. Preserve my existing installs and saves.
+<details>
+<summary>Copy as one line</summary>
 
-[Read the setup guide](docs/agent-install-instructions.md) · [Make your first game](#make-your-first-game)
+```text
+Help me set up TeleOS Universal on this Windows or Linux computer in a new folder. Use https://github.com/someone-in-texas/TeleOS-Universal or my existing trusted Universal checkout. Read docs/agent-install-instructions.md, check the prerequisites with me and try Signal Bench in a temporary library. Ask before any optional downloads. Preserve existing installations and saves.
+```
 
-This checkout is enough. You can skip Platform, the website, the Game Gallery and the other console edition.
+</details>
+
+[Read the installation guide](docs/agent-install-instructions.md) · [Create your own game](docs/authoring.md) · [How updates work](docs/updates.md)
 
 ### Install by hand
 
-Open a terminal in this folder. On a fresh checkout, install the locked dependencies and check that the preview starts. The first run downloads the matching Electron runtime.
+Already have a checkout? Keep it and its [local data](#play-stats-and-saves) together. For a fresh start, use an empty location. The repository requires access while the preview is private.
+
+```sh
+git clone https://github.com/someone-in-texas/TeleOS-Universal.git
+cd TeleOS-Universal
+```
+
+In the new folder, install the locked dependencies and check that the preview starts. The first run downloads the matching Electron runtime.
 
 ```sh
 npm ci --ignore-scripts
@@ -46,6 +62,8 @@ On Linux, start your screen reader first. If it only announces the window, quit 
 
 Open **Signal Bench**. Press Enter twice to reach **Pulse 2**. Press **Ctrl+Enter** to go Home, select the game again and press Enter once more. You should see **Pulse 3**. On a Mac, use **⌘Return** to go Home.
 
+You can also test Universal on Intel Macs and Apple silicon. This is an unofficial development option. At first launch choose **Get TeleOS for Mac** or **Continue with Universal**. Universal remembers the choice in its own profile.
+
 ## Make Your First Game
 
 Start with a small game you can play together. The [game creation guide](docs/authoring.md) includes a starter, a local checker and instructions for testing in the console. You can do this offline without an account.
@@ -54,9 +72,20 @@ Paste this into Codex or Claude Code in your Universal checkout.
 
 > Read docs/authoring.md and player/AGENTS.md.in. Ask me about my idea, players and controls. Help me make a first playable round in a new MyCartridges project outside this checkout. Let me play and give feedback, then help me test Home and resume. Keep changes in that project.
 
+<details>
+<summary>Copy as one line</summary>
+
+```text
+Read docs/authoring.md and player/AGENTS.md.in. Ask me about my idea, players and controls. Help me make a first playable round in a new MyCartridges project outside this checkout. Let me play and give feedback, then help me test Home and resume. Keep changes in that project.
+```
+
+</details>
+
 Prefer to build by hand? [Create a game](docs/authoring.md#create-one-project) and try **Harbor Lights**. Rotate tiles to guide a beam to the lighthouse. Open the new project's `site/index.html` in a browser to try it, then [open it in Universal](docs/console.md#add-a-local-game).
 
 In a window, choose **Add Game → Add Manually → Choose Local**. Select the project's `cartridge.xml` and click **Open** or **Review**. Check the name, ID and requested access, then choose **Add to Library**. Keep the cartridge ID when you edit the game so it can find its saves.
+
+![Comet Run on Home with a charging Mac at 68% beside the clock](https://raw.githubusercontent.com/someone-in-texas/TeleOS-for-Mac/fc3e814f16f52e65c06a2c87944fab8f150630aa/docs/images/home.jpg)
 
 ## Updates
 
@@ -64,33 +93,50 @@ Keep this checkout and its [local data](#play-stats-and-saves) safe when changin
 
 For game and controller updates, the preview needs the optional [channel helper](docs/updates.md#shop-markers). Go to **Settings → Updates** to [check sources](docs/console.md#update-checks) and review each installation. Daily checks start off. [GitHub CLI access](docs/updates.md#optional-account-access) is optional and lasts for one session. It lets you review private game and controller repositories. GitHub shop subscriptions use public repositories only.
 
+![Settings shows an available update for an example game](https://raw.githubusercontent.com/someone-in-texas/TeleOS-for-Mac/fc3e814f16f52e65c06a2c87944fab8f150630aa/docs/images/updates.jpg)
+
 ## Build options
 
 The starter and [your own games](#make-your-first-game) work with this checkout alone. To try **Comet Run** with the Home music, artwork, controller profiles and Game Gallery, [prepare the optional bundle](docs/resources.md#try-comet-run-and-the-home-theme). It downloads about 21 MiB of verified public files once. You can skip cloning any other repository.
 
 [Physical controllers](docs/controllers.md#device-build-and-limits) and [managed GitHub installs](docs/updates.md#shop-markers) have separate setup steps.
 
+For the artwork and music in the video, follow the [resource guide](docs/resources.md#try-comet-run-and-the-home-theme) to review the download. After preparation, launch with `npm run console -- --bundle official --theme`.
+
 ## Play
 
 Use the arrow keys to move, Enter to select and Escape to go back. In a game, Escape belongs to the game. Press **Ctrl+Enter** to suspend and go Home, or move the pointer to the top edge and click **Home**. Choose **Resume** to continue. Use ⌘ in place of Ctrl for ordinary Mac shortcuts.
 
-| On Home | Key |
-| --- | --- |
-| Game details or developer log | I or L |
-| All Games | G |
-| Controllers | C |
-| Screenshot Gallery | V |
-| Play Stats | S |
-| Full screen on Windows and Linux | F11 |
-| Power menu in a window | P |
+| Action | Keyboard or mouse | Controller with the optional helper |
+| --- | --- | --- |
+| Choose a game or tool | Arrows, scroll or hover | D-pad or left stick |
+| Play, resume or select | Click, Enter or Space | A |
+| Back | Escape | B |
+| All Games | G | Down twice from a cover, then A |
+| Game Details | I or right-click a cover | X |
+| Suspend and return Home | Ctrl+Enter or Ctrl+H | Home or Menu + View |
+| Close a suspended game | Backspace on Home, then confirm | X → Close Game |
+| Controllers | C on Home | Controllers |
+| Take a screenshot | Ctrl+Shift+S | Capture |
+| Gallery | V on Home | Gallery |
+| Developer Log | L on Home | X → Developer Log |
+| Play Stats | S on Home | Play Stats |
+| Discover | Ctrl+B | Discover |
+| Settings | Ctrl+Comma | Settings |
+| Power menu in a window | P or the power icon | Mouse or keyboard only |
+| Full screen on Windows and Linux | F11 | Mouse or keyboard only |
 
 ### Keyboard & Mouse
 
 Open **Settings → Keyboard & Mouse** to [change a shortcut](docs/console.md#keyboard--mouse). Choose the action and press Ctrl with the key you want. Escape cancels the change. [See all controls](docs/console.md#playing).
 
+![Keyboard & Mouse with six shortcuts and individual clear and restore buttons](https://raw.githubusercontent.com/someone-in-texas/TeleOS-for-Mac/fc3e814f16f52e65c06a2c87944fab8f150630aa/docs/images/keyboard-mouse.jpg)
+
 ### Battery
 
 On a laptop, look beside the clock for the [battery indicator](docs/console.md#power-indicators). A lightning bolt means charging. A plug means external power. If the computer doesn’t report a battery, you might see no percentage. Below 15% on battery power, look for a reminder to plug in.
+
+<img src="https://raw.githubusercontent.com/someone-in-texas/TeleOS-for-Mac/fc3e814f16f52e65c06a2c87944fab8f150630aa/docs/images/mac-warning.png" width="454" alt="Mac battery low at 14% with a prompt to connect the Mac to power">
 
 ### All Games
 
@@ -100,7 +146,13 @@ Home puts unplayed titles first, followed by recent games. In [All Games](docs/c
 
 ## Gallery
 
-Press **Ctrl+Shift+S** to take a screenshot. From Home, press **V** for [Gallery](docs/console.md#gallery). Press Enter to open a photo and Enter again to try filters. Save a copy to keep the original. In a window, use the folder button to find your photos.
+Press **Ctrl+Shift+S** to capture a moment. On Home, press **V** to open [Gallery](docs/console.md#gallery). Select a picture and press Enter to see it full size.
+
+![Gallery sorted by game with a filtered copy and TeleOS menu screenshots](https://raw.githubusercontent.com/someone-in-texas/TeleOS-for-Mac/fc3e814f16f52e65c06a2c87944fab8f150630aa/docs/images/gallery.jpg)
+
+Press Enter again to try a filter. **Save a Copy** keeps the original. In a window, use the folder button to find your pictures. Visit **Settings → Save Data → Gallery** to compare storage by game or export a group.
+
+![Filter previews and the Save a Copy action](https://raw.githubusercontent.com/someone-in-texas/TeleOS-for-Mac/fc3e814f16f52e65c06a2c87944fab8f150630aa/docs/images/photo-filters.jpg)
 
 ## Controllers
 
@@ -108,9 +160,13 @@ You can play with a keyboard and mouse from the start. To try a physical control
 
 Open **Controllers** to see the charge each controller reports. A low battery warning shows the player number and matching lights. Two lavender lights mean Player 2.
 
+<img src="https://raw.githubusercontent.com/someone-in-texas/TeleOS-for-Mac/fc3e814f16f52e65c06a2c87944fab8f150630aa/docs/images/battery-warning.png" width="454" alt="A temporary low battery warning identifies Player 2 by number and two lavender lights">
+
 ### Hand a game to someone else
 
 In a solo game, press a button on Player 2’s controller. While the hint is visible, press **Home** on that controller to open **Change Order**. You can also get there from **Controllers** on Home.
+
+<img src="https://raw.githubusercontent.com/someone-in-texas/TeleOS-for-Mac/fc3e814f16f52e65c06a2c87944fab8f150630aa/docs/images/player-hint.png" width="454" alt="The Player 2 hint shows two lights and the path to Change Order">
 
 Press **X** on the controller you want to use as Player 1. To swap two other seats, select a controller and then its destination. Return Home and resume the game.
 
@@ -119,6 +175,8 @@ Press **X** on the controller you want to use as Player 1. To swap two other sea
 On Home in a window, press **P** or click the power icon. The prompt starts on **Cancel**. Use the keyboard or mouse to choose **Power Off TeleOS**. This closes the console and leaves the computer running.
 
 ## On a TV
+
+![The TeleOS Game Gallery on a TV with two white concept controllers on a coffee table](https://raw.githubusercontent.com/someone-in-texas/TeleOS-for-Mac/fc3e814f16f52e65c06a2c87944fab8f150630aa/docs/images/game-night.jpg)
 
 Choose **Full Screen** on Home. In **Settings**, try **TV scaling** and **Start in full screen**. Set up local games and controllers in a window before settling in to play.
 
@@ -148,7 +206,17 @@ When Home shows an update count next to TeleOS, select it to [review available u
 
 ## Browse shops
 
-Open **Discover** to browse, check a listing or keep a wishlist. From **Manage Shops**, [add a local shop](docs/console.md#add-a-local-shop) or [review a public GitHub shop](docs/console.md#add-a-public-shop).
+Open **Discover** to browse a shop and see what’s new. The [optional bundle](#build-options) includes the official Game Gallery. From **Manage Shops**, [add a local shop](docs/console.md#add-a-local-shop) or [review a public GitHub shop](docs/console.md#add-a-public-shop).
+
+![Discover with the official TeleOS Game Gallery selected and notifications on](https://raw.githubusercontent.com/someone-in-texas/TeleOS-for-Mac/fc3e814f16f52e65c06a2c87944fab8f150630aa/docs/images/shop-selector.jpg)
+
+Open a game for screenshots, controls and installation details. Read the source and requested access before you decide.
+
+![Lantern Isles details with captioned previews](https://raw.githubusercontent.com/someone-in-texas/TeleOS-for-Mac/fc3e814f16f52e65c06a2c87944fab8f150630aa/docs/images/shop-details.jpg)
+
+Save a title to your wishlist to find it later. Your wishlist stays on this computer.
+
+![Private offline wishlist with games from the TeleOS Game Gallery](https://raw.githubusercontent.com/someone-in-texas/TeleOS-for-Mac/fc3e814f16f52e65c06a2c87944fab8f150630aa/docs/images/wishlist.jpg)
 
 ### Install with a controller
 
@@ -160,9 +228,13 @@ The [project guide](docs/authoring.md#create-one-project) can start an empty sho
 
 ## Play Stats and saves
 
+![Play Stats calendar with illustrative test activity](https://raw.githubusercontent.com/someone-in-texas/TeleOS-for-Mac/fc3e814f16f52e65c06a2c87944fab8f150630aa/docs/images/play-stats.jpg)
+
 [Play Stats](docs/console.md#play-stats) shows when you played and for how long. Move between dates with the arrows. Tab to a game and press Enter to see just that game’s history.
 
-Games decide what progress to save. Suspending keeps your place only while the console stays open.
+Press Home to suspend a game while the console stays open. To keep progress after closing, save inside the game. Games that support **Universal Saves** appear in [Settings → Save Data](docs/save-data.md). Open a game to see its files, recover a version or transfer progress between computers. Games with their own storage may have different backup options.
+
+Browse with a controller. To transfer, restore or delete data, use a keyboard or mouse in a window. Read the warning and check the destination before confirming. Back up screenshots separately from game progress.
 
 The interactive preview keeps settings, history and game data in [`.local/console-v1/`](docs/console.md#data-and-limits) inside this checkout. **Git doesn't back up that folder.** Close the console before backing it up. Keep your own game projects safe separately. Universal leaves TeleOS for Mac libraries alone.
 
@@ -175,3 +247,5 @@ The interactive preview keeps settings, history and game data in [`.local/consol
 ## License
 
 TeleOS Universal uses the [MIT License](LICENSE). See [NOTICE](NOTICE) for the runtime, dependencies and separate terms for games and other content.
+
+See the [media notice](https://github.com/someone-in-texas/TeleOS-for-Mac/blob/fc3e814f16f52e65c06a2c87944fab8f150630aa/NOTICE) for the original TeleOS for Mac screenshots and film.
