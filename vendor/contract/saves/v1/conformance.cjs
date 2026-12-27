@@ -431,7 +431,8 @@ function harness(initial = {}) {
     return {session,send,call}
   }
   const env={games:[single,shared,comet].map(c=>({id:c.id,title:c.title,c,size:20000,version:c.version})),
-    photos:{items:[{id:randomUUID(),title:'First flight',detail:'1280 × 720',bytes:82041}],skipped:0}}
+    photos:{items:[{id:randomUUID(),gameID:comet.id,title:'First flight',detail:'1280 × 720',
+      date:'Dec 26, 2026',captured:10,saved:10,revision:'original',bytes:82041}],skipped:0}}
   env.games.push({id:'example.old',title:'Old',size:1})
   let view
   function act(action,extra={}) {
@@ -515,7 +516,8 @@ test('S10/S17 both entry points, space, gallery, history, uninstalled, active ga
   assert.match(d.view.rows[0].label,/Pinned/)
   d.screen('storage')
   d.choose('Gallery',false)
-  assert.match(d.choose('First flight',false).detail,/82,041 bytes/)
+  assert.equal(d.choose('First flight',false).rows[0].value,'80.1 KB')
+  assert.match(d.choose('Dec 26',false).detail,/82,041 bytes/)
   assert(!d.choose('Delete screenshot',false).effect)
   d.env.games=d.env.games.filter(g=>g.id!==comet.id)
   d.screen('removed')
@@ -526,6 +528,103 @@ test('S10/S17 both entry points, space, gallery, history, uninstalled, active ga
   d.screen('import')
   assert(!d.choose('Choose save',false).effect)
 })
+test('Gallery groups by origin ID, combines renamed games and console screens, and sorts exact sums',()=>{
+  const d=harness()
+  const [base]=d.env.photos.items
+  const shot=(gameID,title,bytes,captured)=>({...base,id:randomUUID(),gameID,title,bytes,captured})
+  const images=[
+    shot('a.one','Old name',1024,1),shot('a.one','Shared title',2048,2),
+    shot('a.two','Shared title',4096,2),shot('b.sky','Aster',500,4),
+    shot('','TeleOS · Home',300,3),shot('','TeleOS · Settings',500,5),shot('','TeleOS · Stats',300,1)]
+  d.env.photos={items:images,skipped:2}
+  const total=d.screen('storage').rows[0]
+  assert.equal(total.value,'8.6 KB')
+  assert.match(total.detail,/7 screenshots · 2 unreadable or duplicate/)
+  d.choose('Gallery',false)
+  const groups=()=>d.view.rows.filter(r=>r.icon==='game'||r.icon==='photos')
+  assert.equal(d.view.detail,total.detail+' · '+total.value)
+  assert.deepEqual(groups().map(r=>r.game),['a.two','a.one',undefined,'b.sky'])
+  assert.deepEqual(groups().map(r=>r.value),['4.0 KB','3.0 KB','1.1 KB','500 B'])
+  assert.equal(groups()[1].label,'Shared title')
+  assert.match(groups()[1].detail,/2 screenshots · a.one/)
+  d.choose('Sort by',false)
+  assert.deepEqual(groups().map(r=>r.game),[undefined,'a.one','b.sky','a.two'])
+  d.choose('Sort by',false)
+  assert.deepEqual(groups().map(r=>r.game),['b.sky','a.one','a.two',undefined])
+  d.choose('TeleOS',false)
+  assert.match(d.view.detail,/3 screenshots/)
+  assert.equal(d.view.rows[0].photo,images[5].id)
+  assert.equal(d.choose('Export screenshots',false).title,'Mouse or keyboard required')
+  d.act('back')
+  assert.equal(d.choose('Delete all',false).title,'Mouse or keyboard required')
+  d.act('back')
+  d.act('back')
+  d.choose('Shared title',false)
+  assert.equal(d.view.rows[0].photo,images[1].id)
+  assert.equal(d.choose('Export screenshots').effect.type,'ask')
+  assert.deepEqual(d.act('confirm').effect.ids,[images[1].id,images[0].id])
+  d.act('result',{title:'Gallery exported',detail:'2 screenshots'})
+  d.act('back')
+  const warning=d.choose('Delete all').effect
+  assert.match(warning.title,/Delete 2 screenshots/)
+  assert.match(warning.reason,/Shared title \(a\.one\) · 3.0 KB/)
+  assert.match(warning.reason,/cannot be undone/)
+  d.act('cancel')
+  d.choose('Delete all')
+  images[0].revision='changed'
+  assert.throws(()=>d.act('confirm'),{code:'STALE'})
+  d.act('cancel')
+  d.choose('Delete all')
+  images.push(shot('a.one','Shared title',100,6))
+  assert.throws(()=>d.act('confirm'),{code:'STALE'})
+  d.act('cancel')
+  d.choose('Delete all')
+  const effect=d.act('confirm').effect
+  assert.equal(effect.type,'galleryDeleteGroup')
+  assert.equal(effect.gameID,'a.one')
+  assert.deepEqual(new Set(effect.ids),new Set(images.filter(item=>item.gameID==='a.one').map(item=>item.id)))
+  d.env.photos.items=images.filter(item=>item.gameID!=='a.one')
+  d.act('result',{title:'Screenshots deleted',detail:'3 screenshots'})
+  assert.equal(d.act('back').title,'Gallery')
+  assert.equal(groups().length,3)
+  assert.ok(groups().some(r=>r.game==='a.two'))
+})
+
+test('Large galleries only return thumbnails for one page, with scope checked across every page',()=>{
+  const d=harness()
+  const [base]=d.env.photos.items
+  const items=d.env.photos.items=Array.from({length:1000},(_,i)=>({...base,id:randomUUID(),captured:i,
+    saved:i,gameID:'example.game'+i%5,title:'Game '+i%5,date:'Time '+i}))
+  d.screen('gallery')
+  assert.equal(d.view.rows.length,8)
+  assert.equal(d.view.rows.filter(r=>r.photo).length,0)
+  d.choose('Game 4',false)
+  assert.match(d.view.detail,/200 screenshots · .*Page 1 of 17/)
+  assert.equal(d.view.rows.filter(r=>r.photo).length,12)
+  assert.equal(d.view.rows[0].photo,items[999].id)
+  d.choose('Next page',false)
+  assert.equal(d.view.rows[d.view.focus].photo,items[939].id)
+  d.choose('Previous page',false)
+  assert.equal(d.view.rows[d.view.focus].photo,items[999].id)
+  for(let i=1;i<17;i++) d.choose('Next page',false)
+  assert.equal(d.view.rows.filter(r=>r.photo).length,8)
+  assert(!d.view.rows.some(r=>r.label==='Next page'))
+  d.choose('Export screenshots')
+  assert.equal(d.act('confirm').effect.ids.length,200)
+  d.act('cancel')
+  for (const item of items) item.bytes=100*1024**2
+  d.act('refresh')
+  d.choose('Export this page')
+  assert.equal(d.act('confirm').effect.ids.length,8)
+  d.act('cancel')
+  d.act('back')
+  assert.equal(d.choose('Export gallery').title,'Gallery too large for one export')
+  d.env.photos={items:[],skipped:0}
+  assert.deepEqual(d.screen('gallery').rows.map(r=>r.label),['Import gallery…'])
+  d.env.photos={failed:true}
+  assert.equal(d.screen('gallery').detail,'Gallery unavailable')
+})
+
 test('S18 library backup verifies every member before preview, independent confirmation, replay and tamper',()=>{
   const d=harness()
   d.start(comet,[null,canonical(r1.payload),null,null,null,null]).call('end')

@@ -18,6 +18,7 @@ class SaveCenter {
     this.documents = documents
     this.excluded = [...excluded, path.dirname(desktop.progress.root)]
     this.gallery = new GalleryFiles(desktop)
+    this.previews = new Set()
     this.serial = 0
   }
 
@@ -27,6 +28,9 @@ class SaveCenter {
   }
 
   close() {
+    this.clearPreviews()
+    this.includeGallery = false
+    this.gallery.photos = null
     this.layer = null
     this.page = null
     this.env = null
@@ -51,12 +55,41 @@ class SaveCenter {
 
   async inventory(layer) {
     const {library, live} = this.desktop
-    const photos = await this.gallery.inventory()
+    const photos = this.includeGallery ? await this.gallery.inventory() : undefined
     check(this.available(layer),'CANCELLED')
     this.env = { games:installed(library,this.menu,live), photos }
   }
 
+  clearPreviews() {
+    for (const name of this.previews) this.desktop.gallery.media.delete(name)
+    this.previews.clear()
+  }
+
+  // Decode only the visible page off the UI thread. The renderer gets
+  // short-lived Home preview URLs, never filenames or photo IDs.
+  async thumbnails(page, panel) {
+    const { photos, gallery } = this.desktop
+    const current = () => this.page === page && this.layer?.panel === panel
+    let changed = false
+    for (const [i,row] of page.rows.entries()) {
+      if (!row.photo) continue
+      try {
+        const bytes = await photos.request('preview',{ id:row.photo,effect:'Original',limit:224 })
+        if (!current()) return
+        const name = gallery.registerPreview(bytes)
+        this.previews.add(name)
+        panel.rows[i].thumbnail = name
+        changed = true
+      } catch {
+        if (!current()) return
+        // Keep the photo icon and metadata available if decoding fails.
+      }
+    }
+    if (changed && current() && this.menu.layer === this.layer) this.desktop.present()
+  }
+
   show(page) {
+    this.clearPreviews()
     if (page.exit) {
       this.menu.back()
       this.close()
@@ -73,6 +106,7 @@ class SaveCenter {
     if (!panel.rows.length) panel.rows.push({key:'back',label:'Back'})
     this.layer.panel = panel
     this.layer.focus = panel.rows[focus || 0].key
+    this.loadingPreviews = this.thumbnails(page,panel)
     if (this.source && page.depth < 2) {
       this.source.close()
       this.source = null
@@ -93,6 +127,7 @@ class SaveCenter {
     if (this.working) return
     if (request.section) {
       this.close()
+      this.includeGallery = ['storage','gallery'].includes(request.section)
       this.menu.show('saves', {panel:{title:'Save Data',detail:'Checking storage…',rows:[{key:'back',label:'Back'}]}})
       this.layer = this.menu.layer
       this.desktop.present('select')
@@ -210,7 +245,7 @@ class SaveCenter {
         const folder = await this.picker(layer,true)
         const batch = new SaveBatch(this.temp,true)
         try {
-          const members = this.gallery.local(batch)
+          const members = this.gallery.local(batch,effect.ids)
           const text = this.store.run({op:'gallery',action:'pack',members})
           const saved = await this.publish(layer,batch,folder,text)
           return result('Gallery exported',members.length + (members.length === 1 ? ' screenshot · ' : ' screenshots · ') +
@@ -239,6 +274,26 @@ class SaveCenter {
         this.gallery.remove(effect.id)
         await this.inventory(layer)
         return result('Screenshot deleted','Other screenshots are unchanged.')
+      case 'galleryDeleteGroup': {
+        check(typeof effect.gameID === 'string','STALE')
+        const ids = this.gallery.selection(effect.ids,effect.gameID)
+        let removed = 0
+        try {
+          for (const id of ids) {
+            if (removed) await new Promise(resolve => setImmediate(resolve))
+            check(this.desktopOnly(layer),'CANCELLED')
+            this.gallery.remove(id)
+            removed++
+          }
+        } catch {
+          await this.inventory(layer)
+          return result('Check your Gallery','Confirmed '+removed+' of '+ids.length+
+            ' deletions. Check the remaining screenshots before retrying.')
+        }
+        await this.inventory(layer)
+        return result('Screenshots deleted',removed+(removed===1?' screenshot':' screenshots')+
+          ' removed. Other groups and saves are unchanged.')
+      }
       default: check(false,'INVALID')
     }
   }

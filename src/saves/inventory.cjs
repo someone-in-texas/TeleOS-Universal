@@ -68,7 +68,9 @@ function scan(store) {
     const id = meta.id.toLowerCase()
     entries.push({ id, name, digest, stamp:stamp(file), item:{
       id, title:label(meta.origin), bytes:Number(file.size), revision:sha(stamp(file) + digest),
-      detail:meta.width + ' × ' + meta.height + ' · ' + timestamp(meta).slice(0,19).replace('T',' ')
+      gameID:meta.origin.gameID || '', captured:Math.round(meta.capturedAt), saved:Math.round(meta.savedAt),
+      date:timestamp(meta).slice(0,19).replace('T',' '),
+      detail:[meta.width + ' × ' + meta.height,meta.origin.screen,meta.effect].join(' · ')
     } })
   }
   return { entries, skipped }
@@ -106,9 +108,26 @@ class GalleryFiles {
     return data
   }
 
-  local(batch) {
+  selection(ids, gameID) {
     this.ready()
-    return [...this.photos.keys()].sort().map((id,i) => {
+    check(Array.isArray(ids) && ids.length && new Set(ids).size === ids.length, 'STALE')
+    if (gameID !== undefined) {
+      check(typeof gameID === 'string' &&
+        [...this.photos.values()].filter(entry => entry.item.gameID === gameID).length === ids.length,'STALE')
+    }
+    // Check the entire selection before publishing or removing even one file.
+    for (const id of ids) {
+      const entry = this.photos.get(id)
+      check(entry && (gameID === undefined || entry.item.gameID === gameID),'STALE')
+      check(stamp(local(path.join(this.folder,entry.name))) === entry.stamp,'STALE')
+    }
+    return [...ids].sort()
+  }
+
+  local(batch, ids) {
+    this.ready()
+    const keys = batch ? this.selection(ids) : [...this.photos.keys()].sort()
+    return keys.map((id,i) => {
       const item = this.photos.get(id)
       if (batch) batch.append(i,this.read(id))
       return {id,bytes:item.item.bytes,sha256:item.digest}

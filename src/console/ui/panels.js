@@ -111,6 +111,7 @@ function panelRows(panel) {
     else if (row.key === 'back' && (row.label === 'Done' || panel.key === 'order')) choice.append(icon('checkmark'))
     else if (row.key.startsWith('sleep-')) choice.append(icon('moon'))
     else if (row.key.startsWith('light-')) choice.append(icon('light'))
+    else if (row.thumbnail) choice.append(picture(row.thumbnail, 'saveThumbnail'))
     else if (row.cover) choice.append(picture(row.cover))
     else if (row.key.startsWith('saves-')) choice.append(icon(({
       'saves-all':'grid','saves-import':'importFile','saves-gallery':'photos','saves-history':'calendar',

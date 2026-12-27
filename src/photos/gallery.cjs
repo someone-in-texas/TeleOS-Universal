@@ -148,6 +148,12 @@ class Gallery {
     this.rendering = false
   }
 
+  registerPreview(data) {
+    const name = 'preview-' + ++this.serial + '.png'
+    this.media.set(name, data)
+    return name
+  }
+
   async load() {
     this.running = true
     try {
@@ -158,8 +164,7 @@ class Gallery {
         try {
           const data = await this.photos.request('preview', request)
           if (!current()) continue
-          const name = 'preview-' + ++this.serial + '.png'
-          this.media.set(name, data)
+          const name = this.registerPreview(data)
           this.names.set(request.key, name)
           if (request.limit === previewSize) this.finishPreview(request.key)
         } catch {

@@ -12,7 +12,7 @@ async function snapshot(contents, name, rectangle) {
     'controllers', 'order', 'tester', 'battery', 'keysDefault', 'keys', 'reader', 'edge', 'types', 'import', 'localReview', 'longShelf',
     'settingsSound', 'settingsDisplay', 'settingsControllers', 'settingsKeyboard', 'settingsAccessibility',
     'settingsShops', 'settingsUpdates', 'settingsSystem', 'settingsHelp',
-    'settingsSaveData', 'saveStorage', 'saveGallery', 'saveFiles', 'saveDetail', 'saveBackup',
+    'settingsSaveData', 'saveStorage', 'saveGallery', 'saveAlbum', 'saveFiles', 'saveDetail', 'saveBackup',
     'consoleLog', 'settingsEnd', 'settingsSmall', 'settingsTV', 'settingsScroll', 'help', 'localShop', 'manageShop', 'copy', 'power', 'shutdown', 'catalogReview', 'catalogChecks',
     'updates', 'updateItem', 'updateReview', 'updateBadge', 'rankings', 'record', 'usb', 'wireless', 'developer',
     'checkedListing', 'shopLog', 'packageSource', 'padAccess', 'packageReview', 'packageChecked', 'trustedGame',

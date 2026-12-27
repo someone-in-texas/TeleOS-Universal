@@ -410,33 +410,118 @@ function saveDesk(host, codec, validator, planner, db, busy) {
   }
 
   const photos = () => env.photos?.items || []
-  const photoBytes = () => env.photos?.failed ? null : photos().reduce((n,x)=>n+x.bytes,0)
+  const photoBytes = (items=photos()) => env.photos?.failed ? null : items.reduce((n,x)=>n+x.bytes,0)
   const photoSummary = () => env.photos?.failed ? 'Gallery unavailable' :
-    quantity(photos().length,'screenshot')+' · '+(env.photos?.skipped||0)+' unreadable or duplicate'
-  function gallery() {
-    page('Gallery',photoSummary()+' · '+exact(photoBytes()))
+    quantity(photos().length,'screenshot')+(env.photos?.skipped ? ' · '+env.photos.skipped+' unreadable or duplicate' : '')
+  const photoPageSize = 12
+  const newest = (a,b) => b.captured-a.captured || b.saved-a.saved || a.id.localeCompare(b.id)
+  const fitsGallery = items => items.length <= 4096 && photoBytes(items) <= 16*1024*codec.MiB
+
+  // The origin ID survives renames and uninstalls. The empty ID is reserved
+  // for console captures, regardless of which game was selected on Home.
+  function albums() {
+    const groups = new Map()
+    for (const item of photos()) {
+      const key = item.gameID
+      if (!groups.has(key)) groups.set(key,{key,items:[],bytes:0})
+      const group = groups.get(key)
+      group.items.push(item)
+      group.bytes += item.bytes
+      if (!group.latest || newest(item,group.latest)<0) group.latest=item
+    }
+    const counts = new Map()
+    for (const group of groups.values()) {
+      group.title = group.key ? group.latest.title : 'TeleOS'
+      counts.set(group.title,(counts.get(group.title)||0)+1)
+    }
+    for (const group of groups.values()) {
+      group.note = !group.key ? 'Console' : counts.get(group.title)>1 ? group.key : ''
+    }
+    return groups
+  }
+
+  // Recheck the reviewed scope after native confirmation. Never resolve a
+  // destructive action by title, a row number or a fresh list of filenames.
+  function confirmPhotos(group,items,remove=false) {
+    const scope = group ? group.items : photos()
+    const fingerprint = list => hash(list.map(x=>[x.id,x.bytes,x.revision,x.gameID]).sort((a,b)=>a[0].localeCompare(b[0])))
+    const digest = fingerprint(scope)
+    const ids = items.map(item=>item.id)
+    const count = quantity(ids.length,'screenshot')
+    const source = group ? group.title+(group.key ? ' ('+group.key+')' : ' console') : 'Your Gallery'
+    const summary = source+' · '+size(photoBytes(items))+'. '
+    if (!remove && !fitsGallery(items)) {
+      return notice('Gallery too large for one export','Open each game to export its screenshots separately. Large groups can be exported one page at a time.')
+    }
+    const warning = remove ?
+      'Permanently delete every listed screenshot in this group, including other pages. This cannot be undone. Export a copy first. Saves and other groups stay unchanged.' :
+      'Includes images, game titles and capture times. Anyone with the copy can view them.'+
+        (!group && env.photos.skipped ? ' '+env.photos.skipped+' unavailable files will stay here.' : '')
+    return ask((remove?'Delete ':'Export ')+count+'?',summary+warning,remove?'Delete':'Choose Folder',()=>{
+      const fresh = group ? albums().get(group.key)?.items : photos()
+      check(!env.photos?.failed && fresh && digest===fingerprint(fresh),'STALE')
+      return remove ? effect('galleryDeleteGroup',{ids,gameID:group.key}) : effect('galleryExport',{ids})
+    })
+  }
+
+  function gallery(p) {
+    page('Gallery',photoSummary()+(env.photos?.failed?'':' · '+size(photoBytes())))
     if (env.photos?.failed) {
       row('Check access to your gallery','Reopen Save Data to try again.','',previous)
       return
     }
-    if (photos().length) desktop('Export gallery…','Copy all readable screenshots and their descriptions.',()=>{
-      const digest=hash(photos())
-      return ask('Export '+quantity(photos().length,'screenshot')+'?',
-        'Includes game titles and capture times. Anyone with the copy can view these images. '+
-        (env.photos.skipped||0)+' unavailable files will stay here.','Choose Folder',()=>{
-          check(digest===hash(photos()),'STALE')
-          return effect('galleryExport')
-        })
-    })
+    const groups = [...albums().values()]
+    const order = p.sort || 0
+    groups.sort((a,b)=>(order===0 ? b.bytes-a.bytes : order===1 ? b.items.length-a.items.length : 0) ||
+      a.title.localeCompare(b.title) || a.key.localeCompare(b.key))
+    if (groups.length>1) row('Sort by','Select to change order.',['Size','Screenshots','Title'][order],
+      ()=>{ p.sort=(order+1)%3; return draw() })
+    if (photos().length) desktop('Export gallery…','Copy all readable screenshots and their descriptions.',
+      ()=>confirmPhotos(null,photos()))
     desktop('Import gallery…','Review an exported gallery. Existing photos are never replaced.',()=>effect('galleryPick'))
-    for(const item of photos()) row(item.title,item.detail,size(item.bytes),()=>child('photo',{item}),{icon:'photos'})
+    if (!p.opened && groups.length) p.focus=view.rows.length
+    p.opened=true
+    for (const group of groups) {
+      const detail = [quantity(group.items.length,'screenshot'),group.note].filter(Boolean).join(' · ')
+      row(group.title,detail,size(group.bytes),()=>child('album',{gameID:group.key}),
+        group.key ? {game:group.key,icon:'game'} : {icon:'photos'})
+    }
+  }
+
+  function album(p) {
+    const group = albums().get(p.gameID)
+    if (!group) return previous()
+    const {items,title,note} = group
+    items.sort(newest)
+    const pages = Math.ceil(items.length/photoPageSize)
+    const at = p.at = Math.min(p.at || 0,pages-1)
+    const visible = items.slice(at*photoPageSize,(at+1)*photoPageSize)
+    const range = pages>1 ? 'Page '+(at+1)+' of '+pages : ''
+    page(title,[quantity(items.length,'screenshot'),size(group.bytes),range,note].filter(Boolean).join(' · '))
+    const step = delta => { p.at+=delta; p.opened=false; return draw() }
+    if (at) row('Previous page','Newer screenshots','',()=>step(-1))
+    if (!p.opened) p.focus=view.rows.length
+    p.opened=true
+    for (const item of visible) {
+      row(item.date,item.detail,size(item.bytes),()=>child('photo',{item}),{icon:'photos',photo:item.id})
+    }
+    if (at+1<pages) row('Next page','Older screenshots','',()=>step(1))
+    if (fitsGallery(items)) {
+      desktop('Export screenshots…','Copy all '+quantity(items.length,'screenshot')+' in this group.',
+        ()=>confirmPhotos(group,items))
+    } else {
+      desktop('Export this page…','Too large for one export. Copy each page separately.',
+        ()=>confirmPhotos(group,visible))
+    }
+    desktop('Delete all screenshots in group…','Permanently remove '+quantity(items.length,'screenshot')+
+      ' · '+size(group.bytes)+'.',()=>confirmPhotos(group,items,true),true)
   }
   function photo(p) {
     const {item}=p
-    page(item.title,item.detail+' · '+exact(item.bytes))
-    row('Screenshot',item.detail,size(item.bytes),null,{icon:'photos'})
+    page(item.title,item.date+' · '+exact(item.bytes))
+    row('Screenshot',item.detail,size(item.bytes),null,{icon:'photos',photo:item.id})
     desktop('Delete screenshot…','Permanent. Export the gallery first to keep a copy.',()=>
-      ask('Delete this screenshot?',item.title+' · '+item.detail+'. This cannot be undone.','Delete',()=>{
+      ask('Delete this screenshot?',item.title+' · '+item.date+' · '+item.detail+'. This cannot be undone.','Delete',()=>{
         check(photos().some(x=>x.id===item.id && hash(x)===hash(item)),'STALE')
         return effect('galleryDelete',{id:item.id})
       }),true)
@@ -446,7 +531,8 @@ function saveDesk(host, codec, validator, planner, db, busy) {
     if (!p) return {exit:true}
     const g=p.id?lookup(p.id):null
     switch (p.kind) {
-      case 'gallery': gallery(); break
+      case 'gallery': gallery(p); break
+      case 'album': album(p); break
       case 'photo': photo(p); break
       case 'game': gamePage(g); break
       case 'versions': versions(g); break
@@ -516,8 +602,12 @@ function saveDesk(host, codec, validator, planner, db, busy) {
         return ask('Add '+quantity(count,'screenshot')+'?',summary+'. Existing screenshots will stay unchanged.',
           'Import',()=>effect('galleryCommit',{digest}))
       }
-      if (action==='result' && ['publish','galleryExport','galleryDelete','galleryCommit'].includes(prev.type)) {
-        if (prev.type==='galleryDelete') stack.pop()
+      if (action==='result' && ['publish','galleryExport','galleryDelete','galleryDeleteGroup','galleryCommit'].includes(prev.type)) {
+        if (prev.type==='galleryDelete' || prev.type==='galleryDeleteGroup') {
+          stack.pop()
+          if (here()?.kind==='album' && !photos().some(item=>item.gameID===here().gameID)) stack.pop()
+          if (here()?.kind==='album') here().opened=false
+        }
         if (prev.type==='publish') {
           selection.clear()
           if (here().kind==='reviewExport') stack.pop()

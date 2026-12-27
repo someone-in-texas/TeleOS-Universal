@@ -52,8 +52,22 @@ async function verifySaves(desktop, paint, comet, session) {
     assert.ok(saves.page.rows.some(row => row.game === game.id && /[BMKG]/.test(row.value)))
     await capture('saveStorage')
     await choose('Gallery')
-    assert.match(saves.page.detail,/bytes/)
+    assert.match(saves.page.detail,/screenshots · [\d.]+ [KM]?B/)
+    assert.equal(saves.page.rows.filter(row=>row.game===game.id).length,1)
+    assert.equal(saves.page.rows.filter(row=>row.label==='TeleOS').length,1)
     await capture('saveGallery')
+    await choose(game.title)
+    await saves.loadingPreviews
+    await until(contents,function storageThumbnails() {
+      const images=[...document.querySelectorAll('#layer .saveThumbnail')]
+      return images.length>=2 && images.every(image=>image.complete && image.naturalWidth>0 && image.naturalWidth<=224)
+    })
+    await capture('saveAlbum')
+    await choose('Delete all')
+    assert.equal(saves.page.title,'Mouse or keyboard required')
+    await pad('back')
+    await pad('back')
+    assert.equal(saves.previews.size,0)
     await choose('Import gallery')
     assert.equal(saves.page.title,'Mouse or keyboard required')
     await pad('back')

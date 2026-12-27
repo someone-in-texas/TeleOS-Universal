@@ -15,6 +15,7 @@ const { SaveBatch, publish } = require('../src/saves/transfer.cjs')
 const { usage } = require('../src/saves/inventory.cjs')
 const { PhotoStore } = require('../src/photos/store.cjs')
 const { Photos } = require('../src/photos/worker.cjs')
+const { Gallery } = require('../src/photos/gallery.cjs')
 const { encode } = require('../src/photos/pixels.cjs')
 
 const sample = path.resolve(__dirname,'../reference/comet-v1')
@@ -184,7 +185,7 @@ function consoleFixture(t) {
   t.after(async () => { await photos.close(); progress.close() })
   const controller = { root,menu,progress,storage,photos,active:true,smoke:true,
     window:{isDestroyed:()=>false,isFullScreen:()=>false,isMinimized:()=>false},
-    gallery:{saving:false}, capture:{pending:new Set()}, present() {},
+    gallery:new Gallery(photos,()=>{},()=>{}), capture:{pending:new Set()}, present() {},
     library:{includesGame:()=>true, open:()=>cartridge, manifest:()=>path.join(sample,'cartridge.xml')} }
   const state = {path:external,accept:false,dialogs:0,pickers:0}
   const center = new SaveCenter(controller,{temp,excluded:[],choose:async () => {
@@ -195,6 +196,8 @@ function consoleFixture(t) {
     assert.equal(options.defaultId,0)
     assert.equal(options.cancelId,0)
     assert.ok(options.detail)
+    state.lastWarning = options
+    state.onReview?.()
     state.dialogs++
     return {response:state.accept ? 1 : 0}
   }})
@@ -319,7 +322,7 @@ test('Gallery storage, keyboard confirmations, exact bytes, append-only import, 
   const name = store.known.get(meta.id).name
   const original = fs.readFileSync(path.join(a.folder,name))
   const page = await a.open('gallery')
-  assert.match(page.detail,/1 screenshot · .*bytes/)
+  assert.match(page.detail,/1 screenshot · [\d.]+ [KM]?B/)
   await a.choose('Export gallery',true)
   await a.back()
   assert.equal(a.state.dialogs+a.state.pickers,0)
@@ -329,6 +332,8 @@ test('Gallery storage, keyboard confirmations, exact bytes, append-only import, 
   assert.deepEqual(fs.readFileSync(path.join(dir,'000001.png')),original)
   await a.back()
   await a.choose('Comet Run')
+  await a.choose(a.center.page.rows[0].label,true)
+  assert.match(a.center.page.detail,/bytes/)
   a.state.accept = false
   await a.choose('Delete screenshot')
   assert.deepEqual(fs.readFileSync(path.join(a.folder,name)),original)
@@ -349,4 +354,94 @@ test('Gallery storage, keyboard confirmations, exact bytes, append-only import, 
   assert.match((await a.choose('Import gallery')).detail,/1 conflict skipped/)
   assert.deepEqual(fs.readFileSync(photo),changed)
   assert.deepEqual(fs.readdirSync(a.temp),[])
+})
+
+test('Gallery limits previews to a page and protects other games, console screens, duplicates and saves',async t => {
+  const a = consoleFixture(t)
+  const store = new PhotoStore(a.folder)
+  const png = encode({width:40,height:22,rgba:Buffer.alloc(40*22*4,72)})
+  const time = Date.UTC(2026,10,5)
+  const take = (title,key,i) => store.capture(png,key ? {source:'Game',title,gameID:key,screen:'Game'} :
+    {source:'TeleOS',title:'TeleOS',screen:'Home'},'1',time+i*1000,0)
+  const group = Array.from({length:13},(_,i)=>take(i?'Harbor':'Old Harbor',id,i))
+  const other = take('Harbor','example.unrelated',17)
+  const system = take('TeleOS',null,18)
+  const file = meta => path.join(a.folder,store.known.get(meta.id).name)
+  const original = new Map([...group,other,system].map(meta=>[meta.id.toLowerCase(),fs.readFileSync(file(meta))]))
+  const skipped = path.join(a.folder,'unreadable.png')
+  fs.writeFileSync(skipped,'leave this file')
+  const gallery=a.center.desktop.gallery
+  await a.open('all')
+  assert.equal(a.center.desktop.photos.worker,undefined)
+  const total = await a.open('gallery')
+  assert.match(total.detail,/15 screenshots · 1 unreadable/)
+  assert.equal(total.rows.filter(r=>r.label==='Harbor').length,2)
+  assert.equal(gallery.media.size,0)
+  assert.equal(total.rows.find(r=>r.game===id).detail,'13 screenshots · '+id)
+  const album = await a.choose('Harbor',true)
+  assert.match(album.detail,/13 screenshots · .*Page 1 of 2/)
+  assert.equal(album.rows[0].photo,group[12].id.toLowerCase())
+  await a.center.loadingPreviews
+  assert.equal(gallery.media.size,12)
+  assert.ok(a.menu.rows.filter(r=>r.thumbnail).every(r=>/^preview-\d+\.png$/.test(r.thumbnail)))
+  assert(!JSON.stringify(a.menu.view().panel).includes(group[12].id.toLowerCase()))
+  const last = await a.choose('Next page',true)
+  await a.center.loadingPreviews
+  assert.equal(gallery.media.size,1)
+  assert.equal(last.rows[last.focus].photo,group[0].id.toLowerCase())
+  assert.equal((await a.choose('Delete all',true)).title,'Mouse or keyboard required')
+  await a.back()
+  assert.equal((await a.choose('Export screenshots',true)).title,'Mouse or keyboard required')
+  await a.back()
+  assert.equal(a.state.dialogs+a.state.pickers,0)
+  a.state.accept=true
+  assert.equal((await a.choose('Export screenshots')).title,'Gallery exported')
+  const dir=a.file('teleos-gallery')
+  const index=JSON.parse(fs.readFileSync(path.join(dir,'index.json'),'utf8'))
+  assert.deepEqual(new Set(index.members.map(item=>item.id)),new Set(group.map(meta=>meta.id.toLowerCase())))
+  index.members.forEach(({id},i)=>assert.deepEqual(fs.readFileSync(path.join(dir,String(i+1).padStart(6,'0')+'.png')),original.get(id)))
+  await a.back()
+  a.state.accept=false
+  await a.choose('Delete all')
+  assert.match(a.state.lastWarning.message,/Delete 13 screenshots/)
+  assert.ok(a.state.lastWarning.detail.includes(id))
+  assert.equal(store.index().photos.length,15)
+  a.state.accept=true
+  assert.equal((await a.choose('Delete all')).title,'Screenshots deleted')
+  assert.deepEqual(new Set(store.index().photos.map(item=>item.id)),new Set([other.id,system.id]))
+  for (const meta of [other,system]) assert.deepEqual(fs.readFileSync(file(meta)),original.get(meta.id.toLowerCase()))
+  assert.equal(fs.readFileSync(skipped,'utf8'),'leave this file')
+  assert.equal((await a.back()).title,'Gallery')
+  a.state.path=path.join(dir,'index.json')
+  assert.equal((await a.choose('Import gallery')).title,'Gallery imported')
+  assert.equal(store.index().photos.length,15)
+  assert.deepEqual(fs.readdirSync(a.temp),[])
+  await a.back()
+  await a.choose('Harbor',true)
+  await a.back()
+  await a.center.loadingPreviews
+  assert.equal(gallery.media.size,0)
+})
+
+test('Gallery rechecks membership after native consent and blocks fullscreen bulk deletion',async t => {
+  const a=consoleFixture(t)
+  const store=new PhotoStore(a.folder)
+  const png=encode({width:24,height:24,rgba:Buffer.alloc(24*24*4,167)})
+  const take=()=>store.capture(png,{source:'Game',title:'Harbor',gameID:id,screen:'Game'},'1')
+  const first=take()
+  take()
+  await a.open('gallery')
+  await a.choose('Harbor')
+  a.state.accept=true
+  a.menu.full=true
+  await a.choose('Delete all')
+  assert.equal(a.state.dialogs,0)
+  a.menu.full=false
+  await a.back()
+  a.state.onReview=take
+  await a.choose('Delete all')
+  assert.equal(a.state.dialogs,1)
+  assert.equal(a.menu.layer.panel.title,'Check Save Data')
+  assert.equal(store.index().photos.length,3)
+  assert(store.known.has(first.id))
 })

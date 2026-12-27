@@ -260,7 +260,7 @@ function preview() {
     'contrastSelector.png', 'forcedSelector.png', 'contrastShop.png', 'forcedShop.png', 'wishlist.png', 'emptyWishlist.png',
     'settingsSound.png', 'settingsDisplay.png', 'settingsControllers.png', 'settingsKeyboard.png', 'settingsAccessibility.png',
     'settingsShops.png', 'settingsUpdates.png', 'settingsSystem.png', 'settingsHelp.png',
-    'settingsSaveData.png', 'saveStorage.png', 'saveGallery.png', 'saveFiles.png', 'saveDetail.png', 'saveBackup.png',
+    'settingsSaveData.png', 'saveStorage.png', 'saveGallery.png', 'saveAlbum.png', 'saveFiles.png', 'saveDetail.png', 'saveBackup.png',
     'consoleLog.png', 'settingsEnd.png', 'settingsSmall.png', 'settingsTV.png', 'settingsScroll.png', 'help.png', 'localShop.png', 'manageShop.png', 'copy.png', 'developer.png', 'power.png', 'shutdown.png',
     'updates.png', 'updateItem.png', 'updateReview.png', 'updateBadge.png', 'rankings.png', 'record.png',
     'catalogReview.png', 'catalogChecks.png', 'checkedListing.png', 'shopLog.png', 'search.png', 'paired.png',

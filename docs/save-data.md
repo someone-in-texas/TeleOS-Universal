@@ -8,7 +8,7 @@ Use a controller to browse the lists, enter details, scroll and go back. To pick
 
 * **Storage Management** shows available space on the save volume, active data, history, pinned data and the size of each installed, bundled or linked game. The game size covers its local files, excluding repository metadata and Finder layout files. It can include files outside the runtime inside the game folder. Open a game to see its version and when it was last played beside the readable size. An unavailable measurement is not zero.
 * A file's **Storage** row separates game data from the complete save with metadata. A date helps identify a copy. It never decides which progress wins. History contains inactive versions. Pinned data is already included in history. These are logical sizes. Shared payloads, filesystem allocation, database overhead and temporary staging can change actual disk use.
-* **Gallery** lists readable screenshots, their sizes and the total. Open a screenshot's details for the exact size. The Home Gallery remains the place to view pictures. Unreadable or duplicate items can be skipped. Check the count before relying on an export.
+* **Gallery** shows the total space for readable screenshots and one row per game. Sort by size, screenshot count or title. TeleOS screens have their own group. Open a group for dated thumbnails and file sizes, newest first, 12 per page. Select one for the exact size. Home → Gallery has full-size pictures and filters. Check the count of skipped unreadable or duplicate files before relying on an export.
 * **This game manages its own saves** means the game still uses its own storage. Its private progress is outside these totals and backups. Use that game's own transfer instructions. Play time, accounts, credentials, device choices and settings are separate.
 
 ## Move a save to another console
@@ -46,7 +46,11 @@ If space runs out, cancel and leave the source intact. Free room for the new fil
 
 ## Copy your Gallery
 
-Choose **Gallery → Export gallery**. Copy the entire `.teleos-gallery` directory. Screenshots and descriptions may show names, messages or other personal information. At the destination choose **Import gallery** and select its `index.json`. Compare the count and size. Only new pictures are added. A duplicate is skipped. A conflicting picture with the same ID leaves the existing one intact. Review the result before removing anything. Retry the original folder after a partial import.
+Choose **Gallery → Export gallery** for all readable pictures or select a game and choose **Export screenshots** for that group across all pages. If the collection exceeds 4,096 images or 16 GiB, export groups separately. An oversized group offers **Export this page**. Keep each export in its own folder. Screenshots and descriptions may show names, messages or other personal information.
+
+Copy the entire `.teleos-gallery` directory. At the destination choose **Import gallery** and select its `index.json`. Compare the count and size. Only new pictures are added. A duplicate is skipped. A conflicting picture with the same ID leaves the existing one intact. Review the result before removing anything. Retry the original folder after a partial import.
+
+To remove one screenshot, open it first. **Delete all screenshots in group** covers every page in that group, including filtered copies. Review the name, count and size, and verify a backup before confirming. A renamed game keeps its group. Different games with the same name have separate IDs. Removing screenshots is permanent and leaves saved games alone.
 
 ## Older games and rollback
 

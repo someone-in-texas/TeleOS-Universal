@@ -51,6 +51,7 @@ h2 { flex: 1; font-size: 3.4rem; font-weight: 700; line-height: 1.16; letter-spa
 .choice.twoLines { min-height: 7.2rem }
 .choice .name { margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .choice img { height: 4.2rem; width: 4.2rem; border-radius: .7rem; object-fit: cover }
+.choice img.saveThumbnail { width: 8rem; height: 4.5rem; flex: none; object-fit: contain; background: #080e24 }
 .choice svg { width: 3.2rem; height: 2.5rem; color: var(--mist) }
 .bullet { width: .86rem; height: .86rem; border-radius: 50%; margin: 0 1.17rem; background: #cce0ff80 }
 .choice .value { color: var(--mist); font-size: 1.8rem; font-variant-numeric: tabular-nums }
