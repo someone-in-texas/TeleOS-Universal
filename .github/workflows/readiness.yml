@@ -105,7 +105,8 @@ jobs:
           test "$(id -u)" != 0
           options=()
           if [[ "$SUITE" == full ]]; then options+=(--download); fi
-          dbus-run-session -- xvfb-run -a -s '-screen 0 1920x1080x24 -nolisten tcp' python -I tools/readiness.py "$SUITE" "$TARGET" --execution virtualized "${options[@]}"
+          # Leave room for Electron's 1920x1080 window without triggering the X11 full-screen adjustment.
+          dbus-run-session -- xvfb-run -a -s '-screen 0 2560x1440x24 -nolisten tcp' python -I tools/readiness.py "$SUITE" "$TARGET" --execution virtualized "${options[@]}"
       - name: Run on the Windows desktop
         if: runner.os == 'Windows'
         shell: pwsh

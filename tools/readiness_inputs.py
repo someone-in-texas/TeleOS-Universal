@@ -67,11 +67,15 @@ def sdl(project, network):
 
 
 def stage(network):
+    # Only fixed labels go into hosted logs, even if a fetch fails mid-stream.
+    print("Checking official cartridges and Home theme", flush=True)
     doc, theme = inputs()
     fetch = download if network else None
     prepare(ROOT, doc, theme, fetch)
     prepare(ROOT, doc, theme)
+    print("Checking Orbit inputs", flush=True)
     orbit(ROOT, fetch)
+    print("Checking SDL source", flush=True)
     sdl(ROOT, network)
 
 

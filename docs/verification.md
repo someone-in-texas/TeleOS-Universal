@@ -75,6 +75,10 @@ An unrelated desktop failure still allows the transfer checks to run. A missing 
 
 ### Diagnosing a failed check
 
+For `settings-layout` on X11, check the virtual screen size. Electron can shrink a window that exactly fills a 1920 × 1080 display to 1919 × 1079. Reproduce the hosted desktop with `xvfb-run -a -s '-screen 0 2560x1440x24 -nolisten tcp'` before the verification command. Settings still has to render at both 850 × 480 and 1920 × 1080.
+
+The pinned input check names the selection being verified. `input-unavailable` means the server refused or could not serve a request. Check for a temporary interruption before retrying. For `input-integrity`, compare the approved source, size and digest before proceeding. Never bypass a pin.
+
 The Windows full suite uses the same `tests/*.test.cjs` selection as `npm test` with two workers and an extra progress reporter. The original 15-minute limit applies. On either Windows CPU the image test verifies a real NTFS junction. The corresponding Mac framework alias case runs on POSIX filesystems.
 
 Failures show the last desktop stage and, where available, the check’s line number. Use the exact tested revision. A unit group number is the one-based index in the sorted list of `tests/*.test.cjs` files. An application group uses all `.cjs` paths under `src`, sorted with forward slashes. This keeps untrusted error messages and absolute paths out of the shared log.

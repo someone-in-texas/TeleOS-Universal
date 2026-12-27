@@ -44,6 +44,11 @@ class Safety(unittest.TestCase):
                          ["settings-layout"])
         self.assertEqual(diagnoses("Check location: src/checks/not-public.cjs:10:4"), [])
         self.assertEqual(diagnoses("expected the tested Electron archive"), ["runtime-cache"])
+        self.assertEqual(diagnoses("public input unavailable (HTTP 429) private"), ["input-unavailable"])
+        self.assertEqual(diagnoses("public file differs from pin: private"), ["input-integrity"])
+        self.assertEqual(diagnoses("wrong SDL digest"), ["input-integrity"])
+        self.assertEqual(diagnoses("incomplete public input"), ["network"])
+        self.assertEqual(diagnoses("public input deadline exceeded"), ["deadline"])
         self.assertEqual(diagnoses("Preview badge refusal timed out."), ["deadline", "preview-badge"])
         self.assertEqual(diagnoses("Console smoke test timed out after 90 seconds."),
                          ["deadline", "preview-console"])
