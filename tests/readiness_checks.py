@@ -82,6 +82,12 @@ class Safety(unittest.TestCase):
         self.assertEqual(diagnoses("Renderer check timed out in filterFrame"), [
             "deadline", "filter-frame", "renderer-time"])
 
+    def test_gallery_failure_omits_image_and_local_details(self):
+        for stage in ("selection", "worker", "index", "count", "thumbnails", "photo"):
+            self.assertEqual(diagnoses(f"Gallery check failed ({stage}) private"), ["gallery-" + stage])
+        self.assertEqual(diagnoses("Gallery check failed (private)"), [])
+        self.assertEqual(diagnoses("Missing expected renderer state in albumFrame"), ["gallery-frame"])
+
     def test_interrupted_runs_report_only_reviewed_milestones_and_ordinals(self):
         text = ("Test marker start 1 1\nTest marker start 3 2\nTest marker end 3 2\n"
                 "Test marker start 4 100\nTest marker fail 4 100\nTest marker start 4 22 private\n"

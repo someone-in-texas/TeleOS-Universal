@@ -8,6 +8,7 @@ const { app } = require('electron')
 const { read, until, wheel } = require('./renderer.cjs')
 const { snapshot } = require('./snapshot.cjs')
 const { filterReady } = require('./filters.cjs')
+const { albumReady, waitForPhoto } = require('./album.cjs')
 const { accessibleHome, panelControls, quietHeader, contrast, homeReceipts, focusControl, homeMotion } = require('./accessibility.cjs')
 const { summary } = require('../console/history.cjs')
 const { artInfo } = require('../packages/art.cjs')
@@ -581,6 +582,7 @@ async function interruptedPreview(desktop) {
   const source = gallery.photos
   const delayed = Promise.withResolvers()
   const previous = gallery.large
+  const id = gallery.selected.id
   let pending = false
   gallery.photos = {
     request(kind, data) {
@@ -606,11 +608,12 @@ async function interruptedPreview(desktop) {
     gallery.photos = source
     if (pending) delayed.reject(new Error('Superseded preview'))
   }
-  await until(contents, function recovered() {
+  const recovered = await waitForPhoto(gallery, id)
+  await until(contents, function recovered(name) {
     return document.querySelector('.effectName')?.textContent === 'Twilight' &&
-      !!document.querySelector('.mainPhoto[aria-busy="false"] img') &&
+      document.querySelector('.mainPhoto[aria-busy="false"] img')?.getAttribute('src') === name &&
       !!document.querySelector('.albumActions [data-action="select"]:enabled')
-  }, 10000)
+  }, 4500, recovered)
   assert.ok(gallery.canSave && gallery.large !== previous)
 }
 
@@ -625,11 +628,7 @@ async function verifyGallery(desktop, gameShot) {
   await desktop.dispatch('openPhotos')
   assert.equal(folders.length, 0)
   await desktop.dispatch('gallery')
-  await until(contents, function album() {
-    return document.querySelectorAll('.photoTile img').length === 6 &&
-      document.querySelector('.photoTile.current')?.getAttribute('aria-label').includes('Original') &&
-      document.querySelector('.photoSort span')?.textContent === 'Newest first'
-  }, 10000)
+  await albumReady(desktop, false)
   assert.equal(gallery.items.length, 6)
   await desktop.dispatch('openPhotos', true)
   assert.equal(folders.length, 0)
@@ -655,10 +654,11 @@ async function verifyGallery(desktop, gameShot) {
   })
   assert.ok(blocked)
   await desktop.dispatch('select')
-  await until(contents, function viewer() {
-    return !!document.querySelector('.mainPhoto img') &&
+  const original = await waitForPhoto(gallery, gameShot.id)
+  await until(contents, function viewer(name) {
+    return document.querySelector('.mainPhoto[aria-busy="false"] img')?.getAttribute('src') === name &&
       !!document.querySelector('.photoFrame [aria-label="Previous photo"]')
-  })
+  }, 4500, original)
   const details = await read(contents, function photoDetails() {
     return document.querySelector('.viewerDetail').textContent
   })
@@ -688,12 +688,13 @@ async function verifyGallery(desktop, gameShot) {
   await filterReady(desktop, gameShot.id, 'Twilight', false)
   await paint(contents, 'filter')
   await desktop.dispatch('details')
-  await until(contents, function compare() {
+  const before = await waitForPhoto(gallery, gameShot.id)
+  await until(contents, function compare(name) {
     return document.querySelector('.effectName')?.textContent === 'Before' &&
-      !!document.querySelector('.mainPhoto[aria-busy="false"] img') &&
+      document.querySelector('.mainPhoto[aria-busy="false"] img')?.getAttribute('src') === name &&
       !!document.querySelector('.photoFrame [aria-label="Next filter"]') &&
       !!document.querySelector('.albumActions [data-action="select"]:disabled')
-  })
+  }, 4500, before)
   await interruptedPreview(desktop)
   await desktop.dispatch('select')
   assert.equal(gallery.items.length, 7)
@@ -703,16 +704,13 @@ async function verifyGallery(desktop, gameShot) {
   await until(desktop.notice.contents, function copySaved() {
     return document.querySelector('p')?.textContent === 'Copy saved'
   })
-  await until(contents, function saved() {
+  const saved = await waitForPhoto(gallery, gallery.selected.id)
+  await until(contents, function saved(name) {
     return document.querySelector('.viewerTitle b')?.textContent === 'Twilight copy' &&
-      !!document.querySelector('.photoFrame [aria-busy="false"] img')
-  })
+      document.querySelector('.photoFrame [aria-busy="false"] img')?.getAttribute('src') === name
+  }, 4500, saved)
   await desktop.dispatch('back', true)
-  await until(contents, function twoPages() {
-    return document.querySelectorAll('.usingPad .photoTile img').length === 6 &&
-      document.querySelector('.photoTile.current .filterName')?.textContent === 'Twilight' &&
-      !!document.querySelector('[aria-label="Next page"]:enabled')
-  })
+  await albumReady(desktop, true)
   await paint(contents, 'albumPad')
   const source = gallery.photos
   gallery.photos = {

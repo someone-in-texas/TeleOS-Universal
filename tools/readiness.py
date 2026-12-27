@@ -71,6 +71,9 @@ def diagnoses(output):
                          "renderer", "detached", "interaction")},
         **{"filter-" + stage: ("Filter check failed (" + stage + ")",)
            for stage in ("selection", "input", "worker", "preview", "strip")},
+        **{"gallery-" + stage: ("Gallery check failed (" + stage + ")",)
+           for stage in ("selection", "worker", "index", "count", "thumbnails", "photo")},
+        "gallery-frame": ("Missing expected renderer state in albumFrame", "Renderer check timed out in albumFrame"),
         "filter-frame": ("Missing expected renderer state in filterFrame", "Renderer check timed out in filterFrame"),
         "flight-stalled": ("Flight progress check failed (stalled)",),
         "flight-clock": ("Flight progress check failed (clock)",),

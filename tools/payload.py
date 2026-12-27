@@ -39,7 +39,7 @@ APP_FILES = (
     "src/checks/reader.cjs", "src/checks/files.cjs", "src/checks/profile-preview.cjs",
     "src/checks/renderer.cjs", "src/checks/media.cjs", "src/checks/editing.cjs", "src/checks/rendering.cjs",
     "src/checks/timing.cjs", "src/checks/progress.cjs", "src/checks/accessibility.cjs",
-    "src/checks/paired.cjs", "src/checks/menu-music.cjs", "src/checks/filters.cjs",
+    "src/checks/paired.cjs", "src/checks/menu-music.cjs", "src/checks/filters.cjs", "src/checks/album.cjs",
     "src/console/settings.cjs", "src/console/ui/settings.js", "src/console/ui/settings.css",
     "src/console/compatibility.cjs", "src/console/compatibility-report.cjs", "src/console/compatibility-panels.cjs",
     "src/console/trial.cjs", "src/console/trial/index.html", "src/console/trial/trail.js", "src/console/trial/sky.css",

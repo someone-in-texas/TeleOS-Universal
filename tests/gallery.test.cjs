@@ -5,6 +5,7 @@ const { setImmediate: turn } = require('node:timers/promises')
 const { original, copy } = require('../src/photos/format.cjs')
 const { Gallery } = require('../src/photos/gallery.cjs')
 const { waitForPreviews } = require('../src/checks/filters.cjs')
+const { waitForAlbum, waitForPhoto } = require('../src/checks/album.cjs')
 
 function photo(i) {
   return original({ title: 'TeleOS', source: 'TeleOS', screen: 'Home' }, '0.0.0', 320, 180, 10000 - i, 0)
@@ -309,6 +310,79 @@ test('PHOTO-05 an immediate filter change skips the superseded full-size render'
   assert.equal(gallery.view().filters.filter(row => row.image).length, 8)
   assert.equal(gallery.media.get(gallery.large).toString(), 'Neon Glow')
   assert.ok(gallery.canSave)
+})
+
+test('PHOTO-04 allow movement through a slow page, verify six distinct thumbnail sources in order', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
+  const requests = []
+  const { gallery } = fixture(6, ({ id }) => {
+    const deferred = Promise.withResolvers()
+    requests.push({ ...deferred, id })
+    return deferred.promise
+  })
+  await gallery.open()
+  const page = waitForAlbum(gallery, 6)
+  for (let i = 0; i < 6; i++) {
+    t.mock.timers.tick(1750)
+    await turn()
+    assert.equal(requests.length, i + 1)
+    requests[i].resolve(Buffer.from(requests[i].id))
+    await turn()
+    t.mock.timers.tick(25)
+    await turn()
+  }
+  const images = await page
+  assert.equal(new Set(images).size, 6)
+  assert.deepEqual(images.map(name => gallery.media.get(name).toString()), gallery.visible.map(item => item.id))
+})
+
+test('PHOTO-04 a stalled index or tile fails, even with an otherwise healthy console', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
+  for (const stage of ['index', 'thumbnails']) {
+    const { gallery } = fixture(6, () => new Promise(() => {}))
+    if (stage === 'index') {
+      gallery.photos.request = () => new Promise(() => {})
+      void gallery.open()
+    } else await gallery.open()
+    const blocked = assert.rejects(waitForAlbum(gallery, 6), { message: 'Gallery check failed (' + stage + ')' })
+    t.mock.timers.tick(10000)
+    await blocked
+    gallery.close()
+  }
+})
+
+test('PHOTO-04 partial progress cannot extend the total page limit', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
+  const { gallery } = fixture(6, ({ id }) => new Promise(resolve => {
+    setTimeout(() => resolve(Buffer.from(id)), 5000)
+  }))
+  await gallery.open()
+  const blocked = assert.rejects(waitForAlbum(gallery, 6), /failed \(thumbnails\)/)
+  for (let n = 0; n < 4; n++) {
+    t.mock.timers.tick(5000)
+    await turn()
+  }
+  await blocked
+  assert.equal(gallery.media.size, 4)
+  gallery.close()
+})
+
+test('PHOTO-04 never accept a missing capture, skipped file, read failure or changed selection', async () => {
+  const { gallery, send } = fixture(6)
+  await gallery.open()
+  await turn()
+  await assert.rejects(waitForAlbum(gallery, 7), /failed \(count\)/)
+  gallery.skipped = 1
+  await assert.rejects(waitForAlbum(gallery, 6), /failed \(count\)/)
+  gallery.skipped = 0
+  await send('select')
+  await assert.rejects(waitForAlbum(gallery, 6), /failed \(selection\)/)
+  await assert.rejects(waitForPhoto(gallery, 'different'), /failed \(selection\)/)
+  assert.equal(await waitForPhoto(gallery, gallery.selected.id), gallery.large)
+  const broken = fixture(6, async () => { throw new Error('Private path') }).gallery
+  await broken.open()
+  await turn()
+  await assert.rejects(waitForAlbum(broken, 6), { message: 'Gallery check failed (worker)' })
 })
 
 test('PHOTO-05 the full preview and last thumbnail have independent deadlines', async t => {
