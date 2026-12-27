@@ -1,5 +1,7 @@
 from pathlib import Path
 import json
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -11,7 +13,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from readiness import (Evidence, MATRIX, ROOT, ev, raw_env, publish_local, validate_output, local_folder,
                        diagnoses, checkpoints)
 import check_artifacts
-from readiness_results import PAIRED, check_tests, checkout_tests, structured, WARNING, desktop, verify_pair_tests, console
+from readiness_inputs import orbit
+from readiness_results import verify_build_tests, PAIRED, check_tests, checkout_tests, structured, WARNING, desktop, verify_pair_tests, console
 from check_environment import arch, volumes, linux_image, kernel_version
 from contract.safety import Invalid
 
@@ -133,6 +136,42 @@ class Safety(unittest.TestCase):
         with patch.dict("os.environ", {"GITHUB_TOKEN": "test", "ACTIONS_CACHE_URL": "test", "GH_TOKEN": "test",
                                        "NODE_AUTH_TOKEN": "test", "SSH_AUTH_SOCK": "test"}, clear=True):
             self.assertNotIn("test", raw_env(Path(".")).values())
+
+    def test_both_actual_offline_build_test_names_are_required(self):
+        source = (ROOT / "tests/build.test.cjs").read_text("utf-8")
+        cases = re.findall(r"^test\('([^']+)',", source, re.M)
+        verify_build_tests(cases)
+        verify_build_tests([case + " (12.375ms)" for case in cases])
+        self.assertEqual(diagnoses("Missing required offline build check"), ["build-check-missing"])
+        for word in ("Comet Run", "Signal Bench"):
+            partial = [name for name in cases if word not in name]
+            with self.assertRaises(ValueError):
+                verify_build_tests(partial + ["build all six payloads offline"])
+
+    def test_offline_orbit_fixture_is_pinned_and_preserves_existing_staging(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / ".local/tmp") as tmp:
+            project = Path(tmp)
+            (project / ".local").mkdir()
+            pin = Path("reference/mac/orbit.json")
+            (project / pin.parent).mkdir(parents=True)
+            shutil.copyfile(ROOT / pin, project / pin)
+            source = Path("tests/fixtures/orbit")
+            shutil.copytree(ROOT / source, project / source)
+            with patch("http.client.HTTPSConnection", side_effect=AssertionError):
+                orbit(project)
+                orbit(project)
+            saved = project / ".local/inputs/orbit/NOTICE"
+            original = saved.read_bytes()
+            self.assertEqual(original, (ROOT / source / "NOTICE").read_bytes())
+            saved.write_bytes(b"preserve")
+            with self.assertRaises(Invalid):
+                orbit(project)
+            self.assertEqual(saved.read_bytes(), b"preserve")
+            saved.write_bytes(original)
+            (project / source / "NOTICE").write_bytes(b"changed")
+            with self.assertRaises(Invalid):
+                orbit(project)
+            self.assertEqual(saved.read_bytes(), original)
 
     def test_empty_missing_or_skipped(self):
         good = "✔ example\n" + "".join("ℹ " + key + " " + str(n) + "\n" for key, n in

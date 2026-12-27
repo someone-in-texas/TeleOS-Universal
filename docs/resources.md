@@ -111,7 +111,7 @@ npm run console:smoke -- --profile minimal --theme
 
 ## Optional offline shop example
 
-For local shop and library testing, the same public revision has an independent [Orbit Arcade example](https://github.com/someone-in-texas/TeleOS-for-Mac/tree/fc3e814f16f52e65c06a2c87944fab8f150630aa/Shops/Orbit%20Arcade). Review the same media terms before use. As above, use a separate clean export from the verified public reference.
+For local shop and library testing, the same public revision has an independent [Orbit Arcade example](https://github.com/someone-in-texas/TeleOS-for-Mac/tree/fc3e814f16f52e65c06a2c87944fab8f150630aa/Shops/Orbit%20Arcade). Review the same media terms before use. Full verification stages the [unchanged test copy](../tests/fixtures/orbit/) offline in the disposable checkout. It verifies the pinned source and any existing staged copy before using it. For an independent comparison, use a separate clean export from the verified public reference.
 
 ```sh
 mkdir -p .local/inputs

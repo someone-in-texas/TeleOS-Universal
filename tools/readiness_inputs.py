@@ -10,29 +10,31 @@ from urllib.parse import urlsplit
 from urllib.request import urlopen
 
 from archives import MATRIX, ROOT, verify as verify_runtime
-from official import SOURCE, REVISION, download, inputs, prepare, write_inputs
+from official import SOURCE, REVISION, inputs, prepare, write_inputs
 from contract.safety import check, checked_files, export_directory, real_directory, regular_file
 
 ORBIT = "1f51965fb5d97087d9d452856e521495ab0644ad477698717b6a0dd8893393c9"
 
 
-def orbit(project, fetch):
+def orbit(project):
     raw = regular_file(project / "reference/mac/orbit.json", 65536)
     check(sha256(raw).hexdigest() == ORBIT, "review the Orbit pin")
     doc = json.loads(raw)
     check(doc["source"] == "https://github.com/" + SOURCE and doc["revision"] == REVISION,
           "unexpected public source")
+    # This shop only exercises the explicit --orbit path. Never use a player
+    # library or retrieve executable test content from a live shop.
+    source = checked_files(project / "tests/fixtures/orbit", doc["files"])
     dest = project / ".local/inputs/orbit"
-    if fetch and not os.path.lexists(dest.parent):
-        export_directory(project / ".local")
+    export_directory(project / ".local")
+    if not os.path.lexists(dest.parent):
         dest.parent.mkdir(mode=0o700)
     export_directory(dest.parent)
     if not os.path.lexists(dest):
-        check(fetch is not None, "prepare Orbit inputs first")
         with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
             work = Path(tmp) / "verified"
             work.mkdir(mode=0o700)
-            write_inputs(work, doc["files"], fetch(doc["files"]))
+            write_inputs(work, doc["files"], source)
             checked_files(work, doc["files"])
             check(not os.path.lexists(dest), "preserve existing staging")
             work.rename(dest)
@@ -72,11 +74,10 @@ def stage(network):
     # Only fixed labels go into hosted logs, even if a fetch fails mid-stream.
     print("Checking official cartridges and Home theme", flush=True)
     doc = inputs()
-    fetch = download if network else None
     # Always verify the files players get, without downloading a second game copy.
     prepare(ROOT, doc)
     print("Checking Orbit inputs", flush=True)
-    orbit(ROOT, fetch)
+    orbit(ROOT)
     print("Checking SDL source", flush=True)
     sdl(ROOT, network)
 

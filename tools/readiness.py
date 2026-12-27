@@ -38,6 +38,7 @@ def diagnoses(output):
         "shared-library": ("error while loading shared libraries", "Library not loaded:"),
         "network": ("ETIMEDOUT", "ENOTFOUND", "ECONNRESET", "EAI_AGAIN", "HTTP Error 50",
                     "Connection reset", "Remote end closed", "IncompleteRead", "incomplete public input"),
+        "build-check-missing": ("Missing required offline build check",),
         "input-unavailable": ("public input unavailable (HTTP", "HTTP Error 4", "HTTP Error 5"),
         "input-integrity": ("public file differs from pin", "wrong SDL digest", "unapproved bundle manifest",
                             "unexpected encoding", "public input too large", "unexpected release host"),
@@ -479,7 +480,7 @@ def cli():
     parser.add_argument("suite", choices=("quick", "full", "consume"))
     parser.add_argument("target", choices=ev.TARGETS[1:])
     parser.add_argument("--execution", choices=("native", "virtualized"), required=True)
-    parser.add_argument("--download", action="store_true", help="prepare missing pinned Mac and SDL inputs")
+    parser.add_argument("--download", action="store_true", help="download the pinned SDL source if it is missing")
     args = parser.parse_args()
     require(ROOT == Path.cwd() and (args.suite == "full" or not args.download))
     require(args.suite != "consume" or args.target in ev.PRIMARY)

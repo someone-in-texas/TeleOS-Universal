@@ -76,6 +76,13 @@ def structured(text, tag):
     return result
 
 
+def verify_build_tests(names):
+    for expected in ("BUILD-02 default offline selection launches Comet Run with portable pilots, Gallery and both controllers",
+                     "build all six Signal Bench payloads offline, check every selected byte and preserve altered output"):
+        if not any(name == expected or name.startswith(expected + " (") for name in names):
+            raise ValueError("Missing required offline build check")
+
+
 def check_tests(text, full):
     counts = {}
     for name in ("tests", "pass", "fail", "cancelled", "skipped", "todo"):
@@ -89,7 +96,9 @@ def check_tests(text, full):
     if full:
         require(any("S03 managed pilot survives launcher teardown without crossing library boundaries" in name
                     for name in names))
-        verify_pair_tests([re.sub(r"^(?:✔ |ok [0-9]+ - )", "", name) for name in names])
+        titles = [re.sub(r"^(?:✔ |ok [0-9]+ - )", "", name) for name in names]
+        verify_pair_tests(titles)
+        verify_build_tests(titles)
         for sentinel in ("200 handoffs", "exact frozen packages", "both entry points", "cold reopen",
                          "CART-08 a standalone preview only marks a game in its own existing library",
                          "PHOTO-05 eight distinct filters", "PHOTO-05 compare disables save",
@@ -109,7 +118,7 @@ def check_tests(text, full):
                          "UPD-04 skip bundled and unlinked packages",
                          "UPD-04 a Git folder, file or empty marker blocks fallback to the declared upstream",
                          "immutable Mac pilot", "no replacement", "controller inspection",
-                         "build all six payloads offline", "HOME-07 reproduce desktop and first-player priority",
+                         "HOME-07 reproduce desktop and first-player priority",
                          "P01 preview is read only", "SHOP-17 validate a local selection with spaces offline",
                          "SHOP-17 reject case aliases", "SHOP-17 mark remote sources unchecked"):
             require(any(sentinel in name for name in names))

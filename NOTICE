@@ -28,3 +28,7 @@ from TeleOS for Mac. See reference/mac/bundle/LICENSE and NOTICE and
 reference/mac/bundle/Shops/Game Gallery/NOTICE. Keep resources/Legal
 and the bundled Game Gallery notice with the corresponding build.
 The Universal Saves changes to Comet Run are in reference/comet-v1.
+
+The optional Orbit Arcade test fixture comes from TeleOS for Mac.
+Keep tests/fixtures/orbit/LICENSE and tests/fixtures/orbit/NOTICE with
+that example. The standard player build does not include Orbit Arcade.

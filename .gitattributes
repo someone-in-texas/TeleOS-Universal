@@ -3,3 +3,4 @@
 /reference/mac/Bridge.js -text
 /reference/mac/home/** -text
 /reference/mac/bundle/** -text
+/tests/fixtures/orbit/** -text
