@@ -8,6 +8,7 @@ const { scratch } = require('./scratch.cjs')
 const { host } = require('./targets.cjs')
 
 const temp = fs.mkdtempSync(path.join(scratch().temp, 'channels-'))
+let service
 try {
   const root = path.resolve(__dirname, '..')
   const [id, extra] = process.argv.slice(2)
@@ -16,7 +17,7 @@ try {
   const other = path.join(temp, 'Moved')
   const link = path.join(temp, 'Alias')
   const file = path.join(folder, 'Controller.xml')
-  const service = channels(root, id, temp)
+  service = channels(root, id, temp, { desktop: true })
   fs.mkdirSync(folder)
   assert.equal(service.read(folder), 'direct')
   fs.writeFileSync(file, 'kept')
@@ -208,6 +209,7 @@ try {
   }
   console.log(host().id, 'verified markers, isolation, move, exchange, adoption, rollback and both missing folder names')
 } finally {
+  service?.close()
   // Windows can briefly retain a helper's working directory after it exits.
   fs.rmSync(temp, { recursive: true, maxRetries: 3, retryDelay: 100 })
 }

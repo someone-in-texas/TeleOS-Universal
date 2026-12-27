@@ -6,10 +6,68 @@ const fs = require('node:fs')
 const { createHash } = require('node:crypto')
 const { verifyChannels } = require('../src/host/channels.cjs')
 const { nativeHelper } = require('../src/host/native-helper.cjs')
+const { reader } = require('../src/host/channel-reader.cjs')
 const { host } = require('../tools/targets.cjs')
 const { scratch } = require('../tools/scratch.cjs')
 
 const hash = data => createHash('sha256').update(data).digest('hex')
+
+// Exercise the anonymous pipe on every host. check-channels.cjs also
+// runs the compiled reader against real NTFS named streams on Windows.
+function pipe(t, script) {
+  const folder = fs.mkdtempSync(path.join(scratch().temp, 'read-channel-'))
+  fs.writeFileSync(path.join(folder, 'read-stream'), script, { flag: 'wx' })
+  const session = reader(process.execPath, folder)
+  t.after(() => {
+    try { session.close() } finally {
+      fs.rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+    }
+  })
+  return session
+}
+
+test('UPD-08 one reader receives fresh UTF-16 paths in order and handles partial replies', t => {
+  const inputs = ['C:\\one 🎮', 'C:\\two', 'C:\\three', 'C:\\four', 'C:\\five', 'C:\\six']
+  const session = pipe(t, `
+    const expected = ${JSON.stringify(inputs)}
+    let data = Buffer.alloc(0)
+    let calls = 0
+    process.stdin.on('data', chunk => {
+      data = Buffer.concat([data, chunk])
+      let offset = 1
+      if (data[0] !== expected.length) process.exit(2)
+      for (const folder of expected) {
+        if (data.length < offset + 2) return
+        const size = data.readUInt16LE(offset)
+        offset += 2
+        if (size !== folder.length) process.exit(3)
+        if (data.length < offset + 2 * size) return
+        if (folder !== data.toString('utf16le', offset, offset + 2 * size)) process.exit(4)
+        offset += 2 * size
+      }
+      if (offset !== data.length) process.exit(5)
+      data = Buffer.alloc(0)
+      process.stdout.write(calls++ ? 'R' : 'D')
+      setImmediate(() => process.stdout.write('P?RPD'))
+    })
+  `)
+  for (const invalid of [[], [...inputs, inputs[0]], ['C:\\a\0b'], ['x'.repeat(4001)], [null]]) {
+    assert.throws(() => session.read(invalid))
+  }
+  assert.equal(session.read(inputs), 'DP?RPD')
+  assert.equal(session.read(inputs), 'RP?RPD')
+  session.close()
+  assert.throws(() => session.read(inputs))
+})
+
+test('UPD-08 a bad, excessive or incomplete marker reply never becomes a direct channel', t => {
+  for (const script of ["process.stdout.write('X')", "process.stdout.write('DD')", 'process.exit(0)']) {
+    const session = pipe(t, "process.stdin.once('data', () => { " + script + " })")
+    assert.throws(() => session.read(['C:\\test']))
+    assert.throws(() => session.read(['C:\\test']))
+  }
+})
+
 function fixture(t, patch = {}) {
   const root = fs.mkdtempSync(path.join(scratch().temp, 'channel-build-'))
   t.after(() => fs.rmSync(root, { recursive: true, force: true }))

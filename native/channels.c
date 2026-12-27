@@ -43,6 +43,8 @@ static int compatible(enum operation mode, enum status live, enum status staged)
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <wchar.h>
+#include <fcntl.h>
+#include <io.h>
 
 static enum status stream(const wchar_t *path, HANDLE folder, enum status kind, int create)
 {
@@ -145,8 +147,34 @@ static int exchange(enum operation mode, enum gap gap, const wchar_t *root, cons
     return 1;
 }
 
+// A console can recheck hundreds of entries. This pipe can only read.
+// A request is a count, then one to six length-prefixed UTF-16LE paths.
+// Each response contains exactly one fresh inspect result per path.
+static int read_stream(void)
+{
+    if (_setmode(_fileno(stdin), _O_BINARY) == -1 ||
+        _setmode(_fileno(stdout), _O_BINARY) == -1) return 1;
+    for (;;) {
+        int count = fgetc(stdin);
+        if (count == EOF) return ferror(stdin) ? 1 : 0;
+        if (count < 1 || count > 6) return 64;
+        for (int i = 0; i < count; ++i) {
+            unsigned short length;
+            wchar_t name[4001];
+            if (fread(&length, sizeof(length), 1, stdin) != 1 ||
+                length < 4 || length > 4000 ||
+                fread(name, sizeof(wchar_t), length, stdin) != length ||
+                wmemchr(name, 0, length)) return 64;
+            name[length] = 0;
+            if (report(inspect(name, UNKNOWN))) return 1;
+        }
+        if (fflush(stdout) == EOF) return 1;
+    }
+}
+
 int wmain(int argc, wchar_t *argv[])
 {
+    if (argc == 2 && !wcscmp(argv[1], L"read-stream")) return read_stream();
     if (argc >= 2 && !wcscmp(argv[1], L"scan")) {
         if (argc < 3 || argc > 8) return 64;
         for (int i = 2; i < argc; i++) if (report(inspect(argv[i], UNKNOWN))) return 1;

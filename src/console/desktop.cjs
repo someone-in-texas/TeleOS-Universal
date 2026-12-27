@@ -98,14 +98,18 @@ class Desktop {
     const temp = app.getPath('temp')
     const helper = process.argv.find(value => value.startsWith('--channels='))
     if (services?.channel) {
-      this.library.channels = channelService(services.channel(temp), temp)
+      this.library.channels = channelService(services.channel(temp), temp, { desktop: true })
     } else if (helper) {
       this.library.channels = channels(path.resolve(this.root, '../../..'),
-        helper.slice('--channels='.length), temp)
+        helper.slice('--channels='.length), temp, { desktop: true })
     } else if (smoke) {
       // Only disposable fixtures, with the network reader disabled.
       this.library.channels = Object.freeze({ read: () => 'direct' })
     }
+    // Also retire the child before scratch cleanup on an early app.exit().
+    if (this.library.channels?.close) app.prependOnceListener('quit', () => {
+      try { this.library.channels.close() } catch { console.error('Could not close the channel reader.') }
+    })
     const confirm = smoke ? null : options => this.withSheet(() => dialog.showMessageBox(this.window, options))
     this.confirmSave = confirm
     this.saves = new SaveCenter(this,{choose,confirm,temp,
@@ -987,7 +991,7 @@ class Desktop {
     await this.stop()
     this.saves.close()
     this.progress.close()
-    this.window.destroy()
+    try { this.library.channels?.close?.() } finally { this.window.destroy() }
   }
 }
 

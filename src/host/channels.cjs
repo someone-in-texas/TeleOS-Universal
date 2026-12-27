@@ -11,13 +11,24 @@ function check(ok) {
   if (!ok) throw new Error('Could not verify the update channel on this volume')
 }
 
-function channels(root, id, scratch) {
-  return channelService(prepare(root, id, scratch), scratch)
+function channels(root, id, scratch, options) {
+  return channelService(prepare(root, id, scratch), scratch, options)
 }
 
-function channelService(executable, scratch) {
+function channelService(executable, scratch, { desktop = false } = {}) {
+  let stream, closed = false
   function invoke(args, folders) {
+    check(!closed)
     const binary = executable()
+    // Check the staged binary on every request. Never send a mutation
+    // over the read-only stream or reuse a previous marker decision.
+    if (windows && desktop && (args[0] === 'read' || args[0] === 'scan')) {
+      stream ||= require('./channel-reader.cjs').reader(binary, scratch)
+      const codes = stream.read(folders.map(([folder]) => folder))
+      if (args[0] === 'scan') return codes
+      check(['D', 'P', 'R'].includes(codes))
+      return codes === 'D' ? 'direct' : codes === 'P' ? 'pinned' : 'repository'
+    }
     const env = {}
     const stdio = ['ignore', 'pipe', 'ignore']
     try {
@@ -118,6 +129,11 @@ function channelService(executable, scratch) {
   }
 
   return Object.freeze({
+    close() {
+      if (closed) return
+      closed = true
+      stream?.close()
+    },
     scan,
     mark(folder, channel = 'pinned') {
       check(channel === 'pinned' || channel === 'repository')
