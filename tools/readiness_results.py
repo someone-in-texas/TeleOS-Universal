@@ -158,10 +158,25 @@ def desktop(text, target, revision, execution, official):
     return signal
 
 
+def windows_sessions(text):
+    # The launcher enforces the precise deadline on each child. Cross-check
+    # its exits separately from the merged payload before granting SETUP-04.
+    rows = [line for line in text.splitlines() if line.startswith("Console session ")]
+    if len(rows) == 2:
+        for row, name in zip(rows, ("library", "play")):
+            match = re.fullmatch("Console session " + name + r" exited ([0-9]{1,2})s", row)
+            if not match or int(match[1]) > 90:
+                break
+        else:
+            return
+    raise ValueError("Incomplete Windows session exits")
+
+
 def console(text, target, combination):
     row = structured(text, "TELEOS_CONSOLE")
     require(row["target"] == target and row["id"] == "teleos.comet-run")
     if combination and target.startswith("windows-"):
+        windows_sessions(text)
         require(row.get("sessions") == ["play", "library"] and row.get("schedule") == "split")
     else:
         require("sessions" not in row and "schedule" not in row)

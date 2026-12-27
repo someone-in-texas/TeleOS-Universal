@@ -38,6 +38,8 @@ def diagnoses(output):
         "shared-library": ("error while loading shared libraries", "Library not loaded:"),
         "network": ("ETIMEDOUT", "ENOTFOUND", "ECONNRESET", "EAI_AGAIN", "HTTP Error 50",
                     "Connection reset", "Remote end closed", "IncompleteRead", "incomplete public input"),
+        "session-exits": ("Incomplete Windows session exits",),
+        "missing-cmake": ("No such file or directory: 'cmake'", "CMake is required to build the controller helper"),
         "build-check-missing": ("Missing required offline build check",),
         "input-unavailable": ("public input unavailable (HTTP", "HTTP Error 4", "HTTP Error 5"),
         "input-integrity": ("public file differs from pin", "wrong SDL digest", "unapproved bundle manifest",
@@ -334,6 +336,8 @@ class Run:
     def build_helper(self, name):
         command = [*PYTHON, "tools/" + name + ".py"]
         if name == "pads":
+            if not shutil.which("cmake", path=self.env.get("PATH")):
+                raise ValueError("CMake is required to build the controller helper")
             command += ["virtual"]
         # Build messages may include compiler paths. Keep only the local build ID.
         log = self.logs / (name + "-compiler.log")

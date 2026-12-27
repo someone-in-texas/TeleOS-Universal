@@ -4,12 +4,13 @@
 
 Start with the [source setup](../README.md#how-to-install) and a temporary library. Comet Run exercises Home and resume without a controller or a shop account. The development preview keeps settings and screenshots in the checkout. [Universal Saves](console.md#data-and-limits) live under your computer account and belong to the selected library. [Back up saves and Gallery](agent-install-instructions.md#before-changing-or-removing-a-copy) before moving or removing that copy.
 
-The table below describes earlier development tests. See [hosted test coverage](verification.md#hosted-checks) for the four virtual desktops and [Platform’s dashboard](https://github.com/someone-in-texas/TeleOS-Platform/blob/main/parity/README.md) for reviewed revisions when available. You can run Universal without Platform.
+Use these observations to choose what to try. Each describes a particular development build. See [hosted test coverage](verification.md#hosted-checks) for the four virtual desktops and [Platform’s dashboard](https://github.com/someone-in-texas/TeleOS-Platform/blob/main/parity/README.md) for reviewed revisions when available. You can run Universal without Platform.
 
-| Desktop | Earlier checks | What still needs a physical machine |
+| Desktop | Software checks | Still to check |
 | --- | --- | --- |
-| Windows on x64 and ARM64 | Application files for both CPUs and selected tests with Windows tools under Wine and CPU emulation | Launch and play on Windows, NTFS installs and recovery, device access and display changes |
-| Linux on x64 and ARM64 | Console, game and storage checks in an ARM64 guest and with x64 translation | Graphics including WebGL 2, audio, controller hotplug, sleep and display changes on each CPU |
+| Windows x64 | The Windows Server 2025 VM ran Comet Run, the NTFS checks, the controller, power and update helpers together, and the relocated archive. | Windows 11 x64, real controllers, battery and display changes |
+| Windows ARM64 | The Windows 11 VM ran the individual helpers. The combined check needs a fresh run with both sessions. | Combined play and shutdown, physical input, battery and display changes |
+| Linux on x64 and ARM64 | Both CPUs ran the console and storage checks in Ubuntu 22.04 virtual desktops using X11 | Graphics including WebGL 2, audio, controller hotplug, sleep and display changes on each CPU |
 | macOS | Development runs on Apple Silicon | Intel execution and distribution checks. [TeleOS for Mac](https://github.com/someone-in-texas/TeleOS-for-Mac) remains the recommended Mac edition. |
 
 No target has completed parity review. Keep the sandbox enabled. If a check stops, record the failing step and the environment before retrying.

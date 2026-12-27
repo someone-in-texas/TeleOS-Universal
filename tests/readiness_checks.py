@@ -53,6 +53,9 @@ class Safety(unittest.TestCase):
         self.assertEqual(diagnoses("public input unavailable (HTTP 429) private"), ["input-unavailable"])
         self.assertEqual(diagnoses("public file differs from pin: private"), ["input-integrity"])
         self.assertEqual(diagnoses("wrong SDL digest"), ["input-integrity"])
+        self.assertEqual(diagnoses("No such file or directory: 'cmake'"), ["missing-cmake"])
+        self.assertEqual(diagnoses("CMake is required to build the controller helper"), ["missing-cmake"])
+        self.assertEqual(diagnoses("Incomplete Windows session exits"), ["session-exits"])
         self.assertEqual(diagnoses("incomplete public input"), ["network"])
         self.assertEqual(diagnoses("public input deadline exceeded"), ["deadline"])
         self.assertEqual(diagnoses("Preview badge refusal timed out."), ["deadline", "preview-badge"])
@@ -239,10 +242,23 @@ class Safety(unittest.TestCase):
                     "channelMarkers", "padInstalls", "pinnedUpdates", "virtualControllers", "switchProfiles",
                     "ownedUpdates"):
             sample[key] = True
-        def verify(doc, combined=True):
-            console("TELEOS_CONSOLE " + json.dumps(doc), doc["target"], combined)
+        library = "Console session library exited 36s\n"
+        play = "Console session play exited 37s\n"
+        def verify(doc, combined=True, steps=None):
+            if steps is None:
+                steps = library + play if combined and doc["target"].startswith("windows-") else ""
+            console(steps + "TELEOS_CONSOLE " + json.dumps(doc), doc["target"], combined)
         verify(sample)
-        for change in (dict(schedule=None), dict(schedule="parallel"), dict(sessions=None), dict(sessions=["library"]), dict(sessions=["play", "play"]),
+        verify(dict(sample, target="windows-x64", nativePower="available",
+                    runtime=dict(arch="x64", electron=MATRIX["electron"])))
+        for steps in ("", library, play, play + library, library + play + play, library * 2,
+                      library + play.replace("exited", "failed"), library.replace("36", "91") + play,
+                      library + play.replace("37", "99"), library + play.replace("37s", "37s extra")):
+            with self.assertRaises(ValueError):
+                verify(sample, steps=steps)
+        for change in (dict(schedule=None), dict(schedule="parallel"), dict(sessions=None),
+                       dict(sessions=["library"]), dict(sessions=["play", "play"]), dict(target="windows-x64"),
+                       dict(nativePower="off"), dict(virtualControllers=False), dict(shutdown=False),
                        dict(saveData=False), dict(padInstalls=False), dict(coreAccess=False), dict(relayTurns=0)):
             with self.assertRaises(ValueError):
                 verify({**sample, **change})
