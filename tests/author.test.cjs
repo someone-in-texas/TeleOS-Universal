@@ -107,6 +107,40 @@ test('AGENT-02 Harbor Lights becomes a real editable, offline cartridge with a f
   assert.match(other.summary[0], /夜の港/)
 })
 
+test('AGENT-02 a new game recommends Universal Saves before its first durable feature', t => {
+  const { folder } = workspace(t)
+  const game = folder('game', 'Harbor')
+  create('game', game)
+  const notes = fs.readFileSync(path.join(game, 'README.md'), 'utf8')
+  assert.match(notes, /use Universal Saves spec 1 by default/)
+  assert.match(notes, /docs\/game-saves\.md/)
+  assert.match(notes, /older saves readable/)
+  const original = project(game)
+  assert.equal(original.game.saves, undefined)
+
+  // Follow the first independent-file example in the guide. The author
+  // adds the declaration and the matching validator in their own project.
+  const guide = fs.readFileSync(path.join(root, 'docs/game-saves.md'), 'utf8')
+  const declaration = guide.match(/<portableSaves [^>]+\/>/)[0]
+  const validator = guide.match(/```json\n([^`]+?)\n```/)[1]
+  const manifest = path.join(game, 'cartridge.xml')
+  const xml = fs.readFileSync(manifest, 'utf8')
+  fs.writeFileSync(manifest, xml.replace('</cartridge>', '  ' + declaration + '\n</cartridge>'))
+  assert.throws(() => project(game))
+  const dir = path.join(game, 'site', 'validators')
+  fs.mkdirSync(dir)
+  fs.writeFileSync(path.join(dir, 'score-v1.json'), validator)
+  const updated = project(game)
+  assert.equal(updated.game.id, original.game.id)
+  assert.ok(updated.files.has('site/validators/score-v1.json'))
+  assert.equal(updated.game.saves.api, 1)
+  assert.equal(updated.game.saves.model, 'independent')
+  assert.equal(updated.game.saves.slots, 1)
+  assert.throws(() => create('game', game))
+  assert.equal(project(game).fingerprint, updated.fingerprint)
+  assert.equal(fs.readFileSync(path.join(game, 'README.md'), 'utf8'), notes)
+})
+
 test('AGENT-02 do not overwrite a partial project, an alias, an installed library or a parent', t => {
   const { folder, under, base } = workspace(t)
   const original = folder('game', 'Café')
@@ -139,6 +173,9 @@ test('AGENT-03 a new mapping and separate shop do not subscribe, match a real ve
   assert.deepEqual(profile.matches[0].vendor, 'Workshop ' + pad.id)
   const shop = folder('shop', 'Orr & Shore')
   const created = create('shop', shop)
+  for (const other of [first, shop]) {
+    assert.doesNotMatch(fs.readFileSync(path.join(other, 'README.md'), 'utf8'), /Universal Saves/)
+  }
   const xml = fs.readFileSync(path.join(shop, 'TeleOS-Shop.xml'))
   const read = bytes => readShop({ get(name) { return name === 'TeleOS-Shop.xml' ? bytes :
     fs.readFileSync(path.join(shop, name)) } })

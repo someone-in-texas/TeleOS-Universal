@@ -102,7 +102,19 @@ function create(kind, folder) {
   const files = new Map()
   const manifest = ({ game, controller: mapping, shop })[kind](files, tag(name.normalize()), id)
   files.set('LICENSE', readDirect(path.join(root, 'LICENSE'), 16384))
-  files.set('README.md', Buffer.from(['# Personal ' + kind, '', description[kind], '', ...instructions, ''].join('\n')))
+  const notes = ['# Personal ' + kind, '', description[kind], '', ...instructions]
+  if (kind === 'game') notes.push(
+    '', '## Saving progress', '',
+    'This starter keeps no long-term progress. If you add scores, unlocks or checkpoints, ' +
+      '**use Universal Saves spec 1 by default**. Keep device preferences local.',
+    '',
+    'Authors and coding agents can find working examples in `docs/game-saves.md` in TeleOS Universal. ' +
+      'Choose independent files or one shared book. Add `portableSaves`, its validator and the save code together.',
+    '',
+    'When updating the game, preserve its ID and keep older saves readable. ' +
+      'Test relaunch, transfer, cancellation and recovery with fictional progress before offering a migration.'
+  )
+  files.set('README.md', Buffer.from(notes.join('\n') + '\n'))
   files.set('.gitignore', Buffer.from(ignore.join('\n')))
 
   current()

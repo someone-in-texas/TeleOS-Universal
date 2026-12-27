@@ -70,6 +70,8 @@ Change the routes in [circuit.js](../player/harbor/circuit.js) inside your own c
 
 To test the full path in a **disposable** console, use `npm run console:smoke -- --snapshot` in a prepared Universal checkout. The launcher creates a fresh starter under a temporary author workspace. The [desktop check](../src/checks/starter.cjs) compares the file fingerprint at review and after removal, plays through the three rounds, suspends and resumes, simulates disconnect and reconnect and retries the game. The regular check injects synthetic gamepad frames. With the [virtual controller service](controllers.md) it uses that service instead. Neither demonstrates a physical controller. A standalone preview omits the creator and its project.
 
+The new project's README includes a reminder for authors and coding agents. Harbor Lights has no lasting progress. When adding it, use the [working examples](game-saves.md#choose-one-model) and keep the validator inside the game site. For an existing project, follow the [update guidance](#plan-progress-with-the-player) without running the creator again.
+
 ## After a playtest
 
 Use the disposable checks above when possible. If you tested a new version in the player’s usual Universal checkout with their permission, leave the update visible for them. Select **Mark as Unread** in Game Details or the cover’s context menu. You can also mark the game from that checkout without launching a window.
