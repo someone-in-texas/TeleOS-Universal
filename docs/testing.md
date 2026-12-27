@@ -16,8 +16,10 @@ The [file format](../vendor/contract/readiness/v1/compatibility.json) is limited
 
 ## Tell a maintainer
 
-Public reporting is pending. Keep the file locally or contact the maintainer privately through your test invitation. If the console cannot open, write down the last step you reached. A report file is always optional.
+You can keep the report on your computer. If the console cannot open, write down the last step you reached. You can describe a problem without attaching a file.
 
-Once reporting opens, search **TeleOS Universal → Issues** first. Add a short reproduction to an existing match or use the [compatibility issue form](../.github/ISSUE_TEMPLATE/compatibility.yml). Include the version, development build, commit if available (`git rev-parse HEAD` in a source checkout), OS family, CPU, physical or virtual machine, expected behavior and what happened. Review every word before attaching anything. Upload only the reviewed compatibility file if you choose to. Do not post the same report to Platform, the Mac edition and game repositories. Follow [private reporting](../SECURITY.md) for sensitive concerns.
+For a normal bug, [search Universal issues](https://github.com/someone-in-texas/TeleOS-Universal/issues) first. Add steps to reproduce it to an existing match or [open the compatibility form](https://github.com/someone-in-texas/TeleOS-Universal/issues/new?template=compatibility.yml). GitHub requires sign-in. You can [read the questions](../.github/ISSUE_TEMPLATE/compatibility.yml) without signing in.
+
+Include the version, development build, commit if available (`git rev-parse HEAD` in a source checkout), OS family, CPU, physical or virtual machine, expected behavior and what happened. Review every word before attaching anything. Upload only the reviewed compatibility file if you choose to. Do not post the same report to Platform, the Mac edition and game repositories. Follow [private reporting](../SECURITY.md) for sensitive concerns.
 
 Maintainers validate any attachment offline in a separate trusted Platform checkout with `python3 teleos.py results FILE`. Never run an attachment. Reproduce the problem and review the individual observations, revision, execution mode and limitations before accepting any claim. A volunteer check cannot approve a release.
