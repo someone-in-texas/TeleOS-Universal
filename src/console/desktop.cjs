@@ -1022,7 +1022,7 @@ async function checkConsole(desktop, target) {
   const stage = require('../checks/progress.cjs').progress('home')
   const check = (name, run) => {
     stage(name)
-    return run(desktop)
+    return run(desktop, stage)
   }
   const part = process.argv.includes('--check-library') ? 'library' :
     process.argv.includes('--check-play') ? 'play' : undefined

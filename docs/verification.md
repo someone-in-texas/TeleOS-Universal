@@ -52,7 +52,7 @@ While a game is running and again while suspended, the tests simulate entering, 
 
 The build check compares linked and portable output and runs a relocated package. Authoring checks create a disposable game, mapping and shop. They also require the Git checks below to verify the project boundary and optional website review.
 
-The Windows combined check runs two isolated consoles side by side under **one 90-second deadline**. Both use the same linked official build, theme, Orbit example, virtual SDL controllers, power service and channel helper. One follows play, Settings, Save Data, Gallery and controller handoffs. The other starts a fresh library, connects four virtual controllers, installs games, tests updates and shuts down. Each checks isolation and the accessibility tree for its own screens. Both must exit successfully. The launcher rejects missing or duplicate results, mismatched targets and late exits before it issues the complete report. This checks both paths with all helpers active. It does not time a single session switching between them.
+The Windows combined check uses `--split-console`. It runs two isolated consoles in sequence, each with a **90-second limit**, so two Electron processes do not compete for a small desktop during startup and shutdown. Both use the same linked official build, theme, Orbit example, virtual SDL controllers, power service and channel helper. One follows play, Settings, Save Data, Gallery and controller handoffs. The other starts a fresh library, connects four virtual controllers, installs games, tests updates and shuts down. Each checks isolation and the accessibility tree for its own screens. Both must exit successfully. The launcher rejects missing or duplicate results, mismatched targets and late exits before it issues the complete report. It records the schedule as `split` and requires both sessions. The same controller, power and update services run together in each session. For a separate concurrency stress test, replace `--split-console` with `--parallel-console`. That test still shares one 90-second limit across both launches and reports `parallel`. Keep its results separate from a normal session.
 
 The library starts first. Once Home and its native helpers are ready, the play session starts with the time left on that same clock. A failure to start Home or read power is reported separately from a missing result. Neither test retries a failed check.
 
@@ -60,10 +60,10 @@ After staging the official content, use the target and the three build IDs from 
 
 ```sh
 npm run build -- TARGET --bundle official --orbit --linked
-npm run console:smoke -- --bundle official --orbit --linked --virtual-controllers PAD_ID --power POWER_ID --channels CHANNEL_ID --parallel-console TARGET
+npm run console:smoke -- --bundle official --orbit --linked --virtual-controllers PAD_ID --power POWER_ID --channels CHANNEL_ID --split-console TARGET
 ```
 
-Omit `--parallel-console` for a single continuous session. Linux, optional macOS, screenshots, individual helpers and the relocated preview retain their continuous sessions. Keep any earlier deadline failures with their original revision.
+Omit `--split-console` for a single continuous session. To reproduce resource contention, replace it with `--parallel-console` to run both isolated consoles concurrently under the original shared 90-second limit. Linux, optional macOS, screenshots, individual helpers and the relocated preview retain their continuous sessions. Keep any earlier deadline failures with their original revision.
 
 ### Disposable updates
 
@@ -95,6 +95,8 @@ The pinned input check names the selection being verified. `input-unavailable` m
 The Windows full suite uses the same `tests/*.test.cjs` selection as `npm test` with two workers and an extra progress reporter. The original 15-minute limit applies. On either Windows CPU the image test verifies a real NTFS junction. The corresponding Mac framework alias case runs on POSIX filesystems.
 
 Failures show the last desktop stage and, where available, the check’s line number. Use the exact tested revision. A unit group number is the one-based index in the sorted list of `tests/*.test.cjs` files. An application group uses all `.cjs` paths under `src`, sorted with forward slashes. This keeps untrusted error messages and absolute paths out of the shared log.
+
+For a Windows failure, distinguish a stalled flight from a countdown mismatch or a lost game view. The controller check waits for real movement past one second and verifies saved time and replay samples on suspension. Shutdown progress separates launching the test game, the power prompt, the request, closing and verified teardown. A power read failure distinguishes a timeout, an OS launch error, a signal, another exit, output overflow, error output and a malformed reply. A valid “no battery” or unknown supply reply is supported. Keep actual readings, child output and paths private.
 
 For an extracted archive, `preview-console` identifies the 90-second console run. `preview-badge` identifies the separate 30-second check that a command cannot change a badge in the temporary profile. `preview-receipt` means the output or the profile cleanup needs review. Windows uses [Electron’s console attachment setting](https://www.electronjs.org/docs/latest/api/environment-variables#electron_no_attach_console-windows) and private temporary files to collect output from each process. The files close and disappear before the temporary folder is removed. Keep the sandbox and deadlines unchanged when investigating a failure.
 

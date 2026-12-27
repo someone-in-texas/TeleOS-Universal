@@ -153,9 +153,9 @@ def console(text, target, combination):
     row = structured(text, "TELEOS_CONSOLE")
     require(row["target"] == target and row["id"] == "teleos.comet-run")
     if combination and target.startswith("windows-"):
-        require(row.get("sessions") == ["play", "library"])
+        require(row.get("sessions") == ["play", "library"] and row.get("schedule") == "split")
     else:
-        require("sessions" not in row)
+        require("sessions" not in row and "schedule" not in row)
     require(type(row["softwareOutput"]) is bool and (target.startswith("macos-") or row["softwareOutput"]))
     require(row["runtime"] == {"arch": target.split("-")[1], "electron": MATRIX["electron"]})
     for name in ("temporaryRoot", "isolated", "saveData", "compatibility", "galleryTrust", "resume", "shutdown",

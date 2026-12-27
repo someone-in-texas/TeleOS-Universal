@@ -91,7 +91,8 @@ CHECKS = {
     "Gallery", "Resume game",
     "Home, game and Gallery", "Input reports", "Wireless profiles", "Virtual controllers",
     "Example installs", "Local games", "Play Stats", "Shop management", "Update checks",
-    "Catalog", "Repositories", "Public shops", "Shutdown",
+    "Catalog", "Repositories", "Public shops", "Shutdown", "Shutdown game", "Shutdown prompt",
+    "Shutdown request", "Shutdown close", "Shutdown verified",
 }
 
 

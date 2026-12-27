@@ -172,6 +172,19 @@ class Safety(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     checkout_tests(text)
 
+    def test_desktop_diagnostics_hide_child_output(self):
+        for code in ("timeout", "launch", "exit", "signal", "size", "format", "stderr"):
+            text = "Desktop check failed: Power reading unavailable (" + code + ") private"
+            self.assertEqual(diagnoses(text), ["power-read", "power-" + code])
+        self.assertEqual(diagnoses("Desktop check failed: Power reading unavailable (private)"), ["power-read"])
+        self.assertEqual(diagnoses("Flight progress check failed (stalled) private"), ["flight-stalled"])
+        self.assertEqual(diagnoses("Suspend reply timed out"), ["deadline", "suspend-deadline"])
+        text = ("Console session library exited 38s\nConsole session private failed 7s\n"
+                "Console session play failed 81s\nConsole session play failed 77s private\n"
+                "Console check +11.1s  Shutdown prompt\nConsole check +13.3s  Shutdown close")
+        self.assertEqual(list(checkpoints(text)), ["Session library exited in 38 s", "Session play failed in 81 s",
+                                                    "Desktop 11 s Shutdown prompt", "Desktop 13 s Shutdown close"])
+
     def test_untrusted_console(self):
         for sample in ("", "TELEOS_GAME []", 'TELEOS_GAME {"x":1,"x":2}', "TELEOS_GAME {}\nTELEOS_GAME {}",
                        "TELEOS_GAME {}\n" + WARNING, "TELEOS_CONSOLE {}"):
@@ -181,7 +194,7 @@ class Safety(unittest.TestCase):
     def test_combined_windows_requires_both_sessions_and_the_original_checks(self):
         sample = dict(target="windows-arm64", id="teleos.comet-run", softwareOutput=True,
                       runtime=dict(arch="arm64", electron=MATRIX["electron"]),
-                      nativePower="hidden", relayTurns=6, sessions=["play", "library"])
+                      nativePower="hidden", relayTurns=6, sessions=["play", "library"], schedule="split")
         for key in ("temporaryRoot", "isolated", "saveData", "compatibility", "galleryTrust", "resume", "shutdown",
                     "liveFlight", "coreAccess", "theme", "orbit", "music", "localInstall", "linkedUpdate",
                     "channelMarkers", "padInstalls", "pinnedUpdates", "virtualControllers", "switchProfiles",
@@ -190,13 +203,16 @@ class Safety(unittest.TestCase):
         def verify(doc, combined=True):
             console("TELEOS_CONSOLE " + json.dumps(doc), doc["target"], combined)
         verify(sample)
-        for change in (dict(sessions=None), dict(sessions=["library"]), dict(sessions=["play", "play"]),
+        for change in (dict(schedule=None), dict(schedule="parallel"), dict(sessions=None), dict(sessions=["library"]), dict(sessions=["play", "play"]),
                        dict(saveData=False), dict(padInstalls=False), dict(coreAccess=False), dict(relayTurns=0)):
             with self.assertRaises(ValueError):
                 verify({**sample, **change})
         with self.assertRaises(ValueError):
             verify(sample, False)
         del sample["sessions"]
+        with self.assertRaises(ValueError):
+            verify(sample, False)
+        del sample["schedule"]
         with self.assertRaises(ValueError):
             verify(sample)
         verify(sample, False)

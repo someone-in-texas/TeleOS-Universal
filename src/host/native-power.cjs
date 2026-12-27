@@ -21,6 +21,20 @@ function parsePower(text) {
   return hostPower(external, type === 'absent' ? [] : [{ type, current, maximum, charging }])
 }
 
+// Keep operating system errors, device data and child output private. Missing
+// batteries and unknown readings are valid protocol replies, even in a VM.
+function powerResult(error, stdout, stderr) {
+  function fail(reason) { throw new Error('Power reading unavailable (' + reason + ')') }
+  if (error) {
+    if (error.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') fail('size')
+    if (error.killed || error.code === 'ETIMEDOUT') fail('timeout')
+    if (error.signal) fail('signal')
+    fail(Number.isInteger(error.code) ? 'exit' : 'launch')
+  }
+  if (stderr) fail('stderr')
+  try { return Object.freeze(parsePower(stdout)) } catch { fail('format') }
+}
+
 // Keep commands, environment, paths and output private to the host. One
 // short invocation per sample, coalescing a burst of simultaneous requests.
 function nativePower(root, id, scratch) {
@@ -36,8 +50,7 @@ function powerReader(executable, scratch) {
       pending = new Promise((resolve, reject) => {
         execFile(executable(), [], options, (error, stdout, stderr) => {
           try {
-            requireReading(!error && !stderr)
-            resolve(Object.freeze(parsePower(stdout)))
+            resolve(powerResult(error, stdout, stderr))
           } catch (error) { reject(error) }
         })
       }).finally(() => { pending = undefined })
@@ -46,4 +59,4 @@ function powerReader(executable, scratch) {
   }
 }
 
-module.exports = { nativePower, powerReader, parsePower, verifyPower }
+module.exports = { nativePower, powerReader, powerResult, parsePower, verifyPower }

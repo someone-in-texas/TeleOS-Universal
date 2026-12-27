@@ -103,3 +103,77 @@ test('SETUP-04 drain the other session after an error, reject late or nonzero ex
     assert.ok(drained.includes('library'))
   }
 })
+
+test('SETUP-04 split sessions never overlap and both must exit within their own 90 seconds', async () => {
+  for (const invalid of ['', 'missing', 'late', 'nonzero', 'duplicate', 'no-access', 'extra', 'power', 'invalid']) {
+    let time = 0, active = false, accepted = false
+    const order = []
+    const result = combinedConsole(target, async (part, deadline, receive) => {
+      assert.equal(active, false)
+      active = true
+      order.push(part)
+      assert.equal(deadline, time + 90000)
+      const row = observation(part)
+      if (part === 'library') {
+        if (invalid !== 'missing') receive(ready)
+        if (invalid === 'extra') row.result.schedule = 'split'
+        if (invalid === 'no-access') row.access = false
+      } else {
+        if (invalid === 'power') row.nativePower = 'off'
+        if (invalid === 'invalid') row.result.saveData = false
+        if (invalid === 'duplicate') receive(output(row))
+      }
+      receive(output(row))
+      await new Promise(resolve => setImmediate(resolve))
+      time += invalid === 'late' && part === 'play' ? 90001 : 85000
+      active = false
+      return !(invalid === 'nonzero' && part === 'library')
+    }, line => { accepted = accept(line); return accepted }, () => time, 'split')
+    if (invalid) {
+      await assert.rejects(result)
+      assert.equal(accepted, false)
+    } else {
+      const row = JSON.parse((await result).slice('TELEOS_CONSOLE '.length))
+      assert.equal(row.schedule, 'split')
+      assert.equal(row.shutdown && row.saveData && row.virtualControllers && row.channelMarkers, true)
+      assert.deepEqual(order, ['library', 'play'])
+      assert.ok(accepted)
+    }
+    assert.equal(active, false)
+  }
+})
+
+test('Comet Run verifies moving HUD and countdown even if the host missed the first label', async () => {
+  const { firstSecondFlown } = require('../src/checks/comet.cjs')
+  function observe(frames) {
+    let callback, expire, ended = false
+    const clock = t => Math.floor(t / 60) + '∶' + String(t % 60).padStart(2, '0')
+    const bar = { style: {} }, timer = {}, page = { dataset: {} }
+    const run = require('node:vm').runInNewContext('(' + firstSecondFlown.toString() + ')', {
+      document: { body: page, getElementById: id => id === 'timer' ? timer : { firstChild: bar } },
+      Circuit: { tour: [{ seconds: 90 }], time: clock },
+      setTimeout(fn, ms) { assert.equal(ms, 4500); expire = fn },
+      clearTimeout() { ended = true },
+      requestAnimationFrame(fn) { callback = fn },
+      cancelAnimationFrame() { callback = null }
+    })
+    let pending
+    for (const [elapsed, shown = Math.floor(elapsed), screen = 'flight'] of frames) {
+      page.dataset.page = screen
+      timer.textContent = clock(90 - shown)
+      bar.style.transform = 'scaleX(' + (elapsed / 90).toPrecision(6) + ')'
+      if (!pending) pending = run()
+      else if (callback) callback()
+    }
+    if (!ended) expire()
+    assert.equal(callback, null)
+    return pending
+  }
+  assert.equal(await observe([[0], [0.92], [1.02]]), 'advanced')
+  assert.equal(await observe([[0.96], [2.1]]), 'advanced')
+  assert.equal(await observe([[2.1], [2.1]]), 'stalled')
+  assert.equal(await observe([[0], [0.55], [0.999]]), 'stalled')
+  assert.equal(await observe([[0.5], [2.1, 1]]), 'clock')
+  assert.equal(await observe([[0], [1.2, 1, 'paused']]), 'view')
+  assert.equal(await observe([[1.5], [1.1]]), 'view')
+})

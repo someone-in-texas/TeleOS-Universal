@@ -77,3 +77,22 @@ test('HOST-07 immediate shutdown suppresses even the deferred initial read', asy
   assert.equal(notices, 0)
   assert.deepEqual(monitor.eventNames(), [])
 })
+
+test('SETUP-04 identify child failures without disclosing OS details or tolerating broken replies', () => {
+  const { powerResult } = require('../src/host/native-power.cjs')
+  const desktop = 'P1 ac absent -1 -1 0\r\n'
+  assert.deepEqual(powerResult(null, desktop, ''), { kind: 'desktop' })
+  assert.ok(Object.isFrozen(powerResult(null, desktop, '')))
+  assert.deepEqual(powerResult(null, 'P1 unknown absent -1 -1 0\n', ''), { kind: 'unknown' })
+  for (const [expected, details, stderr] of [
+    ['launch', { code: 'EACCES' }], ['exit', { code: 1 }], ['timeout', { killed: true }],
+    ['timeout', { code: 'ETIMEDOUT' }], ['signal', { signal: 'SIGTERM' }],
+    ['size', { killed: true, code: 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' }],
+    ['stderr', null, 'private diagnostic'], ['format', null]
+  ]) {
+    const error = details && Object.assign(new Error('private path'), details)
+    assert.throws(() => powerResult(error, expected === 'format' ? 'private' : desktop, stderr), {
+      message: 'Power reading unavailable (' + expected + ')'
+    })
+  }
+})

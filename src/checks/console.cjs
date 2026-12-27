@@ -1205,8 +1205,10 @@ async function verifyConsole(desktop, stage) {
   assert.equal(menus.launcher.getMenuItemById('resume').enabled, true)
   if (comet) {
     await until(game.contents, function checkpointed() {
-      return TeleOS.saves?.version === 1 && localStorage.getItem(Circuit.slotKey(0)) === null &&
-        JSON.parse(window.__teleos.saveCheckpoint()).request.payload.live.t > 0 && TeleOS.suspended
+      if (TeleOS.saves?.version !== 1 || !TeleOS.suspended ||
+          localStorage.getItem(Circuit.slotKey(0)) !== null) return false
+      const { live } = JSON.parse(window.__teleos.saveCheckpoint()).request.payload
+      return live.t >= 1 && live.trace.lanes.length >= 6 && live.trace.lanes.length === live.trace.scores.length
     })
     const snapshot = desktop.progress.open().run({op:'snapshot', id:game.metadata.id})
     assert.ok(snapshot.slots[0].record && !snapshot.warning && snapshot.activeBytes > 0)
@@ -1428,10 +1430,11 @@ function verifyCatalog(desktop) {
 
 // Last check. Confirm against the disposable game installed from the test
 // shop. Exercise real game close, renderer retirement and window teardown.
-async function verifyShutdown(desktop) {
+async function verifyShutdown(desktop, stage) {
   const { menu, controllers, contents, window } = desktop
   const send = key => desktop.dispatch(key)
   assert.ok(desktop.smoke && !desktop.live && !menu.layer && !menu.full)
+  stage('shutdownGame')
   menu.shelf('sample.planets')
   assert.equal(menu.home.game.id, 'sample.planets')
   await send('select')
@@ -1459,6 +1462,7 @@ async function verifyShutdown(desktop) {
   await send('back')
   await desktop.withSheet(async () => { await send('power') })
   assert.ok(!menu.layer)
+  stage('shutdownPrompt')
   await homeClick(desktop, '.power', 0, 'left')
   await changed(function powerConfirmation() { return menu.layer?.key === 'power' })
   assert.equal(menu.layer.focus, 'back')
@@ -1490,6 +1494,7 @@ async function verifyShutdown(desktop) {
   await send('down')
   const count = controllers.hub.devices.size
   const start = performance.now()
+  stage('shutdownRequest')
   const quitting = send('select')
   await until(contents, function poweringOff() {
     return !document.querySelector('#shutdown').hidden && document.querySelector('#home').inert &&
@@ -1508,10 +1513,12 @@ async function verifyShutdown(desktop) {
   await paint(contents, 'shutdown')
   assert.ok(!game.closing && game.suspended && !desktop.ending && !window.isDestroyed())
   assert.deepEqual(trace, [])
+  stage('shutdownClose')
   await quitting
   assert.ok(performance.now() - start >= (count ? 1900 : 1700))
   assert.deepEqual(trace, ['shutdown-close', 'shutdown-hidden'])
   assert.ok(game.contents.isDestroyed() && window.isDestroyed() && !desktop.live && !menu.history.playing)
+  stage('shutdownVerified')
   return { shutdown: true, manualControllers: count }
 }
 

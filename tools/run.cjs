@@ -26,6 +26,7 @@ const play = args.includes('--play')
 const storage = args.includes('--storage')
 const consoleMode = args.includes('--console')
 const parallel = args.includes('--parallel-console')
+const split = args.includes('--split-console')
 const screenReader = args.includes('--screen-reader')
 const requestedTheme = appearance(args)
 const theme = requestedTheme ?? !selection
@@ -80,8 +81,8 @@ const targets = args.filter(s => !s.startsWith('--'))
 const [requested] = targets
 if (targets.length > 1 || new Set(args).size !== args.length ||
     args.some(a => a !== requested && !['--smoke', '--snapshot', '--built', '--play', '--storage', '--console',
-      '--screen-reader', '--theme', '--plain', '--orbit', '--switch-input', '--parallel-console'].includes(a)) ||
-    (parallel && !(smoke && consoleMode && !snapshot && linked && theme && orbit && bundle === 'official' &&
+      '--screen-reader', '--theme', '--plain', '--orbit', '--switch-input', '--parallel-console', '--split-console'].includes(a)) ||
+    (split && parallel) || ((parallel || split) && !(smoke && consoleMode && !snapshot && linked && theme && orbit && bundle === 'official' &&
       powerBuild && channelBuild && controllerBuild)) ||
     (switchInput && (!controllerBuild || smoke)) ||
     (screenReader && (!consoleMode || smoke || process.platform !== 'linux')) ||
@@ -91,7 +92,7 @@ if (targets.length > 1 || new Set(args).size !== args.length ||
     (process.platform === 'linux' && !smoke ? ' [--screen-reader]' : '') + ' [--theme | --plain] [--orbit] [--channels BUILD_ID' +
     (smoke ? '' : ' [--github-cli EXECUTABLE CONFIG_DIRECTORY]') + '] [--power BUILD_ID] [' +
     padFlag + ' BUILD_ID' + (smoke ? '' : ' [--bluetooth BUILD_ID] [--usb-profile SHA256] [--switch-input]') +
-    ']] [--bundle label] [target]. For --parallel-console use --smoke --console --linked --bundle official' +
+    ']] [--bundle label] [target]. For --split-console or --parallel-console use --smoke --console --linked --bundle official' +
     ' --orbit with standard Home, all three helpers and no snapshot.')
 }
 verifyDependencies()
@@ -315,13 +316,19 @@ function prepare(home) {
 async function run() {
   try {
     const first = prepare(profile)
-    if (parallel) {
+    if (parallel || split) {
       const other = fs.mkdtempSync(path.join(temp, 'universal-'))
       try {
         const homes = { play: first, library: prepare(other) }
         const { combinedConsole } = require('./combined-console.cjs')
-        const start = (part, deadline, receive) => launch(homes[part], 'check-' + part, deadline, receive)
-        console.log(await combinedConsole(target.id, start, accepted))
+        const start = async (part, deadline, receive) => {
+          const begin = performance.now()
+          const passed = await launch(homes[part], 'check-' + part, deadline, receive)
+          const seconds = Math.floor((performance.now() - begin) / 1000)
+          console.log('Console session', part, passed ? 'exited' : 'failed', seconds + 's')
+          return passed
+        }
+        console.log(await combinedConsole(target.id, start, accepted, undefined, split ? 'split' : 'parallel'))
         return
       } finally {
         fs.rmSync(other, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })

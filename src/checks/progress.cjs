@@ -44,6 +44,11 @@ const home = {
   catalog: 'Catalog',
   repositories: 'Repositories',
   public: 'Public shops',
+  shutdownGame: 'Shutdown game',
+  shutdownPrompt: 'Shutdown prompt',
+  shutdownRequest: 'Shutdown request',
+  shutdownClose: 'Shutdown close',
+  shutdownVerified: 'Shutdown verified',
   exit: 'Shutdown'
 }
 

@@ -140,6 +140,42 @@ async function race(game, stage) {
   return pacing
 }
 
+// Execute once in the game document. A slow host can miss an entire
+// countdown label between IPC calls. Require two different rendered positions
+// and a clock consistent with at least one real second of simulation.
+function firstSecondFlown() {
+  const duration = Circuit.tour[0].seconds
+  const bar = document.getElementById('progress').firstChild
+  const timer = document.getElementById('timer')
+  return new Promise(resolve => {
+    let frame, previous, issue = 'stalled'
+    const limit = setTimeout(() => finish(issue), 4500)
+    function finish(state) {
+      clearTimeout(limit)
+      cancelAnimationFrame(frame)
+      resolve(state)
+    }
+    function inspect() {
+      if (document.body.dataset.page !== 'flight') return finish('view')
+      const scale = /^scaleX\(([0-9.e+-]+)\)$/.exec(bar.style.transform)
+      const flown = scale ? Number(scale[1]) * duration : NaN
+      if (!Number.isFinite(flown) || flown < 0 || flown >= duration || flown < previous) return finish('view')
+      if (flown > previous) {
+        // A rounded CSS scale can straddle a boundary for a frame. Wait
+        // for both values to agree without rounding a short flight up.
+        const elapsed = Math.floor(flown)
+        if (elapsed >= 1) {
+          if (timer.textContent === Circuit.time(duration - elapsed)) return finish('advanced')
+          issue = 'clock'
+        }
+      }
+      previous = flown
+      frame = requestAnimationFrame(inspect)
+    }
+    inspect()
+  })
+}
+
 async function startFlight(game) {
   const { contents } = game
   await until(contents, function pilotsReady() { return !document.body.hasAttribute('aria-busy') })
@@ -157,13 +193,11 @@ async function startFlight(game) {
   await until(contents, function firstFlight() { return document.body.dataset.page === 'flight' })
   await until(contents, pixels)
   for (const type of ['keyDown', 'keyUp']) contents.sendInputEvent({ type, keyCode: 'Space' })
-  // The flight page can paint before the simulation advances. Comet Run
-  // caps the time step per frame, so elapsed wall time cannot prove that
-  // the pilot has accumulated a checkpoint and multiple ghost samples.
-  await until(contents, function firstSecondFlown() {
-    return document.body.dataset.page === 'flight' &&
-      document.getElementById('timer').textContent === Circuit.time(Circuit.tour[0].seconds - 1)
-  })
+  const progress = await read(contents, firstSecondFlown)
+  if (progress !== 'advanced') {
+    const issue = ['view', 'clock', 'stalled'].includes(progress) ? progress : 'view'
+    throw new Error('Flight progress check failed (' + issue + ')')
+  }
 }
 
 async function campaign(game) {
@@ -177,7 +211,7 @@ async function campaign(game) {
     return [pilot.name, pilot.live?.t, pilot.live?.trace?.lanes.length, document.getElementById('warning').hidden]
   })
   assert.equal(result[0], 'Test flight')
-  assert.ok(result[1] > 0 && result[2] > 1 && result[3])
+  assert.ok(result[1] >= 1 && result[2] >= 6 && result[3])
   const tour = await completeTour(contents)
   if (game.saves) {
     await game.suspend()
@@ -228,4 +262,4 @@ async function verifyComet(game, { window, view, appDir, target, stage }) {
     courses: scores.length, stars: 42, upgrades: 12, ghosts: scores.length, samples, tourDigest, resourcesIntact: true }
 }
 
-module.exports = { verifyComet, startFlight, campaign }
+module.exports = { verifyComet, startFlight, campaign, firstSecondFlown }

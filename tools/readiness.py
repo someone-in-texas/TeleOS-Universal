@@ -56,6 +56,23 @@ def diagnoses(output):
         "desktop-probe": ("Check failed.", "Unexpected native check output"),
         "home-start": ("Desktop check failed: Home did not start",),
         "power-read": ("Desktop check failed: Power reading unavailable",),
+        "power-timeout": ("Power reading unavailable (timeout)",),
+        "power-launch": ("Power reading unavailable (launch)",),
+        "power-exit": ("Power reading unavailable (exit)",),
+        "power-signal": ("Power reading unavailable (signal)",),
+        "power-stderr": ("Power reading unavailable (stderr)",),
+        "power-size": ("Power reading unavailable (size)",),
+        "power-format": ("Power reading unavailable (format)",),
+        "flight-stalled": ("Flight progress check failed (stalled)",),
+        "flight-clock": ("Flight progress check failed (clock)",),
+        "flight-view": ("Flight progress check failed (view)",),
+        "flight-renderer": ("Renderer check timed out in firstSecondFlown",),
+        "window-deadline": ("Native smoke test timed out",),
+        "suspend-deadline": ("Suspend reply timed out",),
+        "close-deadline": ("Close reply timed out",),
+        "game-start": ("Game loading timed out",),
+        "renderer-time": ("Renderer check timed out in ",),
+        "renderer-retire": ("Game renderer did not retire", "Renderer did not retire"),
         "settings-layout": ("function setupFits()", "Check location: src/checks/settings.cjs:"),
         "reader-layout": ("Missing reader layout at ",),
         "guided-check": ("Check location: src/checks/compatibility.cjs:",),
@@ -95,6 +112,9 @@ def checkpoints(output):
         for name, line in frames[:6]:
             if name in sources:
                 yield f"Application group {sources.index(name) + 1} line {int(line)}"
+    for part, status, seconds in re.findall(r"^Console session (play|library) (exited|failed) ([0-9]{1,3})s$",
+                                            output, re.M)[-2:]:
+        yield f"Session {part} {status} in {int(seconds)} s"
     stages = CHECKS | {"Load game", "First frame and boundaries", "Home and media",
                        "Game API and scheduling", "Close and recovery", "Input and reload",
                        "Graphics and video", "Network rules and files", "Quick Race", "Frame timing",
@@ -341,11 +361,16 @@ class Run:
             options += ["--orbit", "--linked"]
             self.execute([NPM, "run", "build", "--", self.target, *options])
             if self.target.startswith("windows-"):
-                options.append("--parallel-console")
+                print("Checking library then play with all three helpers in both sessions", flush=True)
+                options.append("--split-console")
         for key in selected:
             options.extend(["--virtual-controllers" if key == "pads" else "--" + key, self.helpers[key]])
         output = self.execute([NPM, "run", "console:smoke", "--", *options, self.target], 240)
         console(output, self.target, all_helpers)
+        if all_helpers and self.target.startswith("windows-"):
+            for line in checkpoints(output):
+                if line.startswith("Session "):
+                    print(line, flush=True)
 
     def package(self):
         console(preview(self.row, self.execute), self.target, False)

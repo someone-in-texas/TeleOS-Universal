@@ -1,7 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
 
-// The two real desktops share one deadline and one build. Each owns a
+// The two real desktops share one build and all three helpers. Each owns a
 // separate scratch directory and process tree. Only the launcher can emit
 // a complete result, after both children exit and the normal checks pass.
 const sessions = ['play', 'library']
@@ -17,12 +17,10 @@ function read(lines, part, target) {
   return row
 }
 
-async function combinedConsole(target, launch, accept, now = () => performance.now()) {
-  const deadline = now() + 90000
-  // Let the library finish starting Chromium and the native helpers before
-  // starting another copy. Never give the second process a fresh deadline.
+async function combinedConsole(target, launch, accept, now = () => performance.now(), schedule = 'parallel') {
+  assert.ok(schedule === 'split' || schedule === 'parallel')
   const ready = Promise.withResolvers()
-  const checks = await Promise.allSettled(sessions.map(async part => {
+  const run = async (part, deadline) => {
     if (part === 'play') assert.ok(await ready.promise && now() < deadline, 'Library did not open in time')
     const lines = []
     const receive = line => {
@@ -38,20 +36,31 @@ async function combinedConsole(target, launch, accept, now = () => performance.n
     } finally {
       if (part === 'library') ready.resolve(false)
     }
-  }))
-  // Drain both processes before cleaning either temporary profile.
-  for (const check of checks) if (check.status === 'rejected') throw check.reason
-  const [play, library] = checks.map(check => check.value)
+  }
+  let play, library
+  if (schedule === 'split') {
+    // Controller, power and channel services run together in EACH real console.
+    // Wait for a clean exit before opening another isolated console on the VM.
+    library = await run('library', now() + 90000)
+    play = await run('play', now() + 90000)
+  } else {
+    // Opt-in contention check. Drain both children even when one fails.
+    const deadline = now() + 90000
+    const checks = await Promise.allSettled(sessions.map(part => run(part, deadline)))
+    for (const check of checks) if (check.status === 'rejected') throw check.reason
+    play = checks[0].value
+    library = checks[1].value
+  }
   assert.ok(play.electron === library.electron && play.softwareOutput === library.softwareOutput)
   assert.deepEqual(play.result.runtime, { arch: play.arch, electron: play.electron })
   assert.ok(play.result.softwareOutput === play.softwareOutput && play.result.nativePower === play.nativePower)
   assert.ok(play.result.virtualControllers === true && play.result.orbit === true && play.result.liveFlight === true)
   assert.ok(library.result.padInstalls === true && library.result.shutdown === true && library.result.channelMarkers === true)
   for (const key of Object.keys(library.result)) assert.ok(!Object.hasOwn(play.result, key))
-  for (const key of ['target', 'coreAccess', 'sessions']) {
+  for (const key of ['target', 'coreAccess', 'sessions', 'schedule']) {
     assert.ok(!Object.hasOwn(play.result, key) && !Object.hasOwn(library.result, key))
   }
-  const row = { ...play.result, ...library.result, target, sessions, coreAccess: play.access && library.access }
+  const row = { ...play.result, ...library.result, target, sessions, schedule, coreAccess: play.access && library.access }
   const line = 'TELEOS_CONSOLE ' + JSON.stringify(row)
   assert.ok(accept(line), 'Missing or incomplete combined console result')
   return line
