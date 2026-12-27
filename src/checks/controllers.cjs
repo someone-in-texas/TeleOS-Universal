@@ -529,18 +529,6 @@ async function verifyControllers(desktop) {
   assert.deepEqual(await read(game.contents, function holes() {
     return navigator.getGamepads().slice(1)
   }), [null, null, null])
-  // SDL can report other pads stopping in the same read as a pulse.
-  // Track the actual owner through Home, including its own stop signal.
-  const output = []
-  controllers.inspectMotor = ({ key, low, high }) => {
-    if (key === 2 || low || high) output.push([key, low, high])
-  }
-  await read(game.contents, function startEffect() {
-    window.testActuator = navigator.getGamepads()[0].vibrationActuator
-    window.testEffect = testActuator.pulse(.125, 5000)
-  })
-  await changed(() => output.length > 0, 'owned motor output')
-  assert.deepEqual(output[0], [2, 8192, 8192])
   tap(1, 1)
   await changed(() => hub.hintSeat === 1 && controllers.overlay.visible, 'guest hint')
   await until(controllers.overlay.contents, function playerHint() {
@@ -559,10 +547,25 @@ async function verifyControllers(desktop) {
     assert.ok(controllers.overlay.surface.getBounds().y < hint.y)
     assert.equal(game.suspended, false)
   }
+  // Rendering the guest hint and taking an optional screenshot can outlast
+  // a pulse. Start the real motor test after that work. A second guest
+  // input and a different seat leaving must both preserve P1's effect.
+  const output = []
+  controllers.inspectMotor = ({ key, low, high }) => {
+    if (key === 2 || low || high) output.push([key, low, high])
+  }
+  await read(game.contents, function startEffect() {
+    window.testActuator = navigator.getGamepads()[0].vibrationActuator
+    window.testEffect = testActuator.pulse(.125, 5000)
+  })
+  await changed(() => output.length > 0, 'owned motor output')
+  assert.deepEqual(output[0], [2, 8192, 8192])
+  tap(1, 1)
   service.simulate('detach', 4)
   await changed(() => !hub.players[3], 'fourth seat left during handoff')
   assert.ok(controllers.overlay.visible && hub.hintSeat === 1)
-  assert.ok(output.every(([key, low, high]) => key === 2 && low === 8192 && high === 8192))
+  assert.ok(output.every(([key]) => key === 2))
+  assert.ok(output.every(([, low, high]) => low === 8192 && high === 8192))
   tap(1, 5)
   await panel('order')
   assert.equal(menu.layer.focus, 'seat-1')
