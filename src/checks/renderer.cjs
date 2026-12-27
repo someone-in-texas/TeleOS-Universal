@@ -24,11 +24,11 @@ function read(contents, fn, ...args) {
     'Renderer check timed out in ' + fn.name)
 }
 
-async function until(contents, check, timeout = 4500) {
+async function until(contents, check, timeout = 4500, ...args) {
   const end = Date.now() + timeout
   let delay = 5
   do {
-    if (await read(contents, check)) return
+    if (await read(contents, check, ...args)) return
     await wait(delay)
     delay = Math.min(20, delay * 2)
   } while (Date.now() < end)

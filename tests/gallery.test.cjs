@@ -4,6 +4,7 @@ const assert = require('node:assert/strict')
 const { setImmediate: turn } = require('node:timers/promises')
 const { original, copy } = require('../src/photos/format.cjs')
 const { Gallery } = require('../src/photos/gallery.cjs')
+const { waitForPreviews } = require('../src/checks/filters.cjs')
 
 function photo(i) {
   return original({ title: 'TeleOS', source: 'TeleOS', screen: 'Home' }, '0.0.0', 320, 180, 10000 - i, 0)
@@ -308,6 +309,70 @@ test('PHOTO-05 an immediate filter change skips the superseded full-size render'
   assert.equal(gallery.view().filters.filter(row => row.image).length, 8)
   assert.equal(gallery.media.get(gallery.large).toString(), 'Neon Glow')
   assert.ok(gallery.canSave)
+})
+
+test('PHOTO-05 the full preview and last thumbnail have independent deadlines', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
+  const full = Promise.withResolvers(), last = Promise.withResolvers()
+  const { gallery, send } = fixture(1, ({ effect, limit }) => {
+    if (effect === 'Neon Glow' && limit === 4096) return full.promise
+    if (effect === 'Instant' && limit === 240) return last.promise
+    return Buffer.from(effect)
+  })
+  await gallery.open()
+  await send('select')
+  // Step through three effects without waiting for the full preview.
+  for (const key of ['select', 'right', 'right', 'right']) await gallery.command(key)
+  await turn()
+  const ready = waitForPreviews({ gallery, menu: { pad: true } }, gallery.selected.id, 'Neon Glow', true)
+  t.mock.timers.tick(5500)
+  await turn()
+  assert.equal(gallery.canSave, false)
+  full.resolve(Buffer.from('Neon Glow'))
+  await turn()
+  t.mock.timers.tick(20)
+  await turn()
+  assert.ok(gallery.canSave)
+  assert.equal(gallery.view().filters.filter(row => row.image).length, 7)
+  t.mock.timers.tick(5500)
+  last.resolve(Buffer.from('Instant'))
+  await turn()
+  t.mock.timers.tick(20)
+  const { main, strip } = await ready
+  assert.equal(main, gallery.large)
+  assert.equal(new Set(strip).size, 8)
+  assert.equal(gallery.media.get(strip[7]).toString(), 'Instant')
+})
+
+test('PHOTO-05 a stalled worker fails in the blocked phase even if the other images are ready', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
+  for (const stage of ['preview', 'strip']) {
+    const { gallery, send } = fixture(1, ({ effect, limit }) => {
+      if (stage === 'preview' && effect === 'Sepia' && limit === 4096 ||
+          stage === 'strip' && effect === 'Instant' && limit === 240) return new Promise(() => {})
+      return Buffer.from(effect)
+    })
+    await gallery.open()
+    await send('select', 'select')
+    const check = waitForPreviews({ gallery, menu: { pad: false } }, gallery.selected.id, 'Sepia', false)
+    const failed = assert.rejects(check, { message: 'Filter check failed (' + stage + ')' })
+    t.mock.timers.tick(10000)
+    await failed
+    gallery.close()
+  }
+})
+
+test('PHOTO-05 a missing pad hint, changed selection or failed image cannot pass as a slow filter', async () => {
+  const { gallery, send } = fixture(1)
+  await gallery.open()
+  await send('select', 'select')
+  const host = { gallery, menu: { pad: true } }
+  const id = gallery.selected.id
+  await assert.rejects(waitForPreviews(host, id, 'Sepia', false), /failed \(input\)/)
+  await assert.rejects(waitForPreviews(host, id, 'Twilight', true), /failed \(selection\)/)
+  await assert.rejects(waitForPreviews(host, 'another', 'Sepia', true), /failed \(selection\)/)
+  gallery.message = 'Private details'
+  await assert.rejects(waitForPreviews(host, id, 'Sepia', true), { message: 'Filter check failed (worker)' })
 })
 
 test('keep only the last displayed frame while a newer filter renders and never save it', async () => {

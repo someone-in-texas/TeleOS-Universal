@@ -74,6 +74,14 @@ class Safety(unittest.TestCase):
             output = f"Last stage at +13.9s was {label}. private"
             self.assertEqual(list(checkpoints(output)), ["Desktop 13 s " + label])
 
+    def test_filter_failure_shows_only_reviewed_stages(self):
+        for stage in ("selection", "input", "worker", "preview", "strip"):
+            self.assertEqual(diagnoses(f"Filter check failed ({stage}) private"), ["filter-" + stage])
+        self.assertEqual(diagnoses("Filter check failed (unknown)"), [])
+        self.assertEqual(diagnoses("Missing expected renderer state in filterFrame"), ["filter-frame"])
+        self.assertEqual(diagnoses("Renderer check timed out in filterFrame"), [
+            "deadline", "filter-frame", "renderer-time"])
+
     def test_interrupted_runs_report_only_reviewed_milestones_and_ordinals(self):
         text = ("Test marker start 1 1\nTest marker start 3 2\nTest marker end 3 2\n"
                 "Test marker start 4 100\nTest marker fail 4 100\nTest marker start 4 22 private\n"

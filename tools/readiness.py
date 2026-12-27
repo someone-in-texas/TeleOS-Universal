@@ -69,6 +69,9 @@ def diagnoses(output):
         **{"reader-" + stage: ("Reader check failed (" + stage + ")",)
            for stage in ("guard", "guard-timeout", "navigation", "navigation-timeout", "preload",
                          "renderer", "detached", "interaction")},
+        **{"filter-" + stage: ("Filter check failed (" + stage + ")",)
+           for stage in ("selection", "input", "worker", "preview", "strip")},
+        "filter-frame": ("Missing expected renderer state in filterFrame", "Renderer check timed out in filterFrame"),
         "flight-stalled": ("Flight progress check failed (stalled)",),
         "flight-clock": ("Flight progress check failed (clock)",),
         "flight-view": ("Flight progress check failed (view)",),

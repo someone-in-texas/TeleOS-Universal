@@ -7,6 +7,7 @@ const { setTimeout: wait } = require('node:timers/promises')
 const { app } = require('electron')
 const { read, until, wheel } = require('./renderer.cjs')
 const { snapshot } = require('./snapshot.cjs')
+const { filterReady } = require('./filters.cjs')
 const { accessibleHome, panelControls, quietHeader, contrast, homeReceipts, focusControl, homeMotion } = require('./accessibility.cjs')
 const { summary } = require('../console/history.cjs')
 const { artInfo } = require('../packages/art.cjs')
@@ -680,19 +681,11 @@ async function verifyGallery(desktop, gameShot) {
   await changed(function labels() { return !gallery.clean && gallery.mode === 'viewer' })
   await desktop.dispatch('select')
   for (let i = 0; i < 3; i++) await desktop.dispatch('right', true)
-  await until(contents, function neon() {
-    return document.querySelectorAll('.filter img').length === 8 &&
-      document.querySelector('.effectName')?.textContent === 'Neon Glow' &&
-      document.querySelector('.usingPad .albumActions [data-action="select"]:enabled kbd')?.textContent === 'A'
-  }, 10000)
+  await filterReady(desktop, gameShot.id, 'Neon Glow', true)
   await paint(contents, 'filterPad')
   await galleryLayout(desktop, 'filters')
   await desktop.dispatch('click-filter-5')
-  await until(contents, function twilight() {
-    return document.querySelectorAll('.filter img').length === 8 &&
-      document.querySelector('.effectName')?.textContent === 'Twilight' &&
-      !!document.querySelector('.albumActions [data-action="select"]:enabled')
-  }, 10000)
+  await filterReady(desktop, gameShot.id, 'Twilight', false)
   await paint(contents, 'filter')
   await desktop.dispatch('details')
   await until(contents, function compare() {
