@@ -5,6 +5,7 @@ const { read, until } = require('./renderer.cjs')
 const { snapshot } = require('./snapshot.cjs')
 const { panelControls } = require('./accessibility.cjs')
 const { InputSources } = require('../input/sources.cjs')
+const { centered } = require('../input/frames.cjs')
 const { sample, full, reply } = require('./switch.cjs')
 
 async function changed(check, name) {
@@ -237,6 +238,28 @@ async function verifyWireless(desktop) {
   sources.close()
   assert.equal(hub.devices.size, 0)
   return true
+}
+
+// Hold one real SDL button until both the guest's input and its visible
+// handoff are observed. Sending the press and release in the same write
+// made a missing frame indistinguishable from a missing notification.
+async function guestHint(controllers, set) {
+  const { hub, overlay } = controllers
+  const guest = hub.players[1]
+  assert.equal(guest?.token, 1)
+  const ready = () => hub.active && hub.playing && hub.count === 1 && hub.players[1] === guest &&
+    !guest.gate.waiting && centered(guest.gate.state)
+  await changed(ready, 'guest ready')
+  assert.equal(hub.hintSeat, undefined)
+  set(1, 1 << 1)
+  try {
+    await changed(() => guest.gate.state.buttons[1] === 1, 'guest press')
+    await changed(() => hub.hintSeat === 1 && overlay.visible, 'guest hint')
+  } finally {
+    set(1)
+  }
+  await changed(ready, 'guest release')
+  assert.ok(hub.hintSeat === 1 && overlay.visible)
 }
 
 async function verifyControllers(desktop) {
@@ -537,8 +560,7 @@ async function verifyControllers(desktop) {
   assert.deepEqual(await read(game.contents, function holes() {
     return navigator.getGamepads().slice(1)
   }), [null, null, null])
-  tap(1, 1)
-  await changed(() => hub.hintSeat === 1 && controllers.overlay.visible, 'guest hint')
+  await guestHint(controllers, set)
   await until(controllers.overlay.contents, function playerHint() {
     const card = document.querySelector('[data-kind=player]')
     const label = card?.querySelector('p[role=status]')
@@ -604,4 +626,4 @@ async function verifyControllers(desktop) {
   await desktop.stop()
 }
 
-module.exports = { verifyControllers, verifyUSB, verifyWireless }
+module.exports = { verifyControllers, verifyUSB, verifyWireless, guestHint }

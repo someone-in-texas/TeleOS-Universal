@@ -34,6 +34,7 @@ class HelperProcess {
     })
     const fail = () => {
       if (this.closing) return
+      this.shutdownIssue ??= 'exit'
       this.close()
       unavailable()
     }
@@ -43,11 +44,16 @@ class HelperProcess {
     this.done = new Promise(resolve => child.once('close', code => {
       fail()
       clearTimeout(this.kill)
-      resolve(code === 0 && !this.stream.line)
+      if (code !== 0) this.shutdownIssue ??= 'exit'
+      if (this.stream.line) this.shutdownIssue ??= 'partial'
+      resolve(!this.shutdownIssue)
     }))
     for (const emitter of [child, child.stdout, child.stdin]) emitter.on('error', fail)
     child.stdout.on('data', bytes => {
-      if (this.closing) return
+      // A final SDL message can straddle stdin.end(). Still validate the
+      // rest of the pipe, but never route input after close. HID report
+      // readers dispose their sources at close and cannot be read again.
+      if (this.closing && !(stream instanceof Protocol)) return
       try {
         this.stream.read(bytes, event => {
           if (this.closing) return
@@ -56,7 +62,10 @@ class HelperProcess {
             this.start(true)
           } else onEvent(event)
         })
-      } catch { fail() }
+      } catch {
+        this.shutdownIssue ??= 'protocol'
+        fail()
+      }
     })
     child.stdin.write(this.stream.configuration)
   }
@@ -74,7 +83,9 @@ class HelperProcess {
       clearTimeout(this.timeout)
       this.start(false)
       this.child.stdin.end()
-      this.kill = setTimeout(() => this.child.kill('SIGKILL'), 1000).unref()
+      this.kill = setTimeout(() => {
+        if (this.child.kill('SIGKILL')) this.shutdownIssue ??= 'timeout'
+      }, 1000).unref()
       this.stream.close?.()
     }
     return this.done

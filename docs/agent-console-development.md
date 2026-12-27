@@ -25,3 +25,13 @@ The interactive console uses the development checkout's own library for both sel
 Open Signal Bench. Press Enter twice to reach Pulse 2, press Ctrl+Enter (⌘Return on Mac), resume from Home and press Enter once. Expect Pulse 3. Close the test and repeat in the default build with a synthetic Comet Run pilot. Check that the flight resumes and a closed pilot survives relaunch. Use [the verification guide](verification.md) before proposing a change.
 
 Offer extra tools only when they help the chosen task. Examples include virtual controller checks, a synthetic save transfer or a disposable shop. Explain tool downloads and hardware access first. Keep real controller actions, settings changes, external reports and publication separate from the source edit.
+
+## Check a Windows report by hand
+
+Use a disposable profile and ask which step failed. Keep the [five-minute Compatibility Check](testing.md) separate from these optional follow-ups.
+
+- **Home and power.** Start a Comet Run flight. Press **Ctrl+Enter** to return Home, check that play has paused and resume. Save any progress you want to keep. Return to windowed Home, press **P** and confirm **Power Off TeleOS** with a mouse or keyboard. Check that the console closes and Windows stays on. Ordinary Quit skips the power screen. If the power screen stays open, note the last visible prompt and which controller was connected. A successful check with a virtual pad cannot establish that a physical device reconnected.
+- **Developer Log.** On Home, highlight a game with a log and press **L**. Verify text and navigation, close the reader and open it again. Record whether the game was suspended and could resume.
+- **Gallery.** Capture a test screenshot with **Ctrl+Shift+S**. Press **V** on Home and use the [Gallery controls](console.md#gallery) to move quickly from Sepia to Neon Glow. Check the full image, all eight thumbnails and the active input hint. Press **I** twice to compare Before and After. Save a copy with **Enter** once the selected preview finishes. In [Save Data](save-data.md#what-is-taking-up-space), check the original and copy under the same game. Keep real screenshots out of reports.
+
+Include the edition, build, CPU, OS, desktop session, input type and whether the machine was virtual or physical. Describe the first failed step and any data at risk. Request a private review before sharing anything.

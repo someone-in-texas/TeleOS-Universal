@@ -90,6 +90,10 @@ An unrelated desktop failure still allows the transfer checks to run. A missing 
 
 In separate checks on Windows Server 2025 x64 and Windows 11 ARM64, the library and play sessions both exited within their individual limits. Read the two exit times and the combined result from the same job. The combined time includes setup and both sessions, so it can exceed 90 seconds. Neither result covers a physical controller, battery transitions or an interactive Windows 11 x64 session.
 
+The final observation identifies the affected check. Read its earlier stage messages for the specific failure. `SETUP-04` covers the individual console sessions and their combined check. A failure while viewing photos in `channels-console` can occur even when the update helper and the combined check both pass. Preserve that failure and check the [Gallery behavior by hand](agent-console-development.md#check-a-windows-report-by-hand) when possible.
+
+In the virtual controller session, Player 2 presses a button after the game has switched to one player. The test observes the input, the player hint and the release before following the shortcut to Change Order. If input and shutdown both fail, look for the original failure and a separate controller shutdown message. A partial final message is an error only if it remains incomplete when the helper closes its output. No input reaches the game once shutdown begins.
+
 A targeted run exercises one desktop. Before reviewing a candidate, repeat the full matrix on a single revision and check all four transfer recipients. Keep the earlier failures visible with their original images and test schedules.
 
 ### Diagnosing a failed check

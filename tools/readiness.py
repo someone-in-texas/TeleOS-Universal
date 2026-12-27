@@ -73,6 +73,12 @@ def diagnoses(output):
            for stage in ("selection", "input", "worker", "preview", "strip")},
         **{"gallery-" + stage: ("Gallery check failed (" + stage + ")",)
            for stage in ("selection", "worker", "index", "count", "thumbnails", "photo")},
+        **{"guest-" + stage: ("Controller check did not reach guest " + stage,)
+           for stage in ("ready", "press", "hint", "release")},
+        **{"controller-close-" + stage: ("Controller shutdown check failed (" + stage + ")",)
+           for stage in ("partial", "protocol", "exit", "timeout", "reader")},
+        "guest-frame": ("Missing expected renderer state in playerHint", "Renderer check timed out in playerHint"),
+        "cleanup": ("Desktop cleanup also failed",),
         "gallery-frame": ("Missing expected renderer state in albumFrame", "Renderer check timed out in albumFrame"),
         "filter-frame": ("Missing expected renderer state in filterFrame", "Renderer check timed out in filterFrame"),
         "flight-stalled": ("Flight progress check failed (stalled)",),

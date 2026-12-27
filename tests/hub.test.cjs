@@ -304,6 +304,37 @@ test('PAD-09 focus loss, review, changing players and desktop activity end a pen
   }
 })
 
+test('PAD-09 the guest check observes a fresh press, visible hint and release in order', async () => {
+  const { guestHint } = require('../src/checks/controllers.cjs')
+  const { hub, show, send, press, hints } = fixture()
+  show({ panel: 'order' })
+  assert.ok(hub.move(1, 0))
+  show({ panel: null, playing: true, count: 1 })
+  const steps = []
+  const overlay = { visible: false }
+  await guestHint({ hub, overlay }, (token, mask) => {
+    assert.equal(token, 1)
+    if (mask) {
+      assert.equal(mask, 2)
+      setImmediate(() => {
+        press(token, 1)
+        steps.push('press')
+        setImmediate(() => {
+          steps.push('visible')
+          overlay.visible = true
+        })
+      })
+    } else {
+      steps.push('release')
+      setImmediate(() => send(token))
+    }
+  })
+  assert.deepEqual(steps, ['press', 'visible', 'release'])
+  assert.equal(hub.players[1].gate.state.buttons[1], 0)
+  assert.equal(hints.at(-1), 1)
+  assert.equal(hub.hintSeat, 1)
+})
+
 test('PAD-09 a guest has one four-second Home shortcut and seven-second hint cooldown', () => {
   const { hub, show, send, at, actions, hints } = fixture()
   show({ playing: true, count: 1 })

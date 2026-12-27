@@ -258,9 +258,13 @@ class Controllers {
     this.sources?.close()
     const readers = Array.from(this.readers.values(), reader => reader.close())
     const results = await Promise.all([...readers, this.service?.close()])
-    if (results.includes(false) && this.desktop.smoke) {
-      throw new Error('Controller service did not shut down cleanly')
+    if (this.desktop.smoke && results.includes(false)) {
+      const reason = results.at(-1) === false ? this.service.shutdownIssue : 'reader'
+      // Report teardown separately even if an earlier check already failed.
+      console.error('Controller shutdown check failed (' + reason + ')')
+      return false
     }
+    return true
   }
 }
 

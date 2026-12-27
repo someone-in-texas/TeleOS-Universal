@@ -122,6 +122,24 @@ test('unexpected GPU exits survive a successful check without disclosing child d
   })
 })
 
+test('desktop checks retain the initial failure when shutdown also fails', async t => {
+  const { checkAndClose } = require('../src/checks/progress.cjs')
+  const first = new Error('initial check')
+  const second = new Error('private details')
+  const logs = []
+  t.mock.method(console, 'error', (...args) => logs.push(args))
+  let calls = 0
+  const close = async () => { calls++ }
+  const failedClose = async () => { calls++; throw second }
+  const fail = async () => { throw first }
+  assert.equal(await checkAndClose(() => 42, close), 42)
+  await assert.rejects(checkAndClose(() => 42, failedClose), error => error === second)
+  await assert.rejects(checkAndClose(fail, close), error => error === first)
+  await assert.rejects(checkAndClose(fail, failedClose), error => error === first)
+  assert.equal(calls, 4)
+  assert.deepEqual(logs, [['Desktop cleanup also failed']])
+})
+
 test('desktop failures report the last known stage without copying arbitrary child output', t => {
   const { progress } = require('../src/checks/progress.cjs')
   const lines = []

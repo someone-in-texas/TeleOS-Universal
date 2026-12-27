@@ -82,6 +82,18 @@ class Safety(unittest.TestCase):
         self.assertEqual(diagnoses("Renderer check timed out in filterFrame"), [
             "deadline", "filter-frame", "renderer-time"])
 
+    def test_controller_summary_separates_input_presentation_and_cleanup(self):
+        for stage in ("ready", "press", "hint", "release"):
+            self.assertEqual(diagnoses("Controller check did not reach guest " + stage), ["guest-" + stage])
+        for stage in ("partial", "protocol", "exit", "timeout", "reader"):
+            self.assertEqual(diagnoses(f"Controller shutdown check failed ({stage}) private"),
+                             ["controller-close-" + stage])
+        self.assertEqual(diagnoses("Controller shutdown check failed (private)"), [])
+        self.assertEqual(diagnoses("Missing expected renderer state in playerHint"), ["guest-frame"])
+        report = ("Controller shutdown check failed (partial)\nDesktop cleanup also failed\n"
+                  "Desktop check failed: Controller check did not reach guest hint\n")
+        self.assertEqual(diagnoses(report), ["guest-hint", "controller-close-partial", "cleanup"])
+
     def test_gallery_failure_omits_image_and_local_details(self):
         for stage in ("selection", "worker", "index", "count", "thumbnails", "photo"):
             self.assertEqual(diagnoses(f"Gallery check failed ({stage}) private"), ["gallery-" + stage])

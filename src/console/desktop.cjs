@@ -982,7 +982,7 @@ class Desktop {
     this.toolbar.close()
     this.menu.wireless?.close()
     this.power.close()
-    await this.controllers.close()
+    const controllersClosed = await this.controllers.close()
     await Promise.all([copy, packages, imports])
     this.notice.close()
     this.gallery.close()
@@ -992,6 +992,7 @@ class Desktop {
     this.saves.close()
     this.progress.close()
     try { this.library.channels?.close?.() } finally { this.window.destroy() }
+    if (controllersClosed === false) throw new Error('Controller service did not shut down cleanly')
   }
 }
 
@@ -1003,16 +1004,15 @@ async function runConsole(target, storage, smoke, fail, login, scope, distributi
   const desktop = new Desktop(target, storage, smoke, fail, home, subscriptions, login, distribution?.services, progress)
   await desktop.open(distribution?.prepareControllers)
   if (!smoke) return
-  try {
+  const { checkAndClose } = require('../checks/progress.cjs')
+  return checkAndClose(async () => {
     if (scope) {
       const result = await require('../checks/profile-preview.cjs').verifyProfile(desktop)
       console.log('TELEOS_PROFILE ' + JSON.stringify({ ...result, target: target.id }))
       return
     }
     await checkConsole(desktop, target)
-  } finally {
-    await desktop.quit()
-  }
+  }, () => desktop.quit())
 }
 
 async function checkConsole(desktop, target) {

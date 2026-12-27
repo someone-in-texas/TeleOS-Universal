@@ -92,4 +92,21 @@ function watchGraphics(app) {
   })
 }
 
-module.exports = { progress, lastStage, graphicsWarning, watchGraphics }
+// A cleanup error must fail an otherwise successful check. If both fail,
+// keep the first failure's stack instead of losing the test location.
+async function checkAndClose(check, close) {
+  let failed = false
+  try {
+    return await check()
+  } catch (error) {
+    failed = true
+    throw error
+  } finally {
+    try { await close() } catch (error) {
+      if (!failed) throw error
+      console.error('Desktop cleanup also failed')
+    }
+  }
+}
+
+module.exports = { progress, lastStage, graphicsWarning, watchGraphics, checkAndClose }
