@@ -26,7 +26,7 @@ MENU-05 MENU-07 HOST-04 HOST-05 LOG-01 LOG-02
 CART-06 CART-07 PAD-13 PAD-15 PAD-16 PHOTO-01 PHOTO-02 PHOTO-04
 SHOP-05 SHOP-06 SHOP-09 SHOP-10 SHOP-11 SHOP-14 SHOP-16 STAT-03
 WEB-01 WEB-02 WEB-03 WEB-04 WEB-05 WEB-06 WEB-07 WEB-08""".split()
-BOTH = "P01 P02 P03 P04 S02 S06 S10 S11 S17 S18 CHECK-01".split()
+BOTH = "P01 P02 P03 P04 S02 S06 S10 S11 S17 S18 CHECK-01 HOME-01.focus SHOP-08.access".split()
 HELPERS = "SETUP-04 PAD-01 PAD-02 PAD-03 PAD-10 HOST-06 HOME-07 SHOP-07 SHOP-08 UPD-02 UPD-03".split()
 
 # For these cross-checks require a targeted test AND an observation in both
@@ -42,6 +42,7 @@ PAIRED = {
     "MENU-02": "separate the current build from the Mac release log",
     "MENU-08": "gameplay, global mute and lost focus cancel pending fades synchronously",
     "HOST-01": "initial window size respects the work area, aspect and minimums",
+    "HOST-02": "settle delayed, refused, interrupted and superseded display requests from actual window state",
     "HOST-03": "coalesce scale and removal, restore normal bounds and reflow after wake",
 }
 
@@ -96,6 +97,9 @@ def check_tests(text, full):
                          "BUILD-03 relocated previews keep persistent data outside the app",
                          "AGENT-02 Harbor Lights becomes a real editable",
                          "AGENT-03 a new mapping and separate shop do not subscribe",
+                         "SHOP-08 lift dark text and accents against the scrim",
+                         "HOST-02 interruptions during dialog dismissal invalidate the result",
+                         "HOST-02 keep a game key paired with its release across a display change",
                          "immutable Mac pilot", "no replacement", "controller inspection",
                          "build all six payloads offline", "HOME-07 reproduce desktop and first-player priority",
                          "P01 preview is read only", "SHOP-17 validate a local selection with spaces offline",
@@ -120,7 +124,7 @@ def desktop(text, target, revision, execution, official):
             and legacy["arch"] == signal["arch"] == target.split("-")[1]
             and signal["electron"] == MATRIX["electron"] and signal["official"] is official
             and signal["managed"] is official and signal["signal"] is not official)
-    for name in ("saveData", "compatibility", "bridge", "resume", "offline", "setup"):
+    for name in ("saveData", "compatibility", "homeFocus", "shopFocus", "bridge", "resume", "offline", "setup"):
         require(signal[name] is True)
     for name in ("gpuExit", "webgl", "media"):
         require(type(signal[name]) is bool)

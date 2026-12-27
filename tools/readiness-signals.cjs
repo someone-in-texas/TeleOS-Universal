@@ -11,6 +11,9 @@ function signals({ target, official }, { probe, game, home, phases }) {
   assert.equal(home.saveData, true)
   assert.equal(home.compatibility, true)
   assert.equal(home.suspendedRevision, true)
+  assert.equal(home.homeFocus, true)
+  assert.equal(home.shopFocus, true)
+  assert.equal(home.displaySequence, true)
   assert.equal(home.signalBench, !official)
   assert.equal(typeof home.softwareOutput, 'boolean')
   if (!target.startsWith('macos-')) assert.equal(home.softwareOutput, true)
@@ -31,6 +34,7 @@ function signals({ target, official }, { probe, game, home, phases }) {
   const media = game.rendering.video.mp4 === 'pixels verified'
   return { target, arch, electron, official, gpuExit, webgl, media,
     signal: !official, managed: official, saveData: home.saveData, compatibility: home.compatibility,
+    homeFocus: home.homeFocus, shopFocus: home.shopFocus,
     bridge: game.documentStart, resume: home.resume, offline: game.offline,
     setup: probe.nodeAbsent && probe.popupDenied && probe.geolocation === 'denied' }
 }

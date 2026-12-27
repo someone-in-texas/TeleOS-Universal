@@ -862,6 +862,21 @@ async function verifyLogBar(desktop) {
   await changed(function dismissed() { return !desktop.log })
 }
 
+// Send the same display callbacks as a window manager, including an
+// aborted transition. The system window itself stays offscreen.
+async function displaySequence(desktop, game, suspended) {
+  for (const [full, changing] of [[false, true], [false, false], // cancelled
+    [false, true], [true, false], [true, true], [false, false]]) {
+    await desktop.display(full, changing)
+    assert.equal(desktop.live.game, game)
+    assert.equal(desktop.transitioning, changing)
+    if (changing) assert.equal(desktop.captureTarget(), undefined)
+    assert.deepEqual(await read(game.contents, function state() {
+      return [TeleOS.suspended, TeleOS.fullscreen]
+    }), [suspended, full || changing])
+  }
+}
+
 async function verifyConsole(desktop, stage) {
   const { menu, contents, storage } = desktop
   const home = process.env.TELEOS_PROBE_HOME
@@ -890,6 +905,7 @@ async function verifyConsole(desktop, stage) {
     return !document.querySelector('#home').inert && document.activeElement.dataset.id === 'game'
   })
   stage('layout')
+  await require('./accessibility.cjs').homeFocus(contents, keys)
   await homeAtSizes(desktop)
   const images = await verifyArtwork(desktop)
   const { menus } = desktop
@@ -1110,6 +1126,7 @@ async function verifyConsole(desktop, stage) {
   assert.equal(await read(game.contents, function leaving() { return TeleOS.suspended && TeleOS.fullscreen }), true)
   await desktop.display(false)
   assert.equal(await read(game.contents, function normal() { return TeleOS.suspended && !TeleOS.fullscreen }), true)
+  await displaySequence(desktop, game, true)
   await until(contents, function resumedLabel() {
     return document.getElementById('primary').textContent === 'Resume' && !document.querySelector('.power').disabled
   })
@@ -1120,6 +1137,7 @@ async function verifyConsole(desktop, stage) {
   assert.equal(game.contents.isAudioMuted(), false)
   assert.equal(desktop.toolbar.contents.isAudioMuted(), false)
   await until(game.contents, function awake() { return !TeleOS.suspended && !TeleOS.fullscreen })
+  await displaySequence(desktop, game, false)
   await desktop.withSheet(async () => {
     const before = summary(menu.history.entry(menu.home.game)).total
     assert.equal(desktop.menus.main.getMenuItemById('home').enabled, false)
@@ -1337,9 +1355,9 @@ async function verifyConsole(desktop, stage) {
   return { temporaryRoot: true, simulatedPairing, isolated: true, home: true, layout: true, guide: true, navigation: true,
     signalBench: game.metadata.id === 'example.bench', saveData: true, compatibility: true,
     runtime: { arch: process.arch, electron: process.versions.electron },
-    accessibilityTree: true, simulatedContrast: true, coverMenu: true, homeMotion: true, homeHeader: true,
+    accessibilityTree: true, homeFocus: true, simulatedContrast: true, coverMenu: true, homeMotion: true, homeHeader: true,
     menuFocus: true, volumeControls: true, shortcutEditing: true,
-    resume: true, profiles: true, personalAxis, interruptedLaunch: true, audioFocus: true,
+    resume: true, displaySequence: true, profiles: true, personalAxis, interruptedLaunch: true, audioFocus: true,
     desktopMenus: true, keyboardNavigation: true,
     confirm: true, reader: true, toolbar: true, stats: true, theme: themed, ...shops, edition: storage.values.edition || 'native',
     id: menu.home.game.id, images, music, liveFlight: comet, photos: true, syntheticPower: true, powerAPI,
@@ -1360,7 +1378,7 @@ function verifyStatistics(desktop) {
 }
 
 function verifyManagement(desktop) {
-  return require('./shop-management.cjs').verifyManagement(desktop, paint)
+  return require('./shop-management.cjs').verifyManagement(desktop, paint, keys)
 }
 
 function verifyUpdates(desktop) {

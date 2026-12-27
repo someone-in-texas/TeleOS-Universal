@@ -38,7 +38,11 @@ The starter run also moves a tiny synthetic game between launches, then reopens 
 
 ### What the full check verifies
 
+Keyboard checks move between the first game and Add Game in the Home renderer at 850 × 510 and 1920 × 1080. They verify the accessible name and space for the focus ring. A local test shop requests black text and black accents. Its labels and focus outline must stay bright while navigating with reduced motion. A simulated viewport cannot verify the physical display or a screen reader.
+
 The starter and official consoles each update a suspended game’s title, date, version and entry. Play Stats must show the new title. The old document resumes until a fresh launch. The suite also checks the playtest command with the console open and closed. Gallery tests cover previewing all eight filters, cancelling, comparing and saving a separate copy without changing the original.
+
+While a game is running and again while suspended, the tests simulate entering, cancelling and leaving full screen. Check the game’s display state and the window manager separately on real hardware.
 
 The build check compares linked and portable output and runs a relocated package. Authoring checks create a disposable game, mapping and shop. They also require the Git checks below to verify the project boundary and optional website review.
 

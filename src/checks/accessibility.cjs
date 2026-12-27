@@ -25,6 +25,42 @@ async function withClient(contents, task) {
   }
 }
 
+// Use real keyboard events and the same Home renderer even when the test
+// machine's monitor is smaller than a TV. This is a CSS viewport check.
+async function homeFocus(contents, keys) {
+  await withClient(contents, async client => {
+    try {
+      for (const [width, height] of [[850, 510], [1920, 1080]]) {
+        await client.sendCommand('Emulation.setDeviceMetricsOverride',
+          { width, height, mobile: false, deviceScaleFactor: 1 })
+        for (const [arrow, id] of [['Right', 'add'], ['Left', 'game']]) {
+          keys(contents, arrow)
+          await until(contents, id === 'add'
+            ? function add() { return document.activeElement.dataset.id === 'add' }
+            : function game() { return document.activeElement.dataset.id === 'game' })
+          const visible = await read(contents, async function ring() {
+            await new Promise(requestAnimationFrame)
+            const node = document.activeElement
+            await Promise.allSettled(node.closest('.shelfRow').getAnimations({ subtree: true })
+              .filter(a => a.transitionProperty).map(a => a.finished))
+            const rect = node.getBoundingClientRect()
+            const style = getComputedStyle(node, '::before')
+            const edge = -parseFloat(style.left)
+            return [innerWidth, innerHeight, node.dataset.id, !!node.getAttribute('aria-label')?.trim(),
+              node.matches('button.current:enabled') && style.backgroundImage !== 'none' &&
+              parseFloat(style.paddingLeft) >= 2 && edge > 0 && rect.left >= edge && rect.right + edge <= innerWidth &&
+              rect.top - edge > document.querySelector('.heading').getBoundingClientRect().bottom &&
+              rect.bottom + edge < document.querySelector('.tools').getBoundingClientRect().top]
+          })
+          assert.deepEqual(visible, [width, height, id, true, true])
+        }
+      }
+    } finally {
+      await client.sendCommand('Emulation.clearDeviceMetricsOverride')
+    }
+  })
+}
+
 async function inspect(contents, task) {
   await withClient(contents, async client => {
     await client.sendCommand('Accessibility.enable')
@@ -380,4 +416,4 @@ async function focusControl(contents, selector) {
   })
 }
 
-module.exports = { accessibleHome, panelControls, quietHeader, contrast, homeReceipts, focusControl, homeMotion, galleryMotion }
+module.exports = { accessibleHome, panelControls, quietHeader, contrast, homeReceipts, focusControl, homeMotion, galleryMotion, homeFocus }

@@ -44,7 +44,8 @@ function project(folder) {
   fs.writeFileSync(path.join(folder, 'Theme.wav'), wave)
   const write = version => fs.writeFileSync(manifest, '<shop format="1"><id>sample.lantern</id>' +
     '<name>Lantern Press</name><publisher>Lantern Studio</publisher><description>Offline field guides</description>' +
-    '<version>' + version + '</version><theme><logo>Cover.png</logo><music>Theme.wav</music></theme>' +
+    '<version>' + version + '</version><theme><logo>Cover.png</logo><music>Theme.wav</music>' +
+    '<textColor>#000000</textColor><accentColor>#000000</accentColor></theme>' +
     '<collection name="Field guides"><cartridge><folder>Planets</folder></cartridge>' +
     '<controller><folder>Guide</folder></controller>' + gated + '</collection></shop>')
   write(1)
@@ -144,7 +145,29 @@ async function verifySites(desktop, paint) {
   }
 }
 
-async function verifyManagement(desktop, paint) {
+async function shopFocus(contents, keys) {
+  await until(contents, function firstCard() { return document.activeElement.dataset.id === 'item-0' })
+  keys(contents, 'Right')
+  await until(contents, function secondCard() { return document.activeElement.dataset.id === 'item-1' })
+  assert.ok(await read(contents, function accessibleShop() {
+    const card = document.activeElement
+    const shop = card.closest('.browsePage.customArt')
+    const cover = getComputedStyle(card.querySelector('.shopCover'))
+    const label = card.querySelector('.shopCaption b')
+    const bright = color => {
+      const values = color.match(/\d+/g)?.map(Number)
+      return values?.length === 3 && values.every(c => c >= 210)
+    }
+    return shop && card.getAttribute('aria-label')?.includes(label.textContent) &&
+      document.body.classList.contains('reduced') && !shop.getAnimations({ subtree: true }).some(a => a.playState === 'running') &&
+      parseFloat(cover.outlineWidth) >= 2 && bright(cover.outlineColor) && bright(getComputedStyle(label).color) &&
+      bright(getComputedStyle(shop).color)
+  }))
+  keys(contents, 'Left')
+  await until(contents, function backToFirst() { return document.activeElement.dataset.id === 'item-0' })
+}
+
+async function verifyManagement(desktop, paint, keys) {
   const { management, menu, contents, storage } = desktop
   const temp = app.getPath('temp')
   assert.ok(desktop.smoke && !management.choose && !management.confirm && !desktop.live && !menu.layer)
@@ -206,6 +229,8 @@ async function verifyManagement(desktop, paint) {
   assert.ok(!menu.items.some(row => row.key === 'removeLocalShop'))
   await press('back')
   assert.equal(menu.layer.key, 'browseShop')
+  assert.equal(menu.shops.trust.trusted(menu.shop), false)
+  await shopFocus(contents, keys)
   await verifySites(desktop, paint)
   await press('details')
   const id = menu.shop.key
@@ -250,7 +275,7 @@ async function verifyManagement(desktop, paint) {
   }), 'sample.planets')
   await desktop.stop()
   return { localShop: true, shopReopen: true, shopRemoval: true, independentCopy: true, localMapping: true,
-    developerLinks: gates.length }
+    shopFocus: true, developerLinks: gates.length }
 }
 
 module.exports = { verifyManagement }
