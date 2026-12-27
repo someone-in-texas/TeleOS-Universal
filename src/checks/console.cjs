@@ -43,21 +43,25 @@ async function pointer(contents, selector, ...args) {
 
 async function changed(check) {
   const end = Date.now() + 5000
+  let delay = 4
   do {
     if (check()) return
-    await wait(20)
+    await wait(delay)
+    delay = Math.min(20, delay * 2)
   } while (Date.now() < end)
   assert.fail('Console did not reach ' + check.name)
 }
 
 async function paint(contents, name, bounds) {
-  await read(contents, async function frame() {
+  const capture = process.argv.includes('--snapshot')
+  await read(contents, async function frame(capture) {
     await Promise.all(Array.from(document.images).filter(image => image.src).map(image => image.decode()))
     await new Promise(requestAnimationFrame)
-    await new Promise(requestAnimationFrame)
-  })
+    // Only a screenshot needs to wait for the frame to reach the compositor.
+    if (capture) await new Promise(requestAnimationFrame)
+  }, capture)
   await panelControls(contents, name)
-  if (process.argv.includes('--snapshot')) {
+  if (capture) {
     await wait(200)
     await snapshot(contents, name, bounds && { ...bounds, x: 0, y: 0 })
   }

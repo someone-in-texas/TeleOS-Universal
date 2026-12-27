@@ -9,9 +9,11 @@ const { sample, full, reply } = require('./switch.cjs')
 
 async function changed(check, name) {
   const end = performance.now() + 6000
+  let delay = 4
   while (performance.now() < end) {
     if (check()) return
-    await wait(12)
+    await wait(delay)
+    delay = Math.min(12, delay * 2)
   }
   assert.fail('Controller check did not reach ' + name)
 }
@@ -270,8 +272,11 @@ async function verifyControllers(desktop) {
 
   // Player 1 can continue into Controllers while the second player
   // reads the hint. Opening the panel must not consume the shortcut.
-  await desktop.dispatch('home')
-  await desktop.dispatch('right')
+  // Stay on the controller path between handoffs. A simulated desktop
+  // command here starts a fresh keyboard priority window for every setup.
+  const navigate = key => desktop.dispatch(key, true)
+  await navigate('home')
+  await navigate('right')
   assert.notEqual(menu.card, 'game')
   await readyForPad()
   tap(1, 12)
@@ -291,10 +296,10 @@ async function verifyControllers(desktop) {
 
   // A second handoff starts inside the Developer Log. Home should
   // dismiss the reader before showing the requested seat.
-  await desktop.dispatch('down')
-  await desktop.dispatch('right')
+  await navigate('down')
+  await navigate('right')
   assert.equal(menu.focus, 'gallery')
-  await desktop.dispatch('log')
+  await navigate('log')
   const reader = desktop.log?.reader
   assert.ok(reader && !reader.closed)
   await readyForPad()
@@ -314,8 +319,13 @@ async function verifyControllers(desktop) {
 
   // A held direction enters the page once. Repeat timers in the previous
   // pane cannot change the volume. A fresh shoulder press switches pages.
-  await desktop.dispatch('settings')
-  await desktop.dispatch('hover-category-sound')
+  await navigate('settings')
+  assert.equal(menu.settingsPane, 'rail')
+  while (menu.layer.focus !== 'category-sound') {
+    const before = menu.layer.focus
+    await navigate('up')
+    assert.notEqual(menu.layer.focus, before)
+  }
   await readyForPad()
   const volume = menu.settings.music
   set(1, 1 << 14)
@@ -493,9 +503,10 @@ async function verifyControllers(desktop) {
     await changed(() => menu.layer.focus === 'shopPreview', 'move to previews in the second row')
     tap(2, 11)
     await changed(() => menu.layer.focus === firstAction, 'move up to the first available action')
-    await desktop.dispatch('home')
+    await navigate('home')
   }
-  await desktop.dispatch('hover-controllers')
+  await navigate('down')
+  assert.equal(menu.focus, 'controllers')
   assert.equal(hub.haptics, false)
   await readyForPad()
   controllers.inspectMotor = event => {

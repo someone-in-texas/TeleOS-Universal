@@ -26,9 +26,11 @@ function read(contents, fn, ...args) {
 
 async function until(contents, check, timeout = 4500) {
   const end = Date.now() + timeout
+  let delay = 5
   do {
     if (await read(contents, check)) return
-    await wait(20)
+    await wait(delay)
+    delay = Math.min(20, delay * 2)
   } while (Date.now() < end)
   assert.fail('Missing expected renderer state in ' + check.name)
 }

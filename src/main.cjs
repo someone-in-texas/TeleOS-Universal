@@ -11,12 +11,10 @@ const started = performance.now()
 function previewStage(label) {
   if (previewCheck) console.log('Console check +' + ((performance.now() - started) / 1000).toFixed(1) + 's  ' + label)
 }
-// In an unattended preview check Electron's native startup error dialog
-// could otherwise hide a failed integrity check until the desktop deadline.
-if (previewCheck) {
-  process.on('uncaughtException', fail)
-  previewStage('Preview startup')
-}
+// Report unattended errors instead of waiting for a native dialog. Keep
+// interactive launches on the normal Electron path.
+if (smoke || previewCheck) process.on('uncaughtException', fail)
+previewStage('Preview startup')
 const isolation = require('./host/isolation.cjs')
 const portable = require('./host/portable.cjs')
 const { createServices } = require('./host/services.cjs')
@@ -127,6 +125,7 @@ function fail(error) {
   if (exiting) return
   exiting = true
   if (previewCheck) console.error('Packaged console check failed.')
+  else if (smoke) console.error('Desktop check failed:', error.message)
   else console.error(consoleMode ? 'Console failed:' : play ? 'Game failed:' : 'Probe failed:', error.message)
   if (smoke) {
     // Keep the caller when a shared guard fails, without printing paths
