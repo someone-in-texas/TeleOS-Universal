@@ -4,7 +4,7 @@
 
 Turn a Windows or Linux PC into a living-room game console. Pick a game, play solo or share the couch with friends. Press Home to pause, then come back to the same spot. Try **Signal Bench** with just a keyboard, or add **Comet Run** and browse free games in the [TeleOS Game Gallery](https://teleos.games/game-gallery/).
 
-[**How to install**](#how-to-install) · [**Make Your First Game**](#make-your-first-game) · [Controls](#play) · [Saves and backups](#play-stats-and-saves)
+[**How to install**](#how-to-install) · [**Make Your First Game**](#make-your-first-game) · [Controls](#play) · [Saves and backups](#play-stats-and-saves) · [What’s new](CHANGELOG.md)
 
 > [!NOTE]
 > **Development preview** for Windows and Linux on x64 and ARM64. Run from source in a separate folder. There’s no public installer yet. See [what’s been tested](docs/targets.md#preview-status). **On a Mac?** Start with [TeleOS for Mac](https://github.com/someone-in-texas/TeleOS-for-Mac#how-to-install), the official Mac edition.

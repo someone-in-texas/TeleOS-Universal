@@ -44,6 +44,11 @@ def diagnoses(output):
         "deadline": ("timed out", "TimeoutError", "ETIMEDOUT"),
         "graphics": (WARNING, "GPU process exited", "GPU process isn't usable"),
         "desktop-probe": ("Check failed.", "Unexpected native check output"),
+        "settings-layout": ("function setupFits()", "Check location: src/checks/settings.cjs:"),
+        "guided-check": ("Check location: src/checks/compatibility.cjs:",),
+        "gallery-layout": ("Check location: src/checks/gallery.cjs:",),
+        "console-flow": ("Check location: src/checks/console.cjs:",),
+        "runtime-cache": ("expected the tested Electron archive",),
     }
     return [name for name, terms in signatures.items() if any(term in output for term in terms)]
 
@@ -171,6 +176,7 @@ class Run:
         try:
             fn()
         except (Exception, SystemExit) as error:
+            explain(str(error))
             reason = "timeout" if isinstance(error, subprocess.TimeoutExpired) else "assertion"
             self.observe([key], method, "failed", reason)
             self.problem = name
@@ -200,6 +206,9 @@ class Run:
         result = self.execute([NPM, "test"] if full else
                               ["node", "--test", *("tests/" + x + ".test.cjs" for x in QUICK)])
         count, observed = check_tests(result, full)
+        # Unit tests must not install a runtime outside the launcher's verified
+        # checkout cache. The source and packaged checks use the same ZIP.
+        require(not os.path.lexists(ROOT / "node_modules/electron/path.txt"))
         print("Validated", count, "checks with no failed, skipped or incomplete tests.", flush=True)
         if full:
             self.suite = observed

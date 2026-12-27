@@ -1,7 +1,6 @@
 'use strict'
 const path = require('node:path')
 const { randomUUID } = require('node:crypto')
-const { WebContentsView, session } = require('electron')
 const { storeID } = require('./session.cjs')
 const { preferences, denyCapabilities } = require('../host/isolation.cjs')
 const { consume } = require('./package.cjs')
@@ -12,6 +11,9 @@ const active = new WeakSet()
 
 function createView(cartridge, { reader = false, storage, permission, zoomFactor = 1,
   offscreen = process.argv.includes('--smoke') } = {}) {
+  // Loading Electron under Node can download the runtime. Geometry, screen
+  // reader and save checks only need the pure functions in this module.
+  const { WebContentsView, session } = require('electron')
   const { access, metadata } = cartridge
   const online = consume(cartridge, permission) && !reader
   const key = reader ? 'log-' + randomUUID() : 'game-' + storeID(metadata.id)

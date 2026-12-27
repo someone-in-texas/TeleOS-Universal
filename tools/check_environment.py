@@ -81,6 +81,14 @@ def writable_ntfs():
     raise ValueError("NTFS scratch unavailable")
 
 
+def kernel_version(release):
+    # Debian can add +deb13 before the normal flavor suffix. Never record
+    # flavor, distribution packaging or a locally chosen build label.
+    version = re.split(r"[-+]", release, maxsplit=1)[0]
+    require(re.fullmatch(r"[0-9]{1,6}(\.[0-9]{1,6}){1,3}", version))
+    return version
+
+
 def linux_image(cpu, release):
     require(cpu in ("x64", "arm64") and release.get("ID") == "ubuntu")
     version = release.get("VERSION_ID")
@@ -106,7 +114,7 @@ def environment(target, run, hosted):
         version = platform.mac_ver()[0]
         backend = "macos"
     else:
-        version = platform.release().split("-")[0]
+        version = kernel_version(platform.release())
         require(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
         backend = "xvfb" if hosted else "wayland" if os.environ.get("WAYLAND_DISPLAY") else "x11"
     if hosted:

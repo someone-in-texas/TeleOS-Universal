@@ -9,11 +9,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from readiness import Evidence, MATRIX, ROOT, ev, raw_env, publish_local, validate_output, local_folder, diagnoses
 import check_artifacts
 from readiness_results import check_tests, structured, WARNING, desktop
-from check_environment import arch, volumes, linux_image
+from check_environment import arch, volumes, linux_image, kernel_version
 from contract.safety import Invalid
 
 
 class Safety(unittest.TestCase):
+    def test_only_the_numeric_kernel_release_is_collected(self):
+        self.assertEqual(kernel_version("6.12.117+deb13-cloud-arm64"), "6.12.117")
+        self.assertEqual(kernel_version("7.0.0-21-generic"), "7.0.0")
+        self.assertEqual(kernel_version("6.14.1+private-build"), "6.14.1")
+        for release in ("v6.12", "host", "5.10.custom", "+machine", "1.2.3.4.5"):
+            with self.assertRaises(ValueError):
+                kernel_version(release)
+
     def test_verified_linux_release(self):
         for version in ("22.04", "24.04"):
             for cpu, suffix in (("arm64", "-arm"), ("x64", "")):
@@ -25,6 +33,10 @@ class Safety(unittest.TestCase):
     def test_no_raw_failure_text_in_diagnostics(self):
         self.assertEqual(diagnoses("EACCES private-path\nNo usable sandbox!\nEACCES\n"), ["chromium-sandbox", "access"])
         self.assertEqual(diagnoses("::warning::unknown compiler detail"), [])
+        self.assertEqual(diagnoses("Check location: src/checks/settings.cjs:42:7 private details"),
+                         ["settings-layout"])
+        self.assertEqual(diagnoses("Check location: src/checks/not-public.cjs:10:4"), [])
+        self.assertEqual(diagnoses("expected the tested Electron archive"), ["runtime-cache"])
 
     def test_only_reviewed_actions_output_is_announced(self):
         environment = dict(os=dict(family="linux", version="6.12"), machine="arm64", backend="xvfb",

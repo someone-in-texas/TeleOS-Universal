@@ -15,7 +15,11 @@ function signals({ target, official }, { probe, game, home, phases }) {
   for (const [i, part] of phases.entries()) {
     assert.equal(part.phase, ['write', 'read', 'reopen'][i])
     assert.equal(part.benchCheckpoint, !official)
-    if (official) assert.equal(part.pilots.managed, true)
+    assert.equal(part.coldPreferences, true)
+    if (official) {
+      assert.equal(part.pilots.managed, true)
+      assert.equal(part.pilots.referenceFlight, true)
+    }
   }
   if (official) assert.equal(phases[0].pilots.sharedBoundary, true)
   const gpuExit = [probe, game, ...phases, home].some(row => row.graphicsInterrupted === true)

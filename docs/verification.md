@@ -24,6 +24,12 @@ Quick installs with `npm ci --ignore-scripts`, verifies the contract and tools, 
 
 Read `out/evidence/report.json`. A partial report, unexpected skip, missing file, unknown CPU or failing command needs investigation. Inspect raw diagnostics in the new `.local/readiness-*` directory only on that machine. Do not share this directory, the contents of `.local/desktop-*`, captures, personal files or software archives. Keep unsigned builds private. Remove only the disposable checkout after reviewing the results.
 
+### Cold starts and progress
+
+Run `npm run storage:smoke` and, after staging the official selection, `npm run storage:smoke -- --bundle official`. Each run starts three separate processes. The first writes existing-format settings, a remapped shortcut and a cleared shortcut. The second reads and edits the settings through the console menu. The third checks the persisted values and untouched keys.
+
+The official run also records a 40-second Comet Run flight in a separate temporary vault. It reloads the 12,900-point pilot, finishes the course and reopens it at 33,460 points with three stars, 113 credits, a 450-sample ghost and no active flight. The full payloads must match the frozen v1 checkpoints. This runs alongside the six-file migration, cancellation and recovery checks. It uses no personal saves.
+
 ## Hosted checks
 
 The [workflow](../.github/workflows/readiness.yml) runs with read-only contents, no persisted checkout credentials and actions pinned to full revisions. It verifies the target, Python, Node, Electron and native helpers separately. The [routing rules](../vendor/contract/readiness/v1/routing.py) select quick checks on routine changes, inexpensive checks for prose and a full run for a requested milestone. Private routine pushes use Linux x64. Public routine pushes use all four primary targets. Public high-risk pull requests and a weekly regression on the canonical public default branch use the full matrix. A fork has no access to another repository's credentials. Superseded runs cancel by ref.

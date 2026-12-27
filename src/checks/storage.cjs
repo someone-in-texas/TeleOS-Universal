@@ -5,8 +5,10 @@ const { openCartridge } = require('../runtime/cartridge.cjs')
 const { createView } = require('../runtime/view.cjs')
 const { GameSession } = require('../runtime/session.cjs')
 const { read, retire, until } = require('./renderer.cjs')
+const { checkPreferences, checkFlight } = require('./cold-start.cjs')
 
 async function checkStorage(target, store, phase, progress) {
+  checkPreferences(target, store, phase)
   const appDir = app.getAppPath()
   const cartridge = openCartridge(appDir, target.id)
   const window = new BaseWindow({ show: false, width: 960, height: 540 })
@@ -30,13 +32,15 @@ async function checkStorage(target, store, phase, progress) {
     await open(phase)
     await open('verify-' + phase)
     pilots.managed = true
+    await checkFlight(window, openCartridge(appDir, target.id), progress, phase)
+    pilots.referenceFlight = true
     if (phase === 'write') {
       await checkSharedCapacity(window,store,progress)
       pilots.sharedBoundary = true
     }
   }
   console.log('TELEOS_STORAGE ' + JSON.stringify({ phase, target: target.id, id: cartridge.metadata.id,
-    temporaryRoot: true, indexedDB: true, domStorage: true, pilots,
+    temporaryRoot: true, indexedDB: true, domStorage: true, coldPreferences: true, pilots,
     benchCheckpoint: cartridge.metadata.id === 'example.bench' }))
   window.destroy()
 }

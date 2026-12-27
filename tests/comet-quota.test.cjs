@@ -6,6 +6,22 @@ const { checkQuota } = require('../src/checks/comet-files.cjs')
 
 const MiB = 1024 ** 2
 
+test('S02 the cold-start checkpoints match the complete frozen Ivy payloads', () => {
+  const { checkpoint, finish } = require('../src/checks/cold-start.cjs')
+  const { sha } = require('../src/saves/store.cjs')
+  const codec = require('../vendor/contract/saves/v1/SaveCodec.js')(sha)
+  const read = name => require('node:fs').readFileSync(require.resolve(
+    '../vendor/contract/saves/v1/fixtures/' + name + '.json'), 'utf8')
+  const payload = name => codec.open(read(name)).entries[0].payload
+  assert.equal(sha(codec.canonical(payload('ivy-02'))), checkpoint)
+  assert.equal(sha(codec.canonical(payload('ivy-03'))), finish)
+})
+
+test('BUILD-01 checking save quotas and view geometry does not install the desktop runtime', () => {
+  assert.equal(typeof require('../src/runtime/view.cjs').fitView, 'function')
+  assert.equal(require.cache[require.resolve('electron')], undefined)
+})
+
 // Run only the fixed storage smoke functions. This stub lets a test
 // cover mixed limits and interruptions without writing a real profile.
 function fixture(capacity, { fail, conflict, warning = true } = {}) {

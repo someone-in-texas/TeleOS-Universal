@@ -43,12 +43,12 @@ function settingsPanel(menu, row) {
     case 'controllers': {
       const { desktopBlocked, wireless } = menu
       const windowHint = 'Use a keyboard or mouse in a window.'
-      const pairing = !wireless?.settings ? 'Open Bluetooth settings on your computer to pair a controller.' :
+      const pairing = !wireless?.settings ? 'Pair in your computer’s Bluetooth settings.' :
         desktopBlocked ? windowHint : wireless.message || 'Pair a controller on your computer.'
       page.rows = [
-        link('controllers', 'Manage controllers', 'Change player order, test buttons and manage connections.', shortcut('controllers')),
+        link('controllers', 'Manage controllers', 'Set player order, test buttons and connect.', shortcut('controllers')),
         toggle('haptics', 'Menu haptics', 'Feel a light pulse on supported controllers.'),
-        toggle('lights', 'Restore lights on connect', 'Show player numbers on supported controllers.'),
+        toggle('lights', 'Restore lights on connect', 'Show player numbers when supported.'),
         link('types', 'Controller Types', 'View installed controller profiles.', menu.home.profiles.length + ' installed'),
         { ...row('importProfile', 'Import Controller…', '', desktopBlocked), desktopOnly: true,
           detail: desktopBlocked ? windowHint : 'Add a mapping from your computer or GitHub.' },

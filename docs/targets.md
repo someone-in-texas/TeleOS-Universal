@@ -4,13 +4,17 @@
 
 Start with the [source setup](../README.md#how-to-install) and a temporary library. Signal Bench exercises Home and resume without a controller or a shop account. The preview keeps its [local data](console.md#data-and-limits) in this checkout.
 
-| Desktop | What has been checked | What still needs a physical machine |
+The table below describes earlier development tests. See [hosted test coverage](verification.md#hosted-checks) for the four virtual desktops and [Platform’s dashboard](https://github.com/someone-in-texas/TeleOS-Platform/blob/main/parity/README.md) for reviewed revisions when available. You can run Universal without Platform.
+
+| Desktop | Earlier checks | What still needs a physical machine |
 | --- | --- | --- |
 | Windows on x64 and ARM64 | Application files for both CPUs and selected tests with Windows tools under Wine and CPU emulation | Launch and play on Windows, NTFS installs and recovery, device access and display changes |
 | Linux on x64 and ARM64 | Console, game and storage checks in an ARM64 guest and with x64 translation | Graphics including WebGL 2, audio, controller hotplug, sleep and display changes on each CPU |
 | macOS | Development runs on Apple Silicon | Intel execution and distribution checks. [TeleOS for Mac](https://github.com/someone-in-texas/TeleOS-for-Mac) remains the recommended Mac edition. |
 
 No target has completed parity review. Keep the sandbox enabled. If a check stops, record the failing step and the environment before retrying.
+
+**Ubuntu users** may see a sandbox error at startup on 24.04. The hosted desktop tests use 22.04. Stop if the launcher reports this error. Leave system protections enabled and keep your existing installation.
 
 ## Candidate verification
 

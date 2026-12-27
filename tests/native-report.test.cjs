@@ -288,7 +288,8 @@ test('candidate signals preserve renderer, unavailable media and incomplete stor
     Object.assign(home, { runtime: { arch: 'arm64', electron }, saveData: true, compatibility: true, signalBench: !official })
     for (const phase of phases) {
       phase.benchCheckpoint = !official
-      if (official) Object.assign(phase.pilots, { managed: true, sharedBoundary: true })
+      phase.coldPreferences = true
+      if (official) Object.assign(phase.pilots, { managed: true, sharedBoundary: true, referenceFlight: true })
     }
     report(host, input)
     const ok = signals(host, input)
@@ -300,6 +301,14 @@ test('candidate signals preserve renderer, unavailable media and incomplete stor
     assert.throws(() => signals(host, input))
     home.compatibility = true
     assert.equal(ok.managed, official)
+    phases[2].coldPreferences = false
+    assert.throws(() => signals(host, input))
+    phases[2].coldPreferences = true
+    if (official) {
+      phases[1].pilots.referenceFlight = false
+      assert.throws(() => signals(host, input))
+      phases[1].pilots.referenceFlight = true
+    }
     phases[1].graphicsInterrupted = true
     game.rendering.webgl2Shader = game.rendering.video.mp4 = 'unavailable'
     const blocked = signals(host, input)

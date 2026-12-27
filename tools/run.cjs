@@ -147,7 +147,8 @@ function accepted(line, phase) {
     result.temporaryRoot && result.isolated && result.navigation && result.theme === theme &&
     (selection.name !== 'minimal' || result.firstGame)
   if (storage) return result.phase === phase && result.temporaryRoot && result.indexedDB && result.domStorage &&
-    (result.id !== 'teleos.comet-run' || (result.pilots?.managed && result.pilots.slots === (phase === 'write' ? 5 : 6) &&
+    result.coldPreferences === true && (result.id !== 'teleos.comet-run' ||
+      (result.pilots?.managed && result.pilots.referenceFlight === true && result.pilots.slots === (phase === 'write' ? 5 : 6) &&
       (phase === 'write' ? result.pilots.sharedBoundary : result.pilots.protectedSlots) &&
       (phase !== 'reopen' || result.pilots.quotaWarning)))
   if (consoleMode) return result.temporaryRoot && result.isolated && result.home && result.navigation &&
