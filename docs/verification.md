@@ -43,7 +43,22 @@ The [workflow](../.github/workflows/readiness.yml) runs with read-only contents,
 
 Use [standard runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) only. Verify NTFS with named streams for the actual working directories on Windows. The hosted runner can relocate the tested commit into a new verified NTFS scratch folder. A missing suitable volume blocks these checks. Xvfb cannot demonstrate Wayland, physical graphics, gamepad pairing or audio output.
 
-Each full desktop produces one fixed synthetic pilot. Only after all four succeed do four recipient jobs validate all producer files and exercise all sixteen transfer routes. Each recipient runs the installed save implementation against disposable data without executing anything from an artifact. Review the fixed Linux return fixture separately on the Mac. No physical media claim follows from this test. Each job publishes only validated JSON, with separate, two-day retention for the bounded report and the exact synthetic fixture when applicable. A focused retry does not certify all routes.
+Each full desktop produces one fixed synthetic pilot. A full matrix hands off only the validated 644-byte fixtures. Four recipients each check all four files, then exercise the actual save implementation against disposable data. This covers sixteen routes, including each host importing its own export. The Linux x64 return fixture can complete the round trip on a Mac. Physical media needs separate testing.
+
+An unrelated desktop failure still allows the transfer checks to run. A missing or changed pilot fails the transfer check. Neither matrix can mask the other’s failures. A focused retry keeps the pilot local to that job. Each upload contains only a validated JSON report or a single exact fixture and expires after two days. Never run code from a downloaded artifact.
+
+### Diagnosing a failed check
+
+The Windows full suite uses the same `tests/*.test.cjs` selection as `npm test` with two workers and an extra progress reporter. The original 15-minute limit applies. On either Windows CPU the image test verifies a real NTFS junction. The corresponding Mac framework alias case runs on POSIX filesystems.
+
+Failures show the last desktop stage and, where available, the check’s line number. Use the exact tested revision. A unit group number is the one-based index in the sorted list of `tests/*.test.cjs` files. An application group uses all `.cjs` paths under `src`, sorted with forward slashes. This keeps untrusted error messages and absolute paths out of the shared log.
+
+For a local rerun of a specific unit test, find its group below and give that path to `node --test`. Recheck the full suite before accepting a correction.
+
+```sh
+git ls-files -- 'tests/*.test.cjs'
+git ls-files -- 'src/*.cjs'
+```
 
 The hosted Ubuntu 24.04 x64 sandbox launch failed. [Ubuntu restricts unprivileged namespaces](https://discourse.ubuntu.com/t/ubuntu-24-04-lts-noble-numbat-release-notes/39890) on some developer builds. Keep all normal OS and renderer protections. Run the full desktop probes on 22.04. Linux transfer recipients still run on matching `ubuntu-24.04` and `ubuntu-24.04-arm` hosts. A working transfer does not establish desktop support on that image.
 

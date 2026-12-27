@@ -17,6 +17,12 @@ function checkPreferences(target, storage, phase) {
   const seed = { edition: 'universal', keyboardShortcuts, mutedShops: ['fixture'], settings }
   if (phase === 'write') {
     assert.deepEqual(storage.values, { format: 1 })
+    const fresh = new ConsoleMenu({ media: new Map(), profiles: [], shops: [], games: [] }, storage, target.id)
+    assert.deepEqual(fresh.settings, { music: 2, previousVolume: 2, chimes: true, haptics: true, lights: true,
+      tvScale: true, fullAtLaunch: false, reduced: false })
+    // Opening Home initializes empty play history without overriding any
+    // preference or choosing an edition on the user's behalf.
+    assert.deepEqual(storage.values, { format: 1, records: {} })
     Object.assign(storage.values, structuredClone(seed))
     storage.write()
     return

@@ -1,6 +1,5 @@
 'use strict'
 const assert = require('node:assert/strict')
-const { setTimeout: wait } = require('node:timers/promises')
 const { openCartridge } = require('../runtime/cartridge.cjs')
 const { pad } = require('./pads.cjs')
 const { read, until, retire } = require('./renderer.cjs')
@@ -158,7 +157,13 @@ async function startFlight(game) {
   await until(contents, function firstFlight() { return document.body.dataset.page === 'flight' })
   await until(contents, pixels)
   for (const type of ['keyDown', 'keyUp']) contents.sendInputEvent({ type, keyCode: 'Space' })
-  await wait(450)
+  // The flight page can paint before the simulation advances. Comet Run
+  // caps the time step per frame, so elapsed wall time cannot prove that
+  // the pilot has accumulated a checkpoint and multiple ghost samples.
+  await until(contents, function firstSecondFlown() {
+    return document.body.dataset.page === 'flight' &&
+      document.getElementById('timer').textContent === Circuit.time(Circuit.tour[0].seconds - 1)
+  })
 }
 
 async function campaign(game) {

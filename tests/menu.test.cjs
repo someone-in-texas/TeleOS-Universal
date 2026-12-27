@@ -361,6 +361,50 @@ test('HOME-02 the twentieth game leads to All Games only when there are more cov
   }
 })
 
+test('HOME-02 all eight orders keep the twentieth shortcut separate from the footer', () => {
+  const { orders } = require('../src/console/history.cjs')
+  assert.equal(orders.length, 8)
+  for (const count of [20, 21, 63]) {
+    const menu = build()
+    const games = menu.home.games = Array.from({ length: count }, (_, i) => ({
+      ...game, title: 'Entry ' + (count - i), id: 'fixture.game' + i, maxPlayers: 1 + i % 4,
+      updated: i % 3 === 0 ? '2026-01-03' : undefined
+    }))
+    menu.startShelf()
+    const pad = (...keys) => { for (const key of keys) menu.action(key, true) }
+    pad('down', 'down', 'select')
+    for (const [order, label] of orders.entries()) {
+      assert.equal(menu.layer.key, 'library')
+      assert.equal(menu.view().panel.order, label)
+      assert.equal(menu.layer.focus, 'libraryGame')
+      assert.equal(menu.contextGame, menu.libraryGames[0])
+      const sorted = menu.libraryGames
+      pad('back', 'up', 'up')
+      for (let i = 0; i < 22; i++) pad('left')
+      for (let i = 0; i < 19; i++) pad('right')
+      assert.equal(menu.contextGame, games[19])
+      pad('right')
+      if (count > 20) {
+        assert.equal(menu.focus, 'allGames')
+        pad('select')
+        assert.equal(menu.layer.focus, 'libraryGame-19')
+        assert.equal(menu.contextGame, sorted[19])
+        assert.equal(menu.order, order)
+        pad('back')
+        assert.equal(menu.focus, 'allGames')
+        pad('right')
+      }
+      assert.equal(menu.focus, 'add')
+      pad('down', 'down', 'select')
+      assert.equal(menu.layer.focus, 'libraryGame')
+      assert.equal(menu.contextGame, sorted[0])
+      assert.deepEqual(menu.games, games)
+      pad('right')
+    }
+    assert.equal(menu.order, 0)
+  }
+})
+
 test('HOME-08 refresh and resume preserve valid covers when the shelf grows or shrinks', () => {
   const menu = build()
   const games = menu.home.games = Array.from({ length: 30 }, (_, i) =>

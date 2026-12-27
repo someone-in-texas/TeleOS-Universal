@@ -21,7 +21,7 @@ sys.path.insert(0, str(VENDOR))
 from contract.readiness.v1 import evidence as ev
 from contract.safety import export_directory, regular_file
 from readiness_inputs import stage, preview
-from readiness_results import BOTH, DESKTOP, HELPERS, Evidence, WARNING, check_tests, console, desktop, structured
+from readiness_results import BOTH, DESKTOP, HELPERS, PAIRED, Evidence, WARNING, check_tests, console, desktop, structured
 
 QUICK = ("targets", "locked", "recorded", "settings", "saves", "native-check", "native-report",
          "exchange", "channels", "readiness", "compatibility")
@@ -267,6 +267,7 @@ class Run:
         if full:
             self.suite = observed
             self.observe(observed, "suite")
+            self.observe(["SHOP-17"], "suite")
         else:
             self.observe(["S01", "S12"], "suite")
 
@@ -385,6 +386,7 @@ class Run:
             self.observe(DESKTOP, "host")
             if passed:
                 self.observe(BOTH, "host")
+                self.observe(PAIRED, "host")
         keys = ["pads", "power", "channels"]
         ready = True
         for key in keys:
@@ -399,6 +401,10 @@ class Run:
                 if passed and official:
                     self.observe(HELPERS, "host")
         self.check("packaged-console", self.package, "SETUP-02", "host")
+        # The isolated starter, full official build with helpers, relocated
+        # archive and notice checks must all have completed.
+        if self.problem is None:
+            self.observe(["BUILD-02"], "host")
         return self.finish()
 
 

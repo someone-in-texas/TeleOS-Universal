@@ -27,7 +27,26 @@ CART-06 CART-07 PAD-13 PAD-15 PAD-16 PHOTO-01 PHOTO-02 PHOTO-04
 SHOP-05 SHOP-06 SHOP-09 SHOP-10 SHOP-11 SHOP-14 SHOP-16 STAT-03
 WEB-01 WEB-02 WEB-03 WEB-04 WEB-05 WEB-06 WEB-07 WEB-08""".split()
 BOTH = "P01 P02 P03 P04 S02 S06 S10 S11 S17 S18 CHECK-01".split()
-HELPERS = "SETUP-04 PAD-01 PAD-02 PAD-03 PAD-10 HOST-06 SHOP-07 SHOP-08 UPD-02 UPD-03".split()
+HELPERS = "SETUP-04 PAD-01 PAD-02 PAD-03 PAD-10 HOST-06 HOME-07 SHOP-07 SHOP-08 UPD-02 UPD-03".split()
+
+# For these cross-checks require a targeted test AND an observation in both
+# freshly collected desktop traces. Never infer UI behavior from a test label.
+PAIRED = {
+    "HOME-02": "all eight orders keep the twentieth shortcut separate from the footer",
+    "HOME-03": "open only a visible update count",
+    "HOME-06": "reproduce the recorded Home, Gallery and Discover wheel decisions",
+    "HOME-09": "eight stable library orders preserve the shelf on ties",
+    "MENU-01": "volume, restore and toggles respect defaults, bounds and persistence",
+    "MENU-02": "separate the current build from the Mac release log",
+    "MENU-08": "gameplay, global mute and lost focus cancel pending fades synchronously",
+    "HOST-01": "initial window size respects the work area, aspect and minimums",
+    "HOST-03": "coalesce scale and removal, restore normal bounds and reflow after wake",
+}
+
+
+def verify_pair_tests(names):
+    for key, title in PAIRED.items():
+        require(any(name.startswith(key + " " + title) for name in names))
 
 
 def structured(text, tag):
@@ -49,8 +68,12 @@ def check_tests(text, full):
     names = [line for line in text.splitlines() if re.match(r"^(?:✔ |ok [0-9]+ - )", line)]
     require(len(names) == counts["pass"])
     if full:
+        verify_pair_tests([re.sub(r"^(?:✔ |ok [0-9]+ - )", "", name) for name in names])
         for sentinel in ("200 handoffs", "exact frozen packages", "both entry points", "cold reopen",
-                         "immutable Mac pilot", "no replacement", "controller inspection"):
+                         "immutable Mac pilot", "no replacement", "controller inspection",
+                         "build all six payloads offline", "HOME-07 reproduce desktop and first-player priority",
+                         "P01 preview is read only", "SHOP-17 validate a local selection with spaces offline",
+                         "SHOP-17 reject case aliases", "SHOP-17 mark remote sources unchecked"):
             require(any(sentinel in name for name in names))
         for key in ("P01", "P02", "P03", "P04", *("S%02d" % i for i in range(1, 19))):
             require(any(re.search(r"\b" + key + r"\b", s) for s in names))
@@ -76,7 +99,7 @@ def desktop(text, target, revision, execution, official):
     for name in ("gpuExit", "webgl", "media"):
         require(type(signal[name]) is bool)
     obs = {row["id"]: row["status"] for row in legacy["observations"]}
-    require(len(obs) == len(legacy["observations"]) and set(DESKTOP) <= obs.keys())
+    require(len(obs) == len(legacy["observations"]) and (set(DESKTOP) | set(PAIRED)) <= obs.keys())
     if official:
         require({"BUILD-05", "BUILD-06"} <= obs.keys())
     base = "partial" if execution == "native" else execution

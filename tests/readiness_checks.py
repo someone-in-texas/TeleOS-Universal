@@ -1,4 +1,5 @@
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -9,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from readiness import (Evidence, MATRIX, ROOT, ev, raw_env, publish_local, validate_output, local_folder,
                        diagnoses, checkpoints)
 import check_artifacts
-from readiness_results import check_tests, structured, WARNING, desktop
+from readiness_results import PAIRED, check_tests, structured, WARNING, desktop, verify_pair_tests
 from check_environment import arch, volumes, linux_image, kernel_version
 from contract.safety import Invalid
 
@@ -80,6 +81,25 @@ class Safety(unittest.TestCase):
                 collect("quick")
             self.assertEqual(seen, [True])
 
+            # A separate desktop failure remains in the report. Its pilot
+            # may still be used only if the byte-for-byte check succeeds.
+            destination = folder / "out/transfer"
+            pilot = subprocess.check_output(["node", "-e",
+                "process.stdout.write(require('./tools/exchange.cjs').expected(5))"], cwd=ROOT)
+            publish_local(destination, "pilot.json", pilot)
+            def full(key):
+                base = folder / key
+                base.mkdir()
+                check_artifacts.collect("linux-arm64", "full", sha, 13, base, lambda: seen.append(key))
+            full("independent")
+            self.assertEqual((folder / "independent/reviewed-pilot/pilot.json").read_bytes(), pilot)
+            self.assertEqual((folder / "independent/reviewed-results/report.json").read_bytes(), receipt.finish())
+            (destination / "pilot.json").write_bytes(b"X" + pilot[1:])
+            with self.assertRaises(subprocess.CalledProcessError):
+                full("damaged")
+            self.assertEqual(seen, [True, "independent", "damaged"])
+            self.assertFalse((folder / "damaged/reviewed-pilot").exists())
+
     def test_windows_volumes_and_machine(self):
         self.assertTrue(volumes(range(4), lambda _: ("NTFS", True)))
         for n in range(4):
@@ -107,6 +127,15 @@ class Safety(unittest.TestCase):
             check_tests(good, True)
         with self.assertRaises(ValueError):
             desktop("No completed desktop report", "linux-arm64", "b" * 40, "virtualized", True)
+
+    def test_desktop_pairs_require_the_targeted_unit_not_just_the_id(self):
+        names = [key + " " + title for key, title in PAIRED.items()]
+        verify_pair_tests(names)
+        for index, key in enumerate(PAIRED):
+            partial = list(names)
+            partial[index] = key + " unrelated"
+            with self.assertRaises(ValueError):
+                verify_pair_tests(partial)
 
     def test_untrusted_console(self):
         for sample in ("", "TELEOS_GAME []", 'TELEOS_GAME {"x":1,"x":2}', "TELEOS_GAME {}\nTELEOS_GAME {}",

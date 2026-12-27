@@ -134,7 +134,12 @@ jobs:
           if-no-files-found: error
           retention-days: 2
       - name: Keep the exact synthetic pilot separately
-        if: env.SUITE == 'full' && success()
+        # A later desktop failure cannot change the exact allowed pilot.
+        # The independent inspection must validate both files before upload.
+        if: >-
+          always() && !cancelled() && env.SUITE == 'full' &&
+          needs.plan.outputs.exchange == 'true' && steps.inspect.outcome == 'success' &&
+          steps.inspect.outputs.report == 'ready'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pilot-${{ matrix.target }}
@@ -144,7 +149,12 @@ jobs:
 
   exchange:
     needs: [plan, desktop]
-    if: needs.plan.outputs.exchange == 'true' && needs.desktop.result == 'success'
+    # Each recipient must receive all four verified fixtures. The summary
+    # requires both matrices to pass, even when transfers alone succeed.
+    if: >-
+      always() && !cancelled() && needs.plan.result == 'success' &&
+      needs.plan.outputs.exchange == 'true' &&
+      (needs.desktop.result == 'success' || needs.desktop.result == 'failure')
     strategy:
       fail-fast: false
       matrix:
