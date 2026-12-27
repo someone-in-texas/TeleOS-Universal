@@ -12,6 +12,14 @@ Start with the [source setup](../README.md#how-to-install) and a temporary libra
 
 No target has completed parity review. Keep the sandbox enabled. If a check stops, record the failing step and the environment before retrying.
 
+## Candidate verification
+
+See [the versioned checks](../vendor/contract/readiness/v1/policy.json) and the [locked source](../contract.lock.json). Use `python3 vendor/contract/readiness/v1/retest.py BASE_SHA HEAD_SHA --release` with full commit IDs. On Windows use `py -3`. Omit `--release` for routine development. Pure prose needs documentation and link checks. Code blocks, commands, shared dependencies, storage, device support, installation, packaging, workflow and unknown changes need wider verification. Repeat the core checks on every candidate, regardless of the preceding diff.
+
+The **source preview** needs every critical check on all four primary targets plus comparisons, clean setup, documented limitations, preview labeling and publication review. **Stable** adds current Mac and Universal candidates, aligned contracts including saves, approved versions, distribution checks, explicit review and at least 95% of expected behavior per target. Review every remaining gap. **Coordinated** retains exhaustive native results on the exact revisions. Publication always needs separate permission.
+
+An actual same-CPU virtual machine can demonstrate software behavior after review. A hosted job stays virtualized. A simulated pad can demonstrate input mapping. Keep pairing, motor output, TV, audio devices, power transitions and physical timing separate. Missing hardware must leave a safe fallback. Preserve earlier observations with their date, commit, scope and reason for relevance. Never treat a skipped, partial, translated, stale or legacy guest result as a pass. Report crashes, inaccessible controls, consent failures, data loss and unsafe recovery regardless of tier. Use the published Mac appearance and approved media as the default comparison.
+
 ## Development targets
 
 Target IDs in [targets.json](../targets.json) are inputs to the build and smoke commands. Inspect with `npm run targets`. Use a native Node 24 toolchain (minimum 22.12), Python 3.9+ and an interactive desktop. Use `py -3` instead of `python3` on Windows. No VM, container daemon, paid runner or signing credential is required for development.

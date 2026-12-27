@@ -4,6 +4,8 @@ To play or make a game, start with the [console guide](../README.md). For work o
 
 ## Check a checkout
 
+Use [candidate verification](targets.md#candidate-verification) for a release review. The vendored policy, change map and validator work offline. Installing, playing and making games never require a Platform checkout, a GitHub account for reporting or a release workflow.
+
 Use a native Node.js 24 installation (minimum 22.12) and npm. From this directory run the following checks.
 
 ```sh

@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "type": "teleos.compatibility",
+  "version": "0.0.0",
+  "build": 1,
+  "os": "linux",
+  "cpu": "arm64",
+  "backend": "wayland",
+  "environment": "unsure",
+  "controller": "none",
+  "automatic": {"sandbox": "passed", "canvas": "passed", "save": "passed", "resume": "passed"},
+  "observed": {"play": "confirmed", "fullscreen": "skipped", "audio": "failed", "controller": "skipped", "reconnect": "skipped"},
+  "limitations": ["isolated-game", "temporary-save", "self-reported"]
+}

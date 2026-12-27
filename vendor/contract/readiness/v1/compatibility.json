@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "type": "teleos.compatibility",
+  "limit": 4096,
+  "fields": {
+    "os": ["windows", "linux", "macos"],
+    "cpu": ["x64", "arm64"],
+    "backend": ["windows", "macos", "x11", "wayland", "unknown"],
+    "environment": ["physical", "virtualized", "unsure"],
+    "controller": ["none", "gamepad", "unknown"]
+  },
+  "automatic": ["sandbox", "canvas", "save", "resume"],
+  "observed": ["play", "fullscreen", "audio", "controller", "reconnect"],
+  "automaticValues": ["passed", "failed", "unavailable", "skipped"],
+  "observedValues": ["confirmed", "failed", "skipped"],
+  "limitations": ["isolated-game", "temporary-save", "self-reported"]
+}
