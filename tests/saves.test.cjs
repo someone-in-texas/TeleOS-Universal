@@ -88,6 +88,23 @@ function session(profile) {
   return {run,send}
 }
 
+test('S03 a rejected write rolls back even without the SQLite transaction status getter',t => {
+  const {root,defer} = sandbox(t)
+  const profile = new SaveProfile(root)
+  defer(() => profile.close())
+  const {send} = session(profile)
+  const store = profile.open()
+  const db = store.db
+  store.db = {exec:db.exec.bind(db),close:db.close.bind(db)}
+  const token = send({method:'list'})[1].token
+  const put = {method:'write',slot:2,token,label:'Ivy',payload:pilot}
+  const ack = send(put)
+  assert.throws(() => send(put),{code:'STALE'})
+  assert.equal(send({method:'read',slot:2}).entry.saveId,ack.saveId)
+  send({...put,token:ack.token,payload:{...pilot,name:'Fern'}})
+  assert.equal(send({method:'read',slot:2}).entry.payload.name,'Fern')
+})
+
 test('S03/S08/S09 native writer guard, rollback, restart, immutable scope and downgrade refusal',t => {
   const {root,defer} = sandbox(t)
   const profile = new SaveProfile(root)

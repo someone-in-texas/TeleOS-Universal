@@ -143,7 +143,9 @@ class SaveStore {
       return result
     } catch (error) {
       if (committing) this.uncertain = true
-      try { if (this.db.isTransaction) this.db.exec('ROLLBACK') } catch { this.uncertain = true }
+      // Older SQLite bindings lack isTransaction. We began above, so try
+      // to roll back unless SQLite confirms the transaction already ended.
+      try { if (this.db.isTransaction !== false) this.db.exec('ROLLBACK') } catch { this.uncertain = true }
       throw error
     } finally { this.touched = null }
   }

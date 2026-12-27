@@ -304,6 +304,12 @@ test('PAD-09 focus loss, review, changing players and desktop activity end a pen
   }
 })
 
+test('BUILD-02 checking a guest handoff leaves the desktop runtime uninstalled', async () => {
+  assert.equal(typeof require('../src/checks/controllers.cjs').guestHint, 'function')
+  await require('../src/checks/snapshot.cjs').snapshot(null, 'playerHint')
+  assert.ok(!require.cache[require.resolve('electron')])
+})
+
 test('PAD-09 the guest check observes a fresh press, visible hint and release in order', async () => {
   const { guestHint } = require('../src/checks/controllers.cjs')
   const { hub, show, send, press, hints } = fixture()

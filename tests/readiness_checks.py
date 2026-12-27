@@ -82,6 +82,9 @@ class Safety(unittest.TestCase):
         self.assertEqual(diagnoses("Renderer check timed out in filterFrame"), [
             "deadline", "filter-frame", "renderer-time"])
 
+    def test_unit_test_installation_diagnosis_omits_paths(self):
+        self.assertEqual(diagnoses("Unit tests installed the desktop runtime in private"), ["runtime-during-tests"])
+
     def test_controller_summary_separates_input_presentation_and_cleanup(self):
         for stage in ("ready", "press", "hint", "release"):
             self.assertEqual(diagnoses("Controller check did not reach guest " + stage), ["guest-" + stage])

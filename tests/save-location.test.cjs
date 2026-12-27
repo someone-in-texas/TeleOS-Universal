@@ -94,13 +94,16 @@ test('S03 managed pilot survives launcher teardown without crossing library boun
     LOCALAPPDATA: path.join(home, 'Local'), XDG_DATA_HOME: path.join(home, 'Data'),
     TELEOS_PROGRESS_PARENT: path.join(base, 'ignored'), UNRELATED: 'excluded' }
   const data = userDataParent(process.platform, source, home)
+  // Propagate only the SQLite opt-in needed by Node 22.12. Keep the
+  // simulated player's launch environment independent from the test runner.
+  const sqlite = process.execArgv.filter(arg => arg === '--experimental-sqlite')
   for (const [folder, mode] of [['one', 'write'], ['one', 'read'], ['two', 'empty'], ['one', 'read']]) {
     const checkout = path.join(base, folder)
     fs.mkdirSync(checkout, { recursive: true })
     const profile = fs.mkdtempSync(path.join(checkout, 'universal-'))
     const env = launchEnvironment(checkout, profile, true, source, home)
     assert.equal(env.UNRELATED, undefined)
-    execFileSync(process.execPath, ['-e', '(' + session.toString() + ')()', mode, checkout, data], {
+    execFileSync(process.execPath, [...sqlite, '-e', '(' + session.toString() + ')()', mode, checkout, data], {
       cwd: path.resolve(__dirname, '..'), env, timeout: 30000, stdio: 'pipe'
     })
     fs.rmSync(profile, { recursive: true, force: true })

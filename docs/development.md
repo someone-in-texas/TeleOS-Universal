@@ -6,13 +6,15 @@ To play or make a game, start with the [console guide](../README.md). For work o
 
 Use [candidate verification](targets.md#candidate-verification) for a release review and [reproduce a desktop job](verification.md) in a fresh clone. The vendored policy, change map and validator work offline. Installing, playing and making games never require a Platform checkout, a GitHub account for reporting or a release workflow.
 
-Use a native Node.js 24 installation (minimum 22.12) and npm. From this directory run the following checks.
+Use native Node.js 24 and npm for candidate verification. From this directory run the following checks.
 
 ```sh
 npm ci --ignore-scripts
 npm run targets
 npm test
 ```
+
+For a local check on the oldest supported launcher, Node.js 22.12 [requires an explicit SQLite flag](https://nodejs.org/download/release/v22.12.0/docs/api/sqlite.html). Use `node --experimental-sqlite --test "tests/*.test.cjs"` in place of `npm test` on that version. Playing and making games need no extra flag. The console runs the save catalog in Electron.
 
 For a quick comparison with the pinned Mac behavior, run `node --test tests/recorded.test.cjs`. This checks controller input, update rules, cartridge manifests and asset requests on the current host. See [the comparison procedure](../reference/mac/README.md#run-the-recorded-mac-comparisons) for a direct Swift run or an intentional refresh.
 

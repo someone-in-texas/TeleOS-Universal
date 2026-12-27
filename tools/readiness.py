@@ -96,6 +96,7 @@ def diagnoses(output):
         "guided-check": ("Check location: src/checks/compatibility.cjs:",),
         "gallery-layout": ("Check location: src/checks/gallery.cjs:",),
         "console-flow": ("Check location: src/checks/console.cjs:",),
+        "runtime-during-tests": ("Unit tests installed the desktop runtime",),
         "runtime-cache": ("expected the tested Electron archive",),
         "runtime-output": ("Missing or incomplete smoke result", "Runtime output stayed open"),
         "profile-cleanup": ("EBUSY", "ENOTEMPTY"),
@@ -319,7 +320,8 @@ class Run:
         count, observed = check_tests(result, full)
         # Unit tests must not install a runtime outside the launcher's verified
         # checkout cache. The source and packaged checks use the same ZIP.
-        require(not os.path.lexists(ROOT / "node_modules/electron/path.txt"))
+        if os.path.lexists(ROOT / "node_modules/electron/path.txt"):
+            raise ValueError("Unit tests installed the desktop runtime")
         print("Validated", count, "checks with no failed, skipped or incomplete tests.", flush=True)
         if full:
             self.suite = observed
