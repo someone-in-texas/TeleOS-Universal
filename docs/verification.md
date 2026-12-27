@@ -153,3 +153,9 @@ gh run download "$run_id" --repo "$repo" --name checks-linux-x64 --dir "$empty_f
 Choose the numeric run ID for the exact event and commit. Supply a fresh empty destination. Verify **every** job and review failures even when another job succeeded. Diagnose before retrying. For a transient runner issue retry only the affected job with `gh run rerun "$run_id" --repo "$repo" --job "$job_id"`. For a code fix rerun on the new revision. Preserve the previous result. To roll back a workflow, cancel the specific run if authorized and review a new revert commit. Avoid resets or force pushes.
 
 Use a trusted Platform checkout to validate the downloaded file with `python3 teleos.py results FILE --target linux-x64 --revision SHA`. Review individual observations against the tested source and the [candidate criteria](targets.md#candidate-verification) before recording them. A successful run alone cannot promote a build.
+
+## Player setup and recovery
+
+The full desktop run checks the tracked source paths, reviewed notices, local links, player guide and zero contributor default. It runs `npm ci --ignore-scripts` in a disposable checkout, then `npm run console:smoke` without optional helpers. Comet Run must launch, resume and shut down with temporary storage and no persistent player library. A separate run checks the relocated application. The update exercise uses disposable Git copies and tests consent, conflicts, a failed signature, a slow process and recovery after terminating a test installer on each side of selection.
+
+The test keys and images belong to disposable fixtures. No production signing identity or binary installer is offered. An install observation requires the full matching desktop run, the named interruption and consent tests and the repository checks together. Review the observed paths, external destinations, redistribution permissions and each result independently before accepting it in Platform.

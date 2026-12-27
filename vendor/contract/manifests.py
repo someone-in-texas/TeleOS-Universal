@@ -17,7 +17,11 @@ BUILTINS = {
     "teleos.switch-pro": "02273f6dc72691d866a9637f5f0dbc525f95b5843e381bbb303e12567da96444",
     "teleos.horipad": "33344323dbaccaa187af2fccaefa1e22ba2228c69bb019f5dcb7c52022e181c9",
 }
-GALLERY = "b318853b366a370960ce736dd330f2c5038328df0bacd34b69f634efacecc857"
+# Preserve the frozen Mac reference while admitting the reviewed 3.0 catalog.
+GALLERY = {
+    "1.2.0": "b318853b366a370960ce736dd330f2c5038328df0bacd34b69f634efacecc857",
+    "1.2.1": "4d267e6694464052a7719f3bf71b7255686cd6e75290cc682ef496fb2d197608",
+}
 BUTTONS = "south east west north leftShoulder rightShoulder leftTrigger rightTrigger view menu leftStick rightStick up down left right".split()
 AXES = ["leftX", "leftY", "rightX", "rightY"]
 DECLARATION = re.compile(
@@ -306,7 +310,7 @@ def shop(root, files):
         field(root, name, limit, True)
     if identity == "org.teleos.game-gallery":
         # Only the reviewed catalog is eligible. Never resolve its listed packages.
-        check(sha(files[MANIFEST["shop"]]) == GALLERY, "unreviewed Gallery catalog")
+        check(sha(files[MANIFEST["shop"]]) == GALLERY.get(version), "unreviewed Gallery catalog")
         return identity, version
     shape(root, "format", "id name publisher version description collection updatePolicy", "collection")
     policy(root, version, field(root, "updatePolicy", 16))

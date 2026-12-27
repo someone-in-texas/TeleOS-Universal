@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<shop format="1">
+  <id>org.teleos.game-gallery</id>
+  <name>TeleOS Game Gallery</name>
+  <publisher>TeleOS</publisher>
+  <version>1.2.1</version>
+  <updatePolicy>version</updatePolicy>
+  <description>Free games for TeleOS, handpicked for evenings on the couch. Play solo or bring a few friends.</description>
+  <theme>
+    <background>assets/rings.webp</background>
+    <logo>assets/teleos.png</logo>
+    <music>assets/starlane.mp3</music>
+    <accentColor>#70F5DE</accentColor>
+    <textColor>#F6FAFF</textColor>
+  </theme>
+  <collection name="Featured">
+    <cartridge id="games.soccer-breaker">
+      <repository>https://github.com/someone-in-texas/Soccer-Breaker-for-TeleOS</repository>
+      <identity owner="225304264" repository="1507639278"/>
+      <commit>a452280381d06c966d22cab56289119d7749ce2e</commit>
+      <label>Soccer Breaker: Rebound</label>
+      <genre>Arcade</genre>
+      <description>Crack a tile and steer through the gap before the ball gets away. Hunt for stars across 100 rooms, play a tune with the ball or take on friends in Fuseball.</description>
+      <cover src="assets/soccer-breaker.webp" mode="fallback"/>
+      <screenshots source="repository">
+        <screenshot src="site/journal/first-break.png" caption="Bounce off the first yellow tile, then turn back for the door."/>
+        <screenshot src="site/journal/roof-garden.png" caption="Beat your friends to the glowing ring at sunset in Ground Rules."/>
+        <screenshot src="site/journal/tap-test.png" caption="Follow the notes across the organ pads in the Sound drawer."/>
+        <screenshot src="site/journal/rink-night.png" caption="Slip behind a panel before three bombs go off at Rink Night."/>
+        <screenshot src="site/journal/first-battle.png" caption="Watch the yellow line for Targ’s next roller."/>
+        <screenshot src="site/journal/front-porch.png" caption="Pick up both stars on your way across the Front Porch."/>
+      </screenshots>
+    </cartridge>
+    <cartridge id="games.lantern-isles">
+      <repository>https://github.com/someone-in-texas/Lantern-Isles-For-TeleOS</repository>
+      <identity owner="225304264" repository="1504416979"/>
+      <commit>d4ac3f723242cdecbdf9a82c9199d0fcd1f2afa0</commit>
+      <label>Lantern Isles</label>
+      <genre>Exploration &amp; puzzles</genre>
+      <description>Carry a lantern across six quiet shores. Solve a puzzle by the water, visit a sleepy neighbor or set sail under the stars.</description>
+      <cover src="assets/lantern-isles.webp" mode="fallback"/>
+      <screenshots source="repository">
+        <screenshot src="screenshots/blue-bank.jpg" caption="Offer light to a blue bud beside the bridge."/>
+        <screenshot src="screenshots/violet-village.jpg" caption="Follow the lanterns past the warm windows of Violet Village."/>
+        <screenshot src="site/journal/bellwater.jpg" caption="Sail beside a whale at Bellwater."/>
+        <screenshot src="site/journal/sunset.jpg" caption="Count your way across the lake at sunset."/>
+      </screenshots>
+    </cartridge>
+    <cartridge id="teleos.comet-run">
+      <repository>https://github.com/someone-in-texas/TeleOS-for-Mac</repository>
+      <identity owner="225304264" repository="1502522050"/>
+      <commit>c812098de2dd514f787e40d3b1f918a772725e88</commit>
+      <subdirectory>Cartridges/CometRun</subdirectory>
+      <label>Comet Run</label>
+      <genre>Arcade racing</genre>
+      <description>Bank through gold rings and dodge the gates on 14 courses. Chase your best time or race up to three friends on one screen.</description>
+      <cover src="assets/comet-run.webp" mode="fallback"/>
+      <screenshots source="repository">
+        <screenshot src="docs/images/comet-canyon.jpg" caption="Line up a golden ring in the canyon sunset."/>
+        <screenshot src="docs/images/comet-city.jpg" caption="Pick a path through the neon gates."/>
+        <screenshot src="docs/images/comet-crew.jpg" caption="Four pilots race above Midnight Fjord."/>
+        <screenshot src="docs/images/comet-hangar.jpg" caption="Choose a finish and upgrade a ship in the Hangar."/>
+      </screenshots>
+    </cartridge>
+    <cartridge id="games.splitstone">
+      <repository>https://github.com/someone-in-texas/Splitstone-for-TeleOS</repository>
+      <identity owner="225304264" repository="1504420840"/>
+      <commit>10acb3381a3f67473cc10a5c651765eace8773bf</commit>
+      <label>Splitstone</label>
+      <genre>Co-op puzzle platformer</genre>
+      <description>Four little rocks have a friend to find. Raise bridges and spring across gaps together, or swap between all four on your own.</description>
+      <cover src="assets/splitstone.webp" mode="fallback"/>
+      <screenshots source="repository">
+        <screenshot src="site/scenes/spring.png" caption="Spring past the festival flags."/>
+        <screenshot src="site/scenes/pilot.png" caption="Steer a paper boat through the caves."/>
+        <screenshot src="site/scenes/junction.png" caption="Four views of the Midnight Local."/>
+        <screenshot src="site/scenes/moonball.png" caption="Keep a four-player rally going in the moonlight."/>
+      </screenshots>
+    </cartridge>
+    <cartridge id="games.sustain">
+      <repository>https://github.com/someone-in-texas/Sustain</repository>
+      <identity owner="225304264" repository="1502881953"/>
+      <commit>6b060f2011ce1a103cc8675ef20f6493ad11b067</commit>
+      <label>Sustain</label>
+      <genre>Musical adventure</genre>
+      <description>Your train is late in Bellweather, Colorado. Record a tune on the station piano and follow the road past the motel as the sun sets.</description>
+      <cover src="assets/sustain.webp" mode="fallback"/>
+      <screenshots source="shop">
+        <screenshot src="assets/sustain-piano.webp" caption="Record eight notes on the piano at Bellweather station."/>
+        <screenshot src="assets/sustain-station.webp" caption="Take a seat while you wait for the westbound train."/>
+        <screenshot src="assets/sustain-motel.webp" caption="Try the key outside room 27."/>
+        <screenshot src="assets/sustain-lake.webp" caption="Hold the sustain pedal on the dock and listen."/>
+      </screenshots>
+    </cartridge>
+  </collection>
+  <collection name="Couch multiplayer">
+    <cartridge id="games.soccer-breaker">
+      <repository>https://github.com/someone-in-texas/Soccer-Breaker-for-TeleOS</repository>
+      <commit>a452280381d06c966d22cab56289119d7749ce2e</commit>
+    </cartridge>
+    <cartridge id="games.splitstone">
+      <repository>https://github.com/someone-in-texas/Splitstone-for-TeleOS</repository>
+      <commit>10acb3381a3f67473cc10a5c651765eace8773bf</commit>
+    </cartridge>
+    <cartridge id="teleos.comet-run">
+      <repository>https://github.com/someone-in-texas/TeleOS-for-Mac</repository>
+      <commit>c812098de2dd514f787e40d3b1f918a772725e88</commit>
+      <subdirectory>Cartridges/CometRun</subdirectory>
+    </cartridge>
+  </collection>
+  <collection name="Unwind">
+    <cartridge id="games.sustain">
+      <repository>https://github.com/someone-in-texas/Sustain</repository>
+      <commit>6b060f2011ce1a103cc8675ef20f6493ad11b067</commit>
+    </cartridge>
+    <cartridge id="games.lantern-isles">
+      <repository>https://github.com/someone-in-texas/Lantern-Isles-For-TeleOS</repository>
+      <commit>d4ac3f723242cdecbdf9a82c9199d0fcd1f2afa0</commit>
+    </cartridge>
+  </collection>
+</shop>

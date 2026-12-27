@@ -9,13 +9,15 @@ Turn a Windows or Linux PC into a living-room game console. Take off in **Comet 
 > [!NOTE]
 > **Development preview** for Windows and Linux on x64 and ARM64. Run from source in a separate folder. There’s no public installer yet. See [what’s been tested](docs/targets.md#preview-status). **On a Mac?** Start with [TeleOS for Mac](https://github.com/someone-in-texas/TeleOS-for-Mac#how-to-install), the official Mac edition.
 
-**Pass the controller** · 2:52 · Turn on sound for narration and music.
+[![Watch Pass the controller on teleos.games](https://teleos.games/media/poster.jpg)](https://teleos.games/overview/)
 
-https://github.com/user-attachments/assets/eb77dcc7-5fce-4105-ae2d-91f8e1ed3fcc
+**[Pass the controller](https://teleos.games/overview/)** · 2:55 · An evening with TeleOS, from setup to your first multiplayer race.
 
-[Download in 1080p](https://github.com/someone-in-texas/TeleOS-for-Mac/releases/download/v2.1.0/TeleOS-2.1.0-Overview.mp4) · [Transcript](https://github.com/someone-in-texas/TeleOS-for-Mac/blob/fc3e814f16f52e65c06a2c87944fab8f150630aa/docs/overview/Transcript.md) · [English captions](https://github.com/someone-in-texas/TeleOS-for-Mac/blob/fc3e814f16f52e65c06a2c87944fab8f150630aa/docs/overview/TeleOS.en.vtt)
+[Download the overview](https://teleos.games/media/overview.mp4) · [Transcript and chapters](https://teleos.games/overview/#transcript) · [English captions](https://teleos.games/media/overview.en.vtt)
 
-*The film and screenshots show TeleOS for Mac 2.0–2.1. Universal now starts with the same Home artwork and music. Desktop shortcuts and newer Settings screens differ.*
+**[Follow the compass](https://teleos.games/overview/release/)** · 1:21 · See Universal Saves and Gallery backups in the TeleOS 3.0 trailer.
+
+*The overview combines Mac 2.0–2.1 footage with preview scenes. The screenshots below show the Mac edition. Universal uses the same Home artwork and music. Desktop shortcuts and newer Settings screens differ.*
 
 ## How to install
 
@@ -38,7 +40,7 @@ Help me set up TeleOS Universal on this Windows or Linux computer in a new folde
 
 ### Install by hand
 
-Already have a checkout? Keep it and its [local data](#play-stats-and-saves) together. For a fresh start, use an empty location. The repository requires access while the preview is private.
+Already have a checkout? Keep it and its [local data](#play-stats-and-saves) together. For a fresh start, use an empty location.
 
 ```sh
 git clone https://github.com/someone-in-texas/TeleOS-Universal.git

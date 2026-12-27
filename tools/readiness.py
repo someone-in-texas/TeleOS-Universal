@@ -21,6 +21,7 @@ sys.path.insert(0, str(VENDOR))
 from contract.readiness.v1 import evidence as ev
 from contract.safety import export_directory, regular_file
 from readiness_inputs import stage, preview
+from readiness_install import audit_source
 from readiness_results import (BOTH, DESKTOP, HELPERS, PAIRED, Evidence, WARNING, check_tests,
                                checkout_tests, console, desktop, structured)
 
@@ -342,6 +343,20 @@ class Run:
         self.processes["electron"] = {"version": row["runtime"], "arch": self.row["arch"]}
         self.observe(["BUILD-01"], "host")
 
+    def notices(self):
+        count = audit_source(ROOT)
+        self.execute([*PYTHON, "vendor/contract/readiness/v1/links.py"], 60)
+        print("Checked", count, "tracked paths, source notices and setup instructions.", flush=True)
+
+    def player_setup(self):
+        # setup() installed the locked dependencies without lifecycle scripts.
+        # Run the exact command in the player guide without any helper flags.
+        library = ROOT / ".local/console-v1"
+        require(not os.path.lexists(library))
+        text = self.execute([NPM, "run", "console:smoke"], 300)
+        console(text, self.target, False)
+        require(not os.path.lexists(library) and revision() == self.commit)
+
     def trace(self, official):
         args = [] if official else ["--bundle", "bench"]
         def invoke(mode):
@@ -463,6 +478,8 @@ class Run:
         self.check("sandbox", self.launch, "BUILD-01", "host")
         if self.args.suite == "quick":
             return self.finish()
+        notices = self.check("source-notices", self.notices, "AGENT-04", "install")
+        setup = self.check("player-setup", self.player_setup, "BUILD-04", "install")
         if self.target in ev.PRIMARY:
             self.check("producer", lambda: self.exchange(False), "S12.exchange", "exchange")
         starter = self.check("signal-bench", lambda: self.trace(False), "SETUP-01", "host")
@@ -489,7 +506,7 @@ class Run:
                 self.observe(["SETUP-04"], "host")
                 if passed and official:
                     self.observe(HELPERS, "host")
-        self.check("packaged-console", self.package, "SETUP-02", "host")
+        packaged = self.check("packaged-console", self.package, "SETUP-02", "host")
         # The isolated starter, full official build with helpers, relocated
         # archive and notice checks must all have completed.
         if self.problem is None:
@@ -498,6 +515,11 @@ class Run:
             checkouts = self.check("disposable-checkouts", self.checkouts, "UPD-11", "suite")
             if checkouts and passed:
                 self.observe(["AGENT-02", "AGENT-03"], "suite")
+                # Proposed install evidence needs the complete suite, including
+                # consent, failed replacement, slow launch and crash recovery.
+                # A unit title or a successful build alone is insufficient.
+                if packaged and official and setup and notices and self.problem is None:
+                    self.observe(["AGENT-04", "BUILD-04", "UPD-12"], "install")
         return self.finish()
 
 

@@ -1,8 +1,10 @@
 # TeleOS Universal changes
 
-## Unreleased development preview
+## TeleOS Universal · 3.0 development preview
 
-- **Comet Run** starts on Home with the Game Gallery catalog and two controller profiles available offline. [Signal Bench](docs/agent-console-development.md) remains available for contributors.
+The preview runs from a checkout. The package keeps its development version and reports an independent build number.
+
+- **Comet Run** starts on Home with the Game Gallery 1.2.1 catalog and two controller profiles available offline. [Signal Bench](docs/agent-console-development.md) remains available for contributors.
 - **Settings** groups controls by category. Find controller types, profile import, Bluetooth and light preferences under Controllers. The Home shortcut still takes you straight to player order and connection management.
 - **Home** opens with the same sky, mark and menu audio as TeleOS for Mac, even offline. No extra theme download is needed. [Compare the diagnostic view](docs/resources.md#home-artwork-and-audio).
 - **Large libraries** keep up to 20 covers in view. With a longer library, the All Games tile opens at game 20. The original shortcut remains below the shelf.

@@ -17,6 +17,7 @@ from readiness_inputs import orbit
 from readiness_results import verify_build_tests, PAIRED, check_tests, checkout_tests, structured, WARNING, desktop, verify_pair_tests, console
 from check_environment import arch, volumes, linux_image, kernel_version
 from contract.safety import Invalid
+from readiness_install import INSTALL, RECOVERY, verify_instructions, verify_trials
 
 
 class Safety(unittest.TestCase):
@@ -245,6 +246,30 @@ class Safety(unittest.TestCase):
             partial[index] = key + " unrelated"
             with self.assertRaises(ValueError):
                 verify_pair_tests(partial)
+
+    def test_install_rehearsal_requires_each_distinct_trial(self):
+        titles = list(INSTALL + RECOVERY)
+        verify_trials([s + " (1.2ms)" for s in titles])
+        for title in titles:
+            with self.assertRaises(ValueError):
+                verify_trials([s for s in titles if s != title] + [title[:6] + " unrelated"])
+            with self.assertRaises(ValueError):
+                verify_trials(titles + [title])
+
+    def test_install_instructions_match_the_checked_commands(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        guide = (ROOT / "docs/agent-install-instructions.md").read_text(encoding="utf-8")
+        manifest = json.loads((ROOT / "package.json").read_bytes())
+        verify_instructions(readme, guide, manifest)
+        for changed in (readme.replace("Universal.git", "Elsewhere.git"),
+                        readme.replace("--ignore-scripts", ""), readme + " --no-sandbox"):
+            with self.assertRaises(ValueError):
+                verify_instructions(changed, guide, manifest)
+        with self.assertRaises(ValueError):
+            verify_instructions(readme, guide.replace("Back Up All Saves", ""), manifest)
+        manifest["scripts"]["console:smoke"] = "npm run console"
+        with self.assertRaises(ValueError):
+            verify_instructions(readme, guide, manifest)
 
     def test_git_update_needs_actual_recovery_and_contributor_checks(self):
         titles = ["UPD-11 tracked edits", "UPD-11 a locally diverged history", "UPD-11 exact fast-forward",

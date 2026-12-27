@@ -6,7 +6,8 @@ const { controllerID } = require('../input/profiles.cjs')
 const { compareVersions, githubSource } = require('./identity.cjs')
 const { identity, numericID } = require('../updates/check.cjs')
 const { validCommit } = require('../updates/history.cjs')
-const seed = Object.freeze(require('../../reference/mac/gallery.json'))
+const seed = Object.freeze(require('../../reference/gallery-v1.json'))
+const baseline = Object.freeze(require('../../reference/mac/gallery.json'))
 
 const hash = data => createHash('sha256').update(data).digest('hex')
 const digest = value => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)
@@ -15,6 +16,7 @@ const keyOf = item => hash(item.sourceKey.normalize())
 // Previous bundled revisions recognized by the pinned Mac Gallery reader.
 // Match the full tuple before using an included catalog without a cache.
 const older = [
+  [baseline.version, baseline.commit, baseline.manifest],
   ['1.0.0', '8fc13f4f562d5efe2e1ae9e27205c29733e0fff3',
     'd2bf3b8644411cae91eb0fe1abe5a0ab747e095c093adb5e01844bfbe0d026f8'],
   ['1.1.0', '68b0440d763733f66d3e31f004d6ea4168243fb9',

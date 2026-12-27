@@ -7,6 +7,7 @@ import re
 
 from archives import MATRIX, ROOT
 from check_environment import require
+from readiness_install import verify_trials
 from contract.readiness.v1 import evidence as ev
 from contract.safety import regular_file, unique
 
@@ -99,6 +100,7 @@ def check_tests(text, full):
         titles = [re.sub(r"^(?:✔ |ok [0-9]+ - )", "", name) for name in names]
         verify_pair_tests(titles)
         verify_build_tests(titles)
+        verify_trials(titles)
         for sentinel in ("200 handoffs", "exact frozen packages", "both entry points", "cold reopen",
                          "CART-08 a standalone preview only marks a game in its own existing library",
                          "PHOTO-05 eight distinct filters", "PHOTO-05 compare disables save",

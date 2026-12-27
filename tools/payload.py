@@ -57,6 +57,7 @@ APP_FILES = (
     "src/input/switch.cjs", "src/input/switch-output.cjs", "src/input/switch-link.cjs",
     "tools/pads.cjs", "reference/sdl.json",
     "src/input/profiles.cjs", "src/packages/identity.cjs", "reference/mac/orbit.json", "reference/mac/gallery.json",
+    "reference/gallery-v1.json",
     "src/input/manifest.cjs", "src/packages/xml.cjs", "src/packages/listing.cjs", "src/packages/art.cjs",
     "src/packages/characters.cjs",
     "src/packages/cartridge.cjs", "src/runtime/package.cjs", "src/checks/source-log.cjs", "src/checks/network.cjs",
@@ -260,6 +261,7 @@ def build(target_id, label=None, theme=None, orbit=False, *, profile=None, roots
     sys.path.insert(0, str(VENDOR))
     from cartridges import metadata, preview, selection
     from comet import with_portable_pilots
+    from gallery import with_gallery
     if (profile is not None and (label is not None or orbit)) or (roots and profile is None):
         raise ValueError("use --root with --profile and omit the bundle label and --orbit")
     matrix = json.loads((PROJECT / "targets.json").read_text(encoding="utf-8"))
@@ -276,7 +278,7 @@ def build(target_id, label=None, theme=None, orbit=False, *, profile=None, roots
     payload = application()
     plan = selection(PROJECT, label) if profile is None else preview(PROJECT, profile, roots)
     if profile is None:
-        plan = with_portable_pilots(PROJECT, plan)
+        plan = with_gallery(PROJECT, with_portable_pilots(PROJECT, plan))
     catalog = (json.dumps(metadata(plan), sort_keys=True, indent=2) + "\n").encode()
     if max(len(plan.content), len(catalog)) > 2 * 1024**2:
         raise ValueError("resource index exceeds the runtime limit")
