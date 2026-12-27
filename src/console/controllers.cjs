@@ -138,6 +138,7 @@ class Controllers {
     const { desktop, hub } = this
     if (desktop.ending || desktop.menu.phase === 'shutdown') return
     desktop.menu.controllersChanged(hub.describe(), this.mode, kind === 'drop' ? index : undefined)
+    desktop.compatibility?.device(kind, index)
     if (kind === 'add') desktop.menu.wireless?.connected()
     if (kind === 'add' || kind === 'drop') {
       if (index >= 0 && desktop.menu.layer?.key !== 'order') {
@@ -158,7 +159,7 @@ class Controllers {
       // connection. All other panel transitions invalidate the prompt.
       panel: panel === 'packagePad' ? 'listing' : panel, usingPad: menu.pad,
       allowHandoff: !log && controlsAvailable(this.desktop),
-      haptics: menu.settings.haptics, lights: menu.settings.lights })
+      haptics: menu.settings.haptics && !this.desktop.compatibility?.active, lights: menu.settings.lights })
     if (panel !== 'test' || !active || transitioning || sheetOpen) this.cancelHold()
   }
 

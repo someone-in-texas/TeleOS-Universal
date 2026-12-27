@@ -19,6 +19,7 @@ function enabled(host, key) {
   if (!host.active || host.ending || host.transitioning || host.sheetOpen ||
       host.menu.recording || host.menu.phase === 'shutdown') return false
   if (key === 'quit' || key === 'closeWindow') return true
+  if (host.compatibility?.active) return key === 'home'
   if (key === 'home' && host.menu.phase === 'loading') return true
   if (key === 'edit' && host.menu.layer?.key === 'repository' && host.menu.phase === 'home') return true
   if (host.ready && host.menu.phase === 'home' && host.menu.layer?.key === 'logError') {

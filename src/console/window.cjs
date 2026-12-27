@@ -103,7 +103,7 @@ function showView(host, view, visible, base = false) {
 }
 
 function homeVisible(host) {
-  return host.menu.phase !== 'playing' && !(host.screenReader && host.log)
+  return host.menu.phase !== 'playing' && !host.compatibility?.playing && !(host.screenReader && host.log)
 }
 
 function showDocuments(host) {

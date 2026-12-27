@@ -9,6 +9,7 @@ function signals({ target, official }, { probe, game, home, phases }) {
   const arch = select(target).arch
   assert.deepEqual(home.runtime, { arch, electron })
   assert.equal(home.saveData, true)
+  assert.equal(home.compatibility, true)
   assert.equal(home.signalBench, !official)
   assert.equal(phases.length, 3)
   for (const [i, part] of phases.entries()) {
@@ -21,7 +22,7 @@ function signals({ target, official }, { probe, game, home, phases }) {
   const webgl = probe.webgl2 === 'Pixel passed' && game.rendering.webgl2Shader === 'pixels verified'
   const media = game.rendering.video.mp4 === 'pixels verified'
   return { target, arch, electron, official, gpuExit, webgl, media,
-    signal: !official, managed: official, saveData: home.saveData,
+    signal: !official, managed: official, saveData: home.saveData, compatibility: home.compatibility,
     bridge: game.documentStart, resume: home.resume, offline: game.offline,
     setup: probe.nodeAbsent && probe.popupDenied && probe.geolocation === 'denied' }
 }

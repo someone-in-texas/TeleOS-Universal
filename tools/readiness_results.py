@@ -26,7 +26,7 @@ MENU-05 MENU-07 HOST-04 HOST-05 LOG-01 LOG-02
 CART-06 CART-07 PAD-13 PAD-15 PAD-16 PHOTO-01 PHOTO-02 PHOTO-04
 SHOP-05 SHOP-06 SHOP-09 SHOP-10 SHOP-11 SHOP-14 SHOP-16 STAT-03
 WEB-01 WEB-02 WEB-03 WEB-04 WEB-05 WEB-06 WEB-07 WEB-08""".split()
-BOTH = "P01 P02 P03 S06 S10 S11 S17 S18".split()
+BOTH = "P01 P02 P03 S06 S10 S11 S17 S18 CHECK-01".split()
 HELPERS = "SETUP-04 PAD-01 PAD-02 PAD-03 PAD-10 HOST-06 SHOP-07 SHOP-08 UPD-02 UPD-03".split()
 
 
@@ -71,7 +71,7 @@ def desktop(text, target, revision, execution, official):
             and legacy["arch"] == signal["arch"] == target.split("-")[1]
             and signal["electron"] == MATRIX["electron"] and signal["official"] is official
             and signal["managed"] is official and signal["signal"] is not official)
-    for name in ("saveData", "bridge", "resume", "offline", "setup"):
+    for name in ("saveData", "compatibility", "bridge", "resume", "offline", "setup"):
         require(signal[name] is True)
     for name in ("gpuExit", "webgl", "media"):
         require(type(signal[name]) is bool)
@@ -91,7 +91,7 @@ def console(text, target, combination):
     row = structured(text, "TELEOS_CONSOLE")
     require(row["target"] == target and row["id"] == "teleos.comet-run")
     require(row["runtime"] == {"arch": target.split("-")[1], "electron": MATRIX["electron"]})
-    for name in ("temporaryRoot", "isolated", "saveData", "galleryTrust", "resume", "shutdown", "liveFlight"):
+    for name in ("temporaryRoot", "isolated", "saveData", "compatibility", "galleryTrust", "resume", "shutdown", "liveFlight"):
         require(row[name] is True)
     if combination:
         for name in ("theme", "orbit", "music", "localInstall", "linkedUpdate", "channelMarkers",

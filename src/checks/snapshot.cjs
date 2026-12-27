@@ -13,6 +13,7 @@ async function snapshot(contents, name, rectangle) {
     'settingsSound', 'settingsDisplay', 'settingsControllers', 'settingsKeyboard', 'settingsAccessibility',
     'settingsShops', 'settingsUpdates', 'settingsSystem', 'settingsHelp',
     'settingsSaveData', 'saveStorage', 'saveGallery', 'saveAlbum', 'saveFiles', 'saveDetail', 'saveBackup',
+    'compatibility', 'starTrail', 'compatibilityResults', 'compatibilityReport',
     'consoleLog', 'settingsEnd', 'settingsSmall', 'settingsTV', 'settingsScroll', 'help', 'localShop', 'manageShop', 'copy', 'power', 'shutdown', 'catalogReview', 'catalogChecks',
     'updates', 'updateItem', 'updateReview', 'updateBadge', 'rankings', 'record', 'usb', 'wireless', 'developer',
     'checkedListing', 'shopLog', 'packageSource', 'padAccess', 'packageReview', 'packageChecked', 'trustedGame',

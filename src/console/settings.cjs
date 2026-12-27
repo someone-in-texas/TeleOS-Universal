@@ -96,7 +96,8 @@ function settingsPanel(menu, row) {
     }
     case 'help':
       page.rows = [link('help', helpTitle(mac), 'Learn the controls and how to mirror your display.'),
-        link('consoleLog', 'TeleOS Developer Log', buildLabel(menu)), websiteRow(menu, row)]
+        link('consoleLog', 'TeleOS Developer Log', buildLabel(menu)),
+        link('about', 'About TeleOS Universal', 'See version details or run Compatibility Check.'), websiteRow(menu, row)]
       page.note = 'TeleOS Universal  ·  ' + copyright()
       break
   }

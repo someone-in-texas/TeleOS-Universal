@@ -48,7 +48,7 @@ test('P01 preview is read only, each original command appears once and hidden ro
     controllers: ['controllers', 'haptics', 'lights', 'types', 'importProfile', 'bluetooth'],
     saveData: ['all','import','export','backup','history','storage','gallery','removed'].map(key => 'saves-' + key),
     keyboard: ['keys'], accessibility: ['reduced'], shops: ['shops'], updates: ['updates'],
-    system: ['about'], help: ['help', 'consoleLog', 'website']
+    system: ['about'], help: ['help', 'consoleLog', 'about', 'website']
   }
   for (const target of ['windows-x64', 'linux-arm64', 'macos-arm64']) {
     const menu = build(target, { values: { edition: 'universal' }, write: assert.fail })

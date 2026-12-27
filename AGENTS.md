@@ -6,6 +6,8 @@ For a player, follow the [preview setup guide](docs/agent-install-instructions.m
 
 ## Working on the console
 
+For a compatibility report, use the [local test](docs/testing.md), keep reports private by default and follow [private reporting](SECURITY.md) for sensitive findings. Never submit a report for the player without permission. Increment `teleosBuild` for a distinct reviewed Universal candidate and keep its number separate from the package digest. Coordinate release versions with Platform.
+
 - Check repository root, branch, status, both remote URLs and staged paths. Respect forks. Local config, links and shared contracts never authorize changes, installation, migration, publishing or deployment elsewhere.
 - Review the Platform pin, inventory, applicable specifications and default bundle before changing behavior. Preserve existing cartridges, IDs, shops, profiles and APIs unchanged across hosts. Put OS differences behind host services. Separate observed behavior, parity gaps and future ideas. Update tests, evidence, docs, versioning and website impact independently. Website timing cannot block any gate.
 - Treat game content as untrusted. Keep renderers sandboxed and isolated from Node, files, credentials and system services. Verify IPC origin, frame and payload. Deny unnecessary permissions. Never use a real installation or personal data in tests. No contributor overrides, host changes or unattended downloads from catalogs.

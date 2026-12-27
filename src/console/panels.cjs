@@ -228,6 +228,7 @@ function describe(menu, layer) {
         rows: [cancel, row(layer.action, 'Remove from Library', '', menu.desktopBlocked)] }
     case 'settings': return settingsPanel(menu, row)
     case 'saves': return layer.panel
+    case 'compatibility': return require('./compatibility-panels.cjs').panel(menu, layer.check, row)
     case 'keys': {
       const { shortcuts, recording } = menu
       const rows = []
@@ -257,7 +258,7 @@ function describe(menu, layer) {
       return { title: 'TeleOS Universal', detail: buildLabel(menu) + '  ·  ' + menu.target,
         text: copyright() + '  ·  Games run in Chromium with Electron.' +
           (mac ? ' TeleOS for Mac remains the recommended edition on macOS.' : ''),
-        rows: [row('consoleLog', 'TeleOS Developer Log'), websiteRow(menu, row),
+        rows: [row('compatibility', 'Compatibility Check', '5 min'), row('consoleLog', 'TeleOS Developer Log'), websiteRow(menu, row),
           ...(mac ? [row('getMac', 'Get TeleOS for Mac', '↗', menu.desktopBlocked)] : []), done] }
     case 'updates':
     case 'updateItem':

@@ -14,6 +14,32 @@ h2 { flex: 1; font-size: 3.4rem; font-weight: 700; line-height: 1.16; letter-spa
 .description img { width: 14rem; height: 14rem; object-fit: cover; border-radius: 1.5rem }
 .description p { overflow-wrap: anywhere; white-space: pre-line }
 .description p + p { margin-top: 1rem }
+[data-panel="compatibility"] .description { flex-shrink: 0; scrollbar-width: thin }
+[data-panel="compatibility"] .description > div { width: 100%; min-width: 0 }
+[data-panel="compatibility"] .choices { grid-template-columns: minmax(0, 1fr) }
+[data-panel="compatibility"] .sheet:has(.checkResults, .localReport) { width: 83rem }
+[data-panel="compatibility"] .description:has(.localReport) { max-height: 43vh }
+[data-panel="compatibility"] .description:has(.checkResults) { max-height: 45vh }
+.checkResults { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-top: 1.4rem }
+.checkResults section { background: #060a254d; border-radius: 1.5rem; padding: 1.8rem }
+.checkResults h3 { font-size: 2.05rem; margin-bottom: .8rem }
+.checkResults dl > div {
+  display: flex; justify-content: space-between; gap: .8rem; padding: .7rem 0;
+  font-size: 1.85rem; border-top: .1rem solid #ffffff20;
+}
+.checkResults dd { color: var(--mist); text-transform: capitalize }
+.checkResults :is(.passed, .confirmed) { color: var(--ice) }
+.checkResults :is(.failed, .unavailable) { color: var(--amber); font-weight: bold }
+.localReport {
+  margin: 1.3rem 0 0;
+  padding: 1.4rem 1.8rem;
+  font: 1.85rem/1.4 ui-monospace, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: #d7f9ff;
+  background: #080f29;
+  border-radius: 1.3rem;
+}
 [data-panel="localShop"] .description {
   flex-shrink: 0; scrollbar-width: thin;
 }

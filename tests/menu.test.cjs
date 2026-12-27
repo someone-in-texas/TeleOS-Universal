@@ -214,7 +214,7 @@ test('MENU-02 separate the current build from the Mac release log and preserve p
     menu.suspended = true
     go(menu, 'settings', 'click-category-help')
     const rows = menu.view().panel.rows
-    assert.deepEqual(rows.map(item => item.key), ['help', 'consoleLog', 'website'])
+    assert.deepEqual(rows.map(item => item.key), ['help', 'consoleLog', 'about', 'website'])
     const logRow = rows.find(item => item.key === 'consoleLog')
     assert.equal(logRow.detail, 'Version ' + require('../package.json').version + '  ·  Build ' + menu.home.buildID)
     go(menu, 'click-consoleLog')

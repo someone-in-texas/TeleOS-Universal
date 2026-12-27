@@ -285,7 +285,7 @@ test('candidate signals preserve renderer, unavailable media and incomplete stor
   for (const official of [false, true]) {
     const [host, input] = sample('windows-arm64', official)
     const { home, phases, game } = input
-    Object.assign(home, { runtime: { arch: 'arm64', electron }, saveData: true, signalBench: !official })
+    Object.assign(home, { runtime: { arch: 'arm64', electron }, saveData: true, compatibility: true, signalBench: !official })
     for (const phase of phases) {
       phase.benchCheckpoint = !official
       if (official) Object.assign(phase.pilots, { managed: true, sharedBoundary: true })
@@ -295,6 +295,10 @@ test('candidate signals preserve renderer, unavailable media and incomplete stor
     assert.equal(ok.gpuExit, false)
     assert.equal(ok.setup, true)
     assert.equal(ok.signal, !official)
+    assert.equal(ok.compatibility, true)
+    home.compatibility = false
+    assert.throws(() => signals(host, input))
+    home.compatibility = true
     assert.equal(ok.managed, official)
     phases[1].graphicsInterrupted = true
     game.rendering.webgl2Shader = game.rendering.video.mp4 = 'unavailable'

@@ -240,7 +240,7 @@ The interactive preview keeps settings, history and game data in [`.local/consol
 
 ## More
 
-**Tried the preview?** When reporting a problem, include your OS, CPU, the revision you tried, what you did and what happened. Mention whether you used a physical PC, a virtual machine or emulation. Remove personal paths, account details and game data before sharing anything.
+**Tried the preview?** Run the [five-minute Compatibility Check](docs/testing.md) in Settings. Play a short game, test Home and resume, and review the optional local report. Nothing is sent automatically. See [private reporting](SECURITY.md) for sensitive issues.
 
 [Console guide](docs/console.md) · [Build options and tests](docs/development.md) · [Optional Comet Run and Game Gallery resources](docs/resources.md) · [Contributing to Universal](AGENTS.md)
 

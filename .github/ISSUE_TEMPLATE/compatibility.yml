@@ -1,0 +1,83 @@
+name: TeleOS Universal compatibility
+description: Report a reproducible issue in Universal on Windows, Linux or a development Mac.
+title: "[Compatibility] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search Universal issues first. Please use one report per problem.
+        Keep private data, unsafe behavior and potential vulnerabilities out of issues.
+        Follow the repository's SECURITY.md for private reporting.
+  - type: input
+    id: revision
+    attributes:
+      label: Version, build and revision
+      description: Check Settings → System → About TeleOS Universal. Include the commit from `git rev-parse HEAD` if available.
+      placeholder: "Version, build, commit or unknown"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows
+        - Linux
+        - macOS (Universal development)
+    validations:
+      required: true
+  - type: dropdown
+    id: cpu
+    attributes:
+      label: Processor
+      options:
+        - x64
+        - ARM64
+        - Unsure
+    validations:
+      required: true
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Where did you run Universal?
+      options:
+        - Physical computer
+        - Virtual machine
+        - Translation or emulation
+        - Unsure
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Shortest steps to reproduce
+      description: Use sample data. Include the display mode and input method if they matter.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened?
+      description: Include the last check that worked and any safe workaround.
+    validations:
+      required: true
+  - type: upload
+    id: report
+    attributes:
+      label: Optional Compatibility Check report
+      description: Only attach the short JSON you reviewed. Skip this if you prefer, or if uploads are unavailable.
+    validations:
+      required: false
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: I reviewed everything and removed names, identifiers, private locations, logs, screenshots and saves.
+          required: true

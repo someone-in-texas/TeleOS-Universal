@@ -166,7 +166,7 @@ function accepted(line, phase) {
     result.starterRounds === 3 && result.starterReconnect && result.localReview && result.localResume && result.localRemoval &&
     result.localSearch && result.personalGames && result.networkReview && result.longShelf && result.guide &&
     result.localShop && result.shopReopen && result.shopRemoval && result.independentCopy && result.localMapping &&
-    result.developerLinks === 3 &&
+    result.developerLinks === 3 && result.compatibility === true &&
     result.updateCheck && result.updateStop && result.updateReminders && result.channelMarkers === !!channelBuild &&
     result.repositoryGame === !!channelBuild && result.repositoryController === !!channelBuild &&
     result.repositoryUpdate === !!channelBuild && result.externalUpdate === !!channelBuild &&
@@ -249,6 +249,7 @@ function launch(phase) {
 function preview() {
   const dest = fs.mkdtempSync(path.join(local, 'preview-'))
   const files = consoleMode ? ['home.png', 'details.png', 'libraryActions.png', 'stats.png', 'shop.png', 'paused.png', 'settings.png',
+    'compatibility.png', 'starTrail.png', 'compatibilityResults.png', 'compatibilityReport.png',
     'captureNotice.png', 'emptyGallery.png', 'album.png', 'photo.png', 'filter.png', 'filterPad.png', 'albumPad.png',
     'battery.png', 'keysDefault.png', 'keys.png', 'edge.png', 'reader.png', 'types.png', 'import.png',
     'selector.png', 'collections.png', 'shopPreview.png', 'shopDetails.png', 'shopAbout.png', 'trust.png', 'localReview.png', 'gameAccess.png',

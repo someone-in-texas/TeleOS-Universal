@@ -141,7 +141,7 @@ def smoke(root, target, *, mac_app=False):
         report = reports[0]
         check(report["target"] == target["id"] and report["id"] in ("example.bench", "teleos.comet-run") and
               all(report[name] is True for name in ("temporaryRoot", "isolated", "home", "layout", "resume",
-                                                    "profiles", "localShop", "localReview", "shutdown")))
+                                                    "profiles", "localShop", "localReview", "compatibility", "shutdown")))
         sessions = list(Path(folder).glob("universal-*/console-v1"))
         check(len(sessions) == 1 and not (sessions[0] / "running").exists() and
               not list(Path(folder).rglob("TeleOS Universal Preview/console-v1")), "unexpected profile after exit")

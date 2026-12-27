@@ -353,6 +353,27 @@ function gameHeading(panel) {
   return block
 }
 
+function scrollCompatibility(direction) {
+  const info = document.querySelector('[data-panel="compatibility"] .description')
+  if (info) info.scrollTop += direction * info.clientHeight * .85
+}
+
+function checkResults(groups) {
+  const grid = element('div', 'checkResults')
+  for (const [heading, rows] of groups) {
+    const section = element('section')
+    const list = element('dl')
+    for (const [name, value] of rows) {
+      const pair = element('div')
+      pair.append(element('dt', '', name), element('dd', value, value))
+      list.append(pair)
+    }
+    section.append(element('h3', '', heading), list)
+    grid.append(section)
+  }
+  return grid
+}
+
 function basicPanel(panel) {
   if (panel.editor) return repositoryPanel(panel)
   if (panel.guide || panel.releases) return guidePanel(panel)
@@ -372,6 +393,11 @@ function basicPanel(panel) {
     if (panel.issue) view.append(element('p', 'libraryIssue', panel.issue))
   } else if (panel.detail || panel.text || panel.controls || panel.cover) {
     const head = element('div', 'description')
+    if (panel.key === 'compatibility') {
+      head.id = 'checkInstructions'
+      head.setAttribute('role', 'status')
+      head.setAttribute('aria-atomic', 'true')
+    }
     if (panel.cover) head.append(picture(panel.cover))
     const body = element('div')
     if (panel.detail) {
@@ -386,6 +412,8 @@ function basicPanel(panel) {
     }
     if (panel.text) body.append(element('p', '', panel.text))
     if (panel.controls) body.append(element('p', 'instructions', panel.controls))
+    if (panel.results) body.append(checkResults(panel.results))
+    if (panel.report) body.append(element('pre', 'localReport', panel.report))
     if (panel.sources || panel.fields) {
       if (panel.fields) body.append(element('p', 'instructions', 'Scroll or use Page Up and Page Down to review'))
       else body.append(element('p', 'instructions', panel.sources.length + (panel.sources.length === 1
@@ -567,7 +595,8 @@ function panelRenderer(layer) {
   new ResizeObserver(() => fitShopText(layer)).observe(layer)
   return panel => {
     layer.toggleAttribute('hidden', !panel)
-    if (panel?.calendar) setAttributeIfChanged(layer, 'aria-describedby', 'statHelp')
+    if (panel?.key === 'compatibility') setAttributeIfChanged(layer, 'aria-describedby', 'checkInstructions')
+    else if (panel?.calendar) setAttributeIfChanged(layer, 'aria-describedby', 'statHelp')
     else layer.removeAttribute('aria-describedby')
     // The same kind of sheet can appear both under and inside Settings.
     // Remember each list by its depth, then discard it when leaving the stack.

@@ -2,6 +2,36 @@
 
 // Home and its cues are fixed resources. Shop URLs are content
 // digests and can change on every refresh. Keep only the current shop.
+// Only the explicit audio step can request a tone. Use a short release
+// envelope and the existing volume. Never touch system or menu preferences.
+async function playCompatibilityTone() {
+  if (!document.querySelector('[data-panel="compatibility"] [data-id="trialTone"]')) return false
+  const context = new AudioContext()
+  const timer = setTimeout(() => context.close().catch(() => {}), 1400)
+  try {
+    await context.resume()
+    if (context.state !== 'running') return false
+    const end = []
+    for (const [index, hz] of [440, 660].entries()) {
+      const source = context.createOscillator(), gain = context.createGain()
+      const start = context.currentTime + index * .21
+      source.frequency.value = hz
+      gain.gain.setValueAtTime(0, start)
+      gain.gain.linearRampToValueAtTime(.055, start + .025)
+      gain.gain.linearRampToValueAtTime(0, start + .18)
+      source.connect(gain).connect(context.destination)
+      end.push(new Promise(resolve => { source.onended = resolve }))
+      source.start(start)
+      source.stop(start + .19)
+    }
+    await Promise.all(end)
+    return context.state === 'running'
+  } finally {
+    clearTimeout(timer)
+    if (context.state !== 'closed') await context.close()
+  }
+}
+
 function menuAudio() {
   const home = 'Audio/NightWindow.m4a'
   const players = new Map()
@@ -67,7 +97,7 @@ function menuAudio() {
   }
   return function update(state, cue) {
     const { settings, theme, foreground, phase, shopMusic } = state
-    if (!foreground || !settings.music || phase === 'playing' || phase === 'stopping') {
+    if (!foreground || !settings.music || state.panel?.key === 'compatibility' || phase === 'playing' || phase === 'stopping') {
       requested = null
       level = 0
       silence()

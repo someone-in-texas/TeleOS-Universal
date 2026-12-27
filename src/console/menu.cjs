@@ -461,6 +461,8 @@ class ConsoleMenu {
       return
     }
     if (layer && !this.items.some(item => item.key === key)) return
+    if (layer?.key === 'about' && key === 'compatibility') return 'compatibility'
+    if (layer?.key === 'compatibility') return { type: 'compatibility', key }
     if (layer?.key === 'saves' && key !== 'back') return { type:'saves', key }
     if (layer && key.startsWith('saves-')) {
       const section = key.slice(6)

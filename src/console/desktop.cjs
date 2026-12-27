@@ -15,6 +15,7 @@ const { galleryStore } = require('../runtime/shops.cjs')
 const { GameSession, deadline } = require('../runtime/session.cjs')
 const { SaveProfile, sha, explanation } = require('../saves/store.cjs')
 const { SaveCenter } = require('../saves/center.cjs')
+const { Compatibility } = require('./compatibility.cjs')
 const { exclusions } = require('../host/portable.cjs')
 const { createView, fitView, attachGame } = require('../runtime/view.cjs')
 const { LogOverlay } = require('../runtime/log-overlay.cjs')
@@ -110,6 +111,7 @@ class Desktop {
     this.saves = new SaveCenter(this,{choose,confirm,temp,
       documents:smoke ? undefined : () => app.getPath('documents'),
       excluded:exclusions(this.root,temp,app.getPath('sessionData'))})
+    this.checkOptions = { choose, excluded: this.saves.excluded, ozone: app.commandLine.getSwitchValue('ozone-platform') }
     this.updates = new UpdateManager(this, smoke ? null : updateRepository,
       smoke ? null : url => require('electron').clipboard.writeText(url),
       smoke ? null : folder => shell.showItemInFolder(folder), login && { access: login, confirm })
@@ -312,6 +314,7 @@ class Desktop {
     const [width, height] = this.window.getContentSize()
     const bounds = { x: 0, y: 0, width, height }
     this.screen.setBounds(bounds)
+    this.compatibility?.game?.resize()
     const live = this.live
     if (live && !live.game.closing) {
       const { game, zoom } = this.bounds()
@@ -339,7 +342,9 @@ class Desktop {
     menu.shops.sync()
     this.controllers.sync()
     menu.wireless?.syncDesktop()
-    const protectedScreen = !!menu.browsing || ['updateReview', 'updateItem', 'importReview', 'localReview',
+    const currentCheck = this.compatibility
+    if (currentCheck && !currentCheck.active) this.run(() => currentCheck.close())
+    const protectedScreen = !!this.compatibility || !!menu.browsing || ['updateReview', 'updateItem', 'importReview', 'localReview',
       'foundGames', 'forgetGame', 'gameAccess', 'paired', 'repository', 'repositoryReview', 'saves'].includes(menu.layer?.key)
     const leavingProtectedScreen = this.capture.blocked && !protectedScreen
     this.capture.protect(protectedScreen)
@@ -353,7 +358,8 @@ class Desktop {
     if (!gallery && !returningToGallery && this.gallery.active) this.gallery.close()
     const playing = menu.phase === 'playing'
     const foreground = active && !this.log && !this.sheetOpen && !this.transitioning && menu.phase !== 'shutdown'
-    contents.setAudioMuted(!foreground || playing)
+    const trial = this.compatibility?.playing
+    contents.setAudioMuted(!foreground || playing || !!trial)
     this.toolbar.sound(foreground, cue)
     const view = menu.view()
     if (menu.phase === 'shutdown') view.shutdown = this.shutdownMessage
@@ -365,11 +371,12 @@ class Desktop {
     contents.send('console:view', { ...view, foreground, navigation: this.navigation }, cue, this.lastView)
     if (menu.layer?.key === 'test' && foreground) this.controllers.test()
     showDocuments(this)
+    this.compatibility?.game?.show(!!trial && foreground)
     this.toolbar.sync()
     this.menus.sync()
     const title = playing ? live.revision.title : 'TeleOS Universal'
     if (this.window.getTitle() !== title) this.window.setTitle(title)
-    if (foreground) {
+    if (foreground && !trial) {
       const target = playing ? live.game.contents : contents
       if (!target.isFocused()) target.focus()
     }
@@ -471,6 +478,7 @@ class Desktop {
     this.menu.cancelRecording()
     this.held.clear()
     this.active = false
+    if (this.compatibility?.playing) await this.compatibility.pause()
     if (this.menu.phase === 'playing') await this.home()
     else this.present()
   }
@@ -491,6 +499,7 @@ class Desktop {
       this.toast(full ? 'Couldn’t leave full screen.' : 'Couldn’t enter full screen.')
     }
     if (!changing) this.displays?.settle()
+    if (!changing) this.compatibility?.display(full)
     this.resize()
     this.present()
     await this.live?.game.displayMode(full || changing)
@@ -754,6 +763,7 @@ class Desktop {
       }
     }
     if (key === 'quit') return this.requestQuit()
+    if (this.compatibility?.active) return this.compatibility.dispatch(key, pad)
     if (key.startsWith('gameMenu')) {
       if (!pad && !command) {
         this.present()
@@ -802,6 +812,10 @@ class Desktop {
     }
     const previousToast = menu.toast
     const effect = command && key === 'refresh' ? 'refresh' : menu.action(key, pad, command)
+    if (effect === 'compatibility') {
+      this.compatibility = new Compatibility(this, this.checkOptions)
+      return this.present('select')
+    }
     if (effect?.type === 'saves') return this.saves.action(effect,pad)
     if (menu.toast && previousToast !== menu.toast) this.toast(menu.toast)
     if (effect?.type === 'reorder') this.controllers.reorder(effect.from, effect.to)
@@ -934,6 +948,7 @@ class Desktop {
 
   async requestQuit() {
     if (this.ending || this.sheetOpen || this.menu.phase === 'shutdown') return
+    if (this.compatibility) await this.compatibility.close()
     if (!this.live || this.live.game.closing || this.menu.phase === 'loading') return this.quit()
     if (!this.smoke) {
       if (this.window.isMinimized()) this.window.restore()
@@ -949,6 +964,7 @@ class Desktop {
   async quit() {
     if (this.ending) return
     this.ending = true
+    if (this.compatibility) await this.compatibility.close()
     this.marks?.close()
     this.menus.closeCover()
     this.displays?.save()

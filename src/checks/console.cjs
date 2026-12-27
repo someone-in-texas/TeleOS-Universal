@@ -985,6 +985,7 @@ async function verifyConsole(desktop, stage) {
   await until(contents, function settingsRail() { return document.activeElement.dataset.id === 'category-sound' })
   await paint(contents, 'settings')
   await require('./settings.cjs').verifySettings(desktop, { paint, pointer, keys })
+  await require('./compatibility.cjs').verifyCompatibility(desktop, { changed, keys, paint })
   keys(contents, 'Right')
   await until(contents, function settings() { return document.activeElement.dataset.id === 'music' })
   assert.deepEqual(menu.settings, { music: 2, previousVolume: 2, chimes: true, haptics: true, lights: true,
@@ -1334,7 +1335,7 @@ async function verifyConsole(desktop, stage) {
   const personalAxis = await require('./profiles.cjs').verifyProfiles(desktop, paint)
   const simulatedPairing = await require('./paired.cjs').verifyPaired(desktop, { paint, changed })
   return { temporaryRoot: true, simulatedPairing, isolated: true, home: true, layout: true, guide: true, navigation: true,
-    signalBench: game.metadata.id === 'example.bench', saveData: true,
+    signalBench: game.metadata.id === 'example.bench', saveData: true, compatibility: true,
     runtime: { arch: process.arch, electron: process.versions.electron },
     accessibilityTree: true, simulatedContrast: true, coverMenu: true, homeMotion: true, homeHeader: true,
     menuFocus: true, volumeControls: true, shortcutEditing: true,
