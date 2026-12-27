@@ -115,10 +115,12 @@ class Evidence:
             self.limits.add("server")
         if environment["backend"] == "xvfb":
             self.limits.add("xvfb")
+        environment = dict(environment)
+        image = environment.pop("image", ev.IMAGES.get(target)) if hosted else "local"
         self.doc = dict(format=2, type="teleos.evidence", revision=revision, target=target, execution=mode,
                         date=datetime.now(timezone.utc).date().isoformat(), baseline=policy["reference"],
                         fixtures=policy["fixtures"], policy=fingerprint, **environment,
-                        image=ev.IMAGES[target] if hosted else "local", source="actions" if hosted else "local",
+                        image=image, source="actions" if hosted else "local",
                         run=int(os.environ["GITHUB_RUN_ID"]) if hosted else 0)
 
     def observe(self, ids, method, outcome="passed", reason="ok"):

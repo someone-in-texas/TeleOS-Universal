@@ -1,7 +1,7 @@
 {
   "format": 1,
   "upstream": "https://github.com/someone-in-texas/TeleOS-Platform",
-  "revision": "fbfe757434eabcaeb985193132b3ce1f4855d644",
+  "revision": "07815f8e81b9a668d78a157a9493fb6bedb1723b",
   "files": {
     "contract/__init__.py": "4ac1a574e1684af997b18e71621e62ddf064f1158d4c83e3500673ba621e04ef",
     "contract/bundle.py": "02d9e8eecc691cf0b6f9bb7479b9a1745b3bc42ce376e81a72032a739a09cd1e",
@@ -22,7 +22,7 @@
     "contract/profiles/official.json": "c741bba5207ff499a61efaaf3654c0a2242f75fc4b33be92a7cb35d1ecf17068",
     "contract/readiness/v1/compatibility.example.json": "be0780af9936ce75459203046addd849f7e62451c2ac609d3f3e635c1de17332",
     "contract/readiness/v1/compatibility.json": "910852beec5d5db6904bd9d0bbaeac59738d49df9d9546d4a6ccfb3f3a95417f",
-    "contract/readiness/v1/evidence.py": "6c6c43aa48f74579c687642d4a21e486f71b4603118078ba89a8ed674472213d",
+    "contract/readiness/v1/evidence.py": "16d5b018134f6178194ef0608f70be2e42c3f057c3179ecfaf76d345f2520b56",
     "contract/readiness/v1/links.py": "76a8ade7b8d9f5f5b77ae4b46ebbed86d06e0e5589bb95da08c2688c8cc94b38",
     "contract/readiness/v1/policy.json": "f1d346b8ec0ea87eb124f3a297095a71057cfdada8f90fe0c84334fdcf9c9b3e",
     "contract/readiness/v1/retest.py": "acdbe3c99e9dfbf64750e1f01e37f0ada7a190889c163ca31b38348e0837fc76",

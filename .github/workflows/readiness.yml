@@ -70,7 +70,7 @@ jobs:
     runs-on: >-
       ${{ matrix.target == 'windows-x64' && 'windows-2025' ||
           matrix.target == 'windows-arm64' && 'windows-11-arm' ||
-          matrix.target == 'linux-arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+          matrix.target == 'linux-arm64' && 'ubuntu-22.04-arm' || 'ubuntu-22.04' }}
     timeout-minutes: ${{ needs.plan.outputs.mode == 'full' && 35 || 12 }}
     env:
       TARGET: ${{ matrix.target }}
@@ -92,7 +92,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           missing=()
-          for p in xvfb xauth dbus-x11 libgtk-3-0t64 libnss3 libasound2t64 libgbm1 libxss1 libatk-bridge2.0-0t64 libxtst6 libxkbcommon0; do
+          for p in xvfb xauth dbus-x11 libgtk-3-0 libnss3 libasound2 libgbm1 libxss1 libatk-bridge2.0-0 libxtst6 libxkbcommon0; do
             dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q 'install ok installed' || missing+=("$p")
           done
           if (( ${#missing[@]} )); then

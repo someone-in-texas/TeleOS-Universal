@@ -12,6 +12,7 @@ PRIMARY = ("windows-x64", "windows-arm64", "linux-x64", "linux-arm64")
 TARGETS = ("mac", *PRIMARY, "macos-x64", "macos-arm64")
 ARCHES = ("x64", "arm64")
 IMAGES = dict(zip(PRIMARY, ("windows-2025", "windows-11-arm", "ubuntu-24.04", "ubuntu-24.04-arm")))
+DESKTOP_IMAGES = {**IMAGES, "linux-x64": "ubuntu-22.04", "linux-arm64": "ubuntu-22.04-arm"}
 METHODS = ("manual", "host", "suite", "device", "install", "exchange", "community")
 LIMITS = ("virtual", "translated", "synthetic", "no-devices", "no-helper", "xvfb", "server",
           "no-display", "no-webgl", "no-media", "gpu-exit", "no-ntfs", "development", "partial",
@@ -98,10 +99,12 @@ def validate(doc, policy, fingerprint, *, historical=False):
     limits = doc["limitations"]
     choices(limits, LIMITS)
     if source == "actions":
-        check(0 < doc["run"] < 10**16 and target in PRIMARY and doc["image"] == IMAGES[target]
+        check(0 < doc["run"] < 10**16 and target in PRIMARY and doc["image"] in (IMAGES[target], DESKTOP_IMAGES[target])
               and mode in ("virtualized", "emulated") and "virtual" in limits,
               "hosted results require the matching virtual machine and run ID")
         check(doc["image"] != "windows-2025" or "server" in limits, "record the server limitation")
+        check(os_name != "linux" or (doc["backend"] == "xvfb" and "xvfb" in limits),
+              "record the hosted virtual display")
     else:
         check(doc["run"] == 0 and doc["image"] == source, "invalid local provenance")
     check(mode != "virtualized" or "virtual" in limits, "record virtualization")

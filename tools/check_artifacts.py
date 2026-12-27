@@ -13,6 +13,7 @@ def collect(target, suite, commit, run, destination, announce):
     raw = validate_output(ROOT / "out/evidence", "report.json", True, target, commit)
     report = ev.decode(raw)
     require(report["source"] == "actions" and report["run"] == run and report["execution"] == "virtualized")
+    require(report["image"] == (ev.IMAGES if suite == "consume" else ev.DESKTOP_IMAGES)[target])
     if suite == "consume":
         require([row["id"] for row in report["observations"]] == ["S12.exchange"])
     publish_local(destination / "reviewed-results", "report.json", raw)

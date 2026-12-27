@@ -9,11 +9,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from readiness import Evidence, MATRIX, ROOT, ev, raw_env, publish_local, validate_output, local_folder, diagnoses
 import check_artifacts
 from readiness_results import check_tests, structured, WARNING, desktop
-from check_environment import arch, volumes
+from check_environment import arch, volumes, linux_image
 from contract.safety import Invalid
 
 
 class Safety(unittest.TestCase):
+    def test_verified_linux_release(self):
+        for version in ("22.04", "24.04"):
+            for cpu, suffix in (("arm64", "-arm"), ("x64", "")):
+                self.assertEqual(linux_image(cpu, dict(ID="ubuntu", VERSION_ID=version)), "ubuntu-" + version + suffix)
+        for release in ({}, dict(ID="ubuntu", VERSION_ID="24"), dict(ID="test", VERSION_ID="22.04")):
+            with self.assertRaises(ValueError):
+                linux_image("arm64", release)
+
     def test_no_raw_failure_text_in_diagnostics(self):
         self.assertEqual(diagnoses("EACCES private-path\nNo usable sandbox!\nEACCES\n"), ["chromium-sandbox", "access"])
         self.assertEqual(diagnoses("::warning::unknown compiler detail"), [])
@@ -24,7 +32,7 @@ class Safety(unittest.TestCase):
                                       dict(node="24.12.0", python="3.13.1", helper=None, app=None, electron=None).items()})
         sha = "b" * 40
         with patch.dict("os.environ", {"GITHUB_RUN_ID": "13"}):
-            receipt = Evidence("linux-arm64", sha, "virtualized", environment, True)
+            receipt = Evidence("linux-arm64", sha, "virtualized", dict(environment, image="ubuntu-22.04-arm"), True)
         receipt.limits.update({"no-helper", "no-electron", "partial"})
         receipt.observe(["BUILD-01"], "host", "failed", "assertion")
         seen = []

@@ -122,6 +122,9 @@ class Run:
         facts = environment(self.row, self.execute, self.hosted)
         if self.hosted:
             require(args.execution == "virtualized" and self.target in ev.PRIMARY)
+            if self.row["platform"] == "linux":
+                images = ev.IMAGES if args.suite == "consume" else ev.DESKTOP_IMAGES
+                require(facts["image"] == images[self.target])
         if self.target.startswith("windows-"):
             folders = [ROOT, ROOT / "tests/fixtures", ROOT / "vendor/contract/saves/v1/fixtures", self.temp,
                        self.logs, local_folder(ROOT / "out")]

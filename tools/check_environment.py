@@ -81,6 +81,13 @@ def writable_ntfs():
     raise ValueError("NTFS scratch unavailable")
 
 
+def linux_image(cpu, release):
+    require(cpu in ("x64", "arm64") and release.get("ID") == "ubuntu")
+    version = release.get("VERSION_ID")
+    require(version in ("22.04", "24.04"))
+    return "ubuntu-" + version + ("-arm" if cpu == "arm64" else "")
+
+
 def environment(target, run, hosted):
     require(sys.platform == target["platform"])
     require(sys.platform == "win32" or os.geteuid() != 0)
@@ -109,5 +116,8 @@ def environment(target, run, hosted):
     processes = {"python": {"version": platform.python_version(), "arch": python},
                  "node": {"version": node[3], "arch": cpu}, "electron": None, "helper": None, "app": None}
     require(re.fullmatch(r"[0-9]{1,6}(\.[0-9]{1,6}){1,3}", version))
-    return {"machine": cpu, "backend": backend, "processes": processes,
-            "os": {"family": target["id"].split("-")[0], "version": version}}
+    facts = {"machine": cpu, "backend": backend, "processes": processes,
+             "os": {"family": target["id"].split("-")[0], "version": version}}
+    if hosted and sys.platform == "linux":
+        facts["image"] = linux_image(cpu, platform.freedesktop_os_release())
+    return facts

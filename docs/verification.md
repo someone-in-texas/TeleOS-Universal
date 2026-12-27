@@ -30,14 +30,16 @@ The [workflow](../.github/workflows/readiness.yml) runs with read-only contents,
 
 | Target | Standard hosted image | Limit of the evidence |
 | --- | --- | --- |
-| `linux-x64` | `ubuntu-24.04` | Virtual X11 display |
-| `linux-arm64` | `ubuntu-24.04-arm` | Virtual X11 display |
+| `linux-x64` | `ubuntu-22.04` | Virtual X11 display |
+| `linux-arm64` | `ubuntu-22.04-arm` | Virtual X11 display |
 | `windows-x64` | `windows-2025` | Server desktop |
 | `windows-arm64` | `windows-11-arm` | Virtual desktop |
 
 Use [standard runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) only. Verify NTFS with named streams for the actual working directories on Windows. The hosted runner can relocate the tested commit into a new verified NTFS scratch folder. A missing suitable volume blocks these checks. Xvfb cannot demonstrate Wayland, physical graphics, gamepad pairing or audio output.
 
 Each full desktop produces one fixed synthetic pilot. Only after all four succeed do four recipient jobs validate all producer files and exercise all sixteen transfer routes. Each recipient runs the installed save implementation against disposable data without executing anything from an artifact. Review the fixed Linux return fixture separately on the Mac. No physical media claim follows from this test. Each job publishes only validated JSON, with separate, two-day retention for the bounded report and the exact synthetic fixture when applicable. A focused retry does not certify all routes.
+
+The hosted Ubuntu 24.04 x64 sandbox launch failed. [Ubuntu restricts unprivileged namespaces](https://discourse.ubuntu.com/t/ubuntu-24-04-lts-noble-numbat-release-notes/39890) on some developer builds. Keep all normal OS and renderer protections. Run the full desktop probes on 22.04. Linux transfer recipients still run on matching `ubuntu-24.04` and `ubuntu-24.04-arm` hosts. A working transfer does not establish desktop support on that image.
 
 ## Select and inspect a run
 
