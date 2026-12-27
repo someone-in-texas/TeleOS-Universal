@@ -51,6 +51,15 @@ if (preview && smoke && process.env.TELEOS_PREVIEW_CHECK !== '1') {
 app.setName(preview ? 'TeleOS Universal Preview' :
   play || consoleMode ? 'TeleOS Universal Developer' : 'TeleOS Universal Diagnostic')
 app.setAppUserModelId(preview ? 'org.teleos.universal.preview' : 'org.teleos.universal.diagnostic')
+// Refusal needs neither a Chromium profile nor the player's library. In
+// particular, do not create a Windows temp directory just to race the
+// browser for its removal during process exit.
+const refuseBadge = badge && (!badge.id || process.env.TELEOS_PREVIEW_CHECK === '1')
+if (refuseBadge) {
+  const { previewMark } = require('./console/mark-command.cjs')
+  previewMark(app.getAppPath(), target.id, preview, null, badge).then(code => app.exit(code)).catch(fail)
+  return
+}
 previewStage('Preview profile')
 
 // Only the checkout launcher can supply a home. A relocated preview creates its own.
@@ -149,9 +158,8 @@ if (badge) {
   // Finish before ready, including a bounded wait for an open console.
   // On Linux Chromium can otherwise recreate userData after cleanup.
   const { previewMark } = require('./console/mark-command.cjs')
-  const data = process.env.TELEOS_PREVIEW_CHECK === '1' ? null : appData
   if (process.platform === 'darwin') app.whenReady().then(() => app.dock.hide())
-  previewMark(app.getAppPath(), target.id, preview, data, badge).then(code => {
+  previewMark(app.getAppPath(), target.id, preview, appData, badge).then(code => {
     // Early exit can skip the quit event.
     try {
       fs.rmSync(home, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 })

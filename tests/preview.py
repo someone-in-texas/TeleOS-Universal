@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from archives import MACHINES, MATRIX
 import preview_helpers as helpers
 import preview_pads as pads
-from check_preview import GRAPHICS_WARNING, console_output, preview_command, verify, temporary_root
+from check_preview import GRAPHICS_WARNING, check_refusal, console_output, preview_command, verify, temporary_root
 from preview_layout import Layout, NAMES, digest, framework_link, MAC, permissions, DEFAULT, player_files, COMMAND
 from portable import publish, file_digest
 from notice_index import notice_index, GENERATED, GALLERY
@@ -92,6 +92,28 @@ class Tests(unittest.TestCase):
                 with self.assertRaises(ValueError) as raised:
                     console_output("preview", "scratch", {})
                 self.assertEqual(str(raised.exception), message)
+
+    def test_refusal_preserves_the_original_session_and_creates_nothing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            session = folder / "universal-test" / "console-v1"
+            session.mkdir(parents=True)
+            refused = subprocess.CompletedProcess([], 64, b"", b"")
+            check_refusal(refused, folder, session)
+            for reply in [subprocess.CompletedProcess([], 0, b"", b""),
+                          subprocess.CompletedProcess([], 1, b"", b""),
+                          subprocess.CompletedProcess([], 64, b"Marked private", b""),
+                          subprocess.CompletedProcess([], 64, b"", b"Could not remove the temporary command profile.")]:
+                with self.assertRaises(ValueError):
+                    check_refusal(reply, folder, session)
+            for extra in ("universal-other", "TeleOS Universal Preview/console-v1"):
+                (folder / extra).mkdir(parents=True)
+                with self.assertRaises(ValueError):
+                    check_refusal(refused, folder, session)
+                (folder / extra).rmdir()
+            session.rmdir()
+            with self.assertRaises(ValueError):
+                check_refusal(refused, folder, session)
 
     def test_preview_captures_both_windows_processes_without_a_console(self):
         def run(command, *, env, stdout, stderr, timeout, check, **options):

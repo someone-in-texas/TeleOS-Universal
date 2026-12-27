@@ -50,6 +50,8 @@ class Safety(unittest.TestCase):
         self.assertEqual(diagnoses("incomplete public input"), ["network"])
         self.assertEqual(diagnoses("public input deadline exceeded"), ["deadline"])
         self.assertEqual(diagnoses("Preview badge refusal timed out."), ["deadline", "preview-badge"])
+        self.assertEqual(diagnoses("unexpected preview badge exit status"), ["preview-badge-status"])
+        self.assertEqual(diagnoses("unexpected preview badge write"), ["preview-badge-write"])
         self.assertEqual(diagnoses("Console smoke test timed out after 90 seconds."),
                          ["deadline", "preview-console"])
         self.assertEqual(diagnoses("missing console result"), ["preview-receipt"])

@@ -49,6 +49,8 @@ def diagnoses(output):
         "deadline": ("timed out", "TimeoutError", "ETIMEDOUT", "public input deadline exceeded"),
         "preview-console": ("Console smoke test timed out", "Console smoke test exited with status"),
         "preview-badge": ("Preview badge refusal timed out", "temporary profile from the badge command"),
+        "preview-badge-status": ("unexpected preview badge exit status",),
+        "preview-badge-write": ("unexpected preview badge write",),
         "preview-receipt": ("missing console result", "excessive preview output", "unexpected profile after exit"),
         "graphics": (WARNING, "GPU process exited", "GPU process isn't usable"),
         "desktop-probe": ("Check failed.", "Unexpected native check output"),

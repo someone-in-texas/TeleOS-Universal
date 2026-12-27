@@ -146,6 +146,16 @@ def console_output(program, folder, env):
         raise ValueError(message) from None
 
 
+def check_refusal(refused, folder, session):
+    check(refused.returncode == 64, "unexpected preview badge exit status")
+    check(b"Marked " not in refused.stdout and
+          not list(folder.rglob("TeleOS Universal Preview/console-v1")),
+          "unexpected preview badge write")
+    check(b"Could not remove the temporary command profile" not in refused.stderr and
+          list(folder.glob("universal-*")) == [session.parent] and session.is_dir(),
+          "unexpected temporary profile from the badge command")
+
+
 def smoke(root, target, *, mac_app=False):
     arch = {"arm64": "arm64", "aarch64": "arm64", "amd64": "x64", "x86_64": "x64"}.get(platform.machine().lower())
     check(target["platform"] == sys.platform and target["arch"] == arch and sys.maxsize > 2 ** 32,
@@ -200,11 +210,7 @@ def smoke(root, target, *, mac_app=False):
                                           30, required=False)
             except subprocess.TimeoutExpired:
                 raise ValueError("Preview badge refusal timed out.") from None
-            check(refused.returncode == 64 and b"Marked " not in refused.stdout and
-                  b"Could not remove the temporary command profile" not in refused.stderr and
-                  list(Path(folder).glob("universal-*")) == [sessions[0].parent] and
-                  not list(Path(folder).rglob("TeleOS Universal Preview/console-v1")),
-                  "unexpected write or temporary profile from the badge command")
+            check_refusal(refused, Path(folder), sessions[0])
         print("TELEOS_CONSOLE", json.dumps(report, sort_keys=True))
     check(not os.path.lexists(folder), "unable to retire the test home")
 
