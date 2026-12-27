@@ -44,14 +44,39 @@ test('authoring guide examples pass installed cartridge checks on API 1', () => 
 
 function sandbox(t) {
   const root = fs.mkdtempSync(path.join(scratch().temp,'save-check-'))
-  t.after(() => fs.rmSync(root,{recursive:true,force:true}))
+  // Node runs after hooks in registration order. On NTFS a premature
+  // removal fails on the exclusive SQLite handle and strands the worker.
+  const cleanup = [() => fs.rmSync(root,{recursive:true,force:true})]
+  const defer = action => cleanup.push(action)
+  t.after(async () => {
+    const errors = []
+    while (cleanup.length) {
+      try { await cleanup.pop()() } catch (error) { errors.push(error) }
+    }
+    if (errors.length) throw new AggregateError(errors,'Save fixture cleanup failed')
+  })
   const dir = name => {
     const file = path.join(root,name)
     fs.mkdirSync(file,{mode:0o700})
     return file
   }
-  return {root,dir}
+  return {root,dir,defer}
 }
+
+test('save fixture closes workers and writers before removing files even after a teardown failure',async () => {
+  let finish
+  const {root,defer} = sandbox({after: fn => { finish = fn }})
+  const closed = []
+  defer(() => { assert.ok(fs.existsSync(root)); closed.push('database') })
+  defer(async () => {
+    await Promise.resolve()
+    closed.push('worker')
+    throw new Error('synthetic failure')
+  })
+  await assert.rejects(finish(),error => error.errors.length === 1 && error.errors[0].message === 'synthetic failure')
+  assert.deepEqual(closed,['worker','database'])
+  assert.equal(fs.existsSync(root),false)
+})
 
 function session(profile) {
   const {store,c} = profile.launch(cartridge,'bundle')
@@ -64,8 +89,9 @@ function session(profile) {
 }
 
 test('S03/S08/S09 native writer guard, rollback, restart, immutable scope and downgrade refusal',t => {
-  const {root} = sandbox(t)
+  const {root,defer} = sandbox(t)
   const profile = new SaveProfile(root)
+  defer(() => profile.close())
   const store = profile.open()
   const {send,run} = session(profile)
   const token = send({method:'list'})[1].token
@@ -80,6 +106,7 @@ test('S03/S08/S09 native writer guard, rollback, restart, immutable scope and do
   assert.throws(() => run('snapshot',{id}))
   store.close()
   const other = new SaveProfile(root)
+  defer(() => other.close())
   const connection = other.open()
   const current = session(other)
   assert.equal(current.send({method:'list'})[1].token,token)
@@ -94,7 +121,7 @@ test('S03/S08/S09 native writer guard, rollback, restart, immutable scope and do
   assert.throws(() => current.send({...put,token:ack.token,payload:{...pilot,name:'Fern'}}))
   connection.close()
   const reopened = new SaveProfile(root)
-  t.after(() => reopened.close())
+  defer(() => reopened.close())
   const resume = session(reopened)
   const restored = resume.send({method:'read',slot:2})
   assert.equal(restored.entry.payload.name,'Fern')
@@ -110,9 +137,9 @@ test('S03/S08/S09 native writer guard, rollback, restart, immutable scope and do
 })
 
 test('S08 an alias invalidates this profile until a fresh verified open',t => {
-  const {root} = sandbox(t)
+  const {root,defer} = sandbox(t)
   const a = new SaveProfile(root)
-  t.after(()=>a.close())
+  defer(()=>a.close())
   const live = session(a)
   const before = live.send({method:'list'})
   const other = path.join(root,'aliased')
@@ -122,7 +149,7 @@ test('S08 an alias invalidates this profile until a fresh verified open',t => {
   assert.throws(()=>live.send({method:'list'}),{code:'REOPEN'})
   a.close()
   const b = new SaveProfile(root)
-  t.after(()=>b.close())
+  defer(()=>b.close())
   assert.deepEqual(session(b).send({method:'list'}),before)
 })
 
@@ -174,7 +201,7 @@ test('S07/S18 snapshot inputs, no replacement, contiguous members, links, tamper
 })
 
 function consoleFixture(t) {
-  const {root,dir} = sandbox(t)
+  const {root,dir,defer} = sandbox(t)
   const folder = dir('photos'), temp = dir('staging'), external = dir('transfer')
   const storage = { photoFolder:()=>folder, checkCurrent() {}, values:{edition:'universal'},
     approvalScope:sha(root), write() {} }
@@ -182,7 +209,8 @@ function consoleFixture(t) {
   menu.startShelf()
   const progress = new SaveProfile(root,storage)
   const photos = new Photos(storage)
-  t.after(async () => { await photos.close(); progress.close() })
+  defer(() => progress.close())
+  defer(() => photos.close())
   const controller = { root,menu,progress,storage,photos,active:true,smoke:true,
     window:{isDestroyed:()=>false,isFullScreen:()=>false,isMinimized:()=>false},
     gallery:new Gallery(photos,()=>{},()=>{}), capture:{pending:new Set()}, present() {},
@@ -201,7 +229,7 @@ function consoleFixture(t) {
     state.dialogs++
     return {response:state.accept ? 1 : 0}
   }})
-  t.after(() => center.close())
+  defer(() => center.close())
   const action = async (command,pad = false) => {
     menu.pad = pad
     await center.action(command,pad)
@@ -215,14 +243,14 @@ function consoleFixture(t) {
   }
   const back = () => action({back:true},true)
   const file = ext => path.join(external,fs.readdirSync(external).find(item => item.endsWith(ext)))
-  return {center,progress,folder,temp,state,external,open,choose,back,file,menu}
+  return {center,progress,folder,temp,state,external,open,choose,back,file,menu,defer}
 }
 
 test('S09 publication on a volume without hard links offers a fresh local copy with cancellation',async t => {
   const a = consoleFixture(t)
   await a.open('game')
   const batch = new SaveBatch(a.temp)
-  t.after(()=>batch.close())
+  a.defer(()=>batch.close())
   batch.append(0,pkg)
   const media = path.join(a.external,'removable')
   fs.mkdirSync(media)
