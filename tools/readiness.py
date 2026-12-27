@@ -49,13 +49,54 @@ def diagnoses(output):
         "gallery-layout": ("Check location: src/checks/gallery.cjs:",),
         "console-flow": ("Check location: src/checks/console.cjs:",),
         "runtime-cache": ("expected the tested Electron archive",),
+        "runtime-output": ("Missing or incomplete smoke result", "Runtime output stayed open"),
+        "profile-cleanup": ("EBUSY", "ENOTEMPTY"),
+        "runtime-storage": ("To diagnose locally run node tools/run.cjs --smoke --storage",),
+        "runtime-game": ("To diagnose locally run node tools/run.cjs --smoke --play",),
+        "runtime-home": ("To diagnose locally run node tools/run.cjs --smoke --console",),
+        "missing": ("ENOENT", "FileNotFoundError"),
+        "unsupported": ("ENOTSUP", "ENOSYS"),
     }
     return [name for name, terms in signatures.items() if any(term in output for term in terms)]
+
+
+def checkpoints(output):
+    from check_preview import CHECKS
+    active, failed = set(), set()
+    for state, file, line in re.findall(r"^Test marker (start|end|fail) ([1-9]\d{0,2}) ([1-9]\d{0,3})$",
+                                        output, re.M | re.ASCII):
+        marker = int(file), int(line)
+        if state == "start":
+            active.add(marker)
+        else:
+            active.discard(marker)
+            if state == "fail":
+                failed.add(marker)
+    for label, items in (("Failed", failed), ("Unfinished", active)):
+        for number, line in sorted(items)[:16]:
+            yield f"{label} unit group {number} line {line}"
+    # Diagnostics refer only to checked-in sources, never to the local root.
+    frames = re.findall(r"\bsrc/([a-z0-9/-]+[.]cjs):([1-9][0-9]{0,3}):[0-9]{1,5}\b", output)
+    if frames:
+        sources = sorted(p.relative_to(ROOT / "src").as_posix() for p in (ROOT / "src").rglob("*.cjs"))
+        for name, line in frames[:6]:
+            if name in sources:
+                yield f"Application group {sources.index(name) + 1} line {int(line)}"
+    stages = CHECKS | {"Load game", "First frame and boundaries", "Home and media",
+                       "Game API and scheduling", "Close and recovery", "Input and reload",
+                       "Graphics and video", "Network rules and files", "Quick Race", "Frame timing",
+                       "High resolution resize", "Campaign", "Reopen and replay", "Close windows"}
+    for seconds, stage in re.findall(r"(?:^Console check \+|Last stage at \+)([0-9]{1,3})\.[0-9]s"
+                                     r"(?:  | was )([a-zA-Z, ]{1,40})(?:[.]|$)", output, re.M)[-26:]:
+        if stage in stages:
+            yield f"Desktop {int(seconds)} s {stage}"
 
 
 def explain(output):
     for hint in diagnoses(output):
         print("Failure category", hint, flush=True)
+    for message in checkpoints(output):
+        print(message, flush=True)
 
 
 def revision():
@@ -145,15 +186,23 @@ class Run:
     def execute(self, command, timeout=900):
         self.number += 1
         logfile = self.logs / (str(self.number) + "-" + self.stage + ".log")
-        with logfile.open("xb") as out:
-            result = subprocess.run(command, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
-                                    env=self.env, timeout=timeout)
+        try:
+            with logfile.open("xb") as out:
+                result = subprocess.run(command, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
+                                        env=self.env, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            with logfile.open("rb") as stream:
+                explain(stream.read(8 * 1024**2).decode("utf-8", "replace").replace("\r\n", "\n"))
+            raise
         require(logfile.stat().st_size <= 8 * 1024**2)
         output = logfile.read_bytes().decode("utf-8", errors="replace").replace("\r\n", "\n")
-        if WARNING in output.splitlines():
+        interrupted = WARNING in output
+        if interrupted:
             self.evidence.limits.add("gpu-exit")
             self.observe(["WEB-09"], "host", "blocked", "gpu-exit")
-            raise ValueError("graphics interruption")
+            if not result.returncode:
+                explain(output)
+                raise ValueError("graphics interruption")
         if result.returncode:
             # Only literal test IDs and known stage names can enter the Actions log.
             failing = set(re.findall(r"^(?:✖ |not ok [0-9]+ - )([A-Z]+-[0-9]{2}|[PS][0-9]{2})\b", output, re.M))
@@ -162,10 +211,6 @@ class Run:
                 print("Failed test", key, flush=True)
                 method = self.evidence.scope[key]["evidence"][0]
                 self.observe([key], method, "failed", "assertion")
-            from check_preview import CHECKS
-            steps = re.findall(r"^Console check \+[0-9.]+s  ([a-zA-Z, ]+)$", output, re.M)
-            if steps and steps[-1] in CHECKS:
-                print("Last console check", steps[-1], flush=True)
             raise subprocess.CalledProcessError(result.returncode, command)
         return output
 
@@ -203,8 +248,17 @@ class Run:
 
     def tests(self):
         full = self.args.suite == "full"
-        result = self.execute([NPM, "test"] if full else
-                              ["node", "--test", *("tests/" + x + ".test.cjs" for x in QUICK)])
+        command = [NPM, "test"] if full else ["node", "--test", *("tests/" + x + ".test.cjs" for x in QUICK)]
+        if full and sys.platform == "win32":
+            # Same full glob, same 900 s limit. Use both standard runner CPUs.
+            # Invoke Node directly so timeout termination reaches the test
+            # runner instead of just the enclosing npm.cmd process.
+            manifest = json.loads((ROOT / "package.json").read_bytes())
+            require(manifest["scripts"]["test"] == 'node --test "tests/*.test.cjs"')
+            command = ["node", "--test", "--test-concurrency=2", "--test-reporter=spec",
+                       "--test-reporter-destination=stdout", "--test-reporter=./tools/test-progress.cjs",
+                       "--test-reporter-destination=stderr", "tests/*.test.cjs"]
+        result = self.execute(command)
         count, observed = check_tests(result, full)
         # Unit tests must not install a runtime outside the launcher's verified
         # checkout cache. The source and packaged checks use the same ZIP.

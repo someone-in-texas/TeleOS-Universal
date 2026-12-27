@@ -6,7 +6,8 @@ from unittest.mock import patch
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from readiness import Evidence, MATRIX, ROOT, ev, raw_env, publish_local, validate_output, local_folder, diagnoses
+from readiness import (Evidence, MATRIX, ROOT, ev, raw_env, publish_local, validate_output, local_folder,
+                       diagnoses, checkpoints)
 import check_artifacts
 from readiness_results import check_tests, structured, WARNING, desktop
 from check_environment import arch, volumes, linux_image, kernel_version
@@ -37,6 +38,19 @@ class Safety(unittest.TestCase):
                          ["settings-layout"])
         self.assertEqual(diagnoses("Check location: src/checks/not-public.cjs:10:4"), [])
         self.assertEqual(diagnoses("expected the tested Electron archive"), ["runtime-cache"])
+
+    def test_interrupted_runs_report_only_reviewed_milestones_and_ordinals(self):
+        text = ("Test marker start 1 1\nTest marker start 3 2\nTest marker end 3 2\n"
+                "Test marker start 4 100\nTest marker fail 4 100\nTest marker start 4 22 private\n"
+                "Test marker fail 1344 999\nTest marker fail 1 123456\n"
+                "Console check +10.0s  Settings\nConsole check +11.0s  Secret page\n"
+                "Check failed. Last stage at +28.1s was Home and media. To diagnose locally run node "
+                "tools/run.cjs --smoke --play custom\nCheck location: src/checks/private.cjs:3:3")
+        self.assertEqual(list(checkpoints(text)), ["Failed unit group 4 line 100", "Unfinished unit group 1 line 1",
+                                                  "Desktop 10 s Settings", "Desktop 28 s Home and media"])
+        self.assertEqual(diagnoses(text), ["desktop-probe", "runtime-game"])
+        self.assertRegex(next(checkpoints("Check location: src/checks/console.cjs:5:10")),
+                         r"^Application group \d+ line 5$")
 
     def test_only_reviewed_actions_output_is_announced(self):
         environment = dict(os=dict(family="linux", version="6.12"), machine="arm64", backend="xvfb",

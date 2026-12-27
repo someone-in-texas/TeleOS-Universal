@@ -113,9 +113,25 @@ test('UPD-12 refuse changes to any package file, modes, links, extra or missing 
   }
 })
 
-test('UPD-12 accept only pinned framework aliases with present destinations on Mac', {
-  skip: process.platform === 'win32' && 'A POSIX volume is required for framework links'
-}, t => {
+// Test the platform's real directory indirection. Windows cannot represent
+// the relative POSIX framework links in a Mac image.
+if (process.platform === 'win32') {
+  test('UPD-12 refuse a junction in a verified Windows package even with identical contents', t => {
+    for (const target of targets.filter(t => t.platform === 'win32')) {
+      const p = packageAt(home(t), { target })
+      assert.ok(verifyImage(p.release, p.root))
+      const source = p.file('resources/app/src')
+      const moved = path.join(p.folder, 'outside')
+      fs.renameSync(source, moved)
+      fs.symlinkSync(moved, source, 'junction')
+      assert.ok(fs.lstatSync(source).isSymbolicLink())
+      assert.throws(() => verifyImage(p.release, p.root))
+      fs.unlinkSync(source)
+      fs.renameSync(moved, source)
+      assert.ok(verifyImage(p.release, p.root))
+    }
+  })
+} else test('UPD-12 accept only pinned framework aliases with present destinations on Mac', t => {
   const base = home(t)
   const target = targets.find(t => t.platform === 'darwin')
   const folder = 'Electron.app/Contents/Frameworks/Mantle.framework/'
