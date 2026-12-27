@@ -17,7 +17,7 @@ SUITE = """CART-01 CART-02 CART-03 CART-04 CART-05
 PAD-04 PAD-05 PAD-06 PAD-07 PAD-08 PAD-09 PAD-11 PAD-12 PAD-14 PAD-17 PAD-18
 HOST-07 HOST-08 MENU-06 MENU-09 PHOTO-03 STAT-01 STAT-02
 SHOP-01 SHOP-02 SHOP-03 SHOP-04 SHOP-12 SHOP-13 SHOP-15
-UPD-01 UPD-05 UPD-06 UPD-07 UPD-08 UPD-09 UPD-10
+UPD-01 UPD-04 UPD-05 UPD-06 UPD-07 UPD-08 UPD-09 UPD-10
 S01 S03 S04 S05 S07 S08 S09 S12 S13 S14 S15 S16""".split()
 # These are rerun observations from a complete current desktop trace. Do not
 # derive them by importing legacy strings, V/E status, or arbitrary attachments.
@@ -100,6 +100,13 @@ def check_tests(text, full):
                          "SHOP-08 lift dark text and accents against the scrim",
                          "HOST-02 interruptions during dialog dismissal invalidate the result",
                          "HOST-02 keep a game key paired with its release across a display change",
+                         "UPD-04 bind a root game to the selected source and exact Git tree",
+                         "UPD-04 bind a root mapping to the selected source and exact Git tree",
+                         "UPD-04, UPD-08 verify both branch and inspected revision against the selected source",
+                         "UPD-04 shared folders use natural version order",
+                         "UPD-04, UPD-09 controller edits fail closed",
+                         "UPD-04 skip bundled and unlinked packages",
+                         "UPD-04 a Git folder, file or empty marker blocks fallback to the declared upstream",
                          "immutable Mac pilot", "no replacement", "controller inspection",
                          "build all six payloads offline", "HOME-07 reproduce desktop and first-player priority",
                          "P01 preview is read only", "SHOP-17 validate a local selection with spaces offline",

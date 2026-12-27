@@ -72,6 +72,23 @@ test('UPD-05 review the tip, display the last regular version and suppress a ful
   await assert.rejects(checkUpdate({ ...installed, commit: undefined }, repository()))
 })
 
+test('UPD-04 shared folders use natural version order, then digest when a label is absent', async () => {
+  const local = { source, kind: first.kind, id: first.id, digest, network: 'offline' }
+  for (const [installed, remote, manifest, expected] of [
+    ['Field 9', 'Field 10', third.digest, true],
+    ['Field 10', 'Field 9', third.digest, false],
+    ['Field 10', 'Field 10', third.digest, false],
+    ['Field 10', undefined, digest, false],
+    [undefined, 'Field 10', third.digest, true],
+    [undefined, undefined, digest, false],
+    [undefined, undefined, third.digest, true]
+  ]) {
+    const reader = repository({ inspect: () => ({ ...third, version: remote, digest: manifest }) })
+    const result = await checkUpdate({ ...local, version: installed }, reader)
+    assert.equal(result.available, expected)
+  }
+})
+
 test('UPD-06 observe a matching shared digest once, then report non-manifest changes without changing the baseline', async () => {
   const shared = { source, kind: first.kind, id: first.id, digest, policy: 'commit', network: 'offline' }
   const reader = repository({ select: () => first })
