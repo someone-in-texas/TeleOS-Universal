@@ -287,6 +287,29 @@ test('PHOTO-05 retry a pending filter if Refresh fails, whichever request finish
   }
 })
 
+test('PHOTO-05 an immediate filter change skips the superseded full-size render', async () => {
+  const strip = Promise.withResolvers()
+  const requests = []
+  const { gallery, send, photos } = fixture(1, ({ effect, limit }) => {
+    if (effect === 'Original') return Buffer.from(effect)
+    requests.push([effect, limit])
+    if (requests.length === 1) return strip.promise
+    return Buffer.from(effect)
+  })
+  await gallery.open()
+  await send('select', 'select', 'right', 'right', 'right', 'select')
+  assert.deepEqual(requests, [['Sepia', 240]])
+  assert.equal(gallery.canSave, false)
+  assert.equal(photos.length, 1)
+  strip.resolve(Buffer.from('Sepia'))
+  await turn()
+  assert.deepEqual(requests.filter(([, size]) => size === 4096), [['Neon Glow', 4096]])
+  assert.equal(requests.filter(([, size]) => size === 240).length, 8)
+  assert.equal(gallery.view().filters.filter(row => row.image).length, 8)
+  assert.equal(gallery.media.get(gallery.large).toString(), 'Neon Glow')
+  assert.ok(gallery.canSave)
+})
+
 test('keep only the last displayed frame while a newer filter renders and never save it', async () => {
   const pending = new Map()
   const { gallery, send, photos } = fixture(2, ({ effect, limit }) => {

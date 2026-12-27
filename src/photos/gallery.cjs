@@ -122,6 +122,10 @@ class Gallery {
     if (this.mode === 'grid') {
       for (const item of this.visible) add(item, 'Original', tileSize)
     } else if (this.selected) {
+      // Start with a thumbnail that stays useful if the player steps through
+      // several filters while the worker is busy. The next full-size render
+      // then follows the latest selection, skipping superseded effects.
+      if (this.mode === 'filters' && !this.comparing) add(this.selected, this.applied, stripSize)
       next = add(this.selected, this.applied, previewSize)
       if (this.mode === 'filters') {
         for (const effect of filters) add(this.selected, effect, stripSize)
