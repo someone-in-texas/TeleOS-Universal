@@ -92,6 +92,23 @@ function watchGraphics(app) {
   })
 }
 
+// The same 15-second deadline covers all three concurrent Home signals.
+// Only fixed component names can be attached to a verification failure.
+async function checkHomeStart(tasks) {
+  const { deadline } = require('../runtime/session.cjs')
+  const names = ['page', 'toolbar', 'renderer']
+  const pending = new Set(names)
+  const opened = tasks.map((task, index) => task.then(() => pending.delete(names[index])))
+  try {
+    await deadline(Promise.all(opened), 15000, 'Home did not start')
+  } catch (error) {
+    if (error?.message === 'Home did not start') {
+      for (const name of pending) error.message += ' [waiting for ' + name + ']'
+    }
+    throw error
+  }
+}
+
 // A cleanup error must fail an otherwise successful check. If both fail,
 // keep the first failure's stack instead of losing the test location.
 async function checkAndClose(check, close) {
@@ -109,4 +126,4 @@ async function checkAndClose(check, close) {
   }
 }
 
-module.exports = { progress, lastStage, graphicsWarning, watchGraphics, checkAndClose }
+module.exports = { progress, lastStage, graphicsWarning, watchGraphics, checkHomeStart, checkAndClose }

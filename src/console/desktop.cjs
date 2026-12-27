@@ -270,7 +270,9 @@ class Desktop {
         })
       }, (id, source) => this.run(() => menu.repositories.submit(id, source)), focus, this.displays?.workArea)
     })
-    await deadline(Promise.all([contents.loadURL(protocol.entry), this.toolbar.open(), ready]), 15000, 'Home did not start')
+    const start = [contents.loadURL(protocol.entry), this.toolbar.open(), ready]
+    if (this.smoke) await require('../checks/progress.cjs').checkHomeStart(start)
+    else await deadline(Promise.all(start), 15000, 'Home did not start')
     await Promise.all([this.controllers.open(prepareControllers), this.power.start()])
     const bluetooth = process.argv.find(value => value.startsWith('--bluetooth='))
     if (bluetooth && (this.smoke || !process.argv.some(value => value.startsWith('--controllers=')))) {
@@ -1002,10 +1004,10 @@ async function runConsole(target, storage, smoke, fail, login, scope, distributi
   const subscriptions = new LocalShops(home, storage)
   await subscriptions.open()
   const desktop = new Desktop(target, storage, smoke, fail, home, subscriptions, login, distribution?.services, progress)
-  await desktop.open(distribution?.prepareControllers)
-  if (!smoke) return
+  if (!smoke) return desktop.open(distribution?.prepareControllers)
   const { checkAndClose } = require('../checks/progress.cjs')
   return checkAndClose(async () => {
+    await desktop.open(distribution?.prepareControllers)
     if (scope) {
       const result = await require('../checks/profile-preview.cjs').verifyProfile(desktop)
       console.log('TELEOS_PROFILE ' + JSON.stringify({ ...result, target: target.id }))

@@ -4,7 +4,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { verifyDependencies, host, select } = require('./targets.cjs')
-const { guardRuntime } = require('./runtime-guard.cjs')
+const { guardRuntime, libraryProgress } = require('./runtime-guard.cjs')
 
 const root = path.resolve(__dirname, '..')
 const args = process.argv.slice(2)
@@ -228,11 +228,14 @@ function launch({ env, args }, phase, deadline, receive) {
     children.add(child)
     let passed = false
     // Writing the full set of review images adds about 30 s on a local SSD.
-    // Leave the ordinary console and individual transition deadlines intact.
+    // Split sessions and the parallel stress check have their own fixed deadlines.
     const consoleLimit = deadline ? Math.max(1, Math.floor(deadline - performance.now())) : snapshot ? 120000 : 90000
-    const expired = guardRuntime(child, smoke && (consoleMode ? consoleLimit : play ? 60000 : 30000))
+    const library = smoke && consoleMode ? libraryProgress(target.id,
+      { controllerBuild, channelBuild, powerBuild, deadline, snapshot }) : undefined
+    const expired = guardRuntime(child, smoke && (consoleMode ? consoleLimit : play ? 60000 : 30000), { library })
     const lines = require('node:readline').createInterface({ input: child.stdout })
     lines.on('line', line => {
+      if (library) library.observe(line)
       if (receive?.(line)) return
       console.log(line)
       if (smoke && !receive && accepted(line, phase)) passed = true

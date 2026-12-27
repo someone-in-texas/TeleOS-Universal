@@ -122,6 +122,28 @@ test('unexpected GPU exits survive a successful check without disclosing child d
   })
 })
 
+test('SETUP-04 report unfinished Home signals under the original shared deadline', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { checkHomeStart } = require('../src/checks/progress.cjs')
+  const ok = Promise.resolve('private')
+  await checkHomeStart([ok, ok, ok])
+  const error = new Error('page failed')
+  await assert.rejects(checkHomeStart([ok, Promise.reject(error), ok]), issue => issue === error)
+  const stuck = new Promise(() => {})
+  for (const [signals, pending] of [
+    [[stuck, ok, ok], ' [waiting for page]'],
+    [[ok, stuck, stuck], ' [waiting for toolbar] [waiting for renderer]']
+  ]) {
+    const result = checkHomeStart(signals)
+    const late = assert.rejects(result, {message: 'Home did not start' + pending})
+    await Promise.resolve()
+    t.mock.timers.tick(14999)
+    assert.equal(await Promise.race([result, 'waiting']), 'waiting')
+    t.mock.timers.tick(1)
+    await late
+  }
+})
+
 test('desktop checks retain the initial failure when shutdown also fails', async t => {
   const { checkAndClose } = require('../src/checks/progress.cjs')
   const first = new Error('initial check')

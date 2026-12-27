@@ -58,6 +58,7 @@ def diagnoses(output):
         "graphics": (WARNING, "GPU process exited", "GPU process isn't usable"),
         "desktop-probe": ("Check failed.", "Unexpected native check output"),
         "home-start": ("Desktop check failed: Home did not start",),
+        **{"home-" + key: ("[waiting for " + key + "]",) for key in ("page", "toolbar", "renderer")},
         "power-read": ("Desktop check failed: Power reading unavailable",),
         "power-timeout": ("Power reading unavailable (timeout)",),
         "power-launch": ("Power reading unavailable (launch)",),
@@ -390,6 +391,8 @@ class Run:
             options.extend(["--virtual-controllers" if key == "pads" else "--" + key, self.helpers[key]])
         output = self.execute([NPM, "run", "console:smoke", "--", *options, self.target], 240)
         console(output, self.target, all_helpers)
+        if "Windows helper entered the library within 90 s. Total limit is 120 s." in output.splitlines():
+            print("Helper completed using the 120 s library limit", flush=True)
         if all_helpers and self.target.startswith("windows-"):
             for line in checkpoints(output):
                 if line.startswith("Session "):
