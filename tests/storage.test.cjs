@@ -77,6 +77,44 @@ test('a retired browser journal cannot block a relaunch or conceal a linked file
   storage.close()
 })
 
+test('WEB-08 recheck a recreated journal once without admitting aliases or bypassing errors', t => {
+  const base = fixture(t)
+  const storage = openStorage(base)
+  const open = () => storage.gameFolder('example.journal')
+  const folder = open()
+  const file = path.join(folder, 'DIPS-journal')
+  const keep = path.join(base, 'keep')
+  fs.writeFileSync(keep, 'original')
+  const resolve = fs.realpathSync
+  for (const action of ['new', 'retired', 'linked', 'directory', 'alias', 'missing', 'denied']) {
+    fs.writeFileSync(file, 'temporary')
+    let attempts = 0
+    const lookup = t.mock.method(fs, 'realpathSync', (name, ...args) => {
+      if (name !== file) return resolve(name, ...args)
+      if (++attempts === 1) {
+        if (action === 'denied') throw Object.assign(new Error('denied'), { code: 'EACCES' })
+        fs.unlinkSync(file)
+        if (action === 'linked') fs.linkSync(keep, file)
+        else if (action === 'directory') fs.mkdirSync(file)
+        else if (action !== 'retired') fs.writeFileSync(file, 'replacement')
+      } else if (action !== 'missing') {
+        return action === 'alias' ? keep : resolve(name, ...args)
+      }
+      throw Object.assign(new Error('missing'), { code: 'ENOENT' })
+    })
+    if (action === 'new' || action === 'retired') assert.equal(open(), folder)
+    else if (action === 'missing') assert.throws(open, { code: 'ENOENT' })
+    else if (action === 'denied') assert.throws(open, { code: 'EACCES' })
+    else assert.throws(open, /Unrecognized developer state/)
+    lookup.mock.restore()
+    assert.equal(attempts, ['new', 'alias', 'missing'].includes(action) ? 2 : 1)
+    if (action === 'directory') fs.rmdirSync(file)
+    else if (action !== 'retired') fs.unlinkSync(file)
+    assert.equal(fs.readFileSync(keep, 'utf8'), 'original')
+  }
+  storage.close()
+})
+
 test('WEB-08 browser profile failures report the kind of entry without its path or game ID', t => {
   const base = fixture(t)
   const storage = openStorage(base)

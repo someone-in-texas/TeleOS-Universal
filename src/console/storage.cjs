@@ -93,6 +93,11 @@ function profileEntryError(entry) {
     '. Original data preserved.')
 }
 
+function verifyProfileFile(file, entry) {
+  if (!entry.isFile() || entry.nlink !== 1n) throw profileEntryError(entry)
+  requireSafe(fs.realpathSync(file) === file)
+}
+
 function verifyTree(directory, expected) {
   // Chromium can retire a journal or a temporary cache directory while
   // reopening a session. Only a descendant can disappear. A replacement
@@ -109,11 +114,17 @@ function verifyTree(directory, expected) {
         // macOS can return a last stat for a LevelDB file being unlinked.
         // Only skip a regular file with no links once the name is gone.
         if (entry.isFile() && entry.nlink === 0n && !fileInfo(file)) continue
-        if (!entry.isFile() || entry.nlink !== 1n) throw profileEntryError(entry)
-        requireSafe(fs.realpathSync(file) === file)
+        verifyProfileFile(file, entry)
       }
     } catch (error) {
-      if (error.code !== 'ENOENT' || fileInfo(file)) throw error
+      if (error.code !== 'ENOENT') throw error
+      const current = fileInfo(file)
+      if (!current) continue
+      // A live Chromium session can recreate a journal between realpath
+      // and lstat. Check the new file from scratch once. Never retry an
+      // occupied directory, an alias or an unresolved second lookup.
+      if (!entry.isFile() || entry.nlink !== 1n) throw error
+      verifyProfileFile(file, current)
     }
   }
   direct(directory, original, !!expected)
