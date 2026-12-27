@@ -2,7 +2,7 @@
 
 ## Preview status
 
-Start with the [source setup](../README.md#how-to-install) and a temporary library. Signal Bench exercises Home and resume without a controller or a shop account. The preview keeps its [local data](console.md#data-and-limits) in this checkout.
+Start with the [source setup](../README.md#how-to-install) and a temporary library. Signal Bench exercises Home and resume without a controller or a shop account. The source preview keeps settings and screenshots in the checkout. [Universal Saves](console.md#data-and-limits) live under your computer account and belong to the selected library. [Back up saves and Gallery](agent-install-instructions.md#before-changing-or-removing-a-copy) before moving or removing that copy.
 
 The table below describes earlier development tests. See [hosted test coverage](verification.md#hosted-checks) for the four virtual desktops and [Platform’s dashboard](https://github.com/someone-in-texas/TeleOS-Platform/blob/main/parity/README.md) for reviewed revisions when available. You can run Universal without Platform.
 

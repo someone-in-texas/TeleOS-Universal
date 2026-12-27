@@ -28,6 +28,12 @@ Quick installs with `npm ci --ignore-scripts`, verifies the contract and tools, 
 
 Read `out/evidence/report.json`. A partial report, unexpected skip, missing file, unknown CPU or failing command needs investigation. Inspect raw diagnostics in the new `.local/readiness-*` directory only on that machine. Do not share this directory, the contents of `.local/desktop-*`, captures, personal files or software archives. Keep unsigned builds private. Remove only the disposable checkout after reviewing the results.
 
+### Keyboard and accessibility
+
+Run `npm run console:smoke`, then repeat with `-- --bundle official` after staging the [official files](resources.md#try-comet-run-and-the-home-theme). Both runs must finish with `coreAccess` set to `true`. Each checks keyboard activation and inspects Chromium's accessibility tree in memory. Home must identify the new, suspended and updated game. The [required panels](../src/checks/accessibility.cjs) include the library, Settings, Save Data, Gallery, shops, update review, controller setup, Compatibility Check and Power. A dialog must own focus, have named controls and hide the background from the tree. Missing inspections fail the run.
+
+Repeat on the desktop with a screen reader. Listen for one announcement of the selected game and its status. Check the focused action after opening each panel and returning with Back. Preview a Compatibility Check report, return to results and reopen it with Enter. Check the same content appears and cancel without exporting. Record the actual assistive software and display settings privately. Automated tree checks cannot establish what the reader spoke.
+
 ### Cold starts and progress
 
 Run `npm run storage:smoke` and, after staging the official selection, `npm run storage:smoke -- --bundle official`. Each run starts three separate processes. The first writes existing-format settings, a remapped shortcut and a cleared shortcut. The second reads and edits the settings through the console menu. The third checks the persisted values and untouched keys.
