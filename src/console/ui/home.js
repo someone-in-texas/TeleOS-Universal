@@ -91,9 +91,9 @@ function positionShelf(view) {
   const step = parseFloat(style.gridAutoColumns) + gap
   const width = shelfRow.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
   const visible = Math.max(1, Math.floor((width + gap) / step))
-  const { card, cards } = view
-  const index = card === 'add' ? cards.length : cards.findIndex(item => item.key === card)
-  const start = Math.max(0, Math.min(index - Math.floor((visible - 1) / 2), cards.length + 1 - visible))
+  const covers = Array.from(shelfRow.children)
+  const index = covers.findIndex(node => node.dataset.id === view.card)
+  const start = Math.max(0, Math.min(index - Math.floor((visible - 1) / 2), covers.length - visible))
   // The grid rounds each track and gap. Measuring the distance between
   // centers avoids cumulative drift on long shelves, even during a slide
   // or a change in the focused cover's size.
@@ -102,7 +102,7 @@ function positionShelf(view) {
     return (box.left + box.right) / 2
   }
   shelfRow.style.translate = start ? `${center(0) - center(start)}px 0` : 'none'
-  Array.from(shelfRow.children).forEach((node, i) => node.classList.toggle('visible', i >= start && i < start + visible))
+  covers.forEach((node, i) => node.classList.toggle('visible', i >= start && i < start + visible))
 }
 new ResizeObserver(() => positionShelf(state)).observe(shelfRow)
 
@@ -149,17 +149,23 @@ new ResizeObserver(() => {
 }).observe(homeMessage.parentElement)
 
 const gameTemplate = home.querySelector('.game').cloneNode(true)
+const moreGames = $('.cover.moreGames')
+moreGames.remove()
 
 function renderCovers(view) {
   const { cards } = view
   const nodes = Array.from(home.querySelectorAll('.game'))
   const add = $('.cover.add')
+  if (view.gameCount > cards.length) {
+    if (!moreGames.isConnected) add.before(moreGames)
+  } else moreGames.remove()
+  const firstShortcut = moreGames.isConnected ? moreGames : add
   for (const old of nodes.slice(cards.length)) old.remove()
   for (const [i, card] of cards.entries()) {
     const node = nodes[i] || gameTemplate.cloneNode(true)
     if (!nodes[i]) {
       if (i) node.querySelector('img').removeAttribute('id')
-      add.before(node)
+      firstShortcut.before(node)
     }
     setAttributeIfChanged(node, 'data-id', card.key)
     setAttributeIfChanged(node, 'title', card.title)
@@ -178,7 +184,7 @@ function renderCovers(view) {
     node.querySelector('.suspended').toggleAttribute('hidden', !card.suspended)
     showArt(node.querySelector('img'), card.cover)
   }
-  setText($('.all b'), String(cards.length))
+  setText($('.all b'), String(view.gameCount))
   positionShelf(view)
 }
 
@@ -197,16 +203,16 @@ function renderShelf(view) {
   setText(battery.querySelector('span'), percent == null ? '' : percent + '%')
   setAttributeIfChanged(battery, 'title', status)
   setAttributeIfChanged(battery, 'aria-label', status + (percent == null ? '' : ', ' + percent + '%'))
-  const adding = card === 'add'
-  const title = adding ? 'Add Game' : game.title
+  const shortcut = card === 'add' || card === 'allGames'
+  const title = card === 'allGames' ? 'All Games' : card === 'add' ? 'Add Game' : game.title
   const meta = $('.meta')
   const renamed = setText($('#title'), title)
   const category = $('#genre')
   const genre = setText(category, game?.genre || '')
   if (genre) category.title = category.textContent
   const players = setText($('#count'), game ? playerCount(game) : '')
-  if (meta.hidden !== adding || renamed || genre || players) {
-    meta.hidden = adding
+  if (meta.hidden !== shortcut || renamed || genre || players) {
+    meta.hidden = shortcut
     fitTitle()
   }
   renderCovers(view)
@@ -243,7 +249,7 @@ function renderShelf(view) {
   }
   setAttributeIfChanged($('.players'), 'title', $('[data-id=controllers]').title)
   $('footer').classList.toggle('pad', pad)
-  $('[data-action=details]').toggleAttribute('hidden', adding)
+  $('[data-action=details]').toggleAttribute('hidden', shortcut)
   setText($('[data-action=details] kbd'), pad ? 'X' : 'I')
   $('[data-action=close]').toggleAttribute('hidden', !suspended)
   setText($('[data-action=close] kbd'), pad ? 'Y' : '⌫')
@@ -256,6 +262,8 @@ function renderShelf(view) {
 }
 
 function render(view, cue) {
+  const continueShelf = !state?.panel && view.panel?.key === 'library' && view.card === 'allGames' &&
+    view.panel.focus === 'libraryGame-' + (view.cards.length - 1)
   state = view
   updatePointer(view)
   const busy = ['loading', 'stopping'].includes(view.phase)
@@ -291,7 +299,7 @@ function render(view, cue) {
   const selected = busy ? $('#loading button') : modal || shelf
   if (view.foreground && selected && document.activeElement !== selected) {
     selected.focus({ preventScroll: true })
-    if (modal) selected.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    if (modal) selected.scrollIntoView({ block: continueShelf ? 'start' : 'nearest', inline: 'nearest' })
   }
   playSound(view, cue)
 }

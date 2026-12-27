@@ -29,6 +29,20 @@ test('LOG-01 offer reload and dismissal on a failed log without enabling unrelat
   assert.equal(enabled(host, 'home'), true)
 })
 
+test('HOME-05 shelf shortcuts cannot expose actions for a game beyond cover twenty', () => {
+  const host = fixture()
+  const menu = host.menu
+  const games = menu.home.games = Array.from({ length: 24 }, (_, i) =>
+    ({ ...menu.home.game, id: 'example.g' + i, title: 'Game ' + i }))
+  menu.shelf(games[22].id)
+  assert.equal(coverCommands(host, 'allGames'), undefined)
+  assert.equal(coverCommands(host, 'add'), undefined)
+  const popup = coverCommands(host, 'game-19')
+  assert.equal(popup.game, games[22])
+  menu.shelf(games[19].id)
+  assert.equal(popup.current(), false)
+})
+
 test('HOME-05 shelf menu resolves the clicked game and rechecks selection, unread state and available log', () => {
   const host = fixture()
   const { menu } = host

@@ -40,7 +40,7 @@ The [Linux desktop adapter](../src/host/linux-desktop.cjs) reads the `ScreenRead
 | Refresh All Games | Ctrl+R on Home |
 | Power menu | P on bare, windowed Home |
 
-On Mac use ⌘ in place of Ctrl for the ordinary shortcuts. Escape stays with the game. On Home, Add Game follows the last cover. With a controller that tile opens Discover. With the keyboard or mouse it also offers manual imports. The bottom legends follow the current input. Down enters the shortcuts. Down again reaches All Games.
+On Mac use ⌘ in place of Ctrl for the ordinary shortcuts. Escape stays with the game. On Home, Add Game ends the shelf. With a controller that tile opens Discover. With the keyboard or mouse it also offers manual imports. The bottom legends follow the current input. Down enters the shortcuts. Down again reaches All Games.
 
 Press **C**, **V** or **S** to open Controllers, Gallery or Play Stats. Escape returns to that button. Press **Tab** to move back to the cover. Opening All Games with **G** or using the app menu for Controllers, Gallery, Play Stats or Settings keeps your previous Home selection.
 
@@ -112,6 +112,8 @@ From a development checkout, [build and verify the channel helper](updates.md#sh
 **Settings → Updates** follows the [selected repository](updates.md#direct-repository-exports), including when the XML suggests a different upstream. Choose **Review & Install** for an available update. The previous copy remains in a recovery folder. A commit can change the game without changing its display version. Review the revision too. A repository import cannot take over another copy with the same ID.
 
 ### Library
+
+Home shows up to 20 covers. With more games installed, a four-square **All Games** tile appears just before **Add Game**. It opens the list at game 20 in the current order. The bottom **All Games** button and **G** still start at the top. **Go To** or resuming a game farther down the list can temporarily put its cover in the last slot.
 
 Home shows unplayed titles first, followed by recent games. All Games has a separate order. Click the order at the top, use the arrows next to it or press Left, Right or the bracket keys. Changing the order returns to the first row. The eight choices are Home order, Alphabetical, First played, Last played, Play time, Days played, Last updated and Players.
 

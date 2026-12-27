@@ -94,6 +94,8 @@ On a laptop, look beside the clock for the [battery indicator](docs/console.md#p
 
 ### All Games
 
+Home shows up to 20 covers. With more games installed, a four-square **All Games** tile appears just before **Add Game**. It opens the list at game 20 in the current order. The bottom **All Games** button and **G** still start at the top. **Go To** or resuming a game farther down the list can temporarily put its cover in the last slot.
+
 Home puts unplayed titles first, followed by recent games. In [All Games](docs/console.md#library), press Left or Right to change the order. Select a title to play it, see its stats or choose **Go To** to jump to its cover. Use **Refresh Library** to check for changes.
 
 ## Gallery

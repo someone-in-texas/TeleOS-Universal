@@ -314,6 +314,75 @@ test('MENU-06 while recording, pointer controls stay explicit and keyboard hints
   }
 })
 
+test('HOME-02 the twentieth game leads to All Games only when there are more covers', () => {
+  for (const count of [19, 20, 21, 150]) {
+    const menu = build()
+    const games = menu.home.games = Array.from({ length: count }, (_, i) =>
+      ({ ...game, id: 'example.g' + i, title: 'Game ' + (count - i) }))
+    menu.startShelf()
+    const last = Math.min(20, count) - 1
+    for (let i = 0; i < last; i++) menu.action('right', true)
+    assert.equal(menu.contextGame, games[last])
+    assert.equal(menu.view().cards.length, last + 1)
+    assert.equal(menu.view().gameCount, count)
+    menu.action('right', true)
+    if (count > 20) {
+      assert.equal(menu.focus, 'allGames')
+      assert.equal(menu.contextGame, undefined)
+      go(menu, 'details', 'log')
+      assert.equal(menu.layer, undefined)
+      menu.action('select', true)
+      assert.equal(menu.layer.key, 'library')
+      assert.equal(menu.layer.focus, 'libraryGame-19')
+      assert.equal(menu.contextGame, games[19])
+      menu.action('down', true)
+      assert.equal(menu.contextGame, games[20])
+      go(menu, 'select', 'down', 'select')
+      assert.equal(menu.focus, 'game-19')
+      assert.equal(menu.view().cards[19].title, games[20].title)
+      assert.equal(menu.contextGame, games[20])
+      assert.equal(menu.action('select', true), 'play')
+      assert.deepEqual(menu.games, games)
+      go(menu, 'wheelNext', 'select', 'right', 'back', 'click-allGames')
+      assert.equal(menu.order, 1)
+      assert.equal(menu.contextGame, menu.libraryGames[19])
+      go(menu, 'back')
+      assert.equal(menu.focus, 'allGames')
+      go(menu, 'down', 'down', 'select')
+      assert.equal(menu.layer.focus, 'libraryGame')
+      assert.equal(menu.libraryGames.length, count)
+      go(menu, 'back', 'up', 'up', 'right')
+    }
+    assert.equal(menu.focus, 'add')
+    menu.action('right', true)
+    assert.equal(menu.focus, 'add')
+    menu.action('select', true)
+    assert.equal(menu.layer.key, 'shop')
+  }
+})
+
+test('HOME-08 refresh and resume preserve valid covers when the shelf grows or shrinks', () => {
+  const menu = build()
+  const games = menu.home.games = Array.from({ length: 30 }, (_, i) =>
+    ({ ...game, id: 'example.g' + i, title: 'Card ' + i }))
+  menu.suspendedID = games[28].id
+  menu.homeShelf()
+  assert.equal(menu.focus, 'game-19')
+  assert.equal(menu.view().cards.at(-1).suspended, true)
+  assert.equal(menu.action('select'), 'play')
+  menu.suspended = false
+  menu.point('allGames')
+  menu.home.games = games.slice(0, 20)
+  menu.realign(games[28].id)
+  assert.equal(menu.cards.includes('allGames'), false)
+  assert.equal(menu.contextGame, games[0])
+  assert.equal(menu.focus, 'game')
+  assert.equal(menu.point('allGames'), false)
+  menu.home.games = []
+  menu.realign(games[0].id)
+  assert.equal(menu.focus, 'add')
+})
+
 test('HOME-02 stop at shelf edges and restore shortcut when leaving All Games', () => {
   const menu = build()
   assert.equal('entryHash' in menu.view().game, false)

@@ -59,13 +59,13 @@ function recent(menu) {
 function coverCommands(host, slot) {
   const { menu, navigation, live } = host
   const index = menu.cards.indexOf(slot)
-  const game = menu.games[index]
+  const game = menu.covers(menu.games)[index]
   if (!game) return
   const { unread } = menu.history.status(game)
   const suspended = menu.suspendedID
   const current = () => controlsAvailable(host) && host.active && !host.log && !menu.layer && !menu.pad &&
     !menu.changing && menu.phase === 'home' && host.navigation === navigation && host.live === live &&
-    menu.games[index] === game && menu.suspendedID === suspended && menu.history.status(game).unread === unread
+    menu.covers(menu.games)[index] === game && menu.suspendedID === suspended && menu.history.status(game).unread === unread
   if (!current()) return
   const items = [
     { id: 'details', label: 'Game Details', enabled: true },

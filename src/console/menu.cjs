@@ -8,6 +8,7 @@ const { shopReading } = require('./shop-panels.cjs')
 const { shopKey } = require('./wishlist.cjs')
 
 const slot = (name, index) => index === 0 ? name : name + '-' + index
+const homeLimit = 20
 const tools = ['controllers', 'gallery', 'stats', 'shop', 'settings', 'full']
 const toggles = ['chimes', 'haptics', 'lights', 'tvScale', 'fullAtLaunch', 'reduced']
 const clamp = (n, maximum) => Math.min(maximum, Math.max(0, n))
@@ -29,6 +30,7 @@ function preferences(data) {
 class ConsoleMenu {
   #power = 0
   #rowPositions = new WeakMap()
+  #lastCover
 
   constructor(home, storage, target) {
     this.home = home.shops ? home : { ...home, shops: [] }
@@ -58,6 +60,7 @@ class ConsoleMenu {
   }
 
   startShelf() {
+    this.#lastCover = undefined
     this.home.game = this.games[0]
     this.card = this.focus = this.home.game ? 'game' : 'add'
   }
@@ -69,7 +72,22 @@ class ConsoleMenu {
   }
   get inputContext() { return this.settingsPane ? 'settings-' + this.settingsPane : this.layer?.key }
   get games() { return this.history.shelf(this.home.games || (this.home.game ? [this.home.game] : [])) }
-  get cards() { return [...this.games.map((_, index) => slot('game', index)), 'add'] }
+  covers(games) {
+    const covers = games.slice(0, homeLimit)
+    // Preserve Go To and Resume for games beyond the usual first twenty.
+    if (this.#lastCover) {
+      const index = games.findIndex(game => game.id === this.#lastCover)
+      if (index >= homeLimit) covers[homeLimit - 1] = games[index]
+    }
+    return covers
+  }
+  get cards() {
+    const count = this.games.length
+    const keys = Array.from({ length: Math.min(count, homeLimit) }, (_, i) => slot('game', i))
+    if (count > homeLimit) keys.push('allGames')
+    return [...keys, 'add']
+  }
+  get onCover() { return this.card !== 'add' && this.card !== 'allGames' }
   get libraryGames() { return this.history.ordered(this.games, this.order) }
   get libraryRows() { return this.libraryGames.map((game, i) => ({ game, key: slot('libraryGame', i) })) }
   get suspended() { return !!this.suspendedID }
@@ -87,7 +105,7 @@ class ConsoleMenu {
       }
       return
     }
-    if (this.card !== 'add' && !['add', 'manual', 'repository', 'repositoryReview', 'missingGame', 'foundGames',
+    if (this.onCover && !['add', 'manual', 'repository', 'repositoryReview', 'missingGame', 'foundGames',
       'localReview', 'forgetGame'].includes(layer?.key)) {
       return this.home.game
     }
@@ -112,7 +130,8 @@ class ConsoleMenu {
   view() {
     const { entryHash, ...selected } = this.home.game || {}
     const game = this.home.game ? selected : null
-    const cards = this.games.map((title, i) => ({
+    const games = this.games
+    const cards = this.covers(games).map((title, i) => ({
       key: slot('game', i), title: title.title, cover: title.cover, suspended: this.suspendedID === title.id,
       minPlayers: title.minPlayers, maxPlayers: title.maxPlayers, ...this.history.status(title)
     }))
@@ -126,7 +145,8 @@ class ConsoleMenu {
     const shopMusic = this.shopTrack && !this.shopMuted && this.shopTrack
     const shortcuts = Object.fromEntries(Object.keys(this.shortcuts.values).map(name =>
       [name, this.shortcuts.values[name] ? this.shortcuts.hint(name) : null]))
-    return { phase: this.phase, card: this.card, cards, focus: this.focus, game, suspended: this.suspended, full: this.full,
+    return { phase: this.phase, card: this.card, cards, gameCount: games.length,
+      focus: this.focus, game, suspended: this.suspended, full: this.full,
       browsing: this.browsing, shopMusic: shopMusic || null, shopNotice: this.shops.data.notice, shortcuts,
       updateNotice: this.software?.badge || null, changing: this.changing,
       status: game && this.history.status(this.home.game), settings: this.settings, theme: this.home.media.has('Mark.png'),
@@ -200,12 +220,17 @@ class ConsoleMenu {
     this.layer.focus = this.fallback(rows, at)
   }
 
+  selectCover(id) {
+    const games = this.games
+    const index = Math.max(0, games.findIndex(game => game.id === id))
+    this.home.game = games[index]
+    this.#lastCover = index >= homeLimit ? id : undefined
+    this.card = games.length ? slot('game', Math.min(index, homeLimit - 1)) : 'add'
+  }
+
   realign(id) {
-    const cards = this.cards
-    if (this.card === 'add') return
-    const index = Math.max(0, this.games.findIndex(game => game.id === id))
-    this.home.game = this.games[index]
-    this.card = cards[index]
+    if (!this.onCover && this.cards.includes(this.card)) return
+    this.selectCover(id)
     if (this.focus !== 'library' && !this.onTool) this.focus = this.card
   }
 
@@ -231,8 +256,8 @@ class ConsoleMenu {
 
   shelf(id = this.home.game?.id) {
     this.dismissPanels()
-    const index = Math.max(0, this.games.findIndex(game => game.id === id))
-    this.point(this.cards[index])
+    this.selectCover(id)
+    this.focus = this.card
     this.phase = 'home'
   }
 
@@ -293,9 +318,10 @@ class ConsoleMenu {
       this.layer.focus = key
       this.shops.point(this.layer, key)
     } else {
-      if (this.cards.includes(key)) {
+      const cards = this.cards
+      if (cards.includes(key)) {
         this.card = key
-        if (key !== 'add') this.home.game = this.games[this.cards.indexOf(key)]
+        if (this.onCover) this.home.game = this.covers(this.games)[cards.indexOf(key)]
       } else if (key === 'library') {
         // Remember the row we left. A pointer can skip the shortcut
         // row entirely, even if it visited a tool earlier.
@@ -522,6 +548,13 @@ class ConsoleMenu {
     }
     if (layer?.key === 'library' && key.startsWith('libraryGame') && this.contextGame) {
       return this.show('libraryGame', { gameID: this.contextGame.id })
+    }
+    if (!layer && key === 'allGames') {
+      if (this.games.length > homeLimit) {
+        this.show('library')
+        this.point(slot('libraryGame', homeLimit - 1))
+      }
+      return
     }
     if (!layer && this.cards.includes(key) && key !== 'add') return 'play'
     if (key === 'shop' || (this.pad && key === 'add')) {
@@ -766,7 +799,7 @@ class ConsoleMenu {
       if (this.point(command.replace('gameDetails', 'game'))) return this.show('details')
       return
     }
-    if (command === 'details' && this.card !== 'add') return this.show('details')
+    if (command === 'details' && this.onCover) return this.show('details')
     if (['refresh', 'full'].includes(command) && !pad) return command
     if (['controllers', 'stats', 'settings', 'gallery', 'shop', 'library', 'add'].includes(command)) {
       // C, S and V select a Home shortcut. G and application menu

@@ -198,11 +198,13 @@ h1 {
   font-size: 3.4rem; font-weight: 720; margin: 2rem; overflow-wrap: anywhere; text-shadow: 0 .25rem 1rem #07184366;
   display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden;
 }
-.add {
+.add, .moreGames {
   background: linear-gradient(#060a2533, #060a2533), linear-gradient(135deg, #ffffff24, #ffffff0b);
   flex-direction: column; gap: 1.8rem; color: #ffffffe3; font-size: 2.2rem; font-weight: 630;
 }
 .add svg { width: 5rem; height: 5rem; stroke-width: 2.1 }
+.moreGames { background: linear-gradient(135deg, #265c96, #080e30, #4e44a7); color: white }
+.moreGames svg { width: 6.5rem; height: 6.5rem; color: #85ffea; filter: drop-shadow(0 0 1.2rem #00ffff59) }
 .cover.new::after { border: .25rem solid var(--amber); box-shadow: 0 0 .6rem #ff9019, 0 0 1.2rem #ffc761a6; opacity: .76 }
 body:not(.paused) .visible.new::after { animation: arrival 1.7s infinite alternate ease-in-out }
 @keyframes arrival { from { opacity: .54 } to { opacity: .96 } }

@@ -369,8 +369,54 @@ async function verifyLocalGames(desktop, { keys, paint }) {
   })
   manager.choose = null
   manager.reveal = null
+  await checkLibraryTile(desktop, paint)
   return { localReview: true, localResume: true, localRemoval: true, localSearch: true, personalGames: true,
     networkReview: true, longShelf: true, tvScaling: true, unreadOnResume: true }
+}
+
+async function checkLibraryTile(desktop, paint) {
+  const { menu, contents } = desktop
+  const original = menu.home.games
+  const games = Array.from({ length: 21 }, (_, i) => ({
+    id: 'example.shelf-' + i, title: 'Sample ' + (i + 1), minPlayers: 1, maxPlayers: 1
+  }))
+  const order = menu.order
+  try {
+    menu.order = 0
+    menu.home.games = games.slice(0, 20)
+    menu.shelf(games[19].id)
+    desktop.present()
+    await until(contents, function twentyGames() {
+      return document.querySelectorAll('.game').length === 20 && !document.querySelector('.moreGames') &&
+        document.activeElement.dataset.id === 'game-19' && document.querySelector('.all b').textContent === '20'
+    })
+    menu.home.games = games
+    await desktop.dispatch('right')
+    await until(contents, function moreGames() {
+      const link = document.querySelector('.moreGames.current')
+      if (!link || document.activeElement !== link || link.getAnimations().length ||
+          link.closest('.shelfRow').getAnimations().length) return false
+      return document.querySelectorAll('.game').length === 20 && link.previousElementSibling.dataset.id === 'game-19' &&
+        link.nextElementSibling.dataset.id === 'add' && link.querySelector('use').getAttribute('href') === '#grid' &&
+        document.querySelector('.all b').textContent === '21' && document.querySelector('#title').textContent === 'All Games' &&
+        document.querySelector('[data-action=details]').hidden && link.getBoundingClientRect().right < innerWidth
+    })
+    await paint(contents, 'libraryTile')
+    await read(contents, function clickMore() { document.querySelector('.moreGames').click() })
+    await until(contents, function twentiethGame() {
+      const row = document.activeElement
+      return row.dataset.id === 'libraryGame-19' && row.getBoundingClientRect().bottom <= innerHeight
+    })
+    assert.equal(menu.contextGame.id, games[19].id)
+    await paint(contents, 'libraryTwentieth')
+    await desktop.dispatch('back')
+    await until(contents, function returned() { return document.activeElement.dataset.id === 'allGames' })
+  } finally {
+    menu.order = order
+    menu.home.games = original
+    menu.shelf(menu.games[0].id)
+    desktop.present()
+  }
 }
 
 module.exports = { verifyLocalGames, verifyPersonal }

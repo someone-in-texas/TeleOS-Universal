@@ -53,5 +53,5 @@
   .cover.new::after { border-style: dashed }
   .cover .suspended { border: 1px solid ButtonText }
   .collection[aria-pressed=true] { text-decoration: underline }
-  .cover.add, .tools span, .pill, .choice, .albumActions button, .photoAction { border: 1px solid ButtonText }
+  .cover.add, .cover.moreGames, .tools span, .pill, .choice, .albumActions button, .photoAction { border: 1px solid ButtonText }
 }

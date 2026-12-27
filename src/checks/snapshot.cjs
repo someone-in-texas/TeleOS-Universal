@@ -21,7 +21,7 @@ async function snapshot(contents, name, rectangle) {
     'repositoryEntry', 'repositoryReview', 'repositoryUpdate', 'shopSource', 'publicShop', 'shopAccess', 'galleryAccess',
     'folderPackage', 'personalGames', 'identityPreview', 'linkedReview', 'linkedUpdate', 'externalUpdate',
     'ownedGame', 'ownedMapping', 'restoreGame', 'restoreMapping', 'finishGame', 'finishMapping',
-    'gameAccess', 'charging', 'allGames', 'smallHome',
+    'gameAccess', 'charging', 'allGames', 'smallHome', 'libraryTile', 'libraryTwentieth',
     'addGame', 'manualGame', 'hostAlert', 'padAlert', 'playerHint',
     'contrastHome', 'contrastSettings', 'contrastStats', 'contrastShop', 'contrastSelector',
     'contrastManager', 'forcedManager', 'homeReminder',
