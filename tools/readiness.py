@@ -21,7 +21,8 @@ sys.path.insert(0, str(VENDOR))
 from contract.readiness.v1 import evidence as ev
 from contract.safety import export_directory, regular_file
 from readiness_inputs import stage, preview
-from readiness_results import BOTH, DESKTOP, HELPERS, PAIRED, Evidence, WARNING, check_tests, console, desktop, structured
+from readiness_results import (BOTH, DESKTOP, HELPERS, PAIRED, Evidence, WARNING, check_tests,
+                               checkout_tests, console, desktop, structured)
 
 QUICK = ("targets", "locked", "recorded", "settings", "saves", "native-check", "native-report",
          "exchange", "channels", "readiness", "compatibility")
@@ -333,6 +334,23 @@ class Run:
         console(preview(self.row, self.execute), self.target, False)
         self.observe(["SETUP-02"], "host")
 
+    def checkouts(self):
+        from check_environment import arch
+        executable = shutil.which("git.exe" if sys.platform == "win32" else "git")
+        require(executable)
+        binary = Path(executable).resolve(strict=True)
+        require(ROOT not in binary.parents and binary.is_file())
+        options = self.execute([str(binary), "--version", "--build-options"], 30)
+        cpu = re.findall(r"^cpu: ([a-zA-Z0-9_]+)$", options, re.M)
+        require(len(cpu) == 1)
+        if arch(cpu[0]) != self.row["arch"]:
+            self.observe(["AGENT-01", "UPD-11"], "suite", "blocked", "architecture")
+            raise ValueError("Git requires a matching CPU")
+        output = self.execute(["node", "tests/checkouts.cjs", str(binary), "--channels", self.helpers["channels"]])
+        count = checkout_tests(output)
+        print("Verified", count, "disposable repository tests with native Git.", flush=True)
+        self.observe(["AGENT-01", "UPD-11"], "suite")
+
     def exchange(self, consume):
         # The transfer executable checks exact pilot bytes before reading anything from disk.
         mode = "consume" if consume else "produce"
@@ -405,6 +423,8 @@ class Run:
         # archive and notice checks must all have completed.
         if self.problem is None:
             self.observe(["BUILD-02"], "host")
+        if "channels" in self.helpers:
+            self.check("disposable-checkouts", self.checkouts, "UPD-11", "suite")
         return self.finish()
 
 

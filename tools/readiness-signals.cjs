@@ -15,6 +15,7 @@ function signals({ target, official }, { probe, game, home, phases }) {
   for (const [i, part] of phases.entries()) {
     assert.equal(part.phase, ['write', 'read', 'reopen'][i])
     assert.equal(part.benchCheckpoint, !official)
+    assert.equal(part.relocated, !official)
     assert.equal(part.coldPreferences, true)
     if (official) {
       assert.equal(part.pilots.managed, true)

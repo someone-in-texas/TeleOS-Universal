@@ -288,6 +288,7 @@ test('candidate signals preserve renderer, unavailable media and incomplete stor
     Object.assign(home, { runtime: { arch: 'arm64', electron }, saveData: true, compatibility: true, signalBench: !official })
     for (const phase of phases) {
       phase.benchCheckpoint = !official
+      phase.relocated = !official
       phase.coldPreferences = true
       if (official) Object.assign(phase.pilots, { managed: true, sharedBoundary: true, referenceFlight: true })
     }
@@ -304,6 +305,9 @@ test('candidate signals preserve renderer, unavailable media and incomplete stor
     phases[2].coldPreferences = false
     assert.throws(() => signals(host, input))
     phases[2].coldPreferences = true
+    phases[1].relocated = official
+    assert.throws(() => signals(host, input))
+    phases[1].relocated = !official
     if (official) {
       phases[1].pilots.referenceFlight = false
       assert.throws(() => signals(host, input))

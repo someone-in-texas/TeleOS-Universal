@@ -10,6 +10,51 @@ const { SaveProfile, sha } = require('../saves/store.cjs')
 const { canonical } = require('../../vendor/contract/saves/v1/SaveCodec.js')(sha)
 const { read, retire, until } = require('./renderer.cjs')
 
+// Only the starter smoke profile contains this tiny sibling project. Move it
+// between processes, then change its title in a fresh copy with the same ID.
+// The production project reader and browser partition must preserve its data.
+async function checkRelocation(window, storage, root, phase) {
+  const fs = require('node:fs')
+  const path = require('node:path')
+  const { project } = require('../packages/project.cjs')
+  const { reviewedGame } = require('../runtime/package.cjs')
+  const first = path.join(root, 'First location')
+  const next = path.join(root, 'Moved location')
+  const last = path.join(root, 'Renamed game')
+  if (phase === 'read') {
+    const original = project(first)
+    assert.equal(original.game.id, 'checks.relocate')
+    assert.equal(original.game.info.title, 'Test game')
+    assert.equal(fs.existsSync(next), false)
+    fs.renameSync(first, next)
+  } else {
+    const directory = phase === 'write' ? first : last
+    const title = phase === 'write' ? 'Test game' : 'Renamed'
+    fs.mkdirSync(directory, { mode: 0o700 })
+    fs.mkdirSync(path.join(directory, 'site'), { mode: 0o700 })
+    fs.writeFileSync(path.join(directory, 'cartridge.xml'), `<cartridge schema="1" id="checks.relocate">
+      <title>${title}</title><runtime type="web" root="site" entry="index.html" network="offline"/>
+    </cartridge>`, { flag: 'wx' })
+    fs.writeFileSync(path.join(directory, 'site/index.html'), '<!doctype html><title>Moved</title>', { flag: 'wx' })
+  }
+  const snapshot = project(phase === 'write' ? first : phase === 'read' ? next : last)
+  assert.equal(snapshot.game.id, 'checks.relocate')
+  assert.equal(snapshot.game.info.title, phase === 'reopen' ? 'Renamed' : 'Test game')
+  const cartridge = reviewedGame(snapshot.files)
+  const view = createView(cartridge, { storage })
+  window.contentView.addChildView(view)
+  const contents = view.webContents
+  const game = new GameSession(contents, cartridge)
+  try {
+    await game.load()
+    assert.equal(await read(contents, function persisted(value) {
+      const before = localStorage.getItem('saved')
+      localStorage.setItem('saved', value)
+      return before
+    }, phase), phase === 'write' ? null : phase === 'read' ? 'write' : 'read')
+  } finally { await retire(contents, () => game.close()) }
+}
+
 function checkPreferences(target, storage, phase) {
   const settings = { music: 5, previousVolume: 5, chimes: false, haptics: false, lights: false,
     tvScale: false, fullAtLaunch: true, reduced: true }
@@ -114,4 +159,4 @@ async function checkFlight(window, cartridge, progress, phase) {
 const checkpoint = '983ac3b1a18eecfe229e8f03de8275d408ae16a01059bd44eabd7d2cdcd57099'
 const finish = 'a13a3f3dcfa4bd64cd48be6ed945ad53b7220ce071908970721e342c5a38eba1'
 
-module.exports = { checkPreferences, checkFlight, checkpoint, finish }
+module.exports = { checkPreferences, checkFlight, checkRelocation, checkpoint, finish }

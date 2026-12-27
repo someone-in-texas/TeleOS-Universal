@@ -17,7 +17,7 @@ SUITE = """CART-01 CART-02 CART-03 CART-04 CART-05
 PAD-04 PAD-05 PAD-06 PAD-07 PAD-08 PAD-09 PAD-11 PAD-12 PAD-14 PAD-17 PAD-18
 HOST-07 HOST-08 MENU-06 MENU-09 PHOTO-03 STAT-01 STAT-02
 SHOP-01 SHOP-02 SHOP-03 SHOP-04 SHOP-12 SHOP-13 SHOP-15
-UPD-01 UPD-05 UPD-06 UPD-07 UPD-08 UPD-09 UPD-10 UPD-11
+UPD-01 UPD-05 UPD-06 UPD-07 UPD-08 UPD-09 UPD-10
 S01 S03 S04 S05 S07 S08 S09 S12 S13 S14 S15 S16""".split()
 # These are rerun observations from a complete current desktop trace. Do not
 # derive them by importing legacy strings, V/E status, or arbitrary attachments.
@@ -47,6 +47,20 @@ PAIRED = {
 def verify_pair_tests(names):
     for key, title in PAIRED.items():
         require(any(name.startswith(key + " " + title) for name in names))
+
+
+def checkout_tests(text):
+    # The ordinary unit suite covers the file tree, not an actual Git update.
+    # Require real disposable repositories, interrupted activation and the
+    # separate contributor opt-in checks with the native channel service.
+    count, _ = check_tests(text, False)
+    names = [re.sub(r"^(?:✔ |ok [0-9]+ - )", "", line) for line in text.splitlines()
+             if re.match(r"^(?:✔ |ok [0-9]+ - )", line)]
+    for title in ("UPD-11 tracked edits", "UPD-11 a locally diverged history",
+                  "UPD-11 exact fast-forward", "UPD-11 interrupt after recording recovery",
+                  "AGENT-01 an untouched checkout", "AGENT-01 an unignored, linked"):
+        require(any(name.startswith(title) for name in names))
+    return count
 
 
 def structured(text, tag):

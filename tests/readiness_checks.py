@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from readiness import (Evidence, MATRIX, ROOT, ev, raw_env, publish_local, validate_output, local_folder,
                        diagnoses, checkpoints)
 import check_artifacts
-from readiness_results import PAIRED, check_tests, structured, WARNING, desktop, verify_pair_tests
+from readiness_results import PAIRED, check_tests, checkout_tests, structured, WARNING, desktop, verify_pair_tests
 from check_environment import arch, volumes, linux_image, kernel_version
 from contract.safety import Invalid
 
@@ -136,6 +136,21 @@ class Safety(unittest.TestCase):
             partial[index] = key + " unrelated"
             with self.assertRaises(ValueError):
                 verify_pair_tests(partial)
+
+    def test_git_update_needs_actual_recovery_and_contributor_checks(self):
+        titles = ["UPD-11 tracked edits", "UPD-11 a locally diverged history", "UPD-11 exact fast-forward",
+                  "UPD-11 interrupt after recording recovery", "AGENT-01 an untouched checkout",
+                  "AGENT-01 an unignored, linked"]
+        for n, missing in enumerate(titles + [None]):
+            names = [title for title in titles if title != missing]
+            size = len(names)
+            text = "".join("✔ " + title + " (1ms)\n" for title in names)
+            text += f"ℹ tests {size}\nℹ pass {size}\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\n"
+            if n == len(titles):
+                self.assertEqual(checkout_tests(text), size)
+            else:
+                with self.assertRaises(ValueError):
+                    checkout_tests(text)
 
     def test_untrusted_console(self):
         for sample in ("", "TELEOS_GAME []", 'TELEOS_GAME {"x":1,"x":2}', "TELEOS_GAME {}\nTELEOS_GAME {}",
