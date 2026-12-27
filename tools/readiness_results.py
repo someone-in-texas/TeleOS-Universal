@@ -1,0 +1,151 @@
+"""Reduce local runner output to closed, reviewable proposals for Platform."""
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import re
+
+from archives import MATRIX, ROOT
+from check_environment import require
+from contract.readiness.v1 import evidence as ev
+from contract.safety import regular_file, unique
+
+WARNING = "Graphics process exited unexpectedly during a desktop check."
+# A requirement identifier in a test title alone never earns credit. These narrow
+# claims require the complete suite and the named tests, then human review.
+SUITE = """CART-01 CART-02 CART-03 CART-04 CART-05
+PAD-04 PAD-05 PAD-06 PAD-07 PAD-08 PAD-09 PAD-11 PAD-12 PAD-14 PAD-17 PAD-18
+HOST-07 HOST-08 MENU-06 MENU-09 PHOTO-03 STAT-01 STAT-02
+SHOP-01 SHOP-02 SHOP-03 SHOP-04 SHOP-12 SHOP-13 SHOP-15
+UPD-01 UPD-05 UPD-06 UPD-07 UPD-08 UPD-09 UPD-10 UPD-11
+S01 S03 S04 S05 S07 S08 S09 S12 S13 S14 S15 S16""".split()
+# These are rerun observations from a complete current desktop trace. Do not
+# derive them by importing legacy strings, V/E status, or arbitrary attachments.
+DESKTOP = """HOME-04 HOME-08 HOME-10 HOME-11 HOME-12 HOME-13
+MENU-05 MENU-07 HOST-04 HOST-05 LOG-01 LOG-02
+CART-06 CART-07 PAD-13 PAD-15 PAD-16 PHOTO-01 PHOTO-02 PHOTO-04
+SHOP-05 SHOP-06 SHOP-09 SHOP-10 SHOP-11 SHOP-14 SHOP-16 STAT-03
+WEB-01 WEB-02 WEB-03 WEB-04 WEB-05 WEB-06 WEB-07 WEB-08""".split()
+BOTH = "P01 P02 P03 S06 S10 S11 S17 S18".split()
+HELPERS = "SETUP-04 PAD-01 PAD-02 PAD-03 PAD-10 HOST-06 SHOP-07 SHOP-08 UPD-02 UPD-03".split()
+
+
+def structured(text, tag):
+    lines = [line for line in text.splitlines() if line.startswith("TELEOS_")]
+    require(len(lines) == 1 and lines[0].startswith(tag + " ") and len(lines[0]) <= 65536)
+    result = json.loads(lines[0][len(tag)+1:], object_pairs_hook=unique)
+    require(type(result) is dict and WARNING not in text.splitlines())
+    return result
+
+
+def check_tests(text, full):
+    counts = {}
+    for name in ("tests", "pass", "fail", "cancelled", "skipped", "todo"):
+        values = re.findall(r"^(?:ℹ|#) " + name + r" ([0-9]+)$", text, re.M)
+        require(len(values) == 1)
+        counts[name] = int(values[0])
+    require(counts["tests"] == counts["pass"] > 0 and not any(
+        counts[key] for key in ("fail", "cancelled", "skipped", "todo")))
+    names = [line for line in text.splitlines() if re.match(r"^(?:✔ |ok [0-9]+ - )", line)]
+    require(len(names) == counts["pass"])
+    if full:
+        for sentinel in ("200 handoffs", "exact frozen packages", "both entry points", "cold reopen",
+                         "immutable Mac pilot", "no replacement", "controller inspection"):
+            require(any(sentinel in name for name in names))
+        for key in ("P01", "P02", "P03", "P04", *("S%02d" % i for i in range(1, 19))):
+            require(any(re.search(r"\b" + key + r"\b", s) for s in names))
+    return counts["pass"], {key for key in SUITE if any(key in s for s in names)}
+
+
+def desktop(text, target, revision, execution, official):
+    # Read exactly the just-completed invocation, never the most recent directory.
+    matches = re.findall(r"^Review [.]local[/\\](desktop-[a-zA-Z0-9]{6})[/\\]result.json locally before sharing[.]$",
+                         text, re.M)
+    require(len(matches) == 1)
+    folder = ROOT / ".local" / matches[0]
+    require(folder.resolve() == folder)
+    legacy = ev.decode(regular_file(folder / "result.json", 128 * 1024))
+    signal = ev.decode(regular_file(folder / "checks.json", 4096))
+    require(legacy["format"] == 1 and legacy["target"] == target == signal["target"]
+            and legacy["revision"] == revision and execution == legacy["execution"]
+            and legacy["arch"] == signal["arch"] == target.split("-")[1]
+            and signal["electron"] == MATRIX["electron"] and signal["official"] is official
+            and signal["managed"] is official and signal["signal"] is not official)
+    for name in ("saveData", "bridge", "resume", "offline", "setup"):
+        require(signal[name] is True)
+    for name in ("gpuExit", "webgl", "media"):
+        require(type(signal[name]) is bool)
+    obs = {row["id"]: row["status"] for row in legacy["observations"]}
+    require(len(obs) == len(legacy["observations"]) and set(DESKTOP) <= obs.keys())
+    if official:
+        require({"BUILD-05", "BUILD-06"} <= obs.keys())
+    base = "partial" if execution == "native" else execution
+    for key, state in obs.items():
+        require(state == base or key == "WEB-09" and state == "blocked")
+    blocked = signal["gpuExit"] or not signal["webgl"] or not signal["media"]
+    require((obs["WEB-09"] == "blocked") == blocked)
+    return signal
+
+
+def console(text, target, combination):
+    row = structured(text, "TELEOS_CONSOLE")
+    require(row["target"] == target and row["id"] == "teleos.comet-run")
+    require(row["runtime"] == {"arch": target.split("-")[1], "electron": MATRIX["electron"]})
+    for name in ("temporaryRoot", "isolated", "saveData", "galleryTrust", "resume", "shutdown", "liveFlight"):
+        require(row[name] is True)
+    if combination:
+        for name in ("theme", "orbit", "music", "localInstall", "linkedUpdate", "channelMarkers",
+                     "padInstalls", "pinnedUpdates", "virtualControllers", "switchProfiles", "ownedUpdates"):
+            require(row[name] is True)
+        require(row["nativePower"] in ("available", "hidden") and row["relayTurns"] == 6)
+
+
+class Evidence:
+    def __init__(self, target, revision, mode, environment, hosted):
+        policy, fingerprint = ev.load_policy()
+        self.policy, self.fingerprint = policy, fingerprint
+        self.scope = ev.scope(policy, target)
+        self.entries = {}
+        self.limits = {"synthetic", "no-devices"}
+        if mode == "virtualized":
+            self.limits.add("virtual")
+        if target.startswith("macos"):
+            self.limits.add("development")
+        if hosted and target == "windows-x64":
+            self.limits.add("server")
+        if environment["backend"] == "xvfb":
+            self.limits.add("xvfb")
+        self.doc = dict(format=2, type="teleos.evidence", revision=revision, target=target, execution=mode,
+                        date=datetime.now(timezone.utc).date().isoformat(), baseline=policy["reference"],
+                        fixtures=policy["fixtures"], policy=fingerprint, **environment,
+                        image=ev.IMAGES[target] if hosted else "local", source="actions" if hosted else "local",
+                        run=int(os.environ["GITHUB_RUN_ID"]) if hosted else 0)
+
+    def observe(self, ids, method, outcome="passed", reason="ok"):
+        for key in ids:
+            require(key in self.scope and method in self.scope[key]["evidence"])
+            # An independent negative subcheck takes precedence within a run.
+            if key not in self.entries or self.entries[key]["outcome"] == "passed":
+                self.entries[key] = dict(id=key, outcome=outcome, method=method, reason=reason, risk="none")
+
+    def renderer(self, signals):
+        if any(item["gpuExit"] for item in signals):
+            self.limits.add("gpu-exit")
+            self.observe(["WEB-09", "WEB-09.shader", "WEB-09.video"], "host", "blocked", "gpu-exit")
+            return False
+        self.observe(["WEB-09"], "host")
+        for field, key, limit in (("webgl", "WEB-09.shader", "no-webgl"), ("media", "WEB-09.video", "no-media")):
+            if all(item[field] for item in signals):
+                self.observe([key], "host")
+            else:
+                self.limits.add(limit)
+                self.observe([key], "host", "blocked", "unavailable")
+        return True
+
+    def finish(self):
+        self.doc.update(limitations=sorted(self.limits),
+                        observations=[self.entries[key] for key in sorted(self.entries)])
+        ev.validate(self.doc, self.policy, self.fingerprint)
+        raw = (json.dumps(self.doc, ensure_ascii=True, sort_keys=True, separators=(",", ":")) + "\n").encode()
+        ev.validate(ev.decode(raw), self.policy, self.fingerprint)
+        return raw

@@ -7,7 +7,7 @@ const path = require('node:path')
 const { scratch } = require('../tools/scratch.cjs')
 const { transfer, exact, slots, expected, seed, emit, receive } = require('../tools/exchange.cjs')
 
-test('S12 temporal profile closes and reopens for the immutable Mac pilot, all placements and replay', async () => {
+test('S12 temporary profile closes and reopens for the immutable Mac pilot, all placements and replay', async () => {
   const fromMac = fs.readFileSync(path.join(__dirname, 'fixtures/mac-ivy-file-06.json'))
   exact(fromMac, 6)
   for (const slot of Object.values(slots)) {
