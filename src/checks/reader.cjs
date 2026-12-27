@@ -1,6 +1,6 @@
 'use strict'
 const assert = require('node:assert/strict')
-const { read, until } = require('./renderer.cjs')
+const { read, until, retire } = require('./renderer.cjs')
 
 async function cancelledLink(reader, source) {
   const { contents } = reader
@@ -100,6 +100,9 @@ async function verifyReader(game, { log, openLog }) {
     await until(game.contents, function resumed() { return !TeleOS.suspended })
     assert.equal(reader.closed, true)
     assert.equal(log.reader, null)
+    // Resume and view destruction are independent. Keep the next reader
+    // from racing a renderer that has closed but has yet to retire.
+    await retire(contents, () => reader.close())
     assert.equal(game.suspended, false)
     assert.equal(await read(game.contents, function unchanged() { return localStorage.getItem('reader-check') }), 'game')
   }

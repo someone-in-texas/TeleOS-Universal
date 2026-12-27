@@ -66,6 +66,9 @@ def diagnoses(output):
         "power-stderr": ("Power reading unavailable (stderr)",),
         "power-size": ("Power reading unavailable (size)",),
         "power-format": ("Power reading unavailable (format)",),
+        **{"reader-" + stage: ("Reader check failed (" + stage + ")",)
+           for stage in ("guard", "guard-timeout", "navigation", "navigation-timeout", "preload",
+                         "renderer", "detached", "interaction")},
         "flight-stalled": ("Flight progress check failed (stalled)",),
         "flight-clock": ("Flight progress check failed (clock)",),
         "flight-view": ("Flight progress check failed (view)",),
@@ -120,7 +123,8 @@ def checkpoints(output):
         yield f"Session {part} {status} in {int(seconds)} s"
     stages = CHECKS | {"Load game", "First frame and boundaries", "Home and media",
                        "Game API and scheduling", "Close and recovery", "Input and reload",
-                       "Graphics and video", "Network rules and files", "Quick Race", "Frame timing",
+                       "Source log", "Compiled log", "Graphics and video", "Network rules and files",
+                       "Quick Race", "Frame timing",
                        "High resolution resize", "Campaign", "Reopen and replay", "Close windows"}
     for seconds, stage in re.findall(r"(?:^Console check \+|Last stage at \+)([0-9]{1,3})\.[0-9]s"
                                      r"(?:  | was )([a-zA-Z, ]{1,40})(?:[.]|$)", output, re.M)[-26:]:

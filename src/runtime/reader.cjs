@@ -57,12 +57,20 @@ class LogReader {
       if (args.length !== 1 || this.closed || this.failure || !owned(contents, access, event)) return
       this.follow(args[0]).catch(() => this.failed())
     })
-    for (const name of ['render-process-gone', 'preload-error']) contents.on(name, () => this.failed())
+    contents.on('render-process-gone', () => this.#fail('renderer'))
+    contents.on('preload-error', () => this.#fail('preload'))
   }
 
-  failed() {
+  failed(error) {
+    this.#fail(error?.message === 'File input guard disconnected' ? 'detached' : 'interaction')
+  }
+
+  // Preserve only a host-defined stage. Never forward a document URL,
+  // renderer error, preload path or local filename to diagnostics.
+  #fail(stage) {
     if (this.closed || this.failure) return
     this.failure = new Error('The developer log could not load')
+    this.failure.stage = stage
     this.#cancelLoad()
     this.callbacks.failure(this.failure)
   }
@@ -79,12 +87,16 @@ class LogReader {
     this.#cancelLoad()
     const pending = Promise.withResolvers()
     this.#pending = pending
+    let stage = 'guard'
     try {
-      await deadline(this.choosers.ensure(), 5000, 'File input guard unavailable', pending.promise)
+      await deadline(this.choosers.ensure(), 5000, 'Reader guard timed out', pending.promise)
       if (this.#pending !== pending) return
+      stage = 'navigation'
       await deadline(this.contents.loadURL(url), 30000, 'Log loading timed out', pending.promise)
     } catch (error) {
-      if (this.#pending === pending && error?.code !== 'ERR_ABORTED') this.failed()
+      if (this.#pending !== pending || (stage === 'navigation' && error?.code === 'ERR_ABORTED')) return
+      const timedOut = error?.message === (stage === 'guard' ? 'Reader guard timed out' : 'Log loading timed out')
+      this.#fail(timedOut ? stage + '-timeout' : stage)
     } finally {
       if (this.#pending === pending) this.#pending = null
     }

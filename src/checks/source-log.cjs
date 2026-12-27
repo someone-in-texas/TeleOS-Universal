@@ -1,10 +1,8 @@
 'use strict'
 const assert = require('node:assert/strict')
-const { once } = require('node:events')
 const { LogOverlay } = require('../runtime/log-overlay.cjs')
 const { reviewedGame } = require('../runtime/package.cjs')
-const { deadline } = require('../runtime/session.cjs')
-const { read, until } = require('./renderer.cjs')
+const { read, until, retire } = require('./renderer.cjs')
 
 // Use a synthetic document so layout and scroll checks never change a game.
 async function readerLayout(overlay) {
@@ -43,7 +41,8 @@ async function readerLayout(overlay) {
 
 // A development log can reference a source path whose compiled output
 // carries a content hash. Serve the source HTML in the reader only.
-async function sourceLog(window, open) {
+async function sourceLog(window, open, stage) {
+  stage('source')
   const files = new Map(Object.entries({
     'cartridge.xml': '<cartridge schema="1" id="example.mount"><title>Mount</title>' +
       '<runtime type="web" root="dist" entry="%20.html"/><developerLog src="100%.html">' +
@@ -74,16 +73,23 @@ async function sourceLog(window, open) {
   }), [404, 404, 404])
   await page.close()
   for (const source of [true, false]) {
-    if (!source) files.set('dist/assets/app-v2.mjs', Buffer.from('throw Error("Ambiguous")'))
+    if (!source) {
+      stage('compiled')
+      files.set('dist/assets/app-v2.mjs', Buffer.from('throw Error("Ambiguous")'))
+    }
     let failure
     const reader = new LogOverlay(window, reviewedGame(files), { failure: error => { failure = error } })
-    await reader.open()
-    const { contents } = reader.reader
+    function healthy() {
+      if (failure) throw new Error('Reader check failed (' + failure.stage + ')')
+    }
     try {
+      await reader.open()
+      healthy()
+      const { contents } = reader.reader
       for (let i = 0; i < 2; i++) {
         if (source && i === 0) await readerLayout(reader)
         if (i) await reader.reader.handle('details')
-        assert.ok(!failure)
+        healthy()
         const state = await read(contents, async function log() {
           const response = await fetch('/message.txt')
           return [document.title, 'TeleOS' in window, location.pathname,
@@ -92,12 +98,14 @@ async function sourceLog(window, open) {
         })
         assert.deepEqual(state, [source ? 'Source log' : 'Compiled log', false, '/100%25.html',
           source ? 'Reader only' : 404, source])
+        healthy()
       }
     } finally {
-      const closed = once(contents, 'destroyed')
-      reader.close()
-      await deadline(closed, 3000, 'Reader did not retire')
+      const contents = reader.reader?.contents
+      if (!contents || contents.isDestroyed()) reader.close()
+      else await retire(contents, () => reader.close())
     }
+    healthy()
   }
 }
 

@@ -7,6 +7,8 @@ const game = {
   first: 'First frame and boundaries',
   home: 'Home and media',
   log: 'Developer Log',
+  source: 'Source log',
+  compiled: 'Compiled log',
   api: 'Game API and scheduling',
   close: 'Close and recovery',
   input: 'Input and reload',

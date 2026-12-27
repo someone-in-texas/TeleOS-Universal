@@ -67,6 +67,9 @@ async function documents({ window, stage }) {
 }
 
 async function exercise(window, open, stage) {
+  // Finish both reader paths alongside the cartridge log, before the
+  // renderer churn of the lifecycle, video and startup failure fixtures.
+  await require('./source-log.cjs').sourceLog(window, open, stage)
   stage('api')
   await firstFrame(window, open)
   const bridge = await require('./api.cjs').bridge(window, open)
@@ -137,7 +140,6 @@ async function exercise(window, open, stage) {
   const broken = open(window, fixture('example.broken', '1', true))
   await assert.rejects(broken.game.load(), /startup script failed/)
   await broken.close()
-  await require('./source-log.cjs').sourceLog(window, open)
   stage('files')
   await require('./network.cjs').network(window, open)
   await require('./files.cjs').fileInputs(window, open, fixture('example.files', '1'))

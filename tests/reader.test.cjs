@@ -196,6 +196,7 @@ test('a stalled log reports the active timeout once and ignores late success', a
   t.mock.timers.tick(1)
   await active
   assert.deepEqual(calls, ['failure'])
+  assert.equal(reader.failure.stage, 'navigation-timeout')
   blocked.resolve()
   contents.emit('render-process-gone')
   await reader.follow(access.entry + '#play')
@@ -212,10 +213,58 @@ test('a detached reader settles its pending guard without a stale navigation or 
   let settled = false
   const loading = reader.load().then(() => { settled = true })
   contents.emit('preload-error')
+  assert.equal(reader.failure.stage, 'preload')
   await new Promise(setImmediate)
   assert.equal(settled, true)
   guard.resolve()
   await loading
   await new Promise(setImmediate)
   assert.deepEqual(calls, ['failure'])
+})
+
+test('LOG-02 a late guard cannot load either reader or hide an earlier failure', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { reader, contents, calls } = fixture()
+  const blocked = Promise.withResolvers()
+  reader.choosers.ensure = () => blocked.promise
+  const pending = reader.load()
+  t.mock.timers.tick(4999)
+  await new Promise(setImmediate)
+  assert.deepEqual(calls, [])
+  t.mock.timers.tick(1)
+  await pending
+  assert.equal(reader.failure.stage, 'guard-timeout')
+  blocked.resolve()
+  contents.emit('render-process-gone')
+  await reader.handle('details')
+  await new Promise(setImmediate)
+  assert.deepEqual(calls, ['failure'])
+  assert.equal(reader.failure.stage, 'guard-timeout')
+})
+
+test('LOG-02 an aborted active guard fails closed before any log navigation', async () => {
+  const { reader, calls } = fixture()
+  reader.choosers.ensure = async () => { throw Object.assign(new Error('private'), { code: 'ERR_ABORTED' }) }
+  await reader.load()
+  await reader.handle('details')
+  assert.deepEqual(calls, ['failure'])
+  assert.equal(reader.failure.stage, 'guard')
+})
+
+test('LOG-02 reports the first failed reader stage without forwarding paths or page errors', async () => {
+  for (const stage of ['renderer', 'guard', 'navigation', 'detached', 'interaction']) {
+    const { reader, contents, calls } = fixture()
+    if (stage === 'renderer') contents.emit('render-process-gone')
+    if (stage === 'guard') contents.debugger.attach = () => { throw Error('private path') }
+    if (stage === 'navigation') {
+      contents.loadURL = async url => { if (url !== 'about:blank') throw Error('private document') }
+    }
+    if (stage === 'interaction') reader.failed(new Error('private title'))
+    await reader.load()
+    if (stage === 'detached') contents.debugger.emit('detach')
+    contents.emit('preload-error')
+    assert.equal(reader.failure.stage, stage)
+    assert.equal(reader.failure.message, 'The developer log could not load')
+    assert.equal(calls.filter(item => item === 'failure').length, 1)
+  }
 })
