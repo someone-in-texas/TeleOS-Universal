@@ -52,6 +52,17 @@ While a game is running and again while suspended, the tests simulate entering, 
 
 The build check compares linked and portable output and runs a relocated package. Authoring checks create a disposable game, mapping and shop. They also require the Git checks below to verify the project boundary and optional website review.
 
+The Windows combined check runs two isolated consoles side by side under **one 90-second deadline**. Both use the same linked official build, theme, Orbit example, virtual SDL controllers, power service and channel helper. One follows play, Settings, Save Data, Gallery and controller handoffs. The other starts a fresh library, connects four virtual controllers, installs games, tests updates and shuts down. Each checks isolation and the accessibility tree for its own screens. Both must exit successfully. The launcher rejects missing or duplicate results, mismatched targets and late exits before it issues the complete report. This checks both paths with all helpers active. It does not time a single session switching between them.
+
+After staging the official content, use the target and the three build IDs from the same checkout. The full verification script handles this automatically.
+
+```sh
+npm run build -- TARGET --bundle official --theme --orbit --linked
+npm run console:smoke -- --bundle official --theme --orbit --linked --virtual-controllers PAD_ID --power POWER_ID --channels CHANNEL_ID --parallel-console TARGET
+```
+
+Omit `--parallel-console` for a single continuous session. Linux, optional macOS, screenshots, individual helpers and the relocated preview retain their continuous sessions. Keep any earlier deadline failures with their original revision.
+
 ### Disposable updates
 
 The full check uses native Git and the channel helper on synthetic repositories under the test checkout. It checks that ordinary player defaults stay off, verifies the exact old and new revisions, preserves local edits and tests recovery after interruption. It never uses your project as an update target. See [how to rerun the checkout tests](updates.md).

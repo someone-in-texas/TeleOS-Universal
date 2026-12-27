@@ -152,9 +152,14 @@ def desktop(text, target, revision, execution, official):
 def console(text, target, combination):
     row = structured(text, "TELEOS_CONSOLE")
     require(row["target"] == target and row["id"] == "teleos.comet-run")
+    if combination and target.startswith("windows-"):
+        require(row.get("sessions") == ["play", "library"])
+    else:
+        require("sessions" not in row)
     require(type(row["softwareOutput"]) is bool and (target.startswith("macos-") or row["softwareOutput"]))
     require(row["runtime"] == {"arch": target.split("-")[1], "electron": MATRIX["electron"]})
-    for name in ("temporaryRoot", "isolated", "saveData", "compatibility", "galleryTrust", "resume", "shutdown", "liveFlight"):
+    for name in ("temporaryRoot", "isolated", "saveData", "compatibility", "galleryTrust", "resume", "shutdown",
+                 "liveFlight", "coreAccess"):
         require(row[name] is True)
     if combination:
         for name in ("theme", "orbit", "music", "localInstall", "linkedUpdate", "channelMarkers",

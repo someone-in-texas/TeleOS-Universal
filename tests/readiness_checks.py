@@ -1,4 +1,5 @@
 from pathlib import Path
+import json
 import subprocess
 import sys
 import tempfile
@@ -10,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from readiness import (Evidence, MATRIX, ROOT, ev, raw_env, publish_local, validate_output, local_folder,
                        diagnoses, checkpoints)
 import check_artifacts
-from readiness_results import PAIRED, check_tests, checkout_tests, structured, WARNING, desktop, verify_pair_tests
+from readiness_results import PAIRED, check_tests, checkout_tests, structured, WARNING, desktop, verify_pair_tests, console
 from check_environment import arch, volumes, linux_image, kernel_version
 from contract.safety import Invalid
 
@@ -174,6 +175,30 @@ class Safety(unittest.TestCase):
                        "TELEOS_GAME {}\n" + WARNING, "TELEOS_CONSOLE {}"):
             with self.assertRaises(ValueError):
                 structured(sample, "TELEOS_GAME")
+
+    def test_combined_windows_requires_both_sessions_and_the_original_checks(self):
+        sample = dict(target="windows-arm64", id="teleos.comet-run", softwareOutput=True,
+                      runtime=dict(arch="arm64", electron=MATRIX["electron"]),
+                      nativePower="hidden", relayTurns=6, sessions=["play", "library"])
+        for key in ("temporaryRoot", "isolated", "saveData", "compatibility", "galleryTrust", "resume", "shutdown",
+                    "liveFlight", "coreAccess", "theme", "orbit", "music", "localInstall", "linkedUpdate",
+                    "channelMarkers", "padInstalls", "pinnedUpdates", "virtualControllers", "switchProfiles",
+                    "ownedUpdates"):
+            sample[key] = True
+        def verify(doc, combined=True):
+            console("TELEOS_CONSOLE " + json.dumps(doc), doc["target"], combined)
+        verify(sample)
+        for change in (dict(sessions=None), dict(sessions=["library"]), dict(sessions=["play", "play"]),
+                       dict(saveData=False), dict(padInstalls=False), dict(coreAccess=False), dict(relayTurns=0)):
+            with self.assertRaises(ValueError):
+                verify({**sample, **change})
+        with self.assertRaises(ValueError):
+            verify(sample, False)
+        del sample["sessions"]
+        with self.assertRaises(ValueError):
+            verify(sample)
+        verify(sample, False)
+        verify({**sample, "target": "linux-arm64"})
 
     def test_recorded_boolean_is_not_process_success(self):
         env = dict(os=dict(family="linux", version="6.12"), machine="arm64", backend="xvfb",

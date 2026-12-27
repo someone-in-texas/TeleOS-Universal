@@ -1024,6 +1024,23 @@ async function checkConsole(desktop, target) {
     stage(name)
     return run(desktop)
   }
+  const part = process.argv.includes('--check-library') ? 'library' :
+    process.argv.includes('--check-play') ? 'play' : undefined
+  const result = {}
+  if (part === 'library') await check('home', checks.libraryStart)
+  else Object.assign(result, await checkPlay(desktop, checks, check, stage))
+  if (part !== 'play') await checkLibrary(result, checks, check, part === 'library' || result.orbit)
+  const access = require('../checks/accessibility.cjs').coreAccess(desktop.contents, result, part)
+  if (part) {
+    console.log('TELEOS_SESSION ' + JSON.stringify({ part, target: target.id, access,
+      arch: process.arch, electron: process.versions.electron, softwareOutput: !app.isHardwareAccelerationEnabled(),
+      nativePower: desktop.power.nativeStatus, result }))
+    return
+  }
+  console.log('TELEOS_CONSOLE ' + JSON.stringify({ ...result, coreAccess: access, target: target.id }))
+}
+
+async function checkPlay(desktop, checks, check, stage) {
   const result = await check('home', value => checks.verifyConsole(value, stage))
   result.softwareOutput = !app.isHardwareAccelerationEnabled()
   result.virtualControllers = false
@@ -1038,7 +1055,11 @@ async function checkConsole(desktop, target) {
     await check('pads', pads.verifyControllers)
     result.virtualControllers = true
   }
-  if (result.orbit) Object.assign(result, await check('installs', checks.verifyInstall))
+  return result
+}
+
+async function checkLibrary(result, checks, check, orbit) {
+  if (orbit) Object.assign(result, await check('installs', checks.verifyInstall))
   Object.assign(result, await check('local', checks.verifyLocalGames))
   Object.assign(result, await check('stats', checks.verifyStatistics))
   Object.assign(result, await check('shops', checks.verifyManagement))
@@ -1047,8 +1068,6 @@ async function checkConsole(desktop, target) {
   Object.assign(result, await check('repositories', checks.verifyRepository))
   Object.assign(result, await check('public', checks.verifyPublicShop))
   Object.assign(result, await check('exit', checks.verifyShutdown))
-  result.coreAccess = require('../checks/accessibility.cjs').coreAccess(desktop.contents, result)
-  console.log('TELEOS_CONSOLE ' + JSON.stringify({ ...result, target: target.id }))
 }
 
 module.exports = { runConsole }

@@ -25,7 +25,7 @@ from readiness_results import (BOTH, DESKTOP, HELPERS, PAIRED, Evidence, WARNING
                                checkout_tests, console, desktop, structured)
 
 QUICK = ("targets", "locked", "recorded", "settings", "saves", "native-check", "native-report",
-         "exchange", "save-location", "channels", "readiness", "compatibility")
+         "exchange", "save-location", "channels", "readiness", "compatibility", "combined-console")
 NPM = shutil.which("npm.cmd" if os.name == "nt" else "npm")
 PYTHON = [sys.executable, "-I", "-B"]
 
@@ -340,6 +340,8 @@ class Run:
         if all_helpers:
             options += ["--theme", "--orbit", "--linked"]
             self.execute([NPM, "run", "build", "--", self.target, *options])
+            if self.target.startswith("windows-"):
+                options.append("--parallel-console")
         for key in selected:
             options.extend(["--virtual-controllers" if key == "pads" else "--" + key, self.helpers[key]])
         output = self.execute([NPM, "run", "console:smoke", "--", *options, self.target], 240)

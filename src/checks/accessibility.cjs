@@ -233,18 +233,22 @@ function record(contents, scene) {
   inspected.get(contents).add(scene)
 }
 
-function coreAccess(contents, { catalog, liveFlight }) {
+function coreAccess(contents, { catalog, liveFlight }, session = 'all') {
   const seen = inspected.get(contents)
   inspected.delete(contents)
-  const paths = [
-    'home', 'paused', 'updated', 'details', 'settings', 'settingsControllers', 'settingsAccessibility',
+  const play = [
+    'home', 'paused', 'details', 'settings', 'settingsControllers', 'settingsAccessibility',
     'settingsSaveData', 'settingsSystem', 'compatibility', 'compatibilityResults', 'compatibilityReport',
     'keys', 'import', 'types', 'paired', 'saveStorage', 'saveGallery', 'saveAlbum', 'saveBackup', 'saveFiles',
-    'emptyGallery', 'album', 'photo', 'filter', 'stats', 'record', 'libraryActions', 'libraryTwentieth',
-    'addGame', 'localReview', 'gameAccess', 'shop', 'manageShop', 'shopAccess', 'updateReview', 'power'
+    'emptyGallery', 'album', 'photo', 'filter', 'stats', 'libraryActions', 'shop'
   ]
-  if (catalog) paths.push('shopDetails', 'shopPreview', 'wishlist')
-  if (liveFlight) paths.push('saveDetail')
+  const library = [
+    'updated', 'record', 'libraryTwentieth', 'addGame', 'localReview', 'gameAccess', 'manageShop',
+    'shopAccess', 'updateReview', 'power'
+  ]
+  if (catalog) play.push('shopDetails', 'shopPreview', 'wishlist')
+  if (liveFlight) play.push('saveDetail')
+  const paths = session === 'play' ? play : session === 'library' ? library : [...play, ...library]
   for (const scene of paths) assert.ok(seen?.has(scene), 'Missing accessibility inspection for ' + scene)
   return true
 }

@@ -881,7 +881,7 @@ async function displaySequence(desktop, game, suspended) {
   }
 }
 
-async function verifyConsole(desktop, stage) {
+async function verifyShelf(desktop) {
   const { menu, contents, storage } = desktop
   const home = process.env.TELEOS_PROBE_HOME
   assert.equal(app.getPath('temp'), home)
@@ -889,8 +889,6 @@ async function verifyConsole(desktop, stage) {
   assert.equal(contents.session.isPersistent(), false)
   assert.equal(contents.isOffscreen(), true)
   const themed = menu.view().theme
-  const mac = menu.mac
-  const command = [mac ? 'meta' : 'control']
   await until(contents, function rendered() { return !document.getElementById('home').hidden })
   assert.deepEqual(await read(contents, function isolated() {
     const globals = ['process', 'Buffer', 'module', 'hostProbe', 'TeleOS', '__teleos', 'ipcRenderer', 'require']
@@ -898,7 +896,7 @@ async function verifyConsole(desktop, stage) {
       window.open('about:blank') === null, document.querySelectorAll('.tools button').length,
       document.body.classList.contains('themed')]
   }), [true, 'press reviewAddress start', true, 6, themed])
-  if (mac) {
+  if (menu.mac) {
     await until(contents, function welcome() {
       return document.querySelector('#home').inert && document.activeElement.dataset.id === 'continue'
     })
@@ -908,6 +906,33 @@ async function verifyConsole(desktop, stage) {
   await until(contents, function shelf() {
     return !document.querySelector('#home').inert && document.activeElement.dataset.id === 'game'
   })
+  return themed
+}
+
+// The independent library session starts at a real first launch. Recreate
+// the accessible shop and four-player setup via Settings and the SDL helper.
+async function libraryStart(desktop) {
+  const { menu, controllers, contents } = desktop
+  assert.equal(await verifyShelf(desktop), true)
+  assert.equal(menu.home.game.id, 'teleos.comet-run')
+  assert.equal(controllers.mode, 'virtual')
+  for (const key of ['settings', 'click-category-accessibility', 'click-reduced', 'home']) {
+    await desktop.dispatch(key)
+  }
+  assert.ok(menu.settings.reduced)
+  for (const key of [2, 1, 5, 4]) controllers.service.simulate('attach', key, { switchLayout: key === 2 })
+  await until(contents, function seated() {
+    return document.body.classList.contains('reduced') && document.querySelectorAll('.players b.connected').length === 4
+  })
+  assert.equal(controllers.hub.devices.size, 4)
+  assert.ok(controllers.hub.players[0].switchLayout)
+}
+
+async function verifyConsole(desktop, stage) {
+  const { menu, contents, storage } = desktop
+  const themed = await verifyShelf(desktop)
+  const mac = menu.mac
+  const command = [mac ? 'meta' : 'control']
   stage('layout')
   await require('./accessibility.cjs').homeFocus(contents, keys)
   await homeAtSizes(desktop)
@@ -1490,5 +1515,5 @@ async function verifyShutdown(desktop) {
   return { shutdown: true, manualControllers: count }
 }
 
-module.exports = { verifyConsole, verifyInstall, verifyLocalGames, verifyStatistics, verifyManagement, verifyUpdates,
+module.exports = { verifyConsole, libraryStart, verifyInstall, verifyLocalGames, verifyStatistics, verifyManagement, verifyUpdates,
   verifyCatalog, verifyRepository, verifyPublicShop, verifyShutdown }

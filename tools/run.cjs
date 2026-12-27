@@ -25,6 +25,7 @@ const snapshot = args.includes('--snapshot')
 const play = args.includes('--play')
 const storage = args.includes('--storage')
 const consoleMode = args.includes('--console')
+const parallel = args.includes('--parallel-console')
 const screenReader = args.includes('--screen-reader')
 const theme = args.includes('--theme')
 const orbit = args.includes('--orbit')
@@ -78,7 +79,9 @@ const targets = args.filter(s => !s.startsWith('--'))
 const [requested] = targets
 if (targets.length > 1 || new Set(args).size !== args.length ||
     args.some(a => a !== requested && !['--smoke', '--snapshot', '--built', '--play', '--storage', '--console',
-      '--screen-reader', '--theme', '--orbit', '--switch-input'].includes(a)) ||
+      '--screen-reader', '--theme', '--orbit', '--switch-input', '--parallel-console'].includes(a)) ||
+    (parallel && !(smoke && consoleMode && !snapshot && linked && theme && orbit && bundle === 'official' &&
+      powerBuild && channelBuild && controllerBuild)) ||
     (switchInput && (!controllerBuild || smoke)) ||
     (screenReader && (!consoleMode || smoke || process.platform !== 'linux')) ||
     (snapshot && !smoke) || ((theme || orbit) && !consoleMode) || (storage && (!smoke || snapshot)) ||
@@ -87,7 +90,8 @@ if (targets.length > 1 || new Set(args).size !== args.length ||
     (process.platform === 'linux' && !smoke ? ' [--screen-reader]' : '') + ' [--theme] [--orbit] [--channels BUILD_ID' +
     (smoke ? '' : ' [--github-cli EXECUTABLE CONFIG_DIRECTORY]') + '] [--power BUILD_ID] [' +
     padFlag + ' BUILD_ID' + (smoke ? '' : ' [--bluetooth BUILD_ID] [--usb-profile SHA256] [--switch-input]') +
-    ']] [--bundle label] [target]')
+    ']] [--bundle label] [target]. For --parallel-console use --smoke --console --linked --bundle official' +
+    ' --theme --orbit with all three helpers and no snapshot.')
 }
 verifyDependencies()
 const target = requested ? select(requested) : host()
@@ -111,8 +115,7 @@ const expected = smoke && (selection || consoleMode) &&
   JSON.parse(fs.readFileSync(path.join(appFolder, 'catalog.json'), 'utf8'))
 const electron = require('electron')
 const profile = fs.mkdtempSync(path.join(temp, 'universal-'))
-const env = {}
-const options = ['--user-data-dir=' + path.join(profile, 'chromium'), appFolder]
+const options = [appFolder]
 // Never restore an earlier window into a disposable macOS check.
 if (smoke && process.platform === 'darwin') options.push('-ApplePersistenceEnabled', 'NO')
 if (smoke) options.push('--smoke')
@@ -209,34 +212,36 @@ function accepted(line, phase) {
       result.comet.resourcesIntact && result.mp3Decoded))
 }
 
-let child
+const children = new Set()
 let interrupted = false
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => {
   interrupted = true
-  child?.kill(signal)
+  for (const child of children) child.kill(signal)
 })
 
-function launch(phase) {
+function launch({ env, args }, phase, deadline, receive) {
   return new Promise(resolve => {
-    const args = phase ? [...options, '--' + phase] : options
-    child = spawn(electron, args, { cwd: root, env, stdio: ['ignore', 'pipe', 'inherit'] })
+    const argv = phase ? [...args, '--' + phase] : args
+    const child = spawn(electron, argv, { cwd: root, env, stdio: ['ignore', 'pipe', 'inherit'] })
+    children.add(child)
     let passed = false
     // Writing the full set of review images adds about 30 s on a local SSD.
     // Leave the ordinary console and individual transition deadlines intact.
-    const consoleLimit = snapshot ? 120000 : 90000
+    const consoleLimit = deadline ? Math.max(1, Math.floor(deadline - performance.now())) : snapshot ? 120000 : 90000
     const expired = guardRuntime(child, smoke && (consoleMode ? consoleLimit : play ? 60000 : 30000))
     const lines = require('node:readline').createInterface({ input: child.stdout })
     lines.on('line', line => {
+      if (receive?.(line)) return
       console.log(line)
-      if (smoke && accepted(line, phase)) passed = true
+      if (smoke && !receive && accepted(line, phase)) passed = true
     })
     child.on('error', error => console.error('Could not start the runtime:', error.code))
     child.on('close', (code, signal) => {
-      child = null
+      children.delete(child)
       if (signal) console.error('Runtime stopped by', signal)
       else if (code !== 0) console.error('Runtime exited with status', code)
-      else if (smoke && !passed) console.error('Missing or incomplete smoke result')
-      resolve(!interrupted && !expired() && code === 0 && (!smoke || passed))
+      else if (smoke && !receive && !passed) console.error('Missing or incomplete smoke result')
+      resolve(!interrupted && !expired() && code === 0 && !signal && (!smoke || !!receive || passed))
     })
   })
 }
@@ -292,20 +297,37 @@ function preview() {
   }
 }
 
+function prepare(home) {
+  const env = require('./launch-environment.cjs').launchEnvironment(root, home,
+    consoleMode && !smoke, process.env, os.homedir())
+  if (github) env.TELEOS_GITHUB_CLI = github
+  if (consoleMode && smoke) {
+    const workspace = path.join(home, 'Author', 'MyCartridges')
+    fs.mkdirSync(workspace, { recursive: true, mode: 0o700 })
+    const game = path.join(workspace, 'Harbor Lights')
+    require('./create.cjs').create('game', game)
+    env.TELEOS_STARTER_CHECK = require('../src/packages/project.cjs').project(game).fingerprint
+  }
+  return { env, args: ['--user-data-dir=' + path.join(home, 'chromium'), ...options] }
+}
+
 async function run() {
   try {
-    Object.assign(env, require('./launch-environment.cjs').launchEnvironment(root, profile,
-      consoleMode && !smoke, process.env, os.homedir()))
-    if (github) env.TELEOS_GITHUB_CLI = github
-    if (consoleMode && smoke) {
-      const workspace = path.join(profile, 'Author', 'MyCartridges')
-      fs.mkdirSync(workspace, { recursive: true, mode: 0o700 })
-      const game = path.join(workspace, 'Harbor Lights')
-      require('./create.cjs').create('game', game)
-      env.TELEOS_STARTER_CHECK = require('../src/packages/project.cjs').project(game).fingerprint
+    const first = prepare(profile)
+    if (parallel) {
+      const other = fs.mkdtempSync(path.join(temp, 'universal-'))
+      try {
+        const homes = { play: first, library: prepare(other) }
+        const { combinedConsole } = require('./combined-console.cjs')
+        const start = (part, deadline, receive) => launch(homes[part], 'check-' + part, deadline, receive)
+        console.log(await combinedConsole(target.id, start, accepted))
+        return
+      } finally {
+        fs.rmSync(other, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+      }
     }
     for (const phase of storage ? ['write', 'read', 'reopen'] : [null]) {
-      if (!await launch(phase)) {
+      if (!await launch(first, phase)) {
         process.exitCode = 1
         return
       }
