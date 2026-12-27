@@ -79,6 +79,8 @@ The Windows full suite uses the same `tests/*.test.cjs` selection as `npm test` 
 
 Failures show the last desktop stage and, where available, the check’s line number. Use the exact tested revision. A unit group number is the one-based index in the sorted list of `tests/*.test.cjs` files. An application group uses all `.cjs` paths under `src`, sorted with forward slashes. This keeps untrusted error messages and absolute paths out of the shared log.
 
+For an extracted archive, `preview-console` identifies the 90-second console run. `preview-badge` identifies the separate 30-second check that a command cannot change a badge in the temporary profile. `preview-receipt` means the output or the profile cleanup needs review. Windows uses [Electron’s console attachment setting](https://www.electronjs.org/docs/latest/api/environment-variables#electron_no_attach_console-windows) and private temporary files to collect output from each process. The files close and disappear before the temporary folder is removed. Keep the sandbox and deadlines unchanged when investigating a failure.
+
 For a local rerun of a specific unit test, find its group below and give that path to `node --test`. Recheck the full suite before accepting a correction.
 
 ```sh
