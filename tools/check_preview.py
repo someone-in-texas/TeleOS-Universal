@@ -95,11 +95,39 @@ CHECKS = {
 }
 
 
+def preview_command(program, args, folder, env, timeout, *, required):
+    command = [str(program), *args]
+    options = dict(cwd=folder, stdin=subprocess.DEVNULL, timeout=timeout, check=required)
+    if sys.platform != "win32":
+        return subprocess.run(command, env=env, stdout=subprocess.PIPE,
+                              stderr=None if required else subprocess.PIPE, **options)
+    # Win32 GUI apps can attach to the parent's console. Give both launches
+    # private file handles instead, independent of console and pipe lifetime.
+    # Preserve partial output on a deadline for the same stage allowlist.
+    with tempfile.TemporaryFile(dir=folder) as output, tempfile.TemporaryFile(dir=folder) as errors:
+        def collect(stream):
+            stream.seek(0)
+            data = stream.read(2**20 + 1)
+            check(len(data) <= 2**20, "excessive preview output")
+            return data
+
+        try:
+            result = subprocess.run(command, env=dict(env, ELECTRON_NO_ATTACH_CONSOLE="1"),
+                                    stdout=output, stderr=errors, **options)
+        except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as error:
+            error.output = collect(output)
+            error.stderr = collect(errors)
+            raise
+        result.stdout = collect(output)
+        result.stderr = collect(errors)
+        return result
+
+
 def console_output(program, folder, env):
     try:
-        output = subprocess.run([str(program), "--smoke"], env=env, cwd=folder,
-                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, timeout=90, check=True).stdout
-        if GRAPHICS_WARNING in output.splitlines():
+        result = preview_command(program, ["--smoke"], folder, env, 90, required=True)
+        output = result.stdout
+        if GRAPHICS_WARNING in output.splitlines() or GRAPHICS_WARNING in (result.stderr or b"").splitlines():
             print(GRAPHICS_WARNING.decode("ascii"), file=sys.stderr)
         return output
     except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as error:
@@ -108,7 +136,7 @@ def console_output(program, folder, env):
         else:
             message = f"Console smoke test exited with status {error.returncode}."
         lines = (error.stdout or b"").splitlines()
-        if GRAPHICS_WARNING in lines:
+        if GRAPHICS_WARNING in lines or GRAPHICS_WARNING in (error.stderr or b"").splitlines():
             message += " " + GRAPHICS_WARNING.decode("ascii")
         for line in reversed(lines):
             match = re.fullmatch(rb"Console check \+([0-9]{1,4}\.[0-9])s  ([A-Za-z, ]{1,40})", line)
@@ -167,9 +195,11 @@ def smoke(root, target, *, mac_app=False):
         if (resources / "app/src/console/mark-command.cjs").is_file():
             # The preview-check environment must refuse a permanent mark.
             # Check cleanup before the parent retires the disposable home.
-            refused = subprocess.run([str(root / entry), "--mark-unread", report["id"]],
-                                     env=env, cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                     stderr=subprocess.PIPE, timeout=30)
+            try:
+                refused = preview_command(root / entry, ["--mark-unread", report["id"]], folder, env,
+                                          30, required=False)
+            except subprocess.TimeoutExpired:
+                raise ValueError("Preview badge refusal timed out.") from None
             check(refused.returncode == 64 and b"Marked " not in refused.stdout and
                   b"Could not remove the temporary command profile" not in refused.stderr and
                   list(Path(folder).glob("universal-*")) == [sessions[0].parent] and

@@ -44,6 +44,10 @@ class Safety(unittest.TestCase):
                          ["settings-layout"])
         self.assertEqual(diagnoses("Check location: src/checks/not-public.cjs:10:4"), [])
         self.assertEqual(diagnoses("expected the tested Electron archive"), ["runtime-cache"])
+        self.assertEqual(diagnoses("Preview badge refusal timed out."), ["deadline", "preview-badge"])
+        self.assertEqual(diagnoses("Console smoke test timed out after 90 seconds."),
+                         ["deadline", "preview-console"])
+        self.assertEqual(diagnoses("missing console result"), ["preview-receipt"])
 
     def test_interrupted_runs_report_only_reviewed_milestones_and_ordinals(self):
         text = ("Test marker start 1 1\nTest marker start 3 2\nTest marker end 3 2\n"

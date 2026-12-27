@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from archives import MACHINES, MATRIX
 import preview_helpers as helpers
 import preview_pads as pads
-from check_preview import GRAPHICS_WARNING, console_output, verify, temporary_root
+from check_preview import GRAPHICS_WARNING, console_output, preview_command, verify, temporary_root
 from preview_layout import Layout, NAMES, digest, framework_link, MAC, permissions, DEFAULT, player_files, COMMAND
 from portable import publish, file_digest
 from notice_index import notice_index, GENERATED, GALLERY
@@ -74,11 +74,11 @@ class Tests(unittest.TestCase):
                    b"Console check +87.9s  Private Name\n"
                    b"Console check +88.1s  Shutdown\x1b[0m\n"
                    b"Console check +89.")
-        with patch("check_preview.subprocess.run") as run:
+        with patch("check_preview.sys.platform", "linux"), patch("check_preview.subprocess.run") as run:
             run.return_value.stdout = b"complete report"
             self.assertEqual(console_output("preview", "scratch", {}), b"complete report")
             run.assert_called_once_with(command, env={}, cwd="scratch", stdin=subprocess.DEVNULL,
-                                        stdout=subprocess.PIPE, timeout=90, check=True)
+                                        stdout=subprocess.PIPE, stderr=None, timeout=90, check=True)
             for error, message in [
                 (subprocess.TimeoutExpired(command, 90, output=partial),
                  "Console smoke test timed out after 90 seconds. Public shops started at +76.2s."),
@@ -93,9 +93,48 @@ class Tests(unittest.TestCase):
                     console_output("preview", "scratch", {})
                 self.assertEqual(str(raised.exception), message)
 
+    def test_preview_captures_both_windows_processes_without_a_console(self):
+        def run(command, *, env, stdout, stderr, timeout, check, **options):
+            self.assertEqual(env, {"ELECTRON_NO_ATTACH_CONSOLE": "1"})
+            self.assertEqual((timeout, check), (90, True) if command[-1] == "--smoke" else (30, False))
+            stdout.write(b"Console check +2.5s  Preview window\r\n")
+            stderr.write(b"private details\r\n")
+            if check:
+                raise subprocess.TimeoutExpired(command, timeout)
+            return subprocess.CompletedProcess(command, 64)
+
+        with tempfile.TemporaryDirectory(dir=temporary_root()) as folder, \
+                patch("check_preview.subprocess.run", side_effect=run), patch("check_preview.sys.platform", "win32"):
+            with self.assertRaises(ValueError) as raised:
+                console_output("preview", folder, {})
+            self.assertEqual(str(raised.exception),
+                             "Console smoke test timed out after 90 seconds. Preview window started at +2.5s.")
+            refused = preview_command("preview", ["--mark-unread", "example.bench"], folder, {}, 30, required=False)
+            self.assertEqual(refused.returncode, 64)
+            self.assertEqual(refused.stderr, b"private details\r\n")
+            self.assertIn(b"Preview window", refused.stdout)
+            self.assertEqual(list(Path(folder).iterdir()), [])
+
+    def test_windows_file_output_accepts_complete_reports_and_rejects_oversize(self):
+        def run(*args, stdout, stderr, **options):
+            stdout.write(sample)
+            stderr.write(GRAPHICS_WARNING + b"\r\n")
+            return subprocess.CompletedProcess(args, 0)
+
+        with tempfile.TemporaryDirectory(dir=temporary_root()) as folder, patch("check_preview.print") as warning, \
+                patch("check_preview.subprocess.run", side_effect=run), patch("check_preview.sys.platform", "win32"):
+            sample = b"TELEOS_CONSOLE {}\r\n"
+            self.assertEqual(console_output("preview", folder, {}), sample)
+            warning.assert_called_once_with(GRAPHICS_WARNING.decode("ascii"), file=sys.stderr)
+            sample = b"x" * (2**20 + 1)
+            with self.assertRaisesRegex(ValueError, "excessive preview output"):
+                console_output("preview", folder, {})
+            self.assertEqual(list(Path(folder).iterdir()), [])
+
     def test_review_graphics_after_console_exit(self):
         output = b"Console check +4.5s  Display recovery\r\nprivate\n" + GRAPHICS_WARNING + b"\n"
-        with patch("check_preview.subprocess.run") as run, patch("check_preview.print") as warning:
+        with patch("check_preview.sys.platform", "linux"), patch("check_preview.subprocess.run") as run, \
+                patch("check_preview.print") as warning:
             run.return_value.stdout = output
             self.assertEqual(console_output("preview", "scratch", {}), output)
             warning.assert_called_once_with(GRAPHICS_WARNING.decode("ascii"), file=sys.stderr)

@@ -4,7 +4,8 @@ const fs = require('node:fs')
 const path = require('node:path')
 const assert = require('node:assert/strict')
 const smoke = process.argv.includes('--smoke')
-const previewCheck = smoke && process.env.TELEOS_PREVIEW_CHECK === '1'
+const previewCheck = process.env.TELEOS_PREVIEW_CHECK === '1' &&
+  (smoke || process.argv.includes('--mark-unread'))
 let exiting = false
 const started = performance.now()
 function previewStage(label) {
