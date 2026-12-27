@@ -3,6 +3,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { createHash, randomUUID } = require('node:crypto')
 const { directory, info, local } = require('../packages/files.cjs')
+const { catalogDirectory } = require('./location.cjs')
 const service = require('../../vendor/contract/saves/v1/SaveService.js')
 const sha = bytes => createHash('sha256').update(bytes).digest('hex')
 
@@ -156,7 +157,7 @@ class SaveStore {
 class SaveProfile {
   constructor(parent, storage) {
     check(path.isAbsolute(parent) && (!storage || /^[0-9a-f]{64}$/.test(storage.approvalScope)))
-    this.root = path.join(parent, 'TeleOS Universal', 'Progress-v1', storage?.approvalScope || 'diagnostic')
+    this.root = path.join(catalogDirectory(parent), storage?.approvalScope || 'diagnostic')
     this.current = () => storage?.checkCurrent()
   }
 

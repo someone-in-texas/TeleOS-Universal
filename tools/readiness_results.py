@@ -82,6 +82,8 @@ def check_tests(text, full):
     names = [line for line in text.splitlines() if re.match(r"^(?:✔ |ok [0-9]+ - )", line)]
     require(len(names) == counts["pass"])
     if full:
+        require(any("S03 managed pilot survives launcher teardown without crossing library boundaries" in name
+                    for name in names))
         verify_pair_tests([re.sub(r"^(?:✔ |ok [0-9]+ - )", "", name) for name in names])
         for sentinel in ("200 handoffs", "exact frozen packages", "both entry points", "cold reopen",
                          "immutable Mac pilot", "no replacement", "controller inspection",

@@ -25,7 +25,7 @@ from readiness_results import (BOTH, DESKTOP, HELPERS, PAIRED, Evidence, WARNING
                                checkout_tests, console, desktop, structured)
 
 QUICK = ("targets", "locked", "recorded", "settings", "saves", "native-check", "native-report",
-         "exchange", "channels", "readiness", "compatibility")
+         "exchange", "save-location", "channels", "readiness", "compatibility")
 NPM = shutil.which("npm.cmd" if os.name == "nt" else "npm")
 PYTHON = [sys.executable, "-I", "-B"]
 

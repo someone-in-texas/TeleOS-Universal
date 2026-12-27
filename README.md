@@ -236,7 +236,7 @@ Press Home to suspend a game while the console stays open. To keep progress afte
 
 Browse with a controller. To transfer, restore or delete data, use a keyboard or mouse in a window. Read the warning and check the destination before confirming. Back up screenshots separately from game progress.
 
-The interactive preview keeps settings, history and game data in [`.local/console-v1/`](docs/console.md#data-and-limits) inside this checkout. **Git doesn't back up that folder.** Close the console before backing it up. Keep your own game projects safe separately. Universal leaves TeleOS for Mac libraries alone.
+The source preview keeps settings, screenshots and game-owned data in [`.local/console-v1/`](docs/console.md#data-and-limits). Universal Saves live in a separate folder under your computer account and belong to this library. **Git doesn't back up either location.** Before moving or removing this copy, export your saves and Gallery, quit TeleOS and back up the library and your own game projects. Universal leaves TeleOS for Mac libraries alone.
 
 ## More
 

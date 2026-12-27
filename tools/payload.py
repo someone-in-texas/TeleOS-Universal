@@ -16,7 +16,7 @@ from notice_index import notice_index
 
 # Changes to the application surface must be explicit. Never copy the checkout.
 APP_FILES = (
-    "src/saves/store.cjs", "src/saves/session.cjs",
+    "src/saves/store.cjs", "src/saves/session.cjs", "src/saves/location.cjs",
     "src/saves/transfer.cjs", "src/saves/inventory.cjs",
     "src/saves/center.cjs",
     "src/checks/saves.cjs", "src/checks/compatibility.cjs",

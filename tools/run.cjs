@@ -111,14 +111,7 @@ const expected = smoke && (selection || consoleMode) &&
   JSON.parse(fs.readFileSync(path.join(appFolder, 'catalog.json'), 'utf8'))
 const electron = require('electron')
 const profile = fs.mkdtempSync(path.join(temp, 'universal-'))
-const env = { TELEOS_PROBE_HOME: profile }
-if (github) env.TELEOS_GITHUB_CLI = github
-for (const key of ['PATH', 'SystemRoot', 'WINDIR', 'COMSPEC', 'LANG', 'LC_ALL', 'DISPLAY', 'WAYLAND_DISPLAY',
-  'XDG_RUNTIME_DIR', 'XAUTHORITY', 'DBUS_SESSION_BUS_ADDRESS', 'XDG_SESSION_TYPE', 'XDG_CURRENT_DESKTOP']) {
-  if (process.env[key]) env[key] = process.env[key]
-}
-for (const key of ['HOME', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'TMPDIR', 'TEMP', 'TMP',
-  'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_DATA_HOME']) env[key] = profile
+const env = {}
 const options = ['--user-data-dir=' + path.join(profile, 'chromium'), appFolder]
 // Never restore an earlier window into a disposable macOS check.
 if (smoke && process.platform === 'darwin') options.push('-ApplePersistenceEnabled', 'NO')
@@ -301,6 +294,9 @@ function preview() {
 
 async function run() {
   try {
+    Object.assign(env, require('./launch-environment.cjs').launchEnvironment(root, profile,
+      consoleMode && !smoke, process.env, os.homedir()))
+    if (github) env.TELEOS_GITHUB_CLI = github
     if (consoleMode && smoke) {
       const workspace = path.join(profile, 'Author', 'MyCartridges')
       fs.mkdirSync(workspace, { recursive: true, mode: 0o700 })

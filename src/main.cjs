@@ -50,10 +50,12 @@ const login = require('./host/github-cli.cjs').developerLogin(process.env,
   consoleMode && !smoke && !preview && process.argv.some(arg => arg.startsWith('--channels=')), home)
 const folder = fs.mkdtempSync(path.join(home, 'profile-'))
 const appData = preview && !smoke ? app.getPath('appData') : null
-// Resolve this before redirecting Chromium. Probes never use personal storage.
-const progress = smoke || !consoleMode ? home : process.platform === 'win32' ?
-  process.env.LOCALAPPDATA : process.platform === 'linux' ?
-    process.env.XDG_DATA_HOME || path.join(app.getPath('home'), '.local', 'share') : app.getPath('appData')
+// The source launcher has already redirected Chromium's home. Only the
+// preview can resolve the user's real data directory from this process.
+const progress = require('./saves/location.cjs').consoleParent({
+  env: process.env, checkout: path.resolve(app.getAppPath(), '../../..'), preview, scratch: home,
+  home: preview && !smoke ? app.getPath('home') : undefined, appData, disposable: smoke || !consoleMode
+})
 function scratch(label) {
   const dir = path.join(folder, label)
   fs.mkdirSync(dir)
