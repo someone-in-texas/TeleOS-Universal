@@ -3,6 +3,19 @@ const { app, BrowserWindow, ipcMain, Menu, protocol, session } = require('electr
 const fs = require('node:fs')
 const path = require('node:path')
 const assert = require('node:assert/strict')
+const smoke = process.argv.includes('--smoke')
+const previewCheck = smoke && process.env.TELEOS_PREVIEW_CHECK === '1'
+let exiting = false
+const started = performance.now()
+function previewStage(label) {
+  if (previewCheck) console.log('Console check +' + ((performance.now() - started) / 1000).toFixed(1) + 's  ' + label)
+}
+// In an unattended preview check Electron's native startup error dialog
+// could otherwise hide a failed integrity check until the desktop deadline.
+if (previewCheck) {
+  process.on('uncaughtException', fail)
+  previewStage('Preview startup')
+}
 const isolation = require('./host/isolation.cjs')
 const portable = require('./host/portable.cjs')
 const { createServices } = require('./host/services.cjs')
@@ -14,7 +27,6 @@ const target = host()
 const distribution = portable.verifyPreview(app.getAppPath(), target, process.execPath, process.argv)
 const preview = distribution?.root
 const badge = preview && require('./console/mark-command.cjs').previewRequest(app.getAppPath(), process.argv)
-const smoke = process.argv.includes('--smoke')
 const play = process.argv.includes('--play')
 const consoleMode = !badge && (!!preview || process.argv.includes('--console'))
 // Offscreen console checks read CPU bitmaps, including every Gallery
@@ -40,6 +52,7 @@ if (preview && smoke && process.env.TELEOS_PREVIEW_CHECK !== '1') {
 app.setName(preview ? 'TeleOS Universal Preview' :
   play || consoleMode ? 'TeleOS Universal Developer' : 'TeleOS Universal Diagnostic')
 app.setAppUserModelId(preview ? 'org.teleos.universal.preview' : 'org.teleos.universal.diagnostic')
+previewStage('Preview profile')
 
 // Only the checkout launcher can supply a home. A relocated preview creates its own.
 // macOS can ignore TMPDIR in app.getPath('temp'). Set every path explicitly.
@@ -109,17 +122,17 @@ ipcMain.handle('probe:status', (event, ...args) => {
   return services.describeProbe()
 })
 
-let exiting = false
 function fail(error) {
   if (exiting) return
   exiting = true
-  console.error(consoleMode ? 'Console failed:' : play ? 'Game failed:' : 'Probe failed:', error.message)
+  if (previewCheck) console.error('Packaged console check failed.')
+  else console.error(consoleMode ? 'Console failed:' : play ? 'Game failed:' : 'Probe failed:', error.message)
   if (smoke) {
     // Keep the caller when a shared guard fails, without printing paths
     // outside this build, argument values or a renderer-provided stack.
     const frames = []
     const prefix = __dirname + path.sep
-    for (const line of error.stack?.split('\n').slice(1) ?? []) {
+    for (const line of (typeof error?.stack === 'string' ? error.stack.split('\n').slice(1) : [])) {
       const start = line.lastIndexOf(prefix)
       if (start < 0) continue
       const frame = line.slice(start + prefix.length).replaceAll(path.sep, '/').replace(/\)$/, '')
@@ -148,6 +161,7 @@ if (badge) {
     app.exit(code)
   }).catch(fail)
 } else app.whenReady().then(async () => {
+  previewStage('Preview window')
   if (smoke && app.runningUnderARM64Translation) throw new Error('Translated binary, native test unavailable')
   if (smoke && process.platform === 'darwin') app.dock.hide()
   Menu.setApplicationMenu(null)

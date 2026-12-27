@@ -85,6 +85,7 @@ def temporary_root():
 # guest messages or terminal control characters.
 GRAPHICS_WARNING = b"Graphics process exited unexpectedly during a desktop check."
 CHECKS = {
+    "Preview startup", "Preview profile", "Preview window",
     "Home", "Home layout", "Notifications and captures", "Settings", "Keyboard shortcuts",
     "Menu music and shops", "Game launch", "Display recovery", "Game capture", "Developer Log",
     "Gallery", "Resume game",

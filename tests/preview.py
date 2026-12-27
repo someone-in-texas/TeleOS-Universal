@@ -85,6 +85,8 @@ class Tests(unittest.TestCase):
                 (subprocess.CalledProcessError(1, command, output=partial),
                  "Console smoke test exited with status 1. Public shops started at +76.2s."),
                 (subprocess.TimeoutExpired(command, 90), "Console smoke test timed out after 90 seconds."),
+                (subprocess.TimeoutExpired(command, 90, output=b"Console check +0.0s  Preview profile\r\n"),
+                 "Console smoke test timed out after 90 seconds. Preview profile started at +0.0s."),
             ]:
                 run.side_effect = error
                 with self.assertRaises(ValueError) as raised:
