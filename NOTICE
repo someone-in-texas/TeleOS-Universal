@@ -22,3 +22,9 @@ The optional controller helper uses Simple DirectMedia Layer (SDL),
 copyright (C) 1997-2026 Sam Lantinga. Preserve the zlib license in the
 helper's LICENSE.txt. Virtual tests use a modified, virtual-only driver
 registry and static API. No copy of SDL is included in this source tree.
+
+The standard game, controller profiles and Game Gallery snapshot come
+from TeleOS for Mac. See reference/mac/bundle/LICENSE and NOTICE and
+reference/mac/bundle/Shops/Game Gallery/NOTICE. Keep resources/Legal
+and the bundled Game Gallery notice with the corresponding build.
+The Universal Saves changes to Comet Run are in reference/comet-v1.

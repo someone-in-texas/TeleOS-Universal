@@ -2,7 +2,7 @@
 
 ## Preview status
 
-Start with the [source setup](../README.md#how-to-install) and a temporary library. Signal Bench exercises Home and resume without a controller or a shop account. The source preview keeps settings and screenshots in the checkout. [Universal Saves](console.md#data-and-limits) live under your computer account and belong to the selected library. [Back up saves and Gallery](agent-install-instructions.md#before-changing-or-removing-a-copy) before moving or removing that copy.
+Start with the [source setup](../README.md#how-to-install) and a temporary library. Comet Run exercises Home and resume without a controller or a shop account. The development preview keeps settings and screenshots in the checkout. [Universal Saves](console.md#data-and-limits) live under your computer account and belong to the selected library. [Back up saves and Gallery](agent-install-instructions.md#before-changing-or-removing-a-copy) before moving or removing that copy.
 
 The table below describes earlier development tests. See [hosted test coverage](verification.md#hosted-checks) for the four virtual desktops and [Platform’s dashboard](https://github.com/someone-in-texas/TeleOS-Platform/blob/main/parity/README.md) for reviewed revisions when available. You can run Universal without Platform.
 
@@ -22,7 +22,7 @@ Follow the [desktop job guide](verification.md) to run quick or full checks, ins
 
 See [the versioned checks](../vendor/contract/readiness/v1/policy.json) and the [locked source](../contract.lock.json). Use `python3 vendor/contract/readiness/v1/retest.py BASE_SHA HEAD_SHA --release` with full commit IDs. On Windows use `py -3`. Omit `--release` for routine development. Pure prose needs documentation and link checks. Code blocks, commands, shared dependencies, storage, device support, installation, packaging, workflow and unknown changes need wider verification. Repeat the core checks on every candidate, regardless of the preceding diff.
 
-The **source preview** needs every critical check on all four primary targets plus comparisons, clean setup, documented limitations, preview labeling and publication review. **Stable** adds current Mac and Universal candidates, aligned contracts including saves, approved versions, distribution checks, explicit review and at least 95% of expected behavior per target. Review every remaining gap. **Coordinated** retains exhaustive native results on the exact revisions. Publication always needs separate permission.
+The **development preview** needs every critical check on all four primary targets plus comparisons, clean setup, documented limitations, preview labeling and publication review. **Stable** adds current Mac and Universal candidates, aligned contracts including saves, approved versions, distribution checks, explicit review and at least 95% of expected behavior per target. Review every remaining gap. **Coordinated** retains exhaustive native results on the exact revisions. Publication always needs separate permission.
 
 An actual same-CPU virtual machine can demonstrate software behavior after review. A hosted job stays virtualized. A simulated pad can demonstrate input mapping. Keep pairing, motor output, TV, audio devices, power transitions and physical timing separate. Missing hardware must leave a safe fallback. Preserve earlier observations with their date, commit, scope and reason for relevance. Never treat a skipped, partial, translated, stale or legacy guest result as a pass. Report crashes, inaccessible controls, consent failures, data loss and unsafe recovery regardless of tier. Use the published Mac appearance and approved media as the default comparison.
 
@@ -63,7 +63,7 @@ In a virtual machine with the same CPU instruction set as the host, such as an A
 
 For example, on x64 Linux user space under CPU translation, run `npm run desktop:check -- --emulated linux-x64`. Record the translator, actual CPU, guest kernel and display separately. The check still requires a matching process and reported machine, and it preserves all time limits. A translator can report the target instruction set to both Node and the OS. Always choose the mode from the actual hardware and execution environment. Where Electron rejects translation, record the blocker. Leave its launch checks intact.
 
-Run on Windows and Linux independently on a dual-boot laptop. Use a separate checkout, native dependencies and cache on each OS. The first launch may download the pinned Electron runtime. Each run uses a hidden probe, game checks, three game storage processes and the console in temporary profiles. No controller or power helper is enabled. The starter uses Signal Bench. To add Comet Run, [stage the approved assets](resources.md) and repeat with `--bundle official` at the end.
+Run on Windows and Linux independently on a dual-boot laptop. Use a separate checkout, native dependencies and cache on each OS. The first launch may download the pinned Electron runtime. Each run uses a hidden probe, game checks, three game storage processes and the console in temporary profiles. No controller or power helper is enabled. The standard run uses Comet Run. Repeat with `--bundle bench` at the end for Signal Bench.
 
 After all steps succeed the command writes a fresh `.local/desktop-*/result.json`. It includes the exact revision, UTC date, numeric OS version (kernel version on Linux), CPU architecture, runtime versions and partial native, virtualized or emulated observations for the Platform inventory. It omits machine names, paths, raw logs, device strings and screenshots. Review it before sharing. A failed command or changed checkout produces no completed result. Keep failed checks in the record separately. A report can include blocked WebGL or video results.
 
@@ -83,7 +83,7 @@ To validate a copy in TeleOS Platform run `python3 teleos.py results FILE`, repl
 
 ### Check two displays
 
-Use a fresh development checkout and run `npm run console` with the starter selection. The [Signal Bench counter](../vendor/contract/fixtures/Bench/site/bench.js) starts at zero every time the page loads. It can reveal an unexpected reload even when the game looks the same.
+Use a fresh development checkout and run `npm run console -- --bundle bench`. The [Signal Bench counter](../vendor/contract/fixtures/Bench/site/bench.js) starts at zero every time the page loads. It can reveal an unexpected reload even when the game looks the same.
 
 1. Start on the larger desktop. Move the window to a screen with a smaller work area. For example, 2560 × 1440 at 200% has less room than 1600 × 900 at 100%. Check the bottom hints and the right edge of Home. Record any manual resize.
 2. Enter full screen with F11 (Control+Command+F on Mac). Open Signal Bench and send a test pulse. Look for **Pulse 1**. Check that pointer hits line up with the button. Capture the game with Ctrl+Shift+S (Command+Shift+S on Mac).
@@ -110,7 +110,7 @@ Start with a signed Windows directory archive and a Linux tarball per CPU. Evalu
 
 ## Native game session checks
 
-Run `npm run play:smoke -- TARGET` and, after [staging the reviewed export](resources.md), `npm run play:smoke -- --bundle official TARGET` alongside the diagnostic on each matching desktop. Use the same six target IDs and evidence rules. Hidden checks enable Electron offscreen painting so animation frames run even when the test window is never shown. Offscreen results do not measure visible frame pacing, controller latency or hardware acceleration.
+Run `npm run play:smoke -- TARGET` and `npm run play:smoke -- --bundle bench TARGET` alongside the diagnostic on each matching desktop. Use the same six target IDs and evidence rules. Hidden checks enable Electron offscreen painting so animation frames run even when the test window is never shown. Offscreen results do not measure visible frame pacing, controller latency or hardware acceleration.
 
 The checks cover the page-world API, player count replies, request denial, HEAD, partial content, WebAssembly compilation, paused clocks, canceled callbacks, animation order, mode changes and media sleep. Tests mute output. Silent generated WAVE playback and decoding a bundled MP3 provide separate programmatic observations. Verify actual audio on an authorized machine before making an output claim. Test high DPI, real display transitions, independent file sheets, interruption, device changes and real controllers separately.
 
@@ -140,7 +140,7 @@ Universal mutes the game on Home. A game that explicitly starts or resumes a Web
 
 This is a page API comparison with synthetic frames and chosen options. Native Mac message validation, the installed console, physical timing, devices and operating system behavior need separate testing.
 
-After [staging the official bundle](resources.md), run `node tests/webkit.cjs --bundle official` and `npm run play:smoke -- --bundle official` on the same Mac. Each check also loads Comet Run. The WebKit check verifies each site file against the official profile and serves the captured bytes through a [local scheme handler](https://developer.apple.com/documentation/webkit/wkurlschemehandler). Its page runs the same accelerated pilot with media suspended. The checks require the same score on every course and the same lane and score at each of 9,875 replay samples. Compare the `tourDigest` values with each other and the pinned expectation in [comet-tour.cjs](../src/checks/comet-tour.cjs). Repeat both engines and review changed trajectories before accepting a new baseline.
+With the [included files](resources.md), run `node tests/webkit.cjs --bundle official` and `npm run play:smoke -- --bundle official` on the same Mac. Each check also loads Comet Run. The WebKit check verifies each site file against the official profile and serves the captured bytes through a [local scheme handler](https://developer.apple.com/documentation/webkit/wkurlschemehandler). Its page runs the same accelerated pilot with media suspended. The checks require the same score on every course and the same lane and score at each of 9,875 replay samples. Compare the `tourDigest` values with each other and the pinned expectation in [comet-tour.cjs](../src/checks/comet-tour.cjs). Repeat both engines and review changed trajectories before accepting a new baseline.
 
 ### Rendering observations
 

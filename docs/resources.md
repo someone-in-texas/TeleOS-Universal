@@ -11,7 +11,7 @@ python3 -I tools/resources.py stage --profile minimal --compare out/sample/manif
 
 [Platform](https://github.com/someone-in-texas/TeleOS-Platform) owns [schema 1](../vendor/contract/profile.schema.json) and the single implementation. The [lock](../contract.lock.json) records its exact commit and every file digest. Standalone builds use only reviewed local files. Verified vendor code is imported after checking the lock. Never modify a vendored file or execute resource code to prepare a bundle.
 
-The standalone default is a tiny fork fixture. The official **production selection** is [official.json](../vendor/contract/profiles/official.json). Either [prepare the public inputs](#try-comet-run-and-the-home-theme) or supply a clean export of the corresponding public Mac tree including LICENSE and NOTICE using `--profile official --root mac=PATH`. The CLI validates every approved file before writing. Never point a root into a checkout, personal library, ignored draft, cache or previous output. Staging selects resources for a build. It does not install games, grant trust to a catalog or establish device support.
+The default is the [official selection](../vendor/contract/profiles/official.json). It uses the [committed Mac export](../reference/mac/bundle/) in this checkout. Use `--profile fork` to stage the small Signal Bench fixture for development. Use `--profile official --root mac=PATH` to check a separate clean export of the same public tree with LICENSE and NOTICE. The CLI validates every approved file before writing. Never point an external root into a checkout, personal library, draft, cache or previous output. Staging does not install games, grant trust to a catalog or establish device support.
 
 For your own selection copy [fork.json](../vendor/contract/profiles/fork.json) outside vendor to an ignored name such as `demo.local.json`. Pass `--profile demo.local.json --root studio=PATH` for a complete replacement using a named clean export. Declare every input, ID, version, checksum and notice. Remove unwanted entries including unused notices. A game folder under Cartridges and a profile under Controllers are independent choices. The primary reference for release restrictions is the Platform bundle guide at the locked revision. Keep the MIT license and media and catalog notices with covered content. Review the terms for each platform and fork.
 
@@ -44,21 +44,18 @@ Use `--profile` only in a development checkout. Profiles keep their diagnostic p
 
 ## Try Comet Run and the Home theme
 
-The [Home artwork and audio](#home-artwork-and-audio) are already included. To add Comet Run, two controller profiles and the Game Gallery from TeleOS for Mac 2.1.0, start at the root of a trusted Universal checkout. Skip this step to use your own game or the offline starter.
-
-Review the list offline. If you want those files, run the download command once. On Windows substitute `py -3` for `python3`. Use the [preview setup](../README.md#how-to-install) for the npm commands.
+A new checkout includes Comet Run, two controller profiles, the Game Gallery catalog and [Home artwork and audio](#home-artwork-and-audio). You can play Comet Run offline once the runtime is installed. The other games are listings. Use Discover to choose games individually. No second repository or game download is needed for the first launch.
 
 ```sh
 python3 -I tools/official.py --list
-python3 -I tools/official.py --download
 python3 -I tools/official.py --check
-npm run console:smoke -- --bundle official
-npm run console -- --bundle official
+npm run console:smoke
+npm run console
 ```
 
-The [helper](../tools/official.py) reads 70 public files (about 17.7 MiB) from [one Mac commit](https://github.com/someone-in-texas/TeleOS-for-Mac/tree/fc3e814f16f52e65c06a2c87944fab8f150630aa) over HTTPS at `raw.githubusercontent.com`. It uses no login or Git checkout. The [official selection](../vendor/contract/profiles/official.json) identifies the inputs by name and SHA-256. The Game Gallery snapshot includes its catalog, artwork, audio and notice. Other listed games and the Orbit example stay separate.
+The [helper](../tools/official.py) checks the 70 pinned inputs against [one public Mac commit](https://github.com/someone-in-texas/TeleOS-for-Mac/tree/fc3e814f16f52e65c06a2c87944fab8f150630aa). The build checks the original Comet Run files first, then applies the five reviewed [pilot save files](../reference/comet-v1.json) and verifies the resulting game digest. The other games, their save data and the Orbit test shop stay outside the build.
 
-Only `--download` requests resources. The staging tool prepares `out/official` or reuses an existing matching bundle. If an existing folder differs, inspect it and preserve any work. A separate fresh checkout is a safe way to retry. The offline `--check` verifies both the game bundle and the included Home files. Repeat the last command to play. For developers with a local reference, the [manual export](#build-with-a-reviewed-cartridge) below produces the same inputs.
+For an independent comparison, `python3 -I tools/official.py --download` can fetch the original 70 files (about 17.7 MiB) over HTTPS from `raw.githubusercontent.com` into a separate verified stage. Only use this optional command after reviewing the source. `--check` verifies any existing `out/official` too. Preserve a different existing selection and use a clean checkout for comparison. Ordinary launches read the included files even if a separate stage exists.
 
 ## Repeat a build
 
@@ -81,10 +78,10 @@ The generated index identifies the inputs for review. Human review and release a
 
 ## Build with a reviewed cartridge
 
-`--bundle` accepts a previously staged label under `out/` only for the locked offline fork and the exact official selection. The [catalog compiler](../tools/cartridges.py) checks their approved digests. For any other selection use a [checkout profile](#preview-a-fork-on-home) with explicit source roots.
+The default uses Comet Run. Use `--bundle bench` for [Signal Bench](agent-console-development.md). A pre-existing `out/bench` must match the approved fixture. The legacy `--bundle official` selects a reviewed `out/official` stage when present and the included game otherwise. Other labels select verified exports in `out/`. The [catalog compiler](../tools/cartridges.py) accepts only the two approved manifest digests. For other selections use a [checkout profile](#preview-a-fork-on-home).
 
 ```sh
-python3 -I tools/resources.py stage --profile fork --out bench
+npm run build -- all
 npm run build -- all --bundle bench
 ```
 
@@ -98,7 +95,7 @@ python3 -I tools/resources.py stage --profile official --root mac=.local/inputs/
 npm run build -- all --bundle official
 ```
 
-The second build contains the original Comet Run 4.0.1 files, stock profiles, shop snapshot and notices. The builder checks an approved manifest digest, every resource byte and each cartridge declaration. The generated host catalog includes profile and shop metadata and a separate list of game runtime files. A modified manifest, relabeled package, extra file or link fails before assembly. A build does not execute resource scripts.
+The staged baseline contains the original Comet Run 4.0.1 files, stock profiles, shop snapshot and notices. The application build adds Universal Saves to this baseline. The builder checks an approved manifest digest, every resource byte and each cartridge declaration. The generated host catalog includes profile and shop metadata and a separate list of game runtime files. A modified manifest, relabeled package, extra file or link fails before assembly. A build does not execute resource scripts.
 
 ## Home artwork and audio
 

@@ -12,7 +12,70 @@ const { verifyPreview } = require('../src/host/portable.cjs')
 const root = path.resolve(__dirname, '..')
 const { scratch } = require('../tools/scratch.cjs')
 
-test('build all six payloads offline, check every selected byte and preserve altered output', t => {
+test('BUILD-02 default offline selection launches Comet Run with portable pilots, Gallery and both controllers', t => {
+  const cwd = fs.mkdtempSync(path.join(scratch().temp, 'play build-'))
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }))
+  for (const file of ['vendor', 'reference', 'contract.lock.json', 'LICENSE', 'NOTICE', 'targets.json',
+    'package.json', 'package-lock.json', 'tools', 'src']) {
+    fs.cpSync(path.join(root, file), path.join(cwd, file), { recursive: true })
+  }
+  const build = (...args) => command(process.execPath, ['tools/build.cjs', ...args], { cwd, timeout: 60000 })
+  const result = build('all')
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(fs.existsSync(path.join(cwd, '.local')), false)
+  const out = path.join(cwd, 'out')
+  const folders = fs.readdirSync(out).sort()
+  assert.equal(folders.length, 6)
+  const delta = require('../reference/comet-v1.json').files
+  const selection = require('../vendor/contract/profiles/official.json')
+  for (const target of validate()) {
+    const dir = path.join(out, folders.find(s => s.startsWith(target.id + '-')))
+    const app = path.join(dir, 'app')
+    const home = openHome(app, target.id)
+    assert.equal(home.game.id, 'teleos.comet-run')
+    assert.equal(home.game.hasLog, true)
+    assert.deepEqual(home.profiles.map(p => p.id).sort(), ['teleos.horipad', 'teleos.switch-pro'])
+    assert.deepEqual(home.shops.map(s => s.id), ['org.teleos.game-gallery'])
+    assert.equal(home.media.size, 22)
+    assert.ok(home.media.has('cover.jpg') && home.media.has('Twilight.png'))
+    assert.equal(openCartridge(app, target.id).access.entry, 'teleos://teleos.comet-run/index.html')
+    const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'build.json')))
+    assert.deepEqual(manifest.target, target)
+    assert.equal(manifest.profilePreview, undefined)
+    const catalog = JSON.parse(fs.readFileSync(path.join(app, 'catalog.json')))
+    assert.equal(catalog.bundle, manifest.files['resources/manifest.json'])
+    assert.deepEqual(catalog.games.map(g => g.id), ['teleos.comet-run'])
+    assert.equal(catalog.games[0].managed, true)
+    const expected = { 'manifest.json': catalog.bundle }
+    for (const item of selection.resources) {
+      const overlay = item.id === 'teleos.comet-run' ? delta : {}
+      for (const [key, hash] of Object.entries({ ...item.files, ...overlay })) expected[item.destination + '/' + key] = hash
+    }
+    for (const item of selection.notices) expected[item.destination] = item.sha256
+    const files = Object.entries(manifest.files).filter(([name]) => name.startsWith('resources/'))
+    assert.deepEqual(Object.fromEntries(files.map(([key, hash]) => [key.slice('resources/'.length), hash])), expected)
+    for (const [file, hash] of Object.entries(manifest.files)) {
+      assert.ok(!file.startsWith('orbit/'))
+      assert.equal(createHash('sha256').update(fs.readFileSync(path.join(dir, file))).digest('hex'), hash)
+    }
+    const notices = fs.readFileSync(path.join(dir, 'NOTICES.txt'), 'utf8')
+    for (const item of selection.resources) assert.ok(notices.includes(item.id))
+    assert.match(notices, /Shops\/Game Gallery\/NOTICE/)
+    assert.doesNotMatch(notices, /example\.bench|Orbit Arcade/)
+  }
+  const id = validate()[0].id
+  assert.equal(build(id, '--bundle', 'official').status, 0)
+  assert.deepEqual(fs.readdirSync(out).sort(), folders)
+  // A modified original must fail even if the portable pilot adapter replaces that same file.
+  const xml = path.join(cwd, 'reference/mac/bundle/Cartridges/CometRun/cartridge.xml')
+  fs.appendFileSync(xml, ' ')
+  assert.notEqual(build(id).status, 0)
+  assert.notEqual(build(id, '--plain').status, 0)
+  assert.equal(build(id, '--bundle', 'bench').status, 0)
+  assert.equal(fs.readdirSync(out).length, 7)
+})
+
+test('build all six Signal Bench payloads offline, check every selected byte and preserve altered output', t => {
   const { temp } = scratch()
   const cwd = fs.mkdtempSync(path.join(temp, 'target build-'))
   t.after(() => fs.rmSync(cwd, { recursive: true, force: true }))
@@ -21,7 +84,8 @@ test('build all six payloads offline, check every selected byte and preserve alt
     fs.cpSync(path.join(root, file), path.join(cwd, file), { recursive: true })
   }
   fs.writeFileSync(path.join(cwd, 'src/unreviewed.txt'), 'do not include')
-  const build = (...args) => command(process.execPath, ['tools/build.cjs', ...args], { cwd, timeout: 60000 })
+  const build = (...args) => command(process.execPath, ['tools/build.cjs', ...args,
+    ...(!args.includes('--bundle') ? ['--bundle', 'bench'] : [])], { cwd, timeout: 60000 })
   const result = build('all')
   assert.equal(result.status, 0, result.stderr)
   const folders = fs.readdirSync(path.join(cwd, 'out'))
@@ -313,7 +377,7 @@ import payload
 def unexpected(*args, **kwargs):
     raise AssertionError("unexpected staging")
 payload.tempfile.mkdtemp = unexpected
-payload.build(sys.argv[1])
+payload.build(sys.argv[1], "bench")
 `, target], { cwd })
   assert.equal(result.status, 0, result.stderr)
   assert.equal(path.resolve(cwd, result.stdout.trim()), dir)

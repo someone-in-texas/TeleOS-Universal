@@ -4,7 +4,11 @@ Universal is an independent desktop host. TeleOS for Mac remains the official, r
 
 For a player, follow the [preview setup guide](docs/agent-install-instructions.md). For a personal game, use the [authoring guide](docs/authoring.md) and [player agreement](player/AGENTS.md.in). These paths use this checkout without cloning Platform, the website, the Game Gallery or another edition. Leave console code and contributor settings alone for both tasks.
 
+For new or updated games, use [Universal Saves](docs/game-saves.md) by default for durable progress. Check an existing game's API and storage first. Preserve readable files, old keys, identity and the player's recovery path. Offer a migration separately when it would extend the requested edit.
+
 ## Working on the console
+
+When someone specifically wants to help with Universal, Mac or Platform, use [the console contribution guide](docs/agent-console-development.md). Offer the optional Signal Bench input and resume check only for relevant volunteer tasks. Leave Comet Run and the player's library in place.
 
 For a compatibility report, use the [local test](docs/testing.md), keep reports private by default and follow [private reporting](SECURITY.md) for sensitive findings. Never submit a report for the player without permission. Increment `teleosBuild` for a distinct reviewed Universal candidate and keep its number separate from the package digest. Coordinate release versions with Platform.
 

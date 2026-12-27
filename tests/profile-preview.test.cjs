@@ -107,7 +107,7 @@ test('CART-08 a standalone preview only marks a game in its own existing library
   close.push(active)
   const data = path.join(cwd, 'App Data')
   fs.mkdirSync(data)
-  const id = 'example.bench'
+  const id = 'teleos.comet-run'
   const errors = [], printed = []
   t.mock.method(console, 'error', text => errors.push(text))
   t.mock.method(console, 'log', text => printed.push(text))
@@ -123,10 +123,10 @@ test('CART-08 a standalone preview only marks a game in its own existing library
   assert.equal(await run({ id }, null), 64)
   assert.equal(await run({}), 64)
   assert.equal(await run({ id: 'example.absent' }), 64)
-  assert.match(errors.at(-1), /installed cartridge ID \(example.bench\)/)
+  assert.match(errors.at(-1), /installed cartridge ID \(teleos\.comet-run\)/)
   assert.equal(fs.existsSync(state), false)
   assert.equal(await run({ id }), 0)
-  assert.deepEqual(printed, ['Marked example.bench as unread.'])
+  assert.deepEqual(printed, ['Marked teleos.comet-run as unread.'])
   assert.equal(JSON.parse(fs.readFileSync(state)).records[id].unread, true)
   assert.equal(fs.existsSync(path.join(base, 'console-v1', 'games')), false)
   assert.deepEqual(active.values, { format: 1 })
@@ -148,7 +148,7 @@ test('CART-08 a preview command finishes a remote reply before the browser can s
   const owner = openStorage(base)
   close.push(owner)
   const names = fs.readdirSync(library).sort()
-  const id = 'example.bench'
+  const id = 'teleos.comet-run'
   // Simulate an external owner replying on the second poll. Chromium
   // can begin initializing the profile as soon as we return to the loop.
   const stat = fs.lstatSync
@@ -195,7 +195,7 @@ test('CART-08 only an approved, available local game can receive a playtest mark
   const run = name => markInstalled(dir, target, base, name)
   const missing = await run('demo.pending')
   assert.equal(missing.status, 64)
-  assert.deepEqual(missing.ids, ['example.bench', id])
+  assert.deepEqual(missing.ids, ['teleos.comet-run', id])
   assert.deepEqual(await run(id), { status: 0 })
   const root = path.join(base, 'console-v1')
   const state = path.join(root, 'state.json')
@@ -203,7 +203,7 @@ test('CART-08 only an approved, available local game can receive a playtest mark
   assert.equal(JSON.parse(original).records[id].unread, true)
   assert.equal(fs.existsSync(path.join(root, 'games')), false)
   fs.renameSync(game, path.join(cwd, 'Moved'))
-  assert.deepEqual(await run(id), { status: 64, ids: ['example.bench'] })
+  assert.deepEqual(await run(id), { status: 64, ids: ['teleos.comet-run'] })
   assert.equal(fs.readFileSync(state, 'utf8'), original)
 })
 

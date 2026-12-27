@@ -76,7 +76,12 @@ test('BUILD-03 verify a local record without changing portable output or opening
   assert.equal(build(target.id).status, 0)
   assert.deepEqual(fs.readdirSync(path.join(cwd, 'out')), [part])
   const selection = path.join(cwd, 'out', 'starter')
-  fs.cpSync(path.join(app, '..', 'resources'), selection, { recursive: true })
+  // The included game has a reviewed save overlay. Only the original Mac
+  // manifest can serve as a staged input to the same build.
+  assert.equal(command(process.execPath, ['tools/build.cjs', '--linked', '--bundle', 'official'], { cwd }).status, 0)
+  const staged = require('./build-command.cjs').python('tools/resources.py', ['stage', '--out', 'starter'], { cwd })
+  assert.equal(staged.status, 0, staged.stderr)
+  assert.ok(fs.existsSync(path.join(selection, 'manifest.json')))
   const named = build('--linked', '--bundle', 'starter')
   assert.equal(named.status, 0, named.stderr)
   assert.deepEqual(fs.readdirSync(path.join(cwd, 'out')).sort(), [part, 'starter'].sort())

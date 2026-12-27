@@ -1,4 +1,4 @@
-"""Check the included Home media and prepare the optional public game bundle."""
+"""Verify the included game and Home media or stage an independent public comparison."""
 import argparse
 from contextlib import closing
 import http.client
@@ -21,7 +21,7 @@ except (ValueError, OSError, KeyError, TypeError):
 sys.path.insert(0, str(VENDOR))
 from contract import bundle
 from contract.safety import check, export_directory, safe, sha
-from cartridges import APPROVED, selection
+from cartridges import APPROVED, included, selection
 
 FILE_LIMIT = 4 * 1024**2
 TOTAL_LIMIT = 32 * 1024**2
@@ -96,13 +96,17 @@ def prepare(project, doc, fetch=None):
     for parent in parents:
         if os.path.lexists(parent):
             export_directory(parent)
+    if fetch is None:
+        check(os.path.lexists(project / 'reference/mac/bundle'), 'missing selection in reference/mac/bundle')
+        included(project)
+        if not os.path.lexists(bundle_path):
+            return 0
     if os.path.lexists(bundle_path):
         try:
             check(selection(project, "official").manifest["profile"] == "official", "different bundle")
         except (ValueError, OSError):
             raise ValueError("Preserve the existing out/official and review its contents.")
         return 0
-    check(fetch is not None, "missing selection, use --download to prepare it")
     packages = package_files(doc)
     for parent in parents:
         parent.mkdir(mode=0o700, exist_ok=True)
@@ -123,8 +127,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--list", action="store_true", help="show the pinned public paths offline")
-    action.add_argument("--check", action="store_true", help="verify Home and the prepared bundle offline")
-    action.add_argument("--download", action="store_true", help="prepare the optional game bundle from the public Mac revision")
+    action.add_argument("--check", action="store_true", help="verify Home, bundled games and any separate official export offline")
+    action.add_argument("--download", action="store_true", help="stage the public Mac selection separately for comparison")
     args = parser.parse_args()
     doc = inputs()
     files = package_files(doc)
@@ -138,7 +142,7 @@ def main():
     if count:
         prepare(PROJECT, doc)
         print("Downloaded and verified", count, "files")
-    print("Ready to check with npm run console:smoke -- --bundle official")
+    print("Ready to check with npm run console:smoke")
 
 
 if __name__ == "__main__":

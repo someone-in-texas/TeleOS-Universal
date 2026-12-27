@@ -18,12 +18,12 @@ test('standalone offline stage verifies all vendored bytes and refuses tampering
   for (const rel of ['vendor', 'contract.lock.json', 'tools/resources.py']) {
     fs.cpSync(path.join(root, rel), path.join(cwd, rel), { recursive: true })
   }
-  const stage = invoke(cwd, 'stage', '--out', 'sample')
+  const stage = invoke(cwd, 'stage', '--profile', 'fork', '--out', 'sample')
   assert.equal(stage.status, 0, stage.stderr)
   const manifest = JSON.parse(fs.readFileSync(path.join(cwd, 'out/sample/manifest.json'), 'utf8'))
   assert.deepEqual(manifest.resources.map(r => r.id), ['example.bench', 'example.test-pad'])
   assert.equal(Object.keys(manifest.files).length, 8)
-  assert.notEqual(invoke(cwd, 'stage', '--out', 'sample').status, 0)
+  assert.notEqual(invoke(cwd, 'stage', '--profile', 'fork', '--out', 'sample').status, 0)
   assert.equal(invoke(cwd, 'validate', '--profile', 'minimal').status, 0)
   fs.appendFileSync(path.join(cwd, 'vendor/contract/bundle.py'), '\nraise RuntimeError("unreviewed")\n')
   const bad = invoke(cwd, 'validate')

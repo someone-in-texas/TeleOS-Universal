@@ -4,7 +4,7 @@ Use a trusted checkout and keep these developer previews private. The six portab
 
 ## Build
 
-Use Python 3.9+ with zlib. On Windows replace `python3` with `py -3`. First check the [runtime matrix](targets.md) and the target's native requirements. To create an ARM64 Linux preview with the offline Signal Bench cartridge, run one of these commands.
+Use Python 3.9+ with zlib. On Windows replace `python3` with `py -3`. First check the [runtime matrix](targets.md) and the target's native requirements. To create an ARM64 Linux preview with Comet Run, run one of these commands.
 
 ```sh
 python3 -I tools/portable.py linux-arm64 --download
@@ -13,7 +13,7 @@ python3 -I tools/portable.py linux-arm64 --directory PATH_TO_ELECTRON_ZIPS
 
 The first explicitly downloads the pinned Electron release into memory. The second is offline and takes the original ZIP names from `npm run targets`. Substitute any of the six target IDs or `all`. The [builder](../tools/portable.py) needs no system installation, npm modules or cross-compiler. The output volume must support hard links.
 
-After [preparing the public inputs](resources.md), you can append `--bundle official` to either command for a private compatibility test. Verify the media notices and obtain any needed rights before distribution. Both selections include the [standard Home media](resources.md#home-artwork-and-audio). Use `--plain` for a diagnostic package. The default package omits the controller service. All packages omit Orbit Arcade, personal projects, settings, captures and links to a local repository or library. The archive carries the [agent agreement](../player/AGENTS.md.in) and an exact zero followed by a newline in `Settings/Contributor.conf`. The builder and external checker reject additional settings and local overrides. Older unsigned archives without this default need a fresh build. No contributor access is enabled. Use the [checkout launcher](controllers.md) or [include a controller build](#include-a-controller-build) to test gamepads.
+For the [optional Signal Bench test](agent-console-development.md), append `--bundle bench` to either command. Verify the media notices and obtain any needed rights before distribution. Both selections include the [standard Home media](resources.md#home-artwork-and-audio). Use `--plain` for a diagnostic package. The default package omits the controller service. All packages omit Orbit Arcade, personal projects, settings, captures and links to a local repository or library. The archive carries the [agent agreement](../player/AGENTS.md.in) and an exact zero followed by a newline in `Settings/Contributor.conf`. The builder and external checker reject additional settings and local overrides. Older unsigned archives without this default need a fresh build. No contributor access is enabled. Use the [checkout launcher](controllers.md) or [include a controller build](#include-a-controller-build) to test gamepads.
 
 ## Inspect and run
 
@@ -85,14 +85,14 @@ The preview accepts no helper paths, checkout build IDs or GitHub CLI login. Kee
 
 ## After a playtest
 
-If you tested a game for the player in this preview, select **Mark as Unread** in Game Details to restore the blue dot. You can also run the appropriate command from the extracted folder. Use the cartridge ID from `cartridge.xml`. The example uses Signal Bench.
+If you tested a game for the player in this preview, select **Mark as Unread** in Game Details to restore the blue dot. You can also run the appropriate command from the extracted folder. Use the cartridge ID from `cartridge.xml`. The example uses the included Comet Run.
 
 | Desktop | Command |
 | --- | --- |
-| Linux | `./TeleOS-Universal --mark-unread example.bench` |
-| Windows PowerShell | `.\TeleOS-Universal.exe --mark-unread example.bench` |
-| Mac archive | `./TeleOS-Universal.command --mark-unread example.bench` |
-| Locally signed app on Mac | `"./TeleOS Universal Preview.app/Contents/MacOS/TeleOS Universal Preview" --mark-unread example.bench` |
+| Linux | `./TeleOS-Universal --mark-unread teleos.comet-run` |
+| Windows PowerShell | `.\TeleOS-Universal.exe --mark-unread teleos.comet-run` |
+| Mac archive | `./TeleOS-Universal.command --mark-unread teleos.comet-run` |
+| Locally signed app on Mac | `"./TeleOS Universal Preview.app/Contents/MacOS/TeleOS Universal Preview" --mark-unread teleos.comet-run` |
 
 Run a preview normally at least once before using this command. It uses only the preview’s library on this account. A running console handles the request itself. The command waits up to five seconds for its reply and exits without starting a browser session or opening a window. It returns 0 for a confirmed mark, 64 for an unknown ID or incorrect arguments and 74 if the write cannot be confirmed. Windows may show no terminal output. Check the dot on Home. A [checkout playtest](authoring.md#after-a-playtest) uses a separate library and command.
 
@@ -112,7 +112,7 @@ For voluntary Universal development on a Mac, supply the original ZIP from the [
 python3 -I tools/mac_preview.py macos-arm64 --directory PATH_TO_ELECTRON_ZIPS --smoke
 ```
 
-Use `macos-x64` on Intel. Omit `--smoke` to build and verify the other Mac architecture without executing it. The default uses Signal Bench. Append `--bundle official` for the private official selection after [preparing the public inputs](resources.md). Each build prints a new location under `dist/` and a digest of the app inventory. There is no automatic installation or replacement.
+Use `macos-x64` on Intel. Omit `--smoke` to build and verify the other Mac architecture without executing it. The default uses Comet Run. Append `--bundle bench` for an isolated Signal Bench test build. Each build prints a new location under `dist/` and a digest of the app inventory. There is no automatic installation or replacement.
 
 The [layout](../tools/mac_layout.py) follows Electron’s [manual packaging instructions](https://www.electronjs.org/docs/latest/tutorial/application-distribution). The reviewed app goes into `Contents/Resources/app`. The stock demo stays out. The host and four helpers have distinct Universal names and bundle IDs. All 14 executable headers must match the CPU. The app verifies the payload, runtime notices, player agreement, disabled contributor default and empty locale directories before opening storage.
 

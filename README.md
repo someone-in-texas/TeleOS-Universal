@@ -2,7 +2,7 @@
 
 [Official website · teleos.games](https://teleos.games/)
 
-Turn a Windows or Linux PC into a living-room game console. Pick a game, play solo or share the couch with friends. Press Home to pause, then come back to the same spot. Try **Signal Bench** with just a keyboard, or add **Comet Run** and browse free games in the [TeleOS Game Gallery](https://teleos.games/game-gallery/).
+Turn a Windows or Linux PC into a living-room game console. Take off in **Comet Run**, solo or with up to three friends. Press Home to pause, then come back to the same spot. Browse more games in the [TeleOS Game Gallery](https://teleos.games/game-gallery/).
 
 [**How to install**](#how-to-install) · [**Make Your First Game**](#make-your-first-game) · [Controls](#play) · [Saves and backups](#play-stats-and-saves) · [What’s new](CHANGELOG.md)
 
@@ -23,13 +23,13 @@ Use a [supported desktop and CPU](docs/targets.md#preview-status), Git, native N
 
 ### Recommended · Paste this into Codex or Claude Code
 
-> Help me set up TeleOS Universal on this Windows or Linux computer in a new folder. Use https://github.com/someone-in-texas/TeleOS-Universal or my existing trusted Universal checkout. Read docs/agent-install-instructions.md, check the prerequisites with me and try Signal Bench in a temporary library. Ask before any optional downloads. Preserve existing installations and saves.
+> Help me set up TeleOS Universal on this Windows or Linux computer in a new folder. Use https://github.com/someone-in-texas/TeleOS-Universal or my existing trusted Universal checkout. Read docs/agent-install-instructions.md, check the prerequisites with me and try Comet Run in a temporary library. Ask before any optional downloads. Preserve existing installations and saves.
 
 <details>
 <summary>Copy as one line</summary>
 
 ```text
-Help me set up TeleOS Universal on this Windows or Linux computer in a new folder. Use https://github.com/someone-in-texas/TeleOS-Universal or my existing trusted Universal checkout. Read docs/agent-install-instructions.md, check the prerequisites with me and try Signal Bench in a temporary library. Ask before any optional downloads. Preserve existing installations and saves.
+Help me set up TeleOS Universal on this Windows or Linux computer in a new folder. Use https://github.com/someone-in-texas/TeleOS-Universal or my existing trusted Universal checkout. Read docs/agent-install-instructions.md, check the prerequisites with me and try Comet Run in a temporary library. Ask before any optional downloads. Preserve existing installations and saves.
 ```
 
 </details>
@@ -60,7 +60,7 @@ npm run console
 
 On Linux, start your screen reader first. If it only announces the window, quit and run `npm run console -- --screen-reader`. See [screen reader setup](docs/console.md#screen-readers-on-linux).
 
-Open **Signal Bench**. Press Enter twice to reach **Pulse 2**. Press **Ctrl+Enter** to go Home, select the game again and press Enter once more. You should see **Pulse 3**. On a Mac, use **⌘Return** to go Home.
+Open **Comet Run** and start a flight. Press **Ctrl+Enter** to go Home, then select Comet Run again. Your flight resumes where you left off. On a Mac, use **⌘Return** to go Home.
 
 You can also test Universal on Intel Macs and Apple silicon. This is an unofficial development option. At first launch choose **Get TeleOS for Mac** or **Continue with Universal**. Universal remembers the choice in its own profile.
 
@@ -97,11 +97,11 @@ For game and controller updates, the preview needs the optional [channel helper]
 
 ## Build options
 
-Signal Bench and [your own games](#make-your-first-game) work with this checkout alone. The Twilight sky, controller mark and menu sounds are included. Adjust the Home music in **Settings → Sound**.
+**Comet Run** comes with Universal. You can play offline, start six independent pilot files and [make your own games](#make-your-first-game). The Twilight sky, controller mark and menu sounds are included. Adjust the Home music in **Settings → Sound**.
 
 [Physical controllers](docs/controllers.md#device-build-and-limits) and [managed GitHub installs](docs/updates.md#shop-markers) have separate setup steps.
 
-To try **Comet Run**, two additional controller profiles and the Game Gallery, [review the optional bundle](docs/resources.md#try-comet-run-and-the-home-theme). The one-time download is about 18 MiB. Then launch with `npm run console -- --bundle official`. You can skip cloning any other repository.
+The [included resources](docs/resources.md#try-comet-run-and-the-home-theme) also cover the Nintendo Switch Pro Controller and Wireless HORIPAD profiles and the Game Gallery catalog. Install other games individually. To help develop the console, start with the [contributor guide](docs/agent-console-development.md).
 
 ## Play
 
@@ -197,7 +197,7 @@ Game Details shows **New · Never played** until you play a game. A blue dot mar
 After a playtest, you or your agent can [restore the blue dot](docs/authoring.md#after-a-playtest) without reopening the game. Run this in the Universal checkout that you played from. Replace the last argument with the ID from your game’s `cartridge.xml`.
 
 ```sh
-npm run cartridge:unread -- example.bench
+npm run cartridge:unread -- teleos.comet-run
 ```
 
 The game keeps its saves, play time and position on Home.
@@ -206,7 +206,7 @@ When Home shows an update count next to TeleOS, select it to [review available u
 
 ## Browse shops
 
-Open **Discover** to browse a shop and see what’s new. The [optional bundle](#build-options) includes the official Game Gallery. From **Manage Shops**, [add a local shop](docs/console.md#add-a-local-shop) or [review a public GitHub shop](docs/console.md#add-a-public-shop).
+Open **Discover** to browse a shop and see what’s new. The official Game Gallery is included. From **Manage Shops**, [add a local shop](docs/console.md#add-a-local-shop) or [review a public GitHub shop](docs/console.md#add-a-public-shop).
 
 ![Discover with the official TeleOS Game Gallery selected and notifications on](https://raw.githubusercontent.com/someone-in-texas/TeleOS-for-Mac/fc3e814f16f52e65c06a2c87944fab8f150630aa/docs/images/shop-selector.jpg)
 
@@ -236,13 +236,13 @@ Press Home to suspend a game while the console stays open. To keep progress afte
 
 Browse with a controller. To transfer, restore or delete data, use a keyboard or mouse in a window. Read the warning and check the destination before confirming. Back up screenshots separately from game progress.
 
-The source preview keeps settings, screenshots and game-owned data in [`.local/console-v1/`](docs/console.md#data-and-limits). Universal Saves live in a separate folder under your computer account and belong to this library. **Git doesn't back up either location.** Before moving or removing this copy, export your saves and Gallery, quit TeleOS and back up the library and your own game projects. Universal leaves TeleOS for Mac libraries alone.
+The Universal preview keeps settings, screenshots and game-owned data in [`.local/console-v1/`](docs/console.md#data-and-limits). Universal Saves live in a separate folder under your computer account and belong to this library. **Git doesn't back up either location.** Before moving or removing this copy, export your saves and Gallery, quit TeleOS and back up the library and your own game projects. Universal leaves TeleOS for Mac libraries alone.
 
 ## More
 
 **Tried the preview?** Run the [five-minute Compatibility Check](docs/testing.md) in Settings. Play a short game, test Home and resume, and review the optional local report. Nothing is sent automatically. See [private reporting](SECURITY.md) for sensitive issues.
 
-[Console guide](docs/console.md) · [Build options and tests](docs/development.md) · [Optional Comet Run and Game Gallery resources](docs/resources.md) · [Contributing to Universal](AGENTS.md)
+[Console guide](docs/console.md) · [Build options and tests](docs/development.md) · [Included resources](docs/resources.md) · [Contribute to Universal](docs/agent-console-development.md)
 
 ## License
 

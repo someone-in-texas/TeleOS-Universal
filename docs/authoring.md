@@ -6,7 +6,9 @@ For a first game, use only the Universal checkout and the chosen game folder. Th
 
 ## Plan progress with the player
 
-**Use [Universal Saves spec 1](game-saves.md) by default for every game with persistent progress.** Choose independent campaigns or a single shared scorebook. Ship the validator and API integration in the selected game. Test a cold relaunch, an offline transfer and a damaged file. Protect existing keys and custom backups. Only migrate after the player can review the change. Keep API 1 working for an unchanged game as later versions appear.
+**Use [Universal Saves spec 1](game-saves.md) by default for every game with persistent progress.** Choose independent campaigns or a single shared scorebook. Ship the validator and API integration in the selected game. Test a cold relaunch, an offline transfer and a damaged file.
+
+**Updating a game?** Check for an existing `portableSaves` declaration first. Keep the cartridge ID, supported API and older readable schemas working. If the game uses browser storage or custom files, explain what should travel and propose Universal Saves for the next progress change. Keep unrelated edits scoped. Protect old keys and custom backups. Test cancellation, rollback and import with disposable copies before offering a migration. Never rewrite a player’s data as part of development.
 
 Read the [player guide](save-data.md) for the controls and recovery steps. A controller can inspect all data. Use a keyboard or mouse in windowed mode for transfer, deletion or replacement. Keep console code, other projects and the player's real data untouched.
 
@@ -76,7 +78,7 @@ Use the disposable checks above when possible. If you tested a new version in th
 npm run cartridge:unread -- example.bench
 ```
 
-Use the exact `id` from the opening `<cartridge>` tag in `cartridge.xml`. For Comet Run in the official bundle, use `npm run cartridge:unread -- teleos.comet-run --bundle official`. For a [custom preview](resources.md#preview-a-fork-on-home), repeat the same `--profile` and `--root` arguments you used to play. The usual and custom libraries stay separate. For a [standalone preview](previews.md#after-a-playtest), run its own executable.
+Use the exact `id` from the opening `<cartridge>` tag in `cartridge.xml`. For the included Comet Run, use `npm run cartridge:unread -- teleos.comet-run`. For a [custom preview](resources.md#preview-a-fork-on-home), repeat the same `--profile` and `--root` arguments you used to play. The usual and custom libraries stay separate. For a [standalone preview](previews.md#after-a-playtest), run its own executable.
 
 The [command](../tools/mark-unread.cjs) checks the selected build offline. An open console sets the badge itself and confirms the write. If the console misses the first notification, the command signals the same request again within its five-second wait. When the console is closed, the command takes the same library lock and checks the installed games. It leaves the player’s saves, activity and Home order alone. Playing the marked build clears the dot.
 

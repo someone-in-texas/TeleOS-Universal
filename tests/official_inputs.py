@@ -88,6 +88,11 @@ class PublicInputs(unittest.TestCase):
         self.stack.enter_context(patch.dict(official.APPROVED, official=sha(plan.content)))
         raw = {name: (fixtures / name).read_bytes() for name in official.package_files(doc)}
 
+        official.write_inputs(self.root / "reference/mac/bundle", raw, raw)
+        self.assertEqual(official.prepare(self.root, doc), 0)
+        self.assertFalse((self.root / "out").exists())
+        self.https.assert_not_called()
+
         def reply():
             path = self.client.request.call_args.args[1].split(official.REVISION + "/", 1)[1]
             return Response(raw[unquote(path)])

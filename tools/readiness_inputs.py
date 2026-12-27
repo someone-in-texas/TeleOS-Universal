@@ -73,7 +73,7 @@ def stage(network):
     print("Checking official cartridges and Home theme", flush=True)
     doc = inputs()
     fetch = download if network else None
-    prepare(ROOT, doc, fetch)
+    # Always verify the files players get, without downloading a second game copy.
     prepare(ROOT, doc)
     print("Checking Orbit inputs", flush=True)
     orbit(ROOT, fetch)
@@ -91,7 +91,7 @@ def preview(target, execute):
     check(len(matches) == 1 and matches[0].resolve() == matches[0], "expected the tested Electron archive")
     with matches[0].open("rb") as stream:
         verify_runtime(target, stream)
-    output = execute([sys.executable, "-I", "tools/portable.py", target["id"], "--bundle", "official",
+    output = execute([sys.executable, "-I", "tools/portable.py", target["id"],
                       "--directory", str(matches[0].parent)])
     prefix = "TeleOS-Universal-" + target["id"]
     name = re.findall(r"^Unsigned development preview dist/(" + re.escape(prefix) +

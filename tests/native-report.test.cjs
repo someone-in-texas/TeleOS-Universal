@@ -79,7 +79,7 @@ for (const mode of ['virtualized', 'emulated']) {
     for (const { id } of targets) {
       for (const official of [false, true]) {
         const [host, inputs] = sample(id, official)
-        const request = plan(['--' + mode, id, ...(official ? ['--bundle', 'official'] : [])])
+        const request = plan(['--' + mode, id, ...(official ? [] : ['--bundle', 'bench'])])
         const data = collect(request, step => inputs[step.key], () => host.revision, host.release)
         assert.equal(data.execution, mode)
         assert.equal(data.observations.length, official ? 68 : 64)

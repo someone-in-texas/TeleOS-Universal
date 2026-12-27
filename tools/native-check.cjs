@@ -10,14 +10,15 @@ const { lastStage, graphicsWarning } = require('../src/checks/progress.cjs')
 
 const root = path.resolve(__dirname, '..')
 const modes = ['--native', '--virtualized', '--emulated']
-const usage = 'Use node tools/native-check.cjs --plan|--native|--virtualized|--emulated TARGET [--bundle official]'
+const usage = 'Use node tools/native-check.cjs --plan|--native|--virtualized|--emulated TARGET [--bundle official|bench]'
 
 function plan(args) {
   const [mode, target] = args
-  const official = args.length === 4 && args[2] === '--bundle' && args[3] === 'official'
-  if ((!official && args.length !== 2) || (mode !== '--plan' && !modes.includes(mode))) throw new Error(usage)
+  const named = args.length === 4 && args[2] === '--bundle' && ['official', 'bench'].includes(args[3])
+  if ((!named && args.length !== 2) || (mode !== '--plan' && !modes.includes(mode))) throw new Error(usage)
   select(target)
-  const flags = official ? ['--bundle', 'official'] : []
+  const official = args[3] !== 'bench'
+  const flags = args.slice(2)
   const steps = [
     ['probe', 'TELEOS_SMOKE', '--built'],
     ['game', 'TELEOS_GAME', '--play', ...flags],

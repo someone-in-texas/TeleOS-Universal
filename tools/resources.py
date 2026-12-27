@@ -79,9 +79,12 @@ def main():
     sys.path.insert(0, str(VENDOR))
     from contract import bundle
     parser = argparse.ArgumentParser(description=__doc__, parents=[pre])
-    bundle.options(parser, "fork")
+    bundle.options(parser, "official")
     args = parser.parse_args()
-    bundle.run(args, bundle.profile(args.profile), bundle.roots(args.root, PROJECT), PROJECT)
+    inputs = bundle.roots(args.root, PROJECT)
+    if args.profile == "official":
+        inputs.setdefault("mac", PROJECT / "reference/mac/bundle")
+    bundle.run(args, bundle.profile(args.profile), inputs, PROJECT)
 
 
 if __name__ == "__main__":

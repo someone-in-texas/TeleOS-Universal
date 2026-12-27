@@ -180,7 +180,7 @@ function report({ target, revision, release, date, official, execution }, { prob
     home.home === true && home.virtualControllers === false && home.nativePower === 'off')
   const interrupted = [probe, game, home, ...phases].some(item => item.graphicsInterrupted === true)
   const status = execution === 'native' ? 'partial' : execution
-  const method = 'node tools/native-check.cjs --' + execution + ' ' + target + (official ? ' --bundle official' : '') +
+  const method = 'node tools/native-check.cjs --' + execution + ' ' + target + (official ? ' --bundle official' : ' --bundle bench') +
     '. Electron ' + electron + ', Chromium ' + probe.engine + ', hidden views and synthetic data.' +
     (interrupted ? ' ' + graphicsWarning : '')
   const observations = []

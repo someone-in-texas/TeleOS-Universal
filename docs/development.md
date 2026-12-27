@@ -53,7 +53,7 @@ npm run console:smoke -- --linked
 npm run console -- --linked
 ```
 
-Each command defaults to this computer. Supply the same resource selection to all three, for example `--profile minimal` or `--bundle official` after [staging the official files](resources.md). The test still runs in a disposable library. The interactive command uses the usual library for this checkout and selection.
+Each command defaults to this computer. Supply the same resource selection to all three, for example `--profile minimal` or `--bundle bench`. The test still runs in a disposable library. The interactive command uses the usual library for this checkout and selection.
 
 The [development record](../tools/linked-build.cjs) stays under `.local/linked-<digest>/link.json`. It contains the target, full build digest, intended `MyCartridges` path and a local HEAD value when available. The note records a commit ID from a direct Git directory. It makes no claim about local edits. Some worktrees and unsupported ref formats have no value. Universal skips remote addresses and never follows a Git directory pointer or runs Git for this check.
 
@@ -61,14 +61,14 @@ At launch Universal derives these values again. It compares the record byte for 
 
 ## Run both console checks
 
-Use `npm run console:smoke` for the hidden Signal Bench run. Each `Console check` line names the next step and the elapsed time since the first check. If the launcher times out, note the last step and the options you used. Only a complete summary and a successful exit confirm the run. [Stage the official selection and optional presentation assets](resources.md) before trying the second variant.
+Use `npm run console:smoke` to test Comet Run. For an isolated [Signal Bench check](agent-console-development.md), append `-- --bundle bench`. Each `Console check` line names the next step and the elapsed time since the first check. If the launcher times out, note the last step and the options you used. Only a complete summary and a successful exit confirm the run.
 
 ```sh
 npm run console:smoke -- --bundle official --snapshot
 npm run console -- --bundle official
 ```
 
-The second command opens the interactive console with the unchanged Comet Run, its log and the Game Gallery. Use `--plain` for the diagnostic landscape without Home audio. Add `--orbit` to try Orbit Relay and the Orbit Pad mapping after preparing the [local shop example](resources.md#optional-offline-shop-example). [Offline shop validation](resources.md#offline-shop-validation) also works on the included fixtures without Electron.
+The second command opens the interactive console with Comet Run, its log and the Game Gallery. Use `--plain` for the diagnostic landscape without Home audio. Add `--orbit` to try Orbit Relay and the Orbit Pad mapping after preparing the [local shop example](resources.md#optional-offline-shop-example). [Offline shop validation](resources.md#offline-shop-validation) also works on the included fixtures without Electron.
 
 For [optional controller testing](controllers.md), build the pinned SDL helper on the matching OS and CPU. Virtual tests run without physical controllers. Real gamepad access requires an explicit opt-in. For the native channel helper and more test combinations, see [console verification](console.md#verification).
 
@@ -114,9 +114,9 @@ npm run play:smoke
 npm run play
 ```
 
-These commands build the native development payload with Signal Bench, then launch it hidden for checks or in its own window. Press Enter twice, switch away and back, then press Enter again. Expect **Pulse 3**. Close the window to exit. Each launch uses disposable storage. Progress is discarded when the process ends.
+These commands build the native payload with Comet Run, then launch it hidden for checks or in its own window. Close the window to exit. Each launch uses disposable storage. Progress is discarded when the process ends.
 
-After [staging the pinned official selection](resources.md), use `npm run play:smoke -- --bundle official` or `npm run play -- --bundle official` for the original Comet Run. Both commands accept a native target ID after the bundle label. A build for a different OS or CPU needs a matching desktop to run. No arbitrary folders, browser profiles, catalog downloads or hardware permissions are needed.
+For the diagnostic game, use `npm run play:smoke -- --bundle bench` or `npm run play -- --bundle bench`. Press Enter twice, switch away and back, then press Enter again. Expect **Pulse 3**. Both commands accept a native target ID after the label. No other repository or hardware permissions are needed.
 
 Use **⌘L** on Mac or **Ctrl+L** on Windows and Linux to open the developer log while playing. The game pauses in place. Up and Down scroll, Left and Right cycle controls, Enter activates, X reloads, and Escape returns through dialogs and history. The log has separate temporary storage and no game API. Use the start link to resume.
 
@@ -124,4 +124,4 @@ On a development Mac with Swift 6, [compare the page API and tour](targets.md#co
 
 ### Check saves across restarts
 
-Run `npm run storage:smoke` or `npm run storage:smoke -- --bundle official`. Three native processes share one temporary test store. They check a local storage value written at close and an IndexedDB record updated on the second launch. The official run also checks [six Comet Run files](targets.md), including a failed save at the browser storage limit. The launcher removes its test directory after the last process exits.
+Run `npm run storage:smoke` or `npm run storage:smoke -- --bundle bench`. Three native processes share one temporary test store. They check a local storage value written at close and an IndexedDB record updated on the second launch. The official run also checks [six Comet Run files](targets.md), including a failed save at the browser storage limit. The launcher removes its test directory after the last process exits.

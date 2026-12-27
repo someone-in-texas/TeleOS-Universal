@@ -1,6 +1,6 @@
 # Development console
 
-From a checkout with the [native dependencies](../README.md#how-to-install), run `npm run console`. The first launch needs the locked Electron archive. Signal Bench, the Twilight sky and the menu audio work offline. After [preparing the pinned resources](resources.md), use `npm run console -- --bundle official` for Comet Run 4.0.1. Each build includes one reviewed offline cartridge. You can use either presentation with either selection.
+From a checkout with the [native dependencies](../README.md#how-to-install), run `npm run console`. The first launch needs the locked Electron archive. Comet Run, the Game Gallery catalog, the Twilight sky and menu audio are included. The game works offline. The [contributor guide](agent-console-development.md) describes the separate Signal Bench test.
 
 ## Screen readers on Linux
 
@@ -14,7 +14,7 @@ Press **Enter** to play. **Ctrl+Enter** suspends the game and moves focus back t
 
 With the suspended game selected on Home, press **Backspace** to open the close confirmation. **Cancel** has focus first. Press **Escape** to keep the session. To discard unsaved progress, press **Tab** and listen for **Close Game** before pressing **Enter**. In Orca’s Browse mode, the arrow keys can move the reading cursor while Cancel stays selected.
 
-With a game selected, **L** opens its Developer Log if available. On the included Signal Bench, **Tab** should announce the “Start the check” link. Press **F6** to move to the log controls. **Tab** or **Shift+Tab** moves between Home, Back (when available), Reload and Play or Resume. **Enter** activates the focused button. Press **F6** again to leave the buttons and return to the document. The toolbar clears its focused button when you leave it. **Escape** goes back or returns to Home. The log and the console toolbar use separate documents. Some desktop accessibility tools report focus in both at once.
+With a game selected, **L** opens its Developer Log if available. In the optional Signal Bench test, **Tab** should announce the “Start the check” link. Press **F6** to move to the log controls. **Tab** or **Shift+Tab** moves between Home, Back (when available), Reload and Play or Resume. **Enter** activates the focused button. Press **F6** again to leave the buttons and return to the document. The toolbar clears its focused button when you leave it. **Escape** goes back or returns to Home. The log and the console toolbar use separate documents. Some desktop accessibility tools report focus in both at once.
 
 In Orca’s Browse mode, the reading cursor can reach a link before the link has keyboard focus. If **Enter** only focuses “Start the check” and the log stays open, press **Enter** again to follow the link.
 
@@ -77,9 +77,9 @@ Follow the [offline transfer and recovery guide](save-data.md) for Comet Run, wh
 
 In **Settings → Sound**, use the minus and plus buttons or Left and Right on **Home music**. Each step stops at Off or 5. Select the row itself to cycle through all six levels. On Home, click the speaker to mute or restore the last audible level.
 
-Run `npm run console` and select Signal Bench. Set **Settings → Sound → Home music** to Off and leave **Menu sounds** on. Press Enter to launch, Ctrl+Enter to return Home and Enter again to resume. Listen for the launch chime, Home sound and shorter selection sound. Ctrl+Shift+S in the game should play the shutter sound on a successful capture.
+Run `npm run console` and select Comet Run. Set **Settings → Sound → Home music** to Off and leave **Menu sounds** on. Press Enter to launch, Ctrl+Enter to return Home and Enter again to resume. Listen for the launch chime, Home sound and shorter selection sound. Ctrl+Shift+S in the game should play the shutter sound on a successful capture.
 
-Turn off **Menu sounds** to silence those cues. Raise **Home music** to hear the loop again. To compare the two [example shops](resources.md#optional-offline-shop-example), start with `npm run console -- --bundle official --orbit` after preparing the game bundle and Orbit Arcade. In Discover, switch shops quickly and listen for the last selection after the fade. Press M to mute just that shop. Return Home and check that the loop resumes where it left off.
+Turn off **Menu sounds** to silence those cues. Raise **Home music** to hear the loop again. To compare the two [example shops](resources.md#optional-offline-shop-example), start with `npm run console -- --bundle official --orbit` after preparing Orbit Arcade. In Discover, switch shops quickly and listen for the last selection after the fade. Press M to mute just that shop. Return Home and check that the loop resumes where it left off.
 
 ### Add a local game
 
@@ -140,7 +140,7 @@ Only one document can be suspended. Its badge stays on its cover when you select
 
 ### Discover
 
-After [preparing the optional Orbit Arcade export](resources.md#optional-offline-shop-example), use `npm run console -- --orbit` with the fixture or `npm run console -- --bundle official --orbit` for both shops. The included Game Gallery lists five games. Browsing uses local images and tracks checked before playback. Public listing previews need a separate review or daily permission.
+After [preparing the optional Orbit Arcade export](resources.md#optional-offline-shop-example), use `npm run console -- --orbit` for both shops or `npm run console -- --bundle bench --orbit` to use only the test shop. The included Game Gallery lists five games. Browsing uses local images and tracks checked before playback. Public listing previews need a separate review or daily permission.
 
 - Move left and right to choose a shop. Press Return or A to enter. With no shops, this opens **Manage Shops**. Up moves through notification, reminder, music, Wishlist and management controls. Brackets or shoulder buttons switch shops even while a control is selected.
 - Move left and right through listings. Up, Down and the shoulder buttons change collections. Click the **Collection** count to open a list. The checkmark shows the current collection. Press Return to switch or Escape to keep your place. Each collection remembers its selection.
@@ -453,11 +453,11 @@ Standard builds verify the [included Home media](resources.md#home-artwork-and-a
 
 ## Verification
 
-Run the following on each [native target](targets.md) with its actual target ID. The last three require the approved exports.
+Run the following on each [native target](targets.md) with its actual target ID. The last command also requires the separate Orbit export.
 
 ```sh
-npm run console:smoke -- TARGET
-npm run storage:smoke -- TARGET
+npm run console:smoke -- --bundle bench TARGET
+npm run storage:smoke -- --bundle bench TARGET
 npm run console:smoke -- --bundle official --snapshot TARGET
 npm run storage:smoke -- --bundle official TARGET
 npm run console:smoke -- --bundle official --orbit --snapshot TARGET

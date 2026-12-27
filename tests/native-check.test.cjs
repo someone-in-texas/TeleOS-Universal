@@ -9,9 +9,10 @@ const { plan, matching, version, revision, records, collect, save } = require('.
 
 test('desktop plans use exactly the requested native target with temporary profiles and no hardware helpers', () => {
   for (const { id, arch } of targets) {
-    for (const args of [[], ['--bundle', 'official']]) {
+    for (const args of [[], ['--bundle', 'official'], ['--bundle', 'bench']]) {
       const preview = plan(['--plan', id, ...args])
       const run = plan(['--native', id, ...args])
+      assert.equal(run.official, !args.includes('bench'))
       assert.deepEqual(run.steps, preview.steps)
       assert.deepEqual(plan(['--virtualized', id, ...args]).steps, preview.steps)
       assert.deepEqual(plan(['--emulated', id, ...args]).steps, preview.steps)

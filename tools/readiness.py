@@ -300,7 +300,7 @@ class Run:
         self.observe(["BUILD-01"], "host")
 
     def trace(self, official):
-        args = ["--bundle", "official"] if official else []
+        args = [] if official else ["--bundle", "bench"]
         def invoke(mode):
             return self.execute([NPM, "run", "desktop:check", "--", "--" + mode, self.target, *args], 1050)
         require("Planned commands only." in invoke("plan"))
@@ -308,8 +308,6 @@ class Run:
         self.signals.append(result)
         if official:
             self.observe(["BUILD-05", "BUILD-06"], "host")
-        else:
-            self.observe(["SETUP-01"], "host")
         require(self.evidence.renderer(self.signals))
 
     def build_helper(self, name):
@@ -420,6 +418,8 @@ class Run:
             return self.finish()
         official = self.check("comet-and-gallery", lambda: self.trace(True), "BUILD-05", "host")
         if starter and official:
+            # Require Signal Bench pulses and a cold relaunch of the actual default.
+            self.observe(["SETUP-01"], "host")
             self.observe(DESKTOP, "host")
             if passed:
                 self.observe(BOTH, "host")

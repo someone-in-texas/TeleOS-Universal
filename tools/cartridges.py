@@ -1,5 +1,6 @@
 """Compile metadata for a reviewed offline payload. Never load this code inside a game."""
 import json
+import os
 import re
 
 from contract import bundle, manifests
@@ -15,8 +16,19 @@ APPROVED = {
 }
 
 
+def included(project):
+    """The same pinned selection as a public Mac export, available offline."""
+    plan = bundle.plan(bundle.profile(bundle.OFFICIAL), {"mac": project / "reference/mac/bundle"})
+    check(sha(plan.content) == APPROVED["official"], "review changed default before execution")
+    return plan
+
+
 def selection(project, label):
-    if label is None:
+    # Never pick up a staged directory implicitly. Older commands may still
+    # explicitly select a reviewed out/official export for comparison.
+    if label is None or (label == "official" and not os.path.lexists(project / "out/official")):
+        return included(project)
+    if label == "bench" and not os.path.lexists(project / "out/bench"):
         plan = bundle.plan(bundle.profile("fork"), bundle.roots([], project))
         check(sha(plan.content) == APPROVED["fork"], "review changed diagnostic before execution")
         return plan
@@ -27,7 +39,8 @@ def selection(project, label):
     version = sha(raw)
     check(version in APPROVED.values(), "only reviewed offline bundles can run")
     manifest = json.loads(raw)
-    check(APPROVED[manifest["profile"]] == version, "bundle identity mismatch")
+    required = {"official": "official", "bench": "fork"}.get(label, manifest["profile"])
+    check(manifest["profile"] == required and APPROVED[required] == version, "bundle identity mismatch")
     allowed = {**manifest["files"], "manifest.json": version}
     files = checked_files(root, allowed)
     files.pop("manifest.json")
