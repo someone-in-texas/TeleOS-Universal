@@ -6,13 +6,46 @@ from unittest.mock import patch
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from readiness import Evidence, MATRIX, ROOT, ev, raw_env, publish_local, validate_output, local_folder
+from readiness import Evidence, MATRIX, ROOT, ev, raw_env, publish_local, validate_output, local_folder, diagnoses
+import check_artifacts
 from readiness_results import check_tests, structured, WARNING, desktop
 from check_environment import arch, volumes
 from contract.safety import Invalid
 
 
 class Safety(unittest.TestCase):
+    def test_no_raw_failure_text_in_diagnostics(self):
+        self.assertEqual(diagnoses("EACCES private-path\nNo usable sandbox!\nEACCES\n"), ["chromium-sandbox", "access"])
+        self.assertEqual(diagnoses("::warning::unknown compiler detail"), [])
+
+    def test_only_reviewed_actions_output_is_announced(self):
+        environment = dict(os=dict(family="linux", version="6.12"), machine="arm64", backend="xvfb",
+                           processes={k: dict(arch="arm64", version=v) if v else None for k, v in
+                                      dict(node="24.12.0", python="3.13.1", helper=None, app=None, electron=None).items()})
+        sha = "b" * 40
+        with patch.dict("os.environ", {"GITHUB_RUN_ID": "13"}):
+            receipt = Evidence("linux-arm64", sha, "virtualized", environment, True)
+        receipt.limits.update({"no-helper", "no-electron", "partial"})
+        receipt.observe(["BUILD-01"], "host", "failed", "assertion")
+        seen = []
+        with tempfile.TemporaryDirectory(dir=ROOT / ".local/tmp") as tmp, patch.object(check_artifacts, "ROOT", Path(tmp)):
+            folder = Path(tmp)
+            report = folder / "out/evidence"
+            def collect(suite, run=13, commit=sha):
+                check_artifacts.collect("linux-arm64", suite, commit, run, folder, lambda: seen.append(True))
+            with self.assertRaises((ValueError, OSError, Invalid)):
+                collect("quick")
+            publish_local(report, "report.json", receipt.finish())
+            for args in [("quick", 12), ("quick", 13, "c" * 40), ("consume",), ("other",)]:
+                with self.assertRaises((ValueError, Invalid)):
+                    collect(*args)
+            self.assertEqual(seen, [])
+            collect("quick")
+            self.assertEqual((folder / "reviewed-results/report.json").read_bytes(), receipt.finish())
+            with self.assertRaises(OSError):
+                collect("quick")
+            self.assertEqual(seen, [True])
+
     def test_windows_volumes_and_machine(self):
         self.assertTrue(volumes(range(4), lambda _: ("NTFS", True)))
         for n in range(4):

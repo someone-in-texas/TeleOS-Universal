@@ -14,6 +14,8 @@ No target has completed parity review. Keep the sandbox enabled. If a check stop
 
 ## Candidate verification
 
+Follow the [desktop job guide](verification.md) to run quick or full checks, inspect a particular Actions run or review its sanitized results.
+
 See [the versioned checks](../vendor/contract/readiness/v1/policy.json) and the [locked source](../contract.lock.json). Use `python3 vendor/contract/readiness/v1/retest.py BASE_SHA HEAD_SHA --release` with full commit IDs. On Windows use `py -3`. Omit `--release` for routine development. Pure prose needs documentation and link checks. Code blocks, commands, shared dependencies, storage, device support, installation, packaging, workflow and unknown changes need wider verification. Repeat the core checks on every candidate, regardless of the preceding diff.
 
 The **source preview** needs every critical check on all four primary targets plus comparisons, clean setup, documented limitations, preview labeling and publication review. **Stable** adds current Mac and Universal candidates, aligned contracts including saves, approved versions, distribution checks, explicit review and at least 95% of expected behavior per target. Review every remaining gap. **Coordinated** retains exhaustive native results on the exact revisions. Publication always needs separate permission.

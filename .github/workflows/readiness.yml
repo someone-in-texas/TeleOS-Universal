@@ -1,0 +1,226 @@
+name: Universal verification
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        description: Check depth
+        required: true
+        options: [quick, full]
+        default: quick
+      target:
+        type: choice
+        description: Desktop to test
+        required: true
+        options: [all, linux-x64, linux-arm64, windows-x64, windows-arm64]
+        default: all
+  schedule:
+    - cron: '17 9 * * 2'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: universal-verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    if: >-
+      github.repository == 'someone-in-texas/TeleOS-Universal' &&
+      github.repository_id == '1509102626' &&
+      github.repository_owner_id == '225304264' &&
+      github.event.repository.fork == false &&
+      github.event.deleted != true &&
+      ((github.event.repository.visibility == 'private' && github.event.repository.private == true &&
+        github.event_name != 'schedule') ||
+       (github.event.repository.visibility == 'public' && github.event.repository.private == false &&
+        (github.event_name != 'schedule' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch))))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
+      targets: ${{ steps.plan.outputs.targets }}
+      exchange: ${{ steps.plan.outputs.exchange }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Select checks
+        id: plan
+        run: python3 -I vendor/contract/readiness/v1/routing.py TeleOS-Universal
+      - name: Validate lock and local links
+        if: steps.plan.outputs.mode != 'duplicate'
+        run: |
+          python3 -I tools/resources.py validate
+          python3 -I vendor/contract/readiness/v1/links.py
+
+  desktop:
+    needs: plan
+    if: needs.plan.outputs.mode == 'quick' || needs.plan.outputs.mode == 'full'
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.plan.outputs.targets) }}
+    runs-on: >-
+      ${{ matrix.target == 'windows-x64' && 'windows-2025' ||
+          matrix.target == 'windows-arm64' && 'windows-11-arm' ||
+          matrix.target == 'linux-arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: ${{ needs.plan.outputs.mode == 'full' && 35 || 12 }}
+    env:
+      TARGET: ${{ matrix.target }}
+      SUITE: ${{ needs.plan.outputs.mode }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          architecture: ${{ endsWith(matrix.target, '-arm64') && 'arm64' || 'x64' }}
+          package-manager-cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+          architecture: ${{ endsWith(matrix.target, '-arm64') && 'arm64' || 'x64' }}
+      - name: Prepare Linux display and desktop libraries
+        if: runner.os == 'Linux'
+        run: |
+          missing=()
+          for p in xvfb xauth dbus-x11 libgtk-3-0t64 libnss3 libasound2t64 libgbm1 libxss1 libatk-bridge2.0-0t64 libxtst6 libxkbcommon0; do
+            dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q 'install ok installed' || missing+=("$p")
+          done
+          if (( ${#missing[@]} )); then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends "${missing[@]}"
+          fi
+      - name: Run on the virtual X11 desktop
+        if: runner.os == 'Linux'
+        run: |
+          test "$(id -u)" != 0
+          options=()
+          if [[ "$SUITE" == full ]]; then options+=(--download); fi
+          dbus-run-session -- xvfb-run -a -s '-screen 0 1920x1080x24 -nolisten tcp' python -I tools/readiness.py "$SUITE" "$TARGET" --execution virtualized "${options[@]}"
+      - name: Run on the Windows desktop
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $options = @()
+          if ($env:SUITE -eq 'full') {
+            $options += '--download'
+            $arch = if ($env:TARGET -eq 'windows-arm64') { 'arm64' } else { 'amd64' }
+            $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+            $vs = & $vswhere -latest -products * -property installationPath
+            if (-not $vs) { throw 'Visual Studio is required for native helpers.' }
+            & (Join-Path $vs 'Common7/Tools/Launch-VsDevShell.ps1') -Arch $arch -HostArch $arch -SkipAutomaticLocation
+          }
+          python -I tools/readiness.py $env:SUITE $env:TARGET --execution virtualized @options
+          exit $LASTEXITCODE
+      - name: Validate the exact receipt and synthetic data
+        id: inspect
+        if: always() && !cancelled()
+        run: python -I tools/check_artifacts.py
+      - name: Keep the bounded report
+        if: always() && !cancelled() && steps.inspect.outputs.report == 'ready'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: checks-${{ matrix.target }}
+          path: ${{ runner.temp }}/reviewed-results/report.json
+          if-no-files-found: error
+          retention-days: 2
+      - name: Keep the exact synthetic pilot separately
+        if: env.SUITE == 'full' && success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pilot-${{ matrix.target }}
+          path: ${{ runner.temp }}/reviewed-pilot/pilot.json
+          if-no-files-found: error
+          retention-days: 2
+
+  exchange:
+    needs: [plan, desktop]
+    if: needs.plan.outputs.exchange == 'true' && needs.desktop.result == 'success'
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.plan.outputs.targets) }}
+    runs-on: >-
+      ${{ matrix.target == 'windows-x64' && 'windows-2025' ||
+          matrix.target == 'windows-arm64' && 'windows-11-arm' ||
+          matrix.target == 'linux-arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 6
+    env:
+      TARGET: ${{ matrix.target }}
+      SUITE: consume
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          architecture: ${{ endsWith(matrix.target, '-arm64') && 'arm64' || 'x64' }}
+          package-manager-cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+          architecture: ${{ endsWith(matrix.target, '-arm64') && 'arm64' || 'x64' }}
+      - name: Fetch only pilot fixtures produced by this run
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: pilot-*
+          path: .local/incoming
+          merge-multiple: false
+          digest-mismatch: error
+      - name: Verify all four routes into this target
+        if: runner.os == 'Linux'
+        run: xvfb-run -a python -I tools/readiness.py consume "$TARGET" --execution virtualized
+      - name: Verify all four routes into this target
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: python -I tools/readiness.py consume $env:TARGET --execution virtualized
+      - name: Validate the exact receipt and synthetic data
+        id: inspect
+        if: always() && !cancelled()
+        run: python -I tools/check_artifacts.py
+      - name: Keep the bounded report
+        if: always() && !cancelled() && steps.inspect.outputs.report == 'ready'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: imports-${{ matrix.target }}
+          path: ${{ runner.temp }}/reviewed-results/report.json
+          if-no-files-found: error
+          retention-days: 2
+      - name: Keep the exact synthetic pilot separately
+        if: matrix.target == 'linux-x64' && success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: return-linux-x64
+          path: ${{ runner.temp }}/reviewed-pilot/pilot.json
+          if-no-files-found: error
+          retention-days: 2
+
+  summary:
+    needs: [plan, desktop, exchange]
+    if: always() && needs.plan.result != 'skipped'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Report required jobs and propagate failures
+        env:
+          PLAN: ${{ needs.plan.result }}
+          MODE: ${{ needs.plan.outputs.mode }}
+          EXCHANGE: ${{ needs.plan.outputs.exchange }}
+          DESKTOP: ${{ needs.desktop.result }}
+          TRANSFERS: ${{ needs.exchange.result }}
+        run: |
+          printf 'Universal verification · %s · desktop %s · exchange %s\n' "$MODE" "$DESKTOP" "$TRANSFERS" >> "$GITHUB_STEP_SUMMARY"
+          python3 -I vendor/contract/readiness/v1/routing.py summary

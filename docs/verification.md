@@ -1,0 +1,61 @@
+# Checking a Universal candidate
+
+These instructions are for host maintainers. Players and game authors can use the [console guide](../README.md). No Platform checkout or automated workflow is needed to run the console.
+
+## Reproduce one desktop job
+
+Use a fresh disposable clone per invocation. Select a reviewed commit, leave the tree clean and run from its root. The runner replaces installed npm dependencies, prepares disposable profiles and writes to new directories. Never point it at your installation, a personal library or an existing backup.
+
+Install Git, native Node.js 24 with npm and 64-bit Python 3.9 or later. Full tests also need a native C++ toolchain, CMake and `tar`. Use a matching Visual Studio developer shell on Windows and a non-root graphical session on Linux. Verify the actual host and process CPU. Do not force a different architecture or turn off the sandbox.
+
+```sh
+git rev-parse HEAD
+git status --short
+python3 -I tools/readiness.py quick linux-x64 --execution native
+```
+
+In a second clean clone, choose the matching [target](targets.md#development-targets). Use `py -3` in place of `python3` on Windows. Select `--execution virtualized` in a matching-CPU VM. Translated or cross-compiled checks cannot supply these results.
+
+```sh
+python3 -I tools/readiness.py full linux-x64 --execution native --download
+```
+
+Quick installs with `npm ci --ignore-scripts`, verifies the contract and tools, runs focused regressions and launches the locked runtime under normal protections. Both modes may need network access to install dependencies and verify Electron. Full runs all tests, both starter and official [desktop probes](targets.md#collect-a-local-desktop-report), each native helper, their combined check and a separate smoke test of the unpacked unsigned archive. It exercises offline play after staging. `--download` permits retrieval of the pinned public Mac inputs and SDL source for full verification. Omit it only when the [reviewed inputs](resources.md) are already staged. No game catalog or private checkout is used to supply those files.
+
+Read `out/evidence/report.json`. A partial report, unexpected skip, missing file, unknown CPU or failing command needs investigation. Inspect raw diagnostics in the new `.local/readiness-*` directory only on that machine. Do not share this directory, the contents of `.local/desktop-*`, captures, personal files or software archives. Keep unsigned builds private. Remove only the disposable checkout after reviewing the results.
+
+## Hosted checks
+
+The [workflow](../.github/workflows/readiness.yml) runs with read-only contents, no persisted checkout credentials and actions pinned to full revisions. It verifies the target, Python, Node, Electron and native helpers separately. The [routing rules](../vendor/contract/readiness/v1/routing.py) select quick checks on routine changes, inexpensive checks for prose and a full run for a requested milestone. Private routine pushes use Linux x64. Public routine pushes use all four primary targets. Public high-risk pull requests and a weekly regression on the canonical public default branch use the full matrix. A fork has no access to another repository's credentials. Superseded runs cancel by ref.
+
+| Target | Standard hosted image | Limit of the evidence |
+| --- | --- | --- |
+| `linux-x64` | `ubuntu-24.04` | Virtual X11 display |
+| `linux-arm64` | `ubuntu-24.04-arm` | Virtual X11 display |
+| `windows-x64` | `windows-2025` | Server desktop |
+| `windows-arm64` | `windows-11-arm` | Virtual desktop |
+
+Use [standard runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) only. Verify NTFS with named streams for the actual working directories on Windows. The hosted runner can relocate the tested commit into a new verified NTFS scratch folder. A missing suitable volume blocks these checks. Xvfb cannot demonstrate Wayland, physical graphics, gamepad pairing or audio output.
+
+Each full desktop produces one fixed synthetic pilot. Only after all four succeed do four recipient jobs validate all producer files and exercise all sixteen transfer routes. Each recipient runs the installed save implementation against disposable data without executing anything from an artifact. Review the fixed Linux return fixture separately on the Mac. No physical media claim follows from this test. Each job publishes only validated JSON, with separate, two-day retention for the bounded report and the exact synthetic fixture when applicable. A focused retry does not certify all routes.
+
+## Select and inspect a run
+
+Check [account usage](https://github.com/settings/billing/usage), [budgets](https://github.com/settings/billing/budgets) and current rates before any private run. Use an enforced zero overage limit. Allow for job rounding and concurrent work. The plan and summary allow four and three minutes. Quick allows twelve minutes per target. Full allows thirty-five plus six per target. There are no automatic retries or paid fallbacks.
+
+[Manual dispatch](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow) requires the workflow on the default branch. Before that, a reviewed change on the canonical private `codex/teleos-3-readiness` branch can end its commit subject with `[CI quick]`, `[CI full]` or `[CI full windows-arm64]`. Other primary targets work in the same position. This selector is inactive on public repositories and pull requests. No default branch change is needed for a private pilot.
+
+```sh
+repo=someone-in-texas/TeleOS-Universal
+reviewed_sha=$(git rev-parse HEAD)
+# Only after the workflow is on the default branch, on an authorized ref
+gh workflow run readiness.yml --repo "$repo" --ref "$ref" -f mode=full -f target=all
+gh run list --repo "$repo" --commit "$reviewed_sha" --json databaseId,event,headSha,status,conclusion
+gh run watch "$run_id" --repo "$repo" --exit-status
+gh run view "$run_id" --repo "$repo" --json event,headSha,conclusion,jobs
+gh run download "$run_id" --repo "$repo" --name checks-linux-x64 --dir "$empty_folder"
+```
+
+Choose the numeric run ID for the exact event and commit. Supply a fresh empty destination. Verify **every** job and review failures even when another job succeeded. Diagnose before retrying. For a transient runner issue retry only the affected job with `gh run rerun "$run_id" --repo "$repo" --job "$job_id"`. For a code fix rerun on the new revision. Preserve the previous result. To roll back a workflow, cancel the specific run if authorized and review a new revert commit. Avoid resets or force pushes.
+
+Use a trusted Platform checkout to validate the downloaded file with `python3 teleos.py results FILE --target linux-x64 --revision SHA`. Review individual observations against the tested source and the [candidate criteria](targets.md#candidate-verification) before recording them. A successful run alone cannot promote a build.

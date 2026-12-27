@@ -29,6 +29,30 @@ NPM = shutil.which("npm.cmd" if os.name == "nt" else "npm")
 PYTHON = [sys.executable, "-I", "-B"]
 
 
+def diagnoses(output):
+    # No matched text, file names or compiler output crosses this boundary.
+    signatures = {
+        "chromium-sandbox": ("No usable sandbox", "SUID sandbox", "Failed to move to new namespace"),
+        "display": ("Missing X server", "cannot open display", "Unable to open X display"),
+        "shared-library": ("error while loading shared libraries", "Library not loaded:"),
+        "network": ("ETIMEDOUT", "ENOTFOUND", "ECONNRESET", "EAI_AGAIN", "HTTP Error 50"),
+        "dependency-lock": ("EINTEGRITY", "out of sync", "integrity checksum failed"),
+        "volume": ("ENOSPC", "No space left on device", "ERROR_DISK_FULL"),
+        "path-length": ("ENAMETOOLONG", "File name too long", "path too long"),
+        "access": ("EPERM", "EACCES", "Permission denied", "Access is denied"),
+        "compilation": ("CMake Error", "error C", "fatal error:", "error LNK"),
+        "deadline": ("timed out", "TimeoutError", "ETIMEDOUT"),
+        "graphics": (WARNING, "GPU process exited", "GPU process isn't usable"),
+        "desktop-probe": ("Check failed.", "Unexpected native check output"),
+    }
+    return [name for name, terms in signatures.items() if any(term in output for term in terms)]
+
+
+def explain(output):
+    for hint in diagnoses(output):
+        print("Failure category", hint, flush=True)
+
+
 def revision():
     code = "console.log(require('./tools/native-check.cjs').revision(process.cwd()))"
     value = subprocess.check_output(["node", "-e", code], cwd=ROOT, timeout=30,
@@ -125,6 +149,7 @@ class Run:
         if result.returncode:
             # Only literal test IDs and known stage names can enter the Actions log.
             failing = set(re.findall(r"^(?:✖ |not ok [0-9]+ - )([A-Z]+-[0-9]{2}|[PS][0-9]{2})\b", output, re.M))
+            explain(output)
             for key in sorted(failing & self.evidence.scope.keys()):
                 print("Failed test", key, flush=True)
                 method = self.evidence.scope[key]["evidence"][0]
@@ -210,7 +235,11 @@ class Run:
         log = self.logs / (name + "-compiler.log")
         with log.open("xb") as stderr:
             result = subprocess.run(command, stdout=subprocess.PIPE, stderr=stderr, cwd=ROOT,
-                                    env=self.env, timeout=1900, check=True)
+                                    env=self.env, timeout=1900)
+        if result.returncode:
+            with log.open("rb") as stderr:
+                explain(stderr.read(8 * 1024**2).decode("utf-8", "replace"))
+            result.check_returncode()
         value = result.stdout.decode("ascii").strip()
         require(ev.sha(value, 64))
         self.execute(["node", "tools/check-" + name + ".cjs", value], 150)
