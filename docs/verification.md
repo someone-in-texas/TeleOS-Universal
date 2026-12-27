@@ -54,6 +54,8 @@ The build check compares linked and portable output and runs a relocated package
 
 The Windows combined check runs two isolated consoles side by side under **one 90-second deadline**. Both use the same linked official build, theme, Orbit example, virtual SDL controllers, power service and channel helper. One follows play, Settings, Save Data, Gallery and controller handoffs. The other starts a fresh library, connects four virtual controllers, installs games, tests updates and shuts down. Each checks isolation and the accessibility tree for its own screens. Both must exit successfully. The launcher rejects missing or duplicate results, mismatched targets and late exits before it issues the complete report. This checks both paths with all helpers active. It does not time a single session switching between them.
 
+The library starts first. Once Home and its native helpers are ready, the play session starts with the time left on that same clock. A failure to start Home or read power is reported separately from a missing result. Neither test retries a failed check.
+
 After staging the official content, use the target and the three build IDs from the same checkout. The full verification script handles this automatically.
 
 ```sh

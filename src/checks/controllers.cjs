@@ -384,11 +384,16 @@ async function verifyControllers(desktop) {
   assert.equal(menu.layer.key, 'details')
   assert.equal(menu.phase, 'home')
   assert.ok(!desktop.live)
-  tap(1, 1)
-  await changed(() => !menu.layer, 'dismiss details')
-  assert.equal(menu.focus, 'game')
+  // A menu transition can finish before the separate SDL helper reports
+  // its vibration. Observe the dismissal itself, including the stop, so
+  // that a delayed Back pulse cannot masquerade as a left-edge pulse.
+  const idle = () => !hub.players[0].motor.active && !service.pending.size &&
+    hub.now() - hub.players[0].lastPulse >= 75
+  await changed(idle, 'previous menu haptic')
   const pulses = []
+  let stopped = false
   controllers.inspectMotor = event => {
+    if (event.key === 1) stopped = !event.low && !event.high
     if (event.low || event.high) pulses.push([event.key, event.low, event.high])
   }
   const pulse = async (bit, low, high) => {
@@ -396,9 +401,12 @@ async function verifyControllers(desktop) {
     tap(1, bit)
     await changed(() => pulses.length > length, 'menu haptic')
     assert.deepEqual(pulses[length], [1, low, high])
-    await changed(() => controllers.lastOutput.low === 0 && controllers.lastOutput.high === 0, 'menu stop')
-    await wait(85)
+    await changed(() => stopped && idle(), 'menu stop')
   }
+  await pulse(1, 3604, 0)
+  await changed(() => !menu.layer, 'dismiss details')
+  assert.equal(menu.focus, 'game')
+  assert.deepEqual(pulses.splice(0), [[1, 3604, 0]])
   tap(1, 13)
   await wait(110)
   assert.equal(pulses.length, 0)

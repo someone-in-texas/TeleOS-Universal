@@ -54,6 +54,8 @@ def diagnoses(output):
         "preview-receipt": ("missing console result", "excessive preview output", "unexpected profile after exit"),
         "graphics": (WARNING, "GPU process exited", "GPU process isn't usable"),
         "desktop-probe": ("Check failed.", "Unexpected native check output"),
+        "home-start": ("Desktop check failed: Home did not start",),
+        "power-read": ("Desktop check failed: Power reading unavailable",),
         "settings-layout": ("function setupFits()", "Check location: src/checks/settings.cjs:"),
         "reader-layout": ("Missing reader layout at ",),
         "guided-check": ("Check location: src/checks/compatibility.cjs:",),

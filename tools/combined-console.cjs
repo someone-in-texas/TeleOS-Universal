@@ -19,16 +19,25 @@ function read(lines, part, target) {
 
 async function combinedConsole(target, launch, accept, now = () => performance.now()) {
   const deadline = now() + 90000
+  // Let the library finish starting Chromium and the native helpers before
+  // starting another copy. Never give the second process a fresh deadline.
+  const ready = Promise.withResolvers()
   const checks = await Promise.allSettled(sessions.map(async part => {
+    if (part === 'play') assert.ok(await ready.promise && now() < deadline, 'Library did not open in time')
     const lines = []
     const receive = line => {
+      if (part === 'library' && /^Console check \+\d{1,3}\.\ds  Home$/.test(line)) ready.resolve(true)
       if (!line.startsWith('TELEOS_')) return false
       if (lines.length < 2) lines.push(line)
       return true
     }
-    const passed = await launch(part, deadline, receive)
-    assert.ok(passed && now() <= deadline, 'Combined console failed in ' + part)
-    return read(lines, part, target)
+    try {
+      const passed = await launch(part, deadline, receive)
+      assert.ok(passed && now() <= deadline, 'Combined console failed in ' + part)
+      return read(lines, part, target)
+    } finally {
+      if (part === 'library') ready.resolve(false)
+    }
   }))
   // Drain both processes before cleaning either temporary profile.
   for (const check of checks) if (check.status === 'rejected') throw check.reason

@@ -41,6 +41,8 @@ class Safety(unittest.TestCase):
         self.assertEqual(list(checkpoints("Missing reader layout at 1.5 private")), [])
         self.assertEqual(diagnoses("EACCES private-path\nNo usable sandbox!\nEACCES\n"), ["chromium-sandbox", "access"])
         self.assertEqual(diagnoses("::warning::unknown compiler detail"), [])
+        self.assertEqual(diagnoses("Desktop check failed: Home did not start\nprivate details"), ["home-start"])
+        self.assertEqual(diagnoses("Desktop check failed: Power reading unavailable"), ["power-read"])
         self.assertEqual(diagnoses("Check location: src/checks/settings.cjs:42:7 private details"),
                          ["settings-layout"])
         self.assertEqual(diagnoses("Check location: src/checks/not-public.cjs:10:4"), [])
