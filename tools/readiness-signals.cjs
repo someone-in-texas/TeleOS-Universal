@@ -12,6 +12,7 @@ function signals({ target, official }, { probe, game, home, phases }) {
   assert.equal(home.compatibility, true)
   assert.equal(home.suspendedRevision, true)
   assert.equal(home.homeFocus, true)
+  assert.equal(home.coreAccess, true)
   assert.equal(home.shopFocus, true)
   assert.equal(home.displaySequence, true)
   assert.equal(home.signalBench, !official)
@@ -34,7 +35,7 @@ function signals({ target, official }, { probe, game, home, phases }) {
   const media = game.rendering.video.mp4 === 'pixels verified'
   return { target, arch, electron, official, gpuExit, webgl, media,
     signal: !official, managed: official, saveData: home.saveData, compatibility: home.compatibility,
-    homeFocus: home.homeFocus, shopFocus: home.shopFocus,
+    homeFocus: home.homeFocus, shopFocus: home.shopFocus, coreAccess: home.coreAccess,
     bridge: game.documentStart, resume: home.resume, offline: game.offline,
     setup: probe.nodeAbsent && probe.popupDenied && probe.geolocation === 'denied' }
 }

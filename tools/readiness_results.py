@@ -36,6 +36,7 @@ PAIRED = {
     "PHOTO-05": "cancel an eight-filter preview without creating a copy or changing the original",
     "HOME-02": "all eight orders keep the twentieth shortcut separate from the footer",
     "HOME-03": "open only a visible update count",
+    "HOME-05": "keyboard activation accepts one reply from the requested Home view",
     "HOME-06": "reproduce the recorded Home, Gallery and Discover wheel decisions",
     "HOME-09": "eight stable library orders preserve the shelf on ties",
     "MENU-01": "volume, restore and toggles respect defaults, bounds and persistence",
@@ -131,7 +132,8 @@ def desktop(text, target, revision, execution, official):
             and legacy["arch"] == signal["arch"] == target.split("-")[1]
             and signal["electron"] == MATRIX["electron"] and signal["official"] is official
             and signal["managed"] is official and signal["signal"] is not official)
-    for name in ("saveData", "compatibility", "homeFocus", "shopFocus", "bridge", "resume", "offline", "setup"):
+    for name in ("saveData", "compatibility", "homeFocus", "shopFocus", "coreAccess",
+                 "bridge", "resume", "offline", "setup"):
         require(signal[name] is True)
     for name in ("gpuExit", "webgl", "media"):
         require(type(signal[name]) is bool)

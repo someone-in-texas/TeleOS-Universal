@@ -1043,6 +1043,7 @@ async function checkConsole(desktop, target) {
   Object.assign(result, await check('repositories', checks.verifyRepository))
   Object.assign(result, await check('public', checks.verifyPublicShop))
   Object.assign(result, await check('exit', checks.verifyShutdown))
+  result.coreAccess = require('../checks/accessibility.cjs').coreAccess(desktop.contents, result)
   console.log('TELEOS_CONSOLE ' + JSON.stringify({ ...result, target: target.id }))
 }
 

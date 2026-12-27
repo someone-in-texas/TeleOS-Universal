@@ -75,7 +75,7 @@ async function walkthrough(desktop, { changed, keys, paint }) {
     return list.querySelectorAll('dd').length === 9 && list.scrollHeight <= list.clientHeight + 1 &&
       [...list.querySelectorAll('dl > div')].every(row => row.scrollWidth <= row.clientWidth + 1)
   }))
-  if (process.argv.includes('--snapshot')) await paint(contents, 'compatibilityResults')
+  await paint(contents, 'compatibilityResults')
   await desktop.dispatch('select', true)
   await focused('trialResults')
   const [text, locked] = await read(contents, function review() {
@@ -88,10 +88,17 @@ async function walkthrough(desktop, { changed, keys, paint }) {
       [...document.querySelectorAll('#layer .description, #layer .choices, #layer .choice')].every(
         node => node.scrollWidth <= node.clientWidth + 1)
   }))
-  if (process.argv.includes('--snapshot')) await paint(contents, 'compatibilityReport')
+  await paint(contents, 'compatibilityReport')
   assert.ok(Object.values(JSON.parse(text).observed).every(item => item === 'skipped'))
   await desktop.dispatch('right', true)
   await until(contents, function scrolled() { return document.querySelector('#checkInstructions').scrollTop > 0 })
+  keys(contents, 'Return')
+  await focused('trialReview')
+  keys(contents, 'Return')
+  await focused('trialResults')
+  assert.equal(await read(contents, function sameReport() {
+    return document.querySelector('.localReport').textContent
+  }), text)
   await click('trialExport')
   await focused('trialReview')
   assert.equal(check.step, 'confirm')

@@ -225,6 +225,30 @@ async function galleryMotion(desktop) {
   })
 }
 
+// Count only completed tree inspections from this Home window. Some painted
+// frames are games or transitions and do not have a dialog to inspect.
+const inspected = new WeakMap()
+function record(contents, scene) {
+  if (!inspected.has(contents)) inspected.set(contents, new Set())
+  inspected.get(contents).add(scene)
+}
+
+function coreAccess(contents, { catalog, liveFlight }) {
+  const seen = inspected.get(contents)
+  inspected.delete(contents)
+  const paths = [
+    'home', 'paused', 'updated', 'details', 'settings', 'settingsControllers', 'settingsAccessibility',
+    'settingsSaveData', 'settingsSystem', 'compatibility', 'compatibilityResults', 'compatibilityReport',
+    'keys', 'import', 'types', 'paired', 'saveStorage', 'saveGallery', 'saveAlbum', 'saveBackup', 'saveFiles',
+    'emptyGallery', 'album', 'photo', 'filter', 'stats', 'record', 'libraryActions', 'libraryTwentieth',
+    'addGame', 'localReview', 'gameAccess', 'shop', 'manageShop', 'shopAccess', 'updateReview', 'power'
+  ]
+  if (catalog) paths.push('shopDetails', 'shopPreview', 'wishlist')
+  if (liveFlight) paths.push('saveDetail')
+  for (const scene of paths) assert.ok(seen?.has(scene), 'Missing accessibility inspection for ' + scene)
+  return true
+}
+
 async function accessibleHome(contents, state, title) {
   await inspect(contents, nodes => {
     const buttons = nodes.filter(n => n.role.value === 'button')
@@ -262,6 +286,7 @@ async function accessibleHome(contents, state, title) {
       assert.equal(name.includes('New, never played'), state === 'home')
     }
   })
+  record(contents, state)
 }
 
 async function panelControls(contents, scene) {
@@ -278,6 +303,7 @@ async function panelControls(contents, scene) {
       'Unnamed control on ' + scene)
     assert.equal(controls.filter(n => has(n, 'focused', true)).length, 1, 'Missing active control on ' + scene)
   })
+  record(contents, scene)
 }
 
 async function quietHeader(desktop) {
@@ -416,4 +442,5 @@ async function focusControl(contents, selector) {
   })
 }
 
-module.exports = { accessibleHome, panelControls, quietHeader, contrast, homeReceipts, focusControl, homeMotion, galleryMotion, homeFocus }
+module.exports = { accessibleHome, panelControls, coreAccess, quietHeader, contrast, homeReceipts, focusControl,
+  homeMotion, galleryMotion, homeFocus }

@@ -286,7 +286,8 @@ test('candidate signals preserve renderer, unavailable media and incomplete stor
     const [host, input] = sample('windows-arm64', official)
     const { home, phases, game } = input
     Object.assign(home, { runtime: { arch: 'arm64', electron }, saveData: true, compatibility: true, signalBench: !official,
-      softwareOutput: true, suspendedRevision: true, homeFocus: true, shopFocus: true, displaySequence: true })
+      softwareOutput: true, suspendedRevision: true, homeFocus: true, shopFocus: true, coreAccess: true,
+      displaySequence: true })
     for (const phase of phases) {
       phase.benchCheckpoint = !official
       phase.relocated = !official
@@ -298,7 +299,7 @@ test('candidate signals preserve renderer, unavailable media and incomplete stor
     assert.throws(() => signals(host, { ...input, home: { ...home, softwareOutput: false } }))
     assert.throws(() => signals(host, { ...input, home: { ...home, suspendedRevision: false } }))
     assert.throws(() => signals(host, { ...input, home: { ...home, displaySequence: false } }))
-    for (const name of ['homeFocus', 'shopFocus']) {
+    for (const name of ['homeFocus', 'shopFocus', 'coreAccess']) {
       assert.equal(ok[name], true)
       assert.throws(() => signals(host, { ...input, home: { ...home, [name]: false } }))
     }
