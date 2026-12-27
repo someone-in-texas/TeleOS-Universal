@@ -86,6 +86,12 @@ Each full desktop produces one fixed synthetic pilot. A full matrix hands off on
 
 An unrelated desktop failure still allows the transfer checks to run. A missing or changed pilot fails the transfer check. Neither matrix can mask the other’s failures. A focused retry keeps the pilot local to that job. Each upload contains only a validated JSON report or a single exact fixture and expires after two days. Never run code from a downloaded artifact.
 
+### Interpreting a Windows pass
+
+In separate checks on Windows Server 2025 x64 and Windows 11 ARM64, the library and play sessions both exited within their individual limits. Read the two exit times and the combined result from the same job. The combined time includes setup and both sessions, so it can exceed 90 seconds. Neither result covers a physical controller, battery transitions or an interactive Windows 11 x64 session.
+
+A targeted run exercises one desktop. Before reviewing a candidate, repeat the full matrix on a single revision and check all four transfer recipients. Keep the earlier failures visible with their original images and test schedules.
+
 ### Diagnosing a failed check
 
 For `settings-layout` on X11, check the virtual screen size. Electron can shrink a window that exactly fills a 1920 × 1080 display to 1919 × 1079. Reproduce the hosted desktop with `xvfb-run -a -s '-screen 0 2560x1440x24 -nolisten tcp'` before the verification command. Settings still has to render at both 850 × 480 and 1920 × 1080.

@@ -8,8 +8,8 @@ Use these observations to choose what to try. Each describes a particular develo
 
 | Desktop | Software checks | Still to check |
 | --- | --- | --- |
-| Windows x64 | The Windows Server 2025 VM ran Comet Run, the NTFS checks, the controller, power and update helpers together, and the relocated archive. | Windows 11 x64, real controllers, battery and display changes |
-| Windows ARM64 | The Windows 11 VM ran the individual helpers. The combined check needs a fresh run with both sessions. | Combined play and shutdown, physical input, battery and display changes |
+| Windows x64 | A Windows Server 2025 VM ran Comet Run, verified NTFS storage and reopened a relocated build. Both sessions closed with all three helpers active. | Windows 11 x64, real controllers, battery and display changes |
+| Windows ARM64 | A Windows 11 VM passed the same checks, including play and shutdown with the controller, power and update helpers active. | Physical controllers, battery and display changes |
 | Linux on x64 and ARM64 | Both CPUs ran the console and storage checks in Ubuntu 22.04 virtual desktops using X11 | Graphics including WebGL 2, audio, controller hotplug, sleep and display changes on each CPU |
 | macOS | Development runs on Apple Silicon | Intel execution and distribution checks. [TeleOS for Mac](https://github.com/someone-in-texas/TeleOS-for-Mac) remains the recommended Mac edition. |
 
