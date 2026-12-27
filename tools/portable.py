@@ -15,7 +15,7 @@ from zipfile import BadZipFile, ZipInfo, ZipFile, ZIP_DEFLATED
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from archives import ROOT, MATRIX, MAX_ZIP
-from payload import build
+from payload import build, home_options
 from preview_layout import Layout, check, permissions
 import preview_helpers
 import preview_pads
@@ -132,7 +132,7 @@ def main():
     source.add_argument("--directory", type=Path, help="folder of pinned Electron ZIPs")
     source.add_argument("--download", action="store_true", help="fetch each pinned runtime into memory")
     parser.add_argument("--bundle", help="approved resource staging label")
-    parser.add_argument("--theme", action="store_true", help="include the reviewed local presentation export")
+    home_options(parser)
     preview_pads.options(parser)
     preview_helpers.options(parser)
     args = parser.parse_args()

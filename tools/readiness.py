@@ -340,7 +340,7 @@ class Run:
         all_helpers = len(selected) == 3
         options = ["--bundle", "official"]
         if all_helpers:
-            options += ["--theme", "--orbit", "--linked"]
+            options += ["--orbit", "--linked"]
             self.execute([NPM, "run", "build", "--", self.target, *options])
             if self.target.startswith("windows-"):
                 options.append("--parallel-console")

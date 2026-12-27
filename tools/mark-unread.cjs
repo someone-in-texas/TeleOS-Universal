@@ -22,7 +22,7 @@ async function main(args) {
   }
   const { id, bundle, profile } = input
   const target = host()
-  const app = build(target, bundle, false, false, profile, true)
+  const app = build(target, bundle, undefined, false, profile, true)
   return report(await markInstalled(app, target.id, scratch().local, id), id)
 }
 

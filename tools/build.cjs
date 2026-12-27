@@ -27,7 +27,13 @@ function takeProfile(args) {
   if (name) return { name, roots }
 }
 
-function build(target, bundle, theme = false, orbit = false, profile, quiet = false) {
+function appearance(args) {
+  const flags = args.filter(arg => arg === '--theme' || arg === '--plain')
+  if (flags.length > 1) throw new Error('Choose at most one of --theme and --plain')
+  if (flags.length) return flags[0] === '--theme'
+}
+
+function build(target, bundle, theme, orbit = false, profile, quiet = false) {
   const root = path.resolve(__dirname, '..')
   const [python, ...prefix] = process.platform === 'win32' ? ['py', '-3'] : ['python3']
   const args = [...prefix, '-I', 'tools/payload.py', target.id]
@@ -41,7 +47,7 @@ function build(target, bundle, theme = false, orbit = false, profile, quiet = fa
     }
     args.push(bundle)
   }
-  if (theme) args.push('--theme')
+  if (theme !== undefined) args.push(theme ? '--theme' : '--plain')
   if (orbit) args.push('--orbit')
   const folder = execFileSync(python, args,
     { cwd: root, timeout: 30000, encoding: 'utf8', ...(quiet && { stdio: 'pipe' }) }).trim()
@@ -53,20 +59,21 @@ function build(target, bundle, theme = false, orbit = false, profile, quiet = fa
 if (require.main === module) {
   const input = process.argv.slice(2)
   const profile = takeProfile(input)
-  const flags = input.filter(value => ['--theme', '--orbit', '--linked'].includes(value))
+  const theme = appearance(input)
+  const flags = input.filter(value => ['--theme', '--plain', '--orbit', '--linked'].includes(value))
   const args = input.filter(value => !flags.includes(value))
   const id = args[0] === '--bundle' ? undefined : args.shift()
   const linked = flags.includes('--linked')
   if (linked && id && id !== host().id) throw new Error('Use --linked only for this computer')
   if (new Set(flags).size !== flags.length || (args.length && (args.length !== 2 || args[0] !== '--bundle'))) {
-    throw new Error('Use one target or all with optional --bundle LABEL or --profile NAME, --theme, --orbit or local --linked')
+    throw new Error('Use one target or all with optional --bundle LABEL or --profile NAME, --theme or --plain, --orbit or local --linked')
   }
   for (const target of id === 'all' ? validate() : [id ? select(id) : host()]) {
-    const app = build(target, args[1], flags.includes('--theme'), flags.includes('--orbit'), profile)
+    const app = build(target, args[1], theme, flags.includes('--orbit'), profile)
     if (linked) {
       require('./linked-build.cjs').linkedBuild(target, app, true)
       console.log('Development build linked to this checkout.')
     }
   }
 }
-module.exports = { build, takeProfile }
+module.exports = { appearance, build, takeProfile }

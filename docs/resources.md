@@ -40,11 +40,11 @@ Review the list, source files, checksums and permissions before opening a game. 
 
 The interactive console stores each fork's library under `.local/profile-<manifest SHA-256>/console-v1`. Changing the selection or a file digest starts a separate library. Rebuilding the earlier selection returns to its library. Keep these folders if you want to revisit test data. Even a fork that selects the standard starter uses separate storage.
 
-Use `--profile` only in a development checkout. The optional Home theme works after preparation. Leave out `--bundle`, `--orbit`, snapshots, account access and native helpers. The included shop must match the reviewed Gallery selection. Use Discover for a custom shop. These previews cannot be used for a portable package, release or native desktop report. To create an individual game, follow the [authoring guide](authoring.md) instead.
+Use `--profile` only in a development checkout. Profiles keep their diagnostic presentation unless you add `--theme`. Leave out `--bundle`, `--orbit`, snapshots, account access and native helpers. The included shop must match the reviewed Gallery selection. Use Discover for a custom shop. These previews cannot be used for a portable package, release or native desktop report. To create an individual game, follow the [authoring guide](authoring.md) instead.
 
 ## Try Comet Run and the Home theme
 
-From the root of a trusted Universal checkout, you can prepare the same starter game, controller profiles, shop snapshot and Home artwork and audio as TeleOS for Mac 2.1.0. You only need this checkout. To use your own game or the offline starter, skip this step.
+The [Home artwork and audio](#home-artwork-and-audio) are already included. To add Comet Run, two controller profiles and the Game Gallery from TeleOS for Mac 2.1.0, start at the root of a trusted Universal checkout. Skip this step to use your own game or the offline starter.
 
 Review the list offline. If you want those files, run the download command once. On Windows substitute `py -3` for `python3`. Use the [preview setup](../README.md#how-to-install) for the npm commands.
 
@@ -52,13 +52,13 @@ Review the list offline. If you want those files, run the download command once.
 python3 -I tools/official.py --list
 python3 -I tools/official.py --download
 python3 -I tools/official.py --check
-npm run console:smoke -- --bundle official --theme
-npm run console -- --bundle official --theme
+npm run console:smoke -- --bundle official
+npm run console -- --bundle official
 ```
 
-The [helper](../tools/official.py) reads 79 public files (about 21.4 MiB) from [one Mac commit](https://github.com/someone-in-texas/TeleOS-for-Mac/tree/fc3e814f16f52e65c06a2c87944fab8f150630aa) over HTTPS at `raw.githubusercontent.com`. It uses no login or Git checkout. The [official selection](../vendor/contract/profiles/official.json) and [Home pin](../reference/mac/home.json) identify the inputs by name and SHA-256. The Game Gallery snapshot includes its catalog, artwork, audio and notice. Other listed games and the Orbit example stay separate.
+The [helper](../tools/official.py) reads 70 public files (about 17.7 MiB) from [one Mac commit](https://github.com/someone-in-texas/TeleOS-for-Mac/tree/fc3e814f16f52e65c06a2c87944fab8f150630aa) over HTTPS at `raw.githubusercontent.com`. It uses no login or Git checkout. The [official selection](../vendor/contract/profiles/official.json) identifies the inputs by name and SHA-256. The Game Gallery snapshot includes its catalog, artwork, audio and notice. Other listed games and the Orbit example stay separate.
 
-Only `--download` requests resources. The shared staging tool prepares `out/official` and the helper places the optional theme under `.local/inputs/home`. Both are ignored. Existing matching selections are reused. If an existing folder differs, inspect it and preserve any work. A separate fresh checkout is a safe way to retry. The offline `--check` verifies both selections. Repeat the last command to play. For developers with a local reference, the [manual export](#build-with-a-reviewed-cartridge) below produces the same inputs.
+Only `--download` requests resources. The staging tool prepares `out/official` or reuses an existing matching bundle. If an existing folder differs, inspect it and preserve any work. A separate fresh checkout is a safe way to retry. The offline `--check` verifies both the game bundle and the included Home files. Repeat the last command to play. For developers with a local reference, the [manual export](#build-with-a-reviewed-cartridge) below produces the same inputs.
 
 ## Repeat a build
 
@@ -100,17 +100,17 @@ npm run build -- all --bundle official
 
 The second build contains the original Comet Run 4.0.1 files, stock profiles, shop snapshot and notices. The builder checks an approved manifest digest, every resource byte and each cartridge declaration. The generated host catalog includes profile and shop metadata and a separate list of game runtime files. A modified manifest, relabeled package, extra file or link fails before assembly. A build does not execute resource scripts.
 
-## Optional Mac presentation assets
+## Home artwork and audio
 
-The public reference supplies a separate Home background, controller mark, music and six cues. The development build can include those files and their notices for a direct comparison. The default build remains offline and independent. Use the same verified public Git revision as above. The input must be a new, dedicated export.
+The [Platform selection](../vendor/contract/home.json) pins the Twilight sky, controller mark, Night Window loop, six cues and original notices to the public Mac revision. The builder verifies the [included files](../reference/mac/home/) and places them in `presentation/`. Standard builds use these files with the starter and the official bundle. No download or existing installation is required for this step. Keep the [media notice](../reference/mac/home/NOTICE) and review rights before distribution.
 
 ```sh
-mkdir -p .local/inputs
-mkdir .local/inputs/home && git -C "$PUBLIC_MAC" archive fc3e814f16f52e65c06a2c87944fab8f150630aa -- LICENSE NOTICE Resources/Mark.png Resources/Twilight.png Resources/Audio | tar -x -C .local/inputs/home
-npm run build -- all --bundle official --theme
+npm run console:smoke
+npm run console:smoke -- --plain
+npm run console:smoke -- --profile minimal --theme
 ```
 
-The optional `--theme` checks the complete [Home pin](../reference/mac/home.json), then stages the media and original notices in a separate presentation directory. The cartridge manifest remains identical. This material is covered by the [specific media notice](https://github.com/someone-in-texas/TeleOS-for-Mac/blob/fc3e814f16f52e65c06a2c87944fab8f150630aa/NOTICE). Keep the attribution and review rights before distribution. Never treat the media as standalone assets or as evidence of endorsement.
+`--plain` omits Home media for a diagnostic build. A missing or altered source file stops a standard build with instructions for this fallback. Keep a damaged checkout intact and compare with a clean copy. Older `--theme` commands use the included copy. An earlier `.local/inputs/home` export stays untouched. Neither flag changes the cartridge manifest, player preferences or library selection.
 
 ## Optional offline shop example
 

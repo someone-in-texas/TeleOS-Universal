@@ -3,7 +3,7 @@ const { select } = require('./targets.cjs')
 const { electron } = require('../targets.json')
 const { graphicsWarning } = require('../src/checks/progress.cjs')
 const { expectedTour } = require('../src/checks/comet-tour.cjs')
-const { revision: baseline } = require('../reference/mac/home.json')
+const { revision: baseline } = require('../vendor/contract/home.json')
 
 function check(value, reason = 'Incomplete or inconsistent desktop check') {
   if (!value) throw new Error(reason)

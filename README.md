@@ -15,7 +15,7 @@ https://github.com/user-attachments/assets/eb77dcc7-5fce-4105-ae2d-91f8e1ed3fcc
 
 [Download in 1080p](https://github.com/someone-in-texas/TeleOS-for-Mac/releases/download/v2.1.0/TeleOS-2.1.0-Overview.mp4) · [Transcript](https://github.com/someone-in-texas/TeleOS-for-Mac/blob/fc3e814f16f52e65c06a2c87944fab8f150630aa/docs/overview/Transcript.md) · [English captions](https://github.com/someone-in-texas/TeleOS-for-Mac/blob/fc3e814f16f52e65c06a2c87944fab8f150630aa/docs/overview/TeleOS.en.vtt)
 
-*The film and screenshots show TeleOS for Mac 2.0–2.1. Universal’s [optional Home theme](#build-options) uses the same artwork. The starter background, desktop shortcuts and newer Settings screens differ.*
+*The film and screenshots show TeleOS for Mac 2.0–2.1. Universal now starts with the same Home artwork and music. Desktop shortcuts and newer Settings screens differ.*
 
 ## How to install
 
@@ -97,11 +97,11 @@ For game and controller updates, the preview needs the optional [channel helper]
 
 ## Build options
 
-The starter and [your own games](#make-your-first-game) work with this checkout alone. To try **Comet Run** with the Home music, artwork, controller profiles and Game Gallery, [prepare the optional bundle](docs/resources.md#try-comet-run-and-the-home-theme). It downloads about 21 MiB of verified public files once. You can skip cloning any other repository.
+Signal Bench and [your own games](#make-your-first-game) work with this checkout alone. The Twilight sky, controller mark and menu sounds are included. Adjust the Home music in **Settings → Sound**.
 
 [Physical controllers](docs/controllers.md#device-build-and-limits) and [managed GitHub installs](docs/updates.md#shop-markers) have separate setup steps.
 
-For the artwork and music in the video, follow the [resource guide](docs/resources.md#try-comet-run-and-the-home-theme) to review the download. After preparation, launch with `npm run console -- --bundle official --theme`.
+To try **Comet Run**, two additional controller profiles and the Game Gallery, [review the optional bundle](docs/resources.md#try-comet-run-and-the-home-theme). The one-time download is about 18 MiB. Then launch with `npm run console -- --bundle official`. You can skip cloning any other repository.
 
 ## Play
 

@@ -30,7 +30,7 @@ node --test tests/saves.test.cjs
 python3 -I tools/official.py --check
 npm run play:smoke -- --bundle official macos-arm64
 npm run storage:smoke -- --bundle official macos-arm64
-npm run console:smoke -- --bundle official --theme --snapshot macos-arm64
+npm run console:smoke -- --bundle official --snapshot macos-arm64
 ```
 
 Select your actual target. The offline official bundle is a prerequisite for Comet Run. [The reviewed overlay](../reference/comet-v1.json) describes the portable pilot changes applied during packaging to the verified public game. The base reference remains pinned. Use the ordinary console smoke on the sample bundle too. Keep the long simulated handoff test separate from evidence on two physical machines.
@@ -53,7 +53,7 @@ npm run console:smoke -- --linked
 npm run console -- --linked
 ```
 
-Each command defaults to this computer. Supply the same resource selection to all three, for example `--profile minimal` or `--bundle official --theme` after [staging the official files](resources.md). The test still runs in a disposable library. The interactive command uses the usual library for this checkout and selection.
+Each command defaults to this computer. Supply the same resource selection to all three, for example `--profile minimal` or `--bundle official` after [staging the official files](resources.md). The test still runs in a disposable library. The interactive command uses the usual library for this checkout and selection.
 
 The [development record](../tools/linked-build.cjs) stays under `.local/linked-<digest>/link.json`. It contains the target, full build digest, intended `MyCartridges` path and a local HEAD value when available. The note records a commit ID from a direct Git directory. It makes no claim about local edits. Some worktrees and unsupported ref formats have no value. Universal skips remote addresses and never follows a Git directory pointer or runs Git for this check.
 
@@ -64,11 +64,11 @@ At launch Universal derives these values again. It compares the record byte for 
 Use `npm run console:smoke` for the hidden Signal Bench run. Each `Console check` line names the next step and the elapsed time since the first check. If the launcher times out, note the last step and the options you used. Only a complete summary and a successful exit confirm the run. [Stage the official selection and optional presentation assets](resources.md) before trying the second variant.
 
 ```sh
-npm run console:smoke -- --bundle official --theme --snapshot
-npm run console -- --bundle official --theme
+npm run console:smoke -- --bundle official --snapshot
+npm run console -- --bundle official
 ```
 
-The second command opens the interactive console with the unchanged Comet Run, its log and the Game Gallery. Omit `--theme` to use the built-in landscape. Add `--orbit` to try Orbit Relay and the Orbit Pad mapping after preparing the [local shop example](resources.md#optional-offline-shop-example). [Offline shop validation](resources.md#offline-shop-validation) also works on the included fixtures without Electron.
+The second command opens the interactive console with the unchanged Comet Run, its log and the Game Gallery. Use `--plain` for the diagnostic landscape without Home audio. Add `--orbit` to try Orbit Relay and the Orbit Pad mapping after preparing the [local shop example](resources.md#optional-offline-shop-example). [Offline shop validation](resources.md#offline-shop-validation) also works on the included fixtures without Electron.
 
 For [optional controller testing](controllers.md), build the pinned SDL helper on the matching OS and CPU. Virtual tests run without physical controllers. Real gamepad access requires an explicit opt-in. For the native channel helper and more test combinations, see [console verification](console.md#verification).
 

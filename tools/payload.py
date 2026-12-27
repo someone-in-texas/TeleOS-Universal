@@ -10,7 +10,7 @@ import tempfile
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from resources import PROJECT, VENDOR, verify
+from resources import MAC_REVISION, PROJECT, VENDOR, home_files, verify
 from bridge import compile_preload
 from notice_index import notice_index
 
@@ -194,12 +194,11 @@ def verify_output(folder, expected):
     visit(folder, expected)
 
 
-def extra_files(name):
+def orbit_files():
     from contract.safety import check, checked_files, read_json
-    check(name in ("home", "orbit"), "unknown optional selection")
-    pin = read_json(PROJECT / "reference/mac" / (name + ".json"))
-    check(pin["revision"] == "fc3e814f16f52e65c06a2c87944fab8f150630aa", "unreviewed resource revision")
-    files = checked_files(PROJECT / ".local/inputs" / name, pin["files"])
+    pin = read_json(PROJECT / "reference/mac/orbit.json")
+    check(pin["revision"] == MAC_REVISION, "unreviewed resource revision")
+    files = checked_files(PROJECT / ".local/inputs/orbit", pin["files"])
     check({"LICENSE", "NOTICE"}.issubset(files), "missing resource notices")
     return files, pin["files"]
 
@@ -250,7 +249,13 @@ def publish(base, dest, plan, payload):
             shutil.rmtree(folder)
 
 
-def build(target_id, label=None, theme=False, orbit=False, *, profile=None, roots=()):
+def home_options(parser):
+    appearance = parser.add_mutually_exclusive_group()
+    appearance.add_argument("--theme", action="store_true", default=None, help="use the standard Mac Home media")
+    appearance.add_argument("--plain", action="store_false", dest="theme", help="use the diagnostic background")
+
+
+def build(target_id, label=None, theme=None, orbit=False, *, profile=None, roots=()):
     revision = verify()
     sys.path.insert(0, str(VENDOR))
     from cartridges import metadata, preview, selection
@@ -279,9 +284,12 @@ def build(target_id, label=None, theme=False, orbit=False, *, profile=None, root
     payload.update(("resources/" + name, data) for name, data in plan.files.items())
     payload["resources/manifest.json"] = plan.content
     extras = {}
-    for enabled, key, name in ((theme, "presentation", "home"), (orbit, "orbit", "orbit")):
+    # Developer profiles opt in. Both standard game selections share the same offline Home.
+    if theme is None:
+        theme = profile is None
+    for enabled, key, load in ((theme, "presentation", home_files), (orbit, "orbit", orbit_files)):
         if enabled:
-            contents, extras[key] = extra_files(name)
+            contents, extras[key] = load()
             payload.update((key + "/" + path, data) for path, data in contents.items())
     files = {name: digest(data) for name, data in payload.items()}
     payload["NOTICES.txt"] = notice_index(files, plan, APP_FILES, extras)
@@ -309,9 +317,10 @@ if __name__ == "__main__":
         roots = [flag.partition("=")[2] for flag in flags if flag.startswith("--root=")]
         options = [flag for flag in flags if not flag.startswith(("--profile=", "--root="))]
         if (len(args) not in (1, 2) or len(set(flags)) != len(flags) or len(profiles) > 1 or
-                set(options) - {"--theme", "--orbit"}):
+                set(options) - {"--theme", "--plain", "--orbit"} or {"--plain", "--theme"} <= set(options)):
             raise ValueError("provide a target, an optional approved label or preview profile and build options")
-        build(*args, theme="--theme" in flags, orbit="--orbit" in flags,
+        theme = True if "--theme" in flags else False if "--plain" in flags else None
+        build(*args, theme=theme, orbit="--orbit" in flags,
               profile=profiles[0] if profiles else None, roots=roots)
     except (ValueError, OSError, IndexError) as error:
         sys.exit(str(error))

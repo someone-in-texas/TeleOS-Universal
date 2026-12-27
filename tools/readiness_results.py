@@ -159,10 +159,10 @@ def console(text, target, combination):
     require(type(row["softwareOutput"]) is bool and (target.startswith("macos-") or row["softwareOutput"]))
     require(row["runtime"] == {"arch": target.split("-")[1], "electron": MATRIX["electron"]})
     for name in ("temporaryRoot", "isolated", "saveData", "compatibility", "galleryTrust", "resume", "shutdown",
-                 "liveFlight", "coreAccess"):
+                 "liveFlight", "coreAccess", "theme", "music"):
         require(row[name] is True)
     if combination:
-        for name in ("theme", "orbit", "music", "localInstall", "linkedUpdate", "channelMarkers",
+        for name in ("orbit", "localInstall", "linkedUpdate", "channelMarkers",
                      "padInstalls", "pinnedUpdates", "virtualControllers", "switchProfiles", "ownedUpdates"):
             require(row[name] is True)
         require(row["nativePower"] in ("available", "hidden") and row["relayTurns"] == 6)

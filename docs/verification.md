@@ -30,7 +30,7 @@ Read `out/evidence/report.json`. A partial report, unexpected skip, missing file
 
 ### Keyboard and accessibility
 
-Run `npm run console:smoke`, then repeat with `-- --bundle official` after staging the [official files](resources.md#try-comet-run-and-the-home-theme). Both runs must finish with `coreAccess` set to `true`. Each checks keyboard activation and inspects Chromium's accessibility tree in memory. Home must identify the new, suspended and updated game. The [required panels](../src/checks/accessibility.cjs) include the library, Settings, Save Data, Gallery, shops, update review, controller setup, Compatibility Check and Power. A dialog must own focus, have named controls and hide the background from the tree. Missing inspections fail the run.
+Run `npm run console:smoke`, then repeat with `-- --bundle official` after staging the [official files](resources.md#try-comet-run-and-the-home-theme). Both runs must finish with `coreAccess`, `theme` and `music` set to `true`. Repeat with `-- --plain` to check the diagnostic fallback. Expect `theme` to be `false` in that run. Each checks keyboard activation and inspects Chromium's accessibility tree in memory. Home must identify the new, suspended and updated game. The [required panels](../src/checks/accessibility.cjs) include the library, Settings, Save Data, Gallery, shops, update review, controller setup, Compatibility Check and Power. A dialog must own focus, have named controls and hide the background from the tree. Missing inspections fail the run.
 
 Repeat on the desktop with a screen reader. Listen for one announcement of the selected game and its status. Check the focused action after opening each panel and returning with Back. Preview a Compatibility Check report, return to results and reopen it with Enter. Check the same content appears and cancel without exporting. Record the actual assistive software and display settings privately. Automated tree checks cannot establish what the reader spoke.
 
@@ -59,8 +59,8 @@ The library starts first. Once Home and its native helpers are ready, the play s
 After staging the official content, use the target and the three build IDs from the same checkout. The full verification script handles this automatically.
 
 ```sh
-npm run build -- TARGET --bundle official --theme --orbit --linked
-npm run console:smoke -- --bundle official --theme --orbit --linked --virtual-controllers PAD_ID --power POWER_ID --channels CHANNEL_ID --parallel-console TARGET
+npm run build -- TARGET --bundle official --orbit --linked
+npm run console:smoke -- --bundle official --orbit --linked --virtual-controllers PAD_ID --power POWER_ID --channels CHANNEL_ID --parallel-console TARGET
 ```
 
 Omit `--parallel-console` for a single continuous session. Linux, optional macOS, screenshots, individual helpers and the relocated preview retain their continuous sessions. Keep any earlier deadline failures with their original revision.

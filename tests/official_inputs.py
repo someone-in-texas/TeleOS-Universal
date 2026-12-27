@@ -36,17 +36,18 @@ class PublicInputs(unittest.TestCase):
         self.https = self.stack.enter_context(patch.object(http.client, "HTTPSConnection", return_value=self.client))
 
     def test_public_list(self):
-        doc, theme = official.inputs()
-        packages = official.package_files(doc)
-        names = official.wanted(packages, theme)
-        self.assertEqual((len(packages), len(theme), len(names)), (70, 11, 79))
-        self.assertEqual(set(packages) & set(theme), {"LICENSE", "NOTICE"})
-        self.assertTrue(all(n.startswith(("Cartridges/CometRun/", "Controllers/", "Shops/Game Gallery/",
-                                          "Resources/")) or n in ("LICENSE", "NOTICE") for n in names))
+        doc = official.inputs()
+        names = official.package_files(doc)
+        _, home = official.home_files()
+        self.assertEqual((len(names), len(home)), (70, 11))
+        self.assertEqual(set(names) & set(home), {"LICENSE", "NOTICE"})
+        self.assertTrue(all(n.startswith(("Cartridges/CometRun/", "Controllers/", "Shops/Game Gallery/"))
+                            or n in ("LICENSE", "NOTICE") for n in names))
+        with patch.object(official, "home_files", return_value=({}, {**home, "NOTICE": "0" * 64})):
+            with self.assertRaisesRegex(ValueError, "inconsistent shared notices"):
+                official.inputs()
         with self.assertRaises(ValueError):
-            official.wanted(packages, {**theme, "NOTICE": "0" * 64})
-        with self.assertRaises(ValueError):
-            official.prepare(self.root, doc, theme)
+            official.prepare(self.root, doc)
         self.https.assert_not_called()
         self.assertFalse(list(self.root.iterdir()))
 
@@ -86,36 +87,33 @@ class PublicInputs(unittest.TestCase):
         plan = bundle.plan(doc, {"mac": fixtures})
         self.stack.enter_context(patch.dict(official.APPROVED, official=sha(plan.content)))
         raw = {name: (fixtures / name).read_bytes() for name in official.package_files(doc)}
-        raw["Resources/Home.txt"] = b"preview"
-        theme = {k: sha(raw[k]) for k in ("LICENSE", "NOTICE", "Resources/Home.txt")}
 
         def reply():
             path = self.client.request.call_args.args[1].split(official.REVISION + "/", 1)[1]
             return Response(raw[unquote(path)])
 
         self.client.getresponse.side_effect = reply
-        return lambda fetch=None: official.prepare(self.root, doc, theme, fetch)
+        return lambda fetch=None: official.prepare(self.root, doc, fetch)
 
     def test_download_reuse_and_changes(self):
         prepare = self.prepare_fixture()
-        self.assertEqual(prepare(official.download), 9)
-        self.assertEqual(self.client.request.call_count, 9)
+        self.assertEqual(prepare(official.download), 8)
+        self.assertEqual(self.client.request.call_count, 8)
         self.assertEqual(prepare(), 0)
         self.assertEqual(prepare(self.fail), 0)
-        self.assertEqual([p.name for p in (self.root / ".local/inputs").iterdir()], ["home"])
-        for file in ("out/official/Legal/NOTICE", ".local/inputs/home/Resources/Home.txt"):
-            path = self.root / file
-            original = path.read_bytes()
-            path.write_bytes(b"changed")
-            with self.assertRaises(ValueError):
-                prepare(self.fail)
-            self.assertEqual(path.read_bytes(), b"changed")
-            path.write_bytes(original)
-        (self.root / ".local/inputs/home").rename(self.root / "keep")
-        self.assertEqual(prepare(official.download), 3)
+        self.assertFalse(list((self.root / ".local/inputs").iterdir()))
+        path = self.root / "out/official/Legal/NOTICE"
+        path.write_bytes(b"changed")
+        with self.assertRaises(ValueError):
+            prepare(self.fail)
+        self.assertEqual(path.read_bytes(), b"changed")
+        legacy = self.root / ".local/inputs/home/NOTICE"
+        legacy.parent.mkdir()
+        legacy.write_bytes(b"preserve")
         (self.root / "out/official").rename(self.root / "other")
         self.assertEqual(prepare(official.download), 8)
         self.assertEqual(prepare(), 0)
+        self.assertEqual(legacy.read_bytes(), b"preserve")
 
     def test_reject_nested_repositories_and_reparse_points_before_fetch(self):
         prepare = self.prepare_fixture()

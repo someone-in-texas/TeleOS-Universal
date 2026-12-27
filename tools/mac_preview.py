@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from archives import MATRIX, ROOT, MAX_ZIP, MACHINES, machine
 from check_preview import smoke, temporary_root
 from mac_layout import TITLE, IDENTIFIER, FRAMEWORKS, HELPERS, TOOLS, app_layout
-from payload import build
+from payload import build, home_options
 from portable import file_digest
 import preview_helpers
 import preview_pads
@@ -165,7 +165,7 @@ def main():
     parser.add_argument("target", choices=targets)
     parser.add_argument("--directory", type=Path, required=True, help="folder containing the locked Electron ZIP")
     parser.add_argument("--bundle", help="approved resource staging label")
-    parser.add_argument("--theme", action="store_true", help="include the reviewed Home export")
+    home_options(parser)
     preview_pads.options(parser)
     preview_helpers.options(parser)
     parser.add_argument("--smoke", action="store_true", help="hidden launch on a matching native Mac")

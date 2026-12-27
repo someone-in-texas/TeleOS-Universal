@@ -1,4 +1,6 @@
 {
+  "format": 1,
+  "default": "mac",
   "source": "https://github.com/someone-in-texas/TeleOS-for-Mac",
   "revision": "fc3e814f16f52e65c06a2c87944fab8f150630aa",
   "files": {

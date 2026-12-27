@@ -8,7 +8,7 @@ const { guardRuntime } = require('./runtime-guard.cjs')
 
 const root = path.resolve(__dirname, '..')
 const args = process.argv.slice(2)
-const { build, takeProfile } = require('./build.cjs')
+const { appearance, build, takeProfile } = require('./build.cjs')
 const selection = takeProfile(args)
 const linked = args.includes('--linked')
 if (linked) {
@@ -16,8 +16,8 @@ if (linked) {
   args.splice(args.indexOf('--linked'), 1)
 }
 if (selection && (!args.includes('--console') ||
-    args.some(value => value.startsWith('--') && !['--console', '--smoke', '--theme', '--screen-reader'].includes(value)))) {
-  throw new Error('Use --profile only with the checkout console, optional --theme and no helpers')
+    args.some(value => value.startsWith('--') && !['--console', '--smoke', '--theme', '--plain', '--screen-reader'].includes(value)))) {
+  throw new Error('Use --profile only with the checkout console, optional --theme or --plain and no helpers')
 }
 const github = require('../src/host/github-cli.cjs').cliOptions(args)
 const smoke = args.includes('--smoke')
@@ -27,7 +27,8 @@ const storage = args.includes('--storage')
 const consoleMode = args.includes('--console')
 const parallel = args.includes('--parallel-console')
 const screenReader = args.includes('--screen-reader')
-const theme = args.includes('--theme')
+const requestedTheme = appearance(args)
+const theme = requestedTheme ?? !selection
 const orbit = args.includes('--orbit')
 const padFlag = smoke ? '--virtual-controllers' : '--controllers'
 const switchInput = args.includes('--switch-input')
@@ -79,19 +80,19 @@ const targets = args.filter(s => !s.startsWith('--'))
 const [requested] = targets
 if (targets.length > 1 || new Set(args).size !== args.length ||
     args.some(a => a !== requested && !['--smoke', '--snapshot', '--built', '--play', '--storage', '--console',
-      '--screen-reader', '--theme', '--orbit', '--switch-input', '--parallel-console'].includes(a)) ||
+      '--screen-reader', '--theme', '--plain', '--orbit', '--switch-input', '--parallel-console'].includes(a)) ||
     (parallel && !(smoke && consoleMode && !snapshot && linked && theme && orbit && bundle === 'official' &&
       powerBuild && channelBuild && controllerBuild)) ||
     (switchInput && (!controllerBuild || smoke)) ||
     (screenReader && (!consoleMode || smoke || process.platform !== 'linux')) ||
-    (snapshot && !smoke) || ((theme || orbit) && !consoleMode) || (storage && (!smoke || snapshot)) ||
+    (snapshot && !smoke) || ((requestedTheme !== undefined || orbit) && !consoleMode) || (storage && (!smoke || snapshot)) ||
     [storage, play, consoleMode].filter(Boolean).length > 1) {
   throw new Error('Usage: node tools/run.cjs [--smoke] [--snapshot] [--built] [--play | --storage | --console' +
-    (process.platform === 'linux' && !smoke ? ' [--screen-reader]' : '') + ' [--theme] [--orbit] [--channels BUILD_ID' +
+    (process.platform === 'linux' && !smoke ? ' [--screen-reader]' : '') + ' [--theme | --plain] [--orbit] [--channels BUILD_ID' +
     (smoke ? '' : ' [--github-cli EXECUTABLE CONFIG_DIRECTORY]') + '] [--power BUILD_ID] [' +
     padFlag + ' BUILD_ID' + (smoke ? '' : ' [--bluetooth BUILD_ID] [--usb-profile SHA256] [--switch-input]') +
     ']] [--bundle label] [target]. For --parallel-console use --smoke --console --linked --bundle official' +
-    ' --theme --orbit with all three helpers and no snapshot.')
+    ' --orbit with standard Home, all three helpers and no snapshot.')
 }
 verifyDependencies()
 const target = requested ? select(requested) : host()
@@ -109,7 +110,7 @@ for (const key of Object.keys(process.env)) {
 }
 process.env.electron_config_cache = cache
 process.env.TMPDIR = process.env.TEMP = process.env.TMP = temp
-const appFolder = built ? build(target, bundle, theme, orbit, selection) : root
+const appFolder = built ? build(target, bundle, requestedTheme, orbit, selection) : root
 if (linked) require('./linked-build.cjs').linkedBuild(target, appFolder)
 const expected = smoke && (selection || consoleMode) &&
   JSON.parse(fs.readFileSync(path.join(appFolder, 'catalog.json'), 'utf8'))

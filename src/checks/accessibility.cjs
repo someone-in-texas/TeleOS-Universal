@@ -124,6 +124,22 @@ async function homeMotion(contents, themed) {
     try {
       for (const reduced of [false, true]) {
         await media([{ name: 'prefers-reduced-motion', value: reduced ? 'reduce' : 'no-preference' }, ...ordinary])
+        // Check the displayed resources as well as the build manifest. The
+        // separate contrast check deliberately allows hiding the wallpaper.
+        const art = await read(contents, async function homeArt() {
+          const mark = document.getElementById('mark')
+          const sky = document.querySelector('.sky')
+          const background = getComputedStyle(sky).backgroundImage
+          const visible = node => node.getBoundingClientRect().width > 0
+          const fallback = document.querySelector('.brand .mark')
+          if (mark.hidden) return [visible(fallback), !mark.hasAttribute('src'), !background.includes('Twilight.png')]
+          const image = new Image()
+          image.src = 'Twilight.png'
+          await Promise.all([image.decode(), mark.decode()])
+          return [visible(mark), !visible(fallback), mark.getAttribute('src') === 'Mark.png',
+            visible(sky), background.includes(image.src), mark.naturalWidth, image.naturalWidth, image.naturalHeight]
+        })
+        assert.deepEqual(art, themed ? [true, true, true, true, true, 512, 1672, 941] : [true, true, true])
         const values = await read(contents, async function homeAnimations() {
           const shop = document.querySelector('.tools [data-id=shop]')
           const notice = shop.querySelector('.shopArrival')

@@ -10,9 +10,8 @@ from urllib.parse import urlsplit
 from urllib.request import urlopen
 
 from archives import MATRIX, ROOT, verify as verify_runtime
-from official import (SOURCE, REVISION, check, checked_files, download, export_directory,
-                      inputs, prepare, regular_file, write_inputs)
-from contract.safety import real_directory
+from official import SOURCE, REVISION, download, inputs, prepare, write_inputs
+from contract.safety import check, checked_files, export_directory, real_directory, regular_file
 
 ORBIT = "1f51965fb5d97087d9d452856e521495ab0644ad477698717b6a0dd8893393c9"
 
@@ -24,6 +23,9 @@ def orbit(project, fetch):
     check(doc["source"] == "https://github.com/" + SOURCE and doc["revision"] == REVISION,
           "unexpected public source")
     dest = project / ".local/inputs/orbit"
+    if fetch and not os.path.lexists(dest.parent):
+        export_directory(project / ".local")
+        dest.parent.mkdir(mode=0o700)
     export_directory(dest.parent)
     if not os.path.lexists(dest):
         check(fetch is not None, "prepare Orbit inputs first")
@@ -69,10 +71,10 @@ def sdl(project, network):
 def stage(network):
     # Only fixed labels go into hosted logs, even if a fetch fails mid-stream.
     print("Checking official cartridges and Home theme", flush=True)
-    doc, theme = inputs()
+    doc = inputs()
     fetch = download if network else None
-    prepare(ROOT, doc, theme, fetch)
-    prepare(ROOT, doc, theme)
+    prepare(ROOT, doc, fetch)
+    prepare(ROOT, doc)
     print("Checking Orbit inputs", flush=True)
     orbit(ROOT, fetch)
     print("Checking SDL source", flush=True)
@@ -90,7 +92,7 @@ def preview(target, execute):
     with matches[0].open("rb") as stream:
         verify_runtime(target, stream)
     output = execute([sys.executable, "-I", "tools/portable.py", target["id"], "--bundle", "official",
-                      "--theme", "--directory", str(matches[0].parent)])
+                      "--directory", str(matches[0].parent)])
     prefix = "TeleOS-Universal-" + target["id"]
     name = re.findall(r"^Unsigned development preview dist/(" + re.escape(prefix) +
                       r"-[0-9a-f]{16}\.(?:zip|tar\.gz))$", output, re.M)

@@ -12,6 +12,8 @@ import sys
 sys.dont_write_bytecode = True
 PROJECT = Path(__file__).resolve().parents[1]
 VENDOR = PROJECT / "vendor"
+MAC_SOURCE = "someone-in-texas/TeleOS-for-Mac"
+MAC_REVISION = "fc3e814f16f52e65c06a2c87944fab8f150630aa"
 
 
 def verify(source=None):
@@ -51,6 +53,21 @@ def verify(source=None):
             if hashlib.sha256(git("cat-file", "blob", lock["revision"] + ":" + name)).hexdigest() != found[name]:
                 raise ValueError("Platform source digest differs")
     return lock["revision"]
+
+
+def home_files():
+    """After verify(), read only Platform's locked presentation and our committed export."""
+    from contract.safety import check, checked_files, read_json
+    pin = read_json(VENDOR / "contract/home.json")
+    check(pin["format"] == 1 and pin["default"] == "mac" and pin["revision"] == MAC_REVISION
+          and pin["source"] == "https://github.com/" + MAC_SOURCE
+          and {"Resources/Twilight.png", "Resources/Mark.png", "LICENSE", "NOTICE"} <= pin["files"].keys(),
+          "review the Platform Home selection")
+    try:
+        contents = checked_files(PROJECT / "reference/mac/home", pin["files"])
+    except (ValueError, OSError) as error:
+        raise ValueError("Check the Home files in reference/mac/home or use --plain for diagnostics.") from error
+    return contents, pin["files"]
 
 
 def main():

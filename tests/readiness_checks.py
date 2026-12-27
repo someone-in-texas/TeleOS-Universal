@@ -200,6 +200,9 @@ class Safety(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify(sample)
         verify(sample, False)
+        for key in ("theme", "music"):
+            with self.assertRaises(ValueError):
+                verify({**sample, key: False}, False)
         verify({**sample, "target": "linux-arm64"})
 
     def test_recorded_boolean_is_not_process_success(self):

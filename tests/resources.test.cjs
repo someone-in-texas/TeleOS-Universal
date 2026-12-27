@@ -68,7 +68,7 @@ test('PAD-01 through PAD-04 bundled mappings preserve the personal reader fields
 test('AGENT-04 the offline public input check refuses a linked destination', t => {
   const cwd = fs.mkdtempSync(path.join(scratch().temp, 'public link-'))
   t.after(() => fs.rmSync(cwd, { recursive: true, force: true }))
-  for (const rel of ['vendor', 'contract.lock.json', 'reference/mac/home.json',
+  for (const rel of ['vendor', 'contract.lock.json', 'reference/mac/home',
     'tools/resources.py', 'tools/official.py', 'tools/cartridges.py', 'tools/catalog.py']) {
     fs.cpSync(path.join(root, rel), path.join(cwd, rel), { recursive: true })
   }
@@ -96,9 +96,9 @@ test('AGENT-04 public selection requires explicit downloads and keeps approvals 
   scratch()
   const plan = python('tools/official.py', ['--list'])
   assert.equal(plan.status, 0, plan.stderr)
-  assert.match(plan.stdout, /79 pinned files/)
+  assert.match(plan.stdout, /70 pinned files/)
   assert.match(plan.stdout, /Cartridges\/CometRun\/cartridge.xml/)
-  assert.doesNotMatch(plan.stdout, /Orbit Arcade|MyCartridges/)
+  assert.doesNotMatch(plan.stdout, /Orbit Arcade|MyCartridges|^Resources\//m)
   for (const args of [[], ['--down'], ['--download', '--check'], ['--download', '--root', 'other']]) {
     assert.equal(python('tools/official.py', args).status, 2)
   }
