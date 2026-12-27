@@ -106,14 +106,16 @@ function run(step) {
   }))
 }
 
-function collect(request, measure, commit, release) {
+function collect(request, measure, commit, release, reviewed) {
   if (!modes.includes(request.mode)) throw new Error(usage)
   const before = commit()
   const inputs = {}
   for (const step of request.steps) inputs[step.key] = measure(step)
   if (commit() !== before) throw new Error('Checkout changed during the test. Repeat from a clean commit.')
-  return report({ execution: request.mode.slice(2), target: request.target, official: request.official,
+  const data = report({ execution: request.mode.slice(2), target: request.target, official: request.official,
     revision: before, release, date: new Date() }, inputs)
+  if (reviewed) reviewed(inputs)
+  return data
 }
 
 function save(data, directory = root) {
@@ -140,11 +142,16 @@ function main(args) {
   }
   matching(request.target, host().id, os.machine())
   verifyDependencies()
+  let details
   const data = collect(request, step => {
     console.log('Running node ' + step.args.join(' '))
     return run(step)
-  }, () => revision(root), osVersion())
+  }, () => revision(root), osVersion(), inputs => {
+    details = require('./readiness-signals.cjs').signals(request, inputs)
+  })
   const file = save(data)
+  fs.writeFileSync(path.join(root, path.dirname(file), 'checks.json'), JSON.stringify(details) + '\n',
+    { mode: 0o600, flag: 'wx' })
   console.log(data.target, data.revision, summary(data))
   console.log('Review', file, 'locally before sharing.')
 }

@@ -279,3 +279,34 @@ test('desktop observations distinguish a simulated move from compositor placemen
   assert.match(selected().observed, /stayed with the compositor/)
   assert.doesNotMatch(selected().observed, /moved into/)
 })
+
+test('candidate signals preserve renderer, unavailable media and incomplete storage results', () => {
+  const { signals } = require('../tools/readiness-signals.cjs')
+  for (const official of [false, true]) {
+    const [host, input] = sample('windows-arm64', official)
+    const { home, phases, game } = input
+    Object.assign(home, { runtime: { arch: 'arm64', electron }, saveData: true, signalBench: !official })
+    for (const phase of phases) {
+      phase.benchCheckpoint = !official
+      if (official) Object.assign(phase.pilots, { managed: true, sharedBoundary: true })
+    }
+    report(host, input)
+    const ok = signals(host, input)
+    assert.equal(ok.gpuExit, false)
+    assert.equal(ok.setup, true)
+    assert.equal(ok.signal, !official)
+    assert.equal(ok.managed, official)
+    phases[1].graphicsInterrupted = true
+    game.rendering.webgl2Shader = game.rendering.video.mp4 = 'unavailable'
+    const blocked = signals(host, input)
+    assert.equal(blocked.gpuExit, true)
+    assert.equal(blocked.webgl, false)
+    assert.equal(blocked.media, false)
+    home.runtime.arch = 'x64'
+    assert.throws(() => signals(host, input))
+    home.runtime.arch = 'arm64'
+    if (official) phases[1].pilots.managed = false
+    else phases[1].benchCheckpoint = false
+    assert.throws(() => signals(host, input))
+  }
+})

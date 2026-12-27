@@ -1241,6 +1241,19 @@ async function verifyConsole(desktop, stage) {
   await changed(function homeShortcut() { return menu.phase === 'home' && game.suspended })
   await desktop.dispatch('home')
   assert.equal(menu.phase, 'playing')
+  if (game.metadata.id === 'example.bench') {
+    const pulse = () => read(game.contents, function signal() {
+      document.getElementById('pulse').click()
+      return document.getElementById('event').value
+    })
+    assert.equal(await pulse(), 'Pulse 1')
+    assert.equal(await pulse(), 'Pulse 2')
+    await desktop.dispatch('home')
+    assert.ok(menu.phase === 'home' && game.suspended && desktop.live.game === game)
+    await desktop.dispatch('select')
+    assert.ok(menu.phase === 'playing' && !game.suspended && desktop.live.game === game)
+    assert.equal(await pulse(), 'Pulse 3')
+  }
   await desktop.requestQuit()
   assert.ok(game.suspended)
   assert.equal(menu.layer.key, 'quit')
@@ -1321,6 +1334,8 @@ async function verifyConsole(desktop, stage) {
   const personalAxis = await require('./profiles.cjs').verifyProfiles(desktop, paint)
   const simulatedPairing = await require('./paired.cjs').verifyPaired(desktop, { paint, changed })
   return { temporaryRoot: true, simulatedPairing, isolated: true, home: true, layout: true, guide: true, navigation: true,
+    signalBench: game.metadata.id === 'example.bench', saveData: true,
+    runtime: { arch: process.arch, electron: process.versions.electron },
     accessibilityTree: true, simulatedContrast: true, coverMenu: true, homeMotion: true, homeHeader: true,
     menuFocus: true, volumeControls: true, shortcutEditing: true,
     resume: true, profiles: true, personalAxis, interruptedLaunch: true, audioFocus: true,

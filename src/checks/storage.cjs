@@ -36,7 +36,8 @@ async function checkStorage(target, store, phase, progress) {
     }
   }
   console.log('TELEOS_STORAGE ' + JSON.stringify({ phase, target: target.id, id: cartridge.metadata.id,
-    temporaryRoot: true, indexedDB: true, domStorage: true, pilots }))
+    temporaryRoot: true, indexedDB: true, domStorage: true, pilots,
+    benchCheckpoint: cartridge.metadata.id === 'example.bench' }))
   window.destroy()
 }
 
@@ -159,6 +160,30 @@ async function checkCutover(window, cartridge, storage, progress, mode) {
 async function exercise(game, store, phase) {
   const { contents } = game
   await game.load()
+  if (game.metadata.id === 'example.bench') {
+    // The demo's counter is per document. A disposable checkpoint verifies
+    // storage across three independent Electron processes without editing it.
+    const event = () => read(contents, function probe() {
+      document.getElementById('pulse').click()
+      return document.getElementById('event').value
+    })
+    const value = await read(contents, function saved() { return localStorage.getItem('bench-trial') })
+    if (phase === 'write') {
+      assert.equal(value, null)
+      assert.equal(await event(), 'Pulse 1')
+      assert.equal(await event(), 'Pulse 2')
+      await game.suspend()
+      assert.ok(game.suspended)
+      await game.resume()
+      assert.equal(await event(), 'Pulse 3')
+      await read(contents, function record() {
+        localStorage.setItem('bench-trial', document.getElementById('event').value)
+      })
+    } else {
+      assert.equal(value, 'Pulse 3')
+      assert.equal(await event(), 'Pulse 1')
+    }
+  }
   if (phase === 'write') {
     assert.equal(store.values.trial, undefined)
     store.values.trial = 'saved'
