@@ -254,6 +254,14 @@ async function verifyLocalGames(desktop, { keys, paint }) {
   assert.equal(menu.home.missingGames[0]?.id, selected.id)
   assert.equal(menu.contextGame.id, selected.id)
   assert.ok(library.retained)
+  // While the old document is suspended, change its visible metadata
+  // and entry together. Only a fresh review may expose the new copy.
+  assert.ok(desktop.live.game.suspended)
+  const renamed = 'New Sky Chart'
+  const revision = fs.readFileSync(selected.manifest, 'utf8').replace(selected.title, renamed)
+    .replace('<version>1.0</version>', '<version>1.1</version><updated>2026-10-15</updated>')
+  fs.writeFileSync(selected.manifest, revision)
+  fs.writeFileSync(selected.page, replacement + '<!-- new revision -->')
   await dispatch('details')
   assert.ok(!menu.items.some(item => item.key === 'forgetGame'))
   await dispatch('back')
@@ -265,7 +273,12 @@ async function verifyLocalGames(desktop, { keys, paint }) {
   await dispatch('click-missing-0')
   await dispatch('click-reviewAgain')
   assert.equal(menu.layer.key, 'localReview')
+  assert.equal(menu.layer.review.title, renamed)
+  assert.equal(menu.layer.review.version, '1.1')
   await approve()
+  assert.equal(menu.contextGame.title, renamed)
+  assert.equal(menu.contextGame.version, '1.1')
+  assert.equal(menu.contextGame.updated, '2026-10-15')
   assert.ok(menu.view().status.unread)
   await dispatch('select')
   assert.equal(desktop.live.game.contents, original)
@@ -282,7 +295,8 @@ async function verifyLocalGames(desktop, { keys, paint }) {
   assert.equal(menu.layer.focus, 'back')
   await approve()
   assert.equal(menu.games.length, before)
-  assert.equal(fs.readFileSync(selected.page, 'utf8'), replacement)
+  assert.equal(fs.readFileSync(selected.page, 'utf8'), replacement + '<!-- new revision -->')
+  assert.equal(fs.readFileSync(selected.manifest, 'utf8'), revision)
   assert.deepEqual(library.local.records(), [])
   await choose()
   assert.ok(menu.layer.review.played)
@@ -371,7 +385,7 @@ async function verifyLocalGames(desktop, { keys, paint }) {
   manager.reveal = null
   await checkLibraryTile(desktop, paint)
   return { localReview: true, localResume: true, localRemoval: true, localSearch: true, personalGames: true,
-    networkReview: true, longShelf: true, tvScaling: true, unreadOnResume: true }
+    networkReview: true, longShelf: true, tvScaling: true, unreadOnResume: true, suspendedRevision: true }
 }
 
 async function checkLibraryTile(desktop, paint) {

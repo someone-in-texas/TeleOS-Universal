@@ -10,6 +10,7 @@ function signals({ target, official }, { probe, game, home, phases }) {
   assert.deepEqual(home.runtime, { arch, electron })
   assert.equal(home.saveData, true)
   assert.equal(home.compatibility, true)
+  assert.equal(home.suspendedRevision, true)
   assert.equal(home.signalBench, !official)
   assert.equal(typeof home.softwareOutput, 'boolean')
   if (!target.startsWith('macos-')) assert.equal(home.softwareOutput, true)

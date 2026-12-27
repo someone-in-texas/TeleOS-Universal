@@ -32,6 +32,8 @@ HELPERS = "SETUP-04 PAD-01 PAD-02 PAD-03 PAD-10 HOST-06 HOME-07 SHOP-07 SHOP-08 
 # For these cross-checks require a targeted test AND an observation in both
 # freshly collected desktop traces. Never infer UI behavior from a test label.
 PAIRED = {
+    "CART-08": "playtest command uses the exact open or closed profile without opening a game",
+    "PHOTO-05": "cancel an eight-filter preview without creating a copy or changing the original",
     "HOME-02": "all eight orders keep the twentieth shortcut separate from the footer",
     "HOME-03": "open only a visible update count",
     "HOME-06": "reproduce the recorded Home, Gallery and Discover wheel decisions",
@@ -58,7 +60,8 @@ def checkout_tests(text):
              if re.match(r"^(?:✔ |ok [0-9]+ - )", line)]
     for title in ("UPD-11 tracked edits", "UPD-11 a locally diverged history",
                   "UPD-11 exact fast-forward", "UPD-11 interrupt after recording recovery",
-                  "AGENT-01 an untouched checkout", "AGENT-01 an unignored, linked"):
+                  "AGENT-01 an untouched checkout", "AGENT-01 an unignored, linked",
+                  "AGENT-02 an independent checkpoint root", "AGENT-03 website review is opt-in"):
         require(any(name.startswith(title) for name in names))
     return count
 
@@ -86,6 +89,13 @@ def check_tests(text, full):
                     for name in names))
         verify_pair_tests([re.sub(r"^(?:✔ |ok [0-9]+ - )", "", name) for name in names])
         for sentinel in ("200 handoffs", "exact frozen packages", "both entry points", "cold reopen",
+                         "CART-08 a standalone preview only marks a game in its own existing library",
+                         "PHOTO-05 eight distinct filters", "PHOTO-05 compare disables save",
+                         "atomic publication preserves earlier files and refuses replacement or changed sources",
+                         "BUILD-03 verify a local record without changing portable output or opening a library",
+                         "BUILD-03 relocated previews keep persistent data outside the app",
+                         "AGENT-02 Harbor Lights becomes a real editable",
+                         "AGENT-03 a new mapping and separate shop do not subscribe",
                          "immutable Mac pilot", "no replacement", "controller inspection",
                          "build all six payloads offline", "HOME-07 reproduce desktop and first-player priority",
                          "P01 preview is read only", "SHOP-17 validate a local selection with spaces offline",

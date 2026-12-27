@@ -36,6 +36,12 @@ The official run also records a 40-second Comet Run flight in a separate tempora
 
 The starter run also moves a tiny synthetic game between launches, then reopens it with a different title under the same game ID. It must retain the original browser data.
 
+### What the full check verifies
+
+The starter and official consoles each update a suspended game’s title, date, version and entry. Play Stats must show the new title. The old document resumes until a fresh launch. The suite also checks the playtest command with the console open and closed. Gallery tests cover previewing all eight filters, cancelling, comparing and saving a separate copy without changing the original.
+
+The build check compares linked and portable output and runs a relocated package. Authoring checks create a disposable game, mapping and shop. They also require the Git checks below to verify the project boundary and optional website review.
+
 ### Disposable updates
 
 The full check uses native Git and the channel helper on synthetic repositories under the test checkout. It checks that ordinary player defaults stay off, verifies the exact old and new revisions, preserves local edits and tests recovery after interruption. It never uses your project as an update target. See [how to rerun the checkout tests](updates.md).

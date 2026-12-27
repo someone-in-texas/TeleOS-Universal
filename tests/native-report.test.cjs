@@ -286,7 +286,7 @@ test('candidate signals preserve renderer, unavailable media and incomplete stor
     const [host, input] = sample('windows-arm64', official)
     const { home, phases, game } = input
     Object.assign(home, { runtime: { arch: 'arm64', electron }, saveData: true, compatibility: true, signalBench: !official,
-      softwareOutput: true })
+      softwareOutput: true, suspendedRevision: true })
     for (const phase of phases) {
       phase.benchCheckpoint = !official
       phase.relocated = !official
@@ -296,6 +296,7 @@ test('candidate signals preserve renderer, unavailable media and incomplete stor
     report(host, input)
     const ok = signals(host, input)
     assert.throws(() => signals(host, { ...input, home: { ...home, softwareOutput: false } }))
+    assert.throws(() => signals(host, { ...input, home: { ...home, suspendedRevision: false } }))
     assert.equal(ok.gpuExit, false)
     assert.equal(ok.setup, true)
     assert.equal(ok.signal, !official)

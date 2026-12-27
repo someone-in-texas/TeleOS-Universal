@@ -145,7 +145,8 @@ class Safety(unittest.TestCase):
     def test_git_update_needs_actual_recovery_and_contributor_checks(self):
         titles = ["UPD-11 tracked edits", "UPD-11 a locally diverged history", "UPD-11 exact fast-forward",
                   "UPD-11 interrupt after recording recovery", "AGENT-01 an untouched checkout",
-                  "AGENT-01 an unignored, linked"]
+                  "AGENT-01 an unignored, linked", "AGENT-02 an independent checkpoint root",
+                  "AGENT-03 website review is opt-in"]
         for n, missing in enumerate(titles + [None]):
             names = [title for title in titles if title != missing]
             size = len(names)

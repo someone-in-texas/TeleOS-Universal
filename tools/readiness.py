@@ -350,7 +350,7 @@ class Run:
         cpu = re.findall(r"^cpu: ([a-zA-Z0-9_]+)$", options, re.M)
         require(len(cpu) == 1)
         if arch(cpu[0]) != self.row["arch"]:
-            self.observe(["AGENT-01", "UPD-11"], "suite", "blocked", "architecture")
+            self.observe(["AGENT-01", "AGENT-02", "AGENT-03", "UPD-11"], "suite", "blocked", "architecture")
             raise ValueError("Git requires a matching CPU")
         output = self.execute(["node", "tests/checkouts.cjs", str(binary), "--channels", self.helpers["channels"]])
         count = checkout_tests(output)
@@ -428,9 +428,11 @@ class Run:
         # The isolated starter, full official build with helpers, relocated
         # archive and notice checks must all have completed.
         if self.problem is None:
-            self.observe(["BUILD-02"], "host")
+            self.observe(["BUILD-02", "BUILD-03"], "host")
         if "channels" in self.helpers:
-            self.check("disposable-checkouts", self.checkouts, "UPD-11", "suite")
+            checkouts = self.check("disposable-checkouts", self.checkouts, "UPD-11", "suite")
+            if checkouts and passed:
+                self.observe(["AGENT-02", "AGENT-03"], "suite")
         return self.finish()
 
 

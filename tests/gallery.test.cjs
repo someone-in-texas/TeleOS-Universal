@@ -71,6 +71,20 @@ test('PHOTO-04 grid pages, wrap, sticky UUID, sorting and clean viewer', async (
   assert.equal(gallery.media.size, 0)
 })
 
+test('PHOTO-05 cancel an eight-filter preview without creating a copy or changing the original', async () => {
+  const { gallery, send, photos } = fixture(1)
+  const before = structuredClone(photos)
+  await gallery.open()
+  await send('select', 'select', 'right')
+  assert.equal(gallery.mode, 'filters')
+  assert.equal(gallery.media.size, 9)
+  assert.ok(gallery.canSave)
+  await send('back')
+  assert.equal(gallery.mode, 'viewer')
+  assert.equal(gallery.selected.id, before[0].id)
+  assert.deepEqual(photos, before)
+})
+
 test('PHOTO-05 compare disables save, filter strip wraps and copies chain to immediate parent', async () => {
   const { gallery, send, photos, feedback } = fixture(1)
   const id = photos[0].id

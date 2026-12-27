@@ -68,18 +68,19 @@ async function verifyStatistics(desktop, { keys, paint, pointer, changed }) {
       await changed(function sorted() { return menu.order === (i + 1) % orders.length })
     }
     assert.equal(menu.home.game.id, 'demo.orbit-0')
+    assert.equal(menu.home.game.title, 'New Sky Chart')
     const index = shelf.indexOf(menu.home.game.id)
     await send(index ? 'click-libraryGame-' + index : 'click-libraryGame')
     await send('click-gameStats')
     await until(contents, function peak() {
       return document.activeElement.dataset.id === 'gameCalendar' &&
-        document.querySelector('.record h2')?.textContent === 'Star Chart' &&
+        document.querySelector('.record h2')?.textContent === 'New Sky Chart' &&
         document.querySelector('.record dd')?.textContent === '20m'
     })
     await paint(contents, 'record')
     keys(contents, 'Return')
     await until(contents, function leapDay() {
-      return document.activeElement.dataset.date === '2024-02-29' && document.querySelector('.rank .name')?.textContent === 'Star Chart'
+      return document.activeElement.dataset.date === '2024-02-29' && document.querySelector('.rank .name')?.textContent === 'New Sky Chart'
     })
     assert.equal(menu.layer.filter, 'demo.orbit-0')
     assert.equal(menu.layer.period, 0)
