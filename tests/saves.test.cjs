@@ -9,7 +9,8 @@ const { randomUUID } = require('node:crypto')
 const { scratch } = require('../tools/scratch.cjs')
 const { ConsoleMenu } = require('../src/console/menu.cjs')
 const { declaration, saveContract } = require('../src/packages/cartridge.cjs')
-const { SaveProfile, SaveStore, sha } = require('../src/saves/store.cjs')
+const { SaveProfile, SaveStore, sha, reason } = require('../src/saves/store.cjs')
+const saveBridge = require('../vendor/contract/saves/v1/SaveBridge.js')
 const { SaveCenter } = require('../src/saves/center.cjs')
 const { SaveBatch, publish } = require('../src/saves/transfer.cjs')
 const { usage } = require('../src/saves/inventory.cjs')
@@ -27,19 +28,66 @@ const { id } = game
 const pkg = fs.readFileSync(path.join(__dirname,'../vendor/contract/saves/v1/fixtures/ivy-01.json'))
 const pilot = JSON.parse(pkg).entries[0].payload
 
-test('authoring guide examples pass installed cartridge checks on API 1', () => {
+function guideExamples() {
   const guide = fs.readFileSync(path.join(__dirname,'../docs/game-saves.md'),'utf8')
   const blocks = type => [...guide.matchAll(new RegExp('```'+type+'\\n([^\x60]+?)\\n```','g'))].map(m=>m[1])
   const samples = blocks('xml'), rules = blocks('json')
   assert.equal(samples.length,2)
   assert.equal(rules.length,2)
-  for (const [i,model] of ['independent','shared'].entries()) {
-    const input = xml.toString().replace(/<portableSaves[^>]*\/>/,samples[i])
+  const games = samples.map((sample,i) => {
+    const input = xml.toString().replace(/<portableSaves[^>]*\/>/,sample)
       .replace('teleos.comet-run','example.guide')
     const info = declaration(Buffer.from(input),{installed:true})
-    const c = saveContract(info,Buffer.from(rules[i]))
+    return {metadata:info.metadata,saves:saveContract(info,Buffer.from(rules[i]))}
+  })
+  return {games,examples:blocks('js')}
+}
+
+test('authoring guide examples pass installed cartridge checks on API 1', () => {
+  const {games} = guideExamples()
+  for (const [i,model] of ['independent','shared'].entries()) {
+    const c = games[i].saves
     assert.deepEqual([c.api,c.model,c.schema,c.slots],[1,model,1,1])
   }
+})
+
+test('AGENT-02/S03 the documented first score survives restart and rejects a stale update',async t => {
+  const {root,defer} = sandbox(t)
+  const {games:[game],examples} = guideExamples()
+  assert.equal(examples.length,1)
+  // Execute the checked-in example with the v1 bridge and a disposable catalog.
+  const openScores = require('node:vm').runInNewContext(examples[0] + '\nopenScores')
+  function launch() {
+    const profile = new SaveProfile(root)
+    defer(() => profile.close())
+    const {store,c} = profile.launch(game,'bundle')
+    const session = randomUUID()
+    store.run({op:'begin',id:c.id,session,c})
+    const post = async text => {
+      try { return JSON.stringify(store.run({op:'message',session,text})) }
+      catch (error) { return JSON.stringify({error:reason(error)}) }
+    }
+    const saves = {session,model:c.model,capacity:c.slots,schema:c.schema}
+    const bridge = saveBridge({id:c.id,saves},post,() => false)
+    return {...bridge,close() { store.run({op:'end',session}); profile.close() }}
+  }
+  const first = launch()
+  const scores = await openScores(first.api)
+  assert.equal(scores.score,0)
+  assert.throws(() => scores.setScore(-1),/Invalid score/)
+  const {token} = await first.api.read(1)
+  const updates = [scores.setScore(40),scores.setScore(80)]
+  assert.equal(JSON.parse(first.checkpoint()).request.payload.score,80)
+  await Promise.all(updates)
+  assert.equal(first.checkpoint(),null)
+  await assert.rejects(first.api.write({slot:1,token,label:'Older',payload:{score:1}}),{code:'STALE'})
+  first.close()
+  const next = launch()
+  const reloaded = await openScores(next.api)
+  assert.equal(reloaded.score,80)
+  await reloaded.setScore(95)
+  assert.equal((await next.api.read(1)).entry.payload.score,95)
+  next.close()
 })
 
 function sandbox(t) {

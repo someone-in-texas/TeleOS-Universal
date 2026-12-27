@@ -111,6 +111,8 @@ async function openScores(saves) {
 }
 ```
 
+For a quick check in a new game, open the score with `const scores = await openScores(window.TeleOS.saves)` after the capability check. In a fresh test profile, `scores.score` starts at zero. When the player earns 80 points, call `await scores.setScore(80)`. Close the game, reopen it and check that the score is 80. Use **Settings → Save Data** to confirm there is one file. Run this check with fictional progress before adapting the example to an existing game.
+
 * `list()` returns ordered `{slot,status,token,label,savedAt}` descriptors. Status is `empty`, `ready`, `damaged` or `unsupported`. Only empty accepts a new file. `read(slot)` returns `{token,entry}` with a detached entry or `null` for a confirmed empty file.
 * `write({slot,token,label,payload})` resolves to `{token,saveId,savedAt}` after durable storage. The host owns identities, version ancestry and placement. A plain JSON object may use up to 8 MiB of canonical UTF-8, subject to the 16 MiB envelope and parser limits. Keep it smaller for responsive checkpoints. Use finite numbers and safe integers. Use `null` for intentional gaps. Avoid device paths and transient timestamps.
 * `erase({slot,token})` is a distinct, user-initiated action with a native desktop confirmation. It returns the new empty descriptor. Respect cancellation. Never erase for a retry, reset on load or simulate a transfer by writing over another file. Leave import, export, activation and history to the console. The player can browse all information with a controller. Require a keyboard or mouse in a window for transfer or deletion.
