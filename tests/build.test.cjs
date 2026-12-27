@@ -6,7 +6,9 @@ const { createHash } = require('node:crypto')
 const path = require('node:path')
 const fs = require('node:fs')
 const { validate } = require('../tools/targets.cjs')
-const { openCartridge, openHome } = require('../src/runtime/cartridge.cjs')
+const { declaration } = require('../src/packages/cartridge.cjs')
+const { compareVersions } = require('../src/packages/identity.cjs')
+const { openCartridge, openHome, bundledManifest } = require('../src/runtime/cartridge.cjs')
 const { verifyPreview } = require('../src/host/portable.cjs')
 
 const root = path.resolve(__dirname, '..')
@@ -26,13 +28,21 @@ test('BUILD-02 default offline selection launches Comet Run with portable pilots
   const out = path.join(cwd, 'out')
   const folders = fs.readdirSync(out).sort()
   assert.equal(folders.length, 6)
-  const delta = require('../reference/comet-v1.json').files
+  const { files: delta, version, baseVersion } = require('../reference/comet-v1.json')
   const selection = require('../vendor/contract/profiles/official.json')
   for (const target of validate()) {
     const dir = path.join(out, folders.find(s => s.startsWith(target.id + '-')))
     const app = path.join(dir, 'app')
     const home = openHome(app, target.id)
     assert.equal(home.game.id, 'teleos.comet-run')
+    const comet = declaration(fs.readFileSync(bundledManifest(app, target.id, home.game.id)))
+    assert.equal(comet.policy, 'version')
+    assert.equal(comet.info.version, home.game.version)
+    assert.equal(baseVersion, selection.resources.find(item => item.id === home.game.id).version)
+    assert.equal(home.game.version, version)
+    assert.ok(compareVersions(version, baseVersion) > 0)
+    assert.equal(comet.portable.model, 'independent')
+    assert.equal(comet.portable.slots, 6)
     assert.equal(home.game.hasLog, true)
     assert.deepEqual(home.profiles.map(p => p.id).sort(), ['teleos.horipad', 'teleos.switch-pro'])
     assert.deepEqual(home.shops.map(s => s.id), ['org.teleos.game-gallery'])
@@ -59,13 +69,22 @@ test('BUILD-02 default offline selection launches Comet Run with portable pilots
       assert.equal(createHash('sha256').update(fs.readFileSync(path.join(dir, file))).digest('hex'), hash)
     }
     const notices = fs.readFileSync(path.join(dir, 'NOTICES.txt'), 'utf8')
-    for (const item of selection.resources) assert.ok(notices.includes(item.id))
+    for (const item of selection.resources) {
+      assert.ok(notices.includes(item.id + '  ' + (item.id === home.game.id ? version : item.version)))
+    }
     assert.match(notices, /Shops\/Game Gallery\/NOTICE/)
     assert.doesNotMatch(notices, /example\.bench|Orbit Arcade/)
   }
   const id = validate()[0].id
   assert.equal(build(id, '--bundle', 'official').status, 0)
   assert.deepEqual(fs.readdirSync(out).sort(), folders)
+  const pin = path.join(cwd, 'reference/comet-v1.json')
+  const original = fs.readFileSync(pin)
+  for (const change of [{ version: baseVersion }, { baseVersion: version }]) {
+    fs.writeFileSync(pin, JSON.stringify({ ...JSON.parse(original), ...change }))
+    assert.notEqual(build(id).status, 0)
+  }
+  fs.writeFileSync(pin, original)
   // A modified original must fail even if the portable pilot adapter replaces that same file.
   const xml = path.join(cwd, 'reference/mac/bundle/Cartridges/CometRun/cartridge.xml')
   fs.appendFileSync(xml, ' ')

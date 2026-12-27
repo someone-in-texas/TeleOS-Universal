@@ -1,11 +1,14 @@
 {
   "format": 1,
+  "baseVersion": "4.0.1",
+  "version": "4.1.0",
   "files": {
-    "cartridge.xml": "711d2e336be3a2c2b8b99ba950920cbda878b14a264d08cdbc447179f73fbf0d",
+    "cartridge.xml": "33d6858291669a985c73e5bef6fac5a63690f682ffaefbf4ad4cceaa994df075",
+    "site/flight-log.html": "6e203b3327c0838f8e1428302457d9c75f62a7d69a7089efbeb981a049b7d5a6",
     "site/game.js": "12e90558222a2fe9c986da7d582309a2a651663c375911e8191bb9ba53d6a13c",
     "site/index.html": "e2b9664e713c82d023877d949e53b3173205049eb40319c5ad678d6b1f70dff8",
     "site/persistence.js": "1803e015893e95afcd7499b31d2a8f41c8fc10e786ecffd0fc92961ede478466",
     "site/validators/pilot-v1.json": "9d31ab7e4fede74558149f3ad9bc0bced905731109e42f7a672caea6d5232693"
   },
-  "content": "598a5d9e24d325742c7da425210028cd50fe4df9e3c40b3c81e9c2982b08bcb3"
+  "content": "7907d2e89b781dff61a9f78161750e02fb7770f7c326325f0d9af36cffd055fc"
 }

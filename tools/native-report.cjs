@@ -61,7 +61,7 @@ function race(game, phases) {
   check(pressure?.paused?.[0] === 3840 && pressure.paused[1] === 2160 && pressure.moving?.length === 2)
   const [w, h] = pressure.moving
   check(Number.isInteger(w) && Number.isInteger(h) && w >= 2304 && w < 3840 && h >= 1296 && h < 2160)
-  return 'Comet Run 4.0.1 used a pointer and synthetic players. Normal motion ' + intervals(normal, 120) +
+  return 'Comet Run used a pointer and synthetic players. Normal motion ' + intervals(normal, 120) +
     '. Reduced motion ' + intervals(reduced, 120) + '. Under simulated frame pressure the ' +
     w + ' x ' + h + ' image returned to 3840 x 2160 on pause. Physical display and controllers remain open.'
 }

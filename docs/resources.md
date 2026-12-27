@@ -95,7 +95,7 @@ python3 -I tools/resources.py stage --profile official --root mac=.local/inputs/
 npm run build -- all --bundle official
 ```
 
-The staged baseline contains the original Comet Run 4.0.1 files, stock profiles, shop snapshot and notices. The application build adds Universal Saves to this baseline. The builder checks an approved manifest digest, every resource byte and each cartridge declaration. The generated host catalog includes profile and shop metadata and a separate list of game runtime files. A modified manifest, relabeled package, extra file or link fails before assembly. A build does not execute resource scripts.
+The staged baseline contains the original Comet Run 4.0.1 files, stock profiles, shop snapshot and notices. The application build applies the [checked files](../reference/comet-v1.json) for Comet Run 4.1.0. Its six pilots use Universal Saves 1. The bundled copy travels with TeleOS. For a separately installed copy, a higher game version signals an update. A README edit keeps the version unchanged. The builder checks an approved manifest digest, every resource byte and each cartridge declaration. The generated host catalog includes profile and shop metadata and a separate list of game runtime files. A modified manifest, relabeled package, extra file or link fails before assembly. A build does not execute resource scripts.
 
 ## Home artwork and audio
 
