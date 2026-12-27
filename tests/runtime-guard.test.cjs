@@ -62,37 +62,47 @@ test('BUILD-01 a close without exit cancels the guard after a failed spawn', asy
   assert.deepEqual([errors, signals], [[], []])
 })
 
-test('SETUP-04 only single Windows controller and update runs can finish the library after 90 seconds', t => {
+test('SETUP-04 only single Windows helper runs can finish the library after 90 seconds', t => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const controller = { controllerBuild: 'pads' }
-  for (const options of [{}, { powerBuild: 'power' }, { ...controller, channelBuild: 'updates' },
+  for (const options of [{}, { powerBuild: 'power', channelBuild: 'updates' },
+    { ...controller, channelBuild: 'updates' }, { ...controller, channelBuild: 'updates', powerBuild: 'power' },
     { ...controller, powerBuild: 'power' }, { ...controller, snapshot: true }, { ...controller, deadline: 1 }]) {
     assert.equal(libraryProgress('windows-x64', options), undefined)
   }
   for (const target of ['linux-x64', 'macos-arm64', 'windows-unknown']) {
     assert.equal(libraryProgress(target, controller), undefined)
+    assert.equal(libraryProgress(target, { powerBuild: 'power' }), undefined)
   }
   const step = (check, name) => check.observe('Console check +27.0s  ' + name)
   const pads = libraryProgress('windows-x64', controller)
   const updates = libraryProgress('windows-arm64', { channelBuild: 'updates' })
+  const power = libraryProgress('windows-x64', { powerBuild: 'power' })
   const stalled = libraryProgress('windows-x64', controller)
+  const early = libraryProgress('windows-arm64', { powerBuild: 'power' })
   const first = fixture(90000, pads)
   const second = fixture(90000, updates)
   const third = fixture(90000, stalled)
-  for (const check of [pads, updates, stalled]) {
+  const fourth = fixture(90000, power)
+  const fifth = fixture(90000, early)
+  step(early, 'Home')
+  step(early, 'Resume game')
+  step(early, 'Shop management')
+  for (const check of [pads, updates, stalled, power]) {
     step(check, 'Local games')
     step(check, 'Home')
     step(check, 'Resume game')
     check.observe('Virtual controllers')
     step(check, 'Local games')
   }
-  assert.ok(updates.reached())
+  assert.ok(updates.reached() && power.reached() && !early.reached())
   assert.ok(!pads.reached() && !stalled.reached())
   step(pads, 'Virtual controllers')
   step(pads, 'Local games')
   t.mock.timers.tick(90000)
   assert.deepEqual(third.signals, ['SIGKILL'])
-  assert.ok(!first.expired() && !second.expired())
+  assert.ok(!first.expired() && !second.expired() && !fourth.expired())
+  assert.deepEqual(fifth.signals, ['SIGKILL'])
   second.child.emit('exit', 0, null)
   second.child.emit('close', 0, null)
   t.mock.timers.tick(29999)
@@ -102,5 +112,7 @@ test('SETUP-04 only single Windows controller and update runs can finish the lib
   assert.deepEqual(first.signals, ['SIGKILL'])
   assert.ok(first.expired() && !second.expired())
   assert.equal(first.errors.at(-1), 'Native smoke test timed out')
+  assert.deepEqual(fourth.signals, ['SIGKILL'])
+  assert.deepEqual(fourth.errors, first.errors)
   assert.deepEqual(third.errors, ['Native smoke test timed out'])
 })

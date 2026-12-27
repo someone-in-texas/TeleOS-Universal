@@ -1399,8 +1399,8 @@ function verifyStatistics(desktop) {
   return require('./statistics.cjs').verifyStatistics(desktop, { keys, paint, pointer, changed })
 }
 
-function verifyManagement(desktop) {
-  return require('./shop-management.cjs').verifyManagement(desktop, paint, keys)
+function verifyManagement(desktop, stage) {
+  return require('./shop-management.cjs').verifyManagement(desktop, paint, keys, stage)
 }
 
 function verifyUpdates(desktop) {

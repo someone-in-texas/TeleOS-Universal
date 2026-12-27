@@ -1,11 +1,11 @@
 'use strict'
 
-// A Windows controller or update check runs the play and library sequence
+// A single Windows helper check runs the play and library sequence
 // in one process. Require real progress through play before allowing the
 // library to finish. Neither split sessions nor the stress run use this.
 function libraryProgress(target, { controllerBuild, channelBuild, powerBuild, deadline, snapshot }) {
-  if (!['windows-x64', 'windows-arm64'].includes(target) || deadline || snapshot || powerBuild ||
-      !!controllerBuild === !!channelBuild) return
+  if (!['windows-x64', 'windows-arm64'].includes(target) || deadline || snapshot ||
+      [controllerBuild, channelBuild, powerBuild].filter(Boolean).length !== 1) return
   const milestones = ['Home', 'Resume game']
   if (controllerBuild) milestones.push('Virtual controllers')
   milestones.push('Local games')

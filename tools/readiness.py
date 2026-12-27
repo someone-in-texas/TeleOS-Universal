@@ -75,7 +75,8 @@ def diagnoses(output):
         **{"gallery-" + stage: ("Gallery check failed (" + stage + ")",)
            for stage in ("selection", "worker", "index", "count", "thumbnails", "photo")},
         **{"guest-" + stage: ("Controller check did not reach guest " + stage,)
-           for stage in ("ready", "press", "hint", "release")},
+           for stage in ("ready", "press", "hint", "release", "reset")},
+        "guest-handoff": ("Expected a live guest hint after the fourth seat left",),
         **{"controller-close-" + stage: ("Controller shutdown check failed (" + stage + ")",)
            for stage in ("partial", "protocol", "exit", "timeout", "reader")},
         "guest-frame": ("Missing expected renderer state in playerHint", "Renderer check timed out in playerHint"),

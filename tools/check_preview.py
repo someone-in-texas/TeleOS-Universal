@@ -90,7 +90,10 @@ CHECKS = {
     "Menu music and shops", "Game launch", "Display recovery", "Game capture", "Developer Log",
     "Gallery", "Resume game",
     "Home, game and Gallery", "Input reports", "Wireless profiles", "Virtual controllers",
-    "Example installs", "Local games", "Play Stats", "Shop management", "Update checks",
+    "Guest controller hint", "Guest controller and rumble", "Guest controller Home",
+    "Example installs", "Local games", "Play Stats", "Shop management", "Shop import",
+    "Shop audio", "Shop navigation", "Shop links", "Shop refresh", "Shop install",
+    "Shop offline launch", "Shop game close", "Update checks",
     "Catalog", "Repositories", "Public shops", "Shutdown", "Shutdown game", "Shutdown prompt",
     "Shutdown request", "Shutdown close", "Shutdown verified",
 }

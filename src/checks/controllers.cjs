@@ -262,7 +262,22 @@ async function guestHint(controllers, set) {
   assert.ok(hub.hintSeat === 1 && overlay.visible)
 }
 
-async function verifyControllers(desktop) {
+// Inspecting the card and capturing it can use up its four-second shortcut.
+// Change the game's player count through its public API to finish that turn.
+// The motor check must start with no card and use a new, observed guest press.
+async function prepareHandoff({ hub, overlay }, players) {
+  const guest = hub.players[1]
+  assert.equal(guest?.token, 1)
+  for (const count of [2, 1]) {
+    assert.equal(await players(count), true)
+    await changed(() => hub.count === count && !overlay.visible && hub.hintSeat === undefined,
+      'guest reset')
+    assert.equal(hub.players[1], guest)
+    assert.ok(hub.playing && hub.active)
+  }
+}
+
+async function verifyControllers(desktop, stage) {
   const { controllers, contents, menu } = desktop
   const { hub, service } = controllers
   assert.equal(controllers.mode, 'virtual')
@@ -560,6 +575,7 @@ async function verifyControllers(desktop) {
   assert.deepEqual(await read(game.contents, function holes() {
     return navigator.getGamepads().slice(1)
   }), [null, null, null])
+  stage('guestCard')
   await guestHint(controllers, set)
   await until(controllers.overlay.contents, function playerHint() {
     const card = document.querySelector('[data-kind=player]')
@@ -577,9 +593,11 @@ async function verifyControllers(desktop) {
     assert.ok(controllers.overlay.surface.getBounds().y < hint.y)
     assert.equal(game.suspended, false)
   }
-  // Rendering the guest hint and taking an optional screenshot can outlast
-  // a pulse. Start the real motor test after that work. A second guest
-  // input and a different seat leaving must both preserve P1's effect.
+  stage('guestMotor')
+  await prepareHandoff(controllers, count => read(game.contents, function players(n) {
+    return TeleOS.setPlayerCount(n)
+  }, count))
+  // A new guest input and a different seat leaving must preserve P1's effect.
   const output = []
   controllers.inspectMotor = ({ key, low, high }) => {
     if (key === 2 || low || high) output.push([key, low, high])
@@ -590,12 +608,14 @@ async function verifyControllers(desktop) {
   })
   await changed(() => output.length > 0, 'owned motor output')
   assert.deepEqual(output[0], [2, 8192, 8192])
-  tap(1, 1)
+  await guestHint(controllers, set)
   service.simulate('detach', 4)
   await changed(() => !hub.players[3], 'fourth seat left during handoff')
-  assert.ok(controllers.overlay.visible && hub.hintSeat === 1)
+  assert.ok(controllers.overlay.visible && hub.hintSeat === 1 && hub.now() < hub.hintUntil,
+    'Expected a live guest hint after the fourth seat left')
   assert.ok(output.every(([key]) => key === 2))
   assert.ok(output.every(([, low, high]) => low === 8192 && high === 8192))
+  stage('guestHome')
   tap(1, 5)
   await panel('order')
   assert.equal(menu.layer.focus, 'seat-1')
@@ -626,4 +646,4 @@ async function verifyControllers(desktop) {
   await desktop.stop()
 }
 
-module.exports = { verifyControllers, verifyUSB, verifyWireless, guestHint }
+module.exports = { verifyControllers, verifyUSB, verifyWireless, guestHint, prepareHandoff }

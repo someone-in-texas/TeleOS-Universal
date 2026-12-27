@@ -167,7 +167,7 @@ async function shopFocus(contents, keys) {
   await until(contents, function backToFirst() { return document.activeElement.dataset.id === 'item-0' })
 }
 
-async function verifyManagement(desktop, paint, keys) {
+async function verifyManagement(desktop, paint, keys, stage) {
   const { management, menu, contents, storage } = desktop
   const temp = app.getPath('temp')
   assert.ok(desktop.smoke && !management.choose && !management.confirm && !desktop.live && !menu.layer)
@@ -189,6 +189,7 @@ async function verifyManagement(desktop, paint, keys) {
     if (step === 'edited') write(2)
     return { response: step === 'cancel' ? 0 : 1 }
   })
+  stage('shopImport')
   await press('shop')
   await press('click-shops')
   assert.equal(menu.layer.key, 'shops')
@@ -211,6 +212,7 @@ async function verifyManagement(desktop, paint, keys) {
   await until(contents, function localTile() {
     return document.querySelector('.storeCard.current')?.textContent.includes('Local project')
   })
+  stage('shopAudio')
   assert.equal(await read(contents, async function audio(url) {
     const track = new Audio(url)
     try {
@@ -219,6 +221,7 @@ async function verifyManagement(desktop, paint, keys) {
       return track.duration
     } finally { track.pause() }
   }, menu.shop.art.music), 1)
+  stage('shopNavigation')
   desktop.toast('')
   desktop.present()
   await paint(contents, 'localShop')
@@ -231,7 +234,9 @@ async function verifyManagement(desktop, paint, keys) {
   assert.equal(menu.layer.key, 'browseShop')
   assert.equal(menu.shops.trust.trusted(menu.shop), false)
   await shopFocus(contents, keys)
+  stage('shopLinks')
   await verifySites(desktop, paint)
+  stage('shopRefresh')
   await press('details')
   const id = menu.shop.key
   assert.ok(menu.shops.matches.some(item => item.shop?.key === id))
@@ -251,6 +256,7 @@ async function verifyManagement(desktop, paint, keys) {
   worker.close()
   await press('click-refreshLocalShop')
   assert.equal(menu.shop.version, '3')
+  stage('shopInstall')
   await install(desktop, folder, paint)
   await press('click-shops')
   await press('click-manageLocal-0')
@@ -262,6 +268,7 @@ async function verifyManagement(desktop, paint, keys) {
   assert.ok(fs.existsSync(manifest))
   management.choose = null
   management.confirm = null
+  stage('shopOffline')
   await press('home')
   fs.renameSync(folder, folder + '-offline')
   desktop.library.refresh()
@@ -273,6 +280,7 @@ async function verifyManagement(desktop, paint, keys) {
   assert.equal(await read(desktop.live.game.contents, function independent() {
     return document.body.textContent
   }), 'sample.planets')
+  stage('shopStop')
   await desktop.stop()
   return { localShop: true, shopReopen: true, shopRemoval: true, independentCopy: true, localMapping: true,
     shopFocus: true, developerLinks: gates.length }

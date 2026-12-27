@@ -341,6 +341,39 @@ test('PAD-09 the guest check observes a fresh press, visible hint and release in
   assert.equal(hub.hintSeat, 1)
 })
 
+test('PAD-09 slow card inspection cannot consume the separate handoff window', async () => {
+  const { guestHint, prepareHandoff } = require('../src/checks/controllers.cjs')
+  for (const elapsed of [100, 4500]) {
+    const { hub, show, send, add, drop, press, hints, at, actions } = fixture()
+    add(3)
+    add(4)
+    show({ panel: 'order' })
+    assert.ok(hub.move(1, 0))
+    show({ panel: null, playing: true, count: 1 })
+    const overlay = { get visible() { return hub.hintSeat === 1 && hub.now() < hub.hintUntil } }
+    const input = (token, mask) => mask ? press(token, 1) : send(token)
+    await guestHint({ hub, overlay }, input)
+    at(elapsed)
+    assert.equal(overlay.visible, elapsed < 4000)
+    const counts = []
+    await prepareHandoff({ hub, overlay }, count => {
+      counts.push(count)
+      show({ count })
+      return true
+    })
+    assert.deepEqual(counts, [2, 1])
+    assert.equal(overlay.visible, false)
+    assert.deepEqual(hints, [1, null])
+    await guestHint({ hub, overlay }, input)
+    drop(4)
+    assert.ok(overlay.visible)
+    assert.equal(hub.hintUntil, elapsed + 4000)
+    assert.deepEqual(hints, [1, null, 1])
+    send(1, { home: true })
+    assert.deepEqual(actions.pop(), ['order', 1, 1])
+  }
+})
+
 test('PAD-09 a guest has one four-second Home shortcut and seven-second hint cooldown', () => {
   const { hub, show, send, at, actions, hints } = fixture()
   show({ playing: true, count: 1 })

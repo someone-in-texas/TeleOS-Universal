@@ -88,12 +88,13 @@ class Safety(unittest.TestCase):
         self.assertEqual(diagnoses("Unit tests installed the desktop runtime in private"), ["runtime-during-tests"])
 
     def test_controller_summary_separates_input_presentation_and_cleanup(self):
-        for stage in ("ready", "press", "hint", "release"):
+        for stage in ("ready", "press", "hint", "release", "reset"):
             self.assertEqual(diagnoses("Controller check did not reach guest " + stage), ["guest-" + stage])
         for stage in ("partial", "protocol", "exit", "timeout", "reader"):
             self.assertEqual(diagnoses(f"Controller shutdown check failed ({stage}) private"),
                              ["controller-close-" + stage])
         self.assertEqual(diagnoses("Controller shutdown check failed (private)"), [])
+        self.assertEqual(diagnoses("Expected a live guest hint after the fourth seat left"), ["guest-handoff"])
         self.assertEqual(diagnoses("Missing expected renderer state in playerHint"), ["guest-frame"])
         report = ("Controller shutdown check failed (partial)\nDesktop cleanup also failed\n"
                   "Desktop check failed: Controller check did not reach guest hint\n")
@@ -104,6 +105,13 @@ class Safety(unittest.TestCase):
             self.assertEqual(diagnoses(f"Gallery check failed ({stage}) private"), ["gallery-" + stage])
         self.assertEqual(diagnoses("Gallery check failed (private)"), [])
         self.assertEqual(diagnoses("Missing expected renderer state in albumFrame"), ["gallery-frame"])
+
+    def test_controller_and_shop_stages_omit_unknown_labels(self):
+        labels = ["Guest controller hint", "Guest controller and rumble", "Guest controller Home",
+                  "Shop import", "Shop audio", "Shop navigation", "Shop links", "Shop refresh",
+                  "Shop install", "Shop offline launch", "Shop game close"]
+        lines = [f"Console check +12.4s  {label}" for label in labels + ["Shop audio private"]]
+        self.assertEqual(list(checkpoints("\n".join(lines))), ["Desktop 12 s " + name for name in labels])
 
     def test_interrupted_runs_report_only_reviewed_milestones_and_ordinals(self):
         text = ("Test marker start 1 1\nTest marker start 3 2\nTest marker end 3 2\n"
