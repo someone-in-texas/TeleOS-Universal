@@ -14,10 +14,14 @@ const target = host()
 const distribution = portable.verifyPreview(app.getAppPath(), target, process.execPath, process.argv)
 const preview = distribution?.root
 const badge = preview && require('./console/mark-command.cjs').previewRequest(app.getAppPath(), process.argv)
-if (badge) app.disableHardwareAcceleration()
 const smoke = process.argv.includes('--smoke')
 const play = process.argv.includes('--play')
 const consoleMode = !badge && (!!preview || process.argv.includes('--console'))
+// Offscreen console checks read CPU bitmaps, including every Gallery
+// capture. Use Electron's software output device for this path. Interactive
+// windows and the independent shader, video and game probes keep the normal
+// graphics stack. Unexpected graphics exits are observed on every path.
+if (badge || (smoke && consoleMode && process.platform !== 'darwin')) app.disableHardwareAcceleration()
 const storage = smoke && process.argv.includes('--storage')
 const scope = !preview && (consoleMode || storage || play)
   ? require('./runtime/cartridge.cjs').profileScope(app.getAppPath(), target.id) : undefined

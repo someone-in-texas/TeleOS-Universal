@@ -15,14 +15,14 @@ async function readerLayout(overlay) {
   for (const [virtualWidth, expected] of [[850, 1], [2160, 1.5], [2880, 2], [4500, 3], [1440, 1]]) {
     reader.resize(virtualWidth)
     assert.ok(Math.abs(contents.getZoomFactor() - expected) <= .001)
-    const scale = await read(contents, async function applied(cssWidth) {
+    const { scale, state } = await read(contents, async function applied(cssWidth) {
       for (let i = 0; i < 12; i++) {
         await new Promise(requestAnimationFrame)
-        if (Math.abs(innerWidth - cssWidth) <= 2) return devicePixelRatio
+        if (Math.abs(innerWidth - cssWidth) <= 2) return { scale: devicePixelRatio }
       }
-      return null
+      return { state: !innerWidth ? 'empty' : innerWidth < cssWidth ? 'narrow' : 'wide' }
     }, width / expected)
-    assert.ok(scale > 0, 'Missing reader layout at ' + expected)
+    assert.ok(scale > 0, 'Missing reader layout at ' + expected + ' ' + state)
     baseline ??= scale
     assert.ok(Math.abs(scale / baseline - expected) < .01)
   }

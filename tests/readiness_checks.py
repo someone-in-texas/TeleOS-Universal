@@ -33,6 +33,11 @@ class Safety(unittest.TestCase):
                 linux_image("arm64", release)
 
     def test_no_raw_failure_text_in_diagnostics(self):
+        self.assertEqual(list(checkpoints("Failed. Catalog started at +39.1s. Private data")),
+                         ["Package 39 s Catalog"])
+        self.assertEqual(list(checkpoints("Failed. Unknown started at +31.2s.")), [])
+        self.assertEqual(list(checkpoints("Missing reader layout at 1.5 narrow device")), ["Reader 1.5x narrow"])
+        self.assertEqual(list(checkpoints("Missing reader layout at 1.5 private")), [])
         self.assertEqual(diagnoses("EACCES private-path\nNo usable sandbox!\nEACCES\n"), ["chromium-sandbox", "access"])
         self.assertEqual(diagnoses("::warning::unknown compiler detail"), [])
         self.assertEqual(diagnoses("Check location: src/checks/settings.cjs:42:7 private details"),

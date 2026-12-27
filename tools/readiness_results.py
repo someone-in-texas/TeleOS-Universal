@@ -129,6 +129,7 @@ def desktop(text, target, revision, execution, official):
 def console(text, target, combination):
     row = structured(text, "TELEOS_CONSOLE")
     require(row["target"] == target and row["id"] == "teleos.comet-run")
+    require(type(row["softwareOutput"]) is bool and (target.startswith("macos-") or row["softwareOutput"]))
     require(row["runtime"] == {"arch": target.split("-")[1], "electron": MATRIX["electron"]})
     for name in ("temporaryRoot", "isolated", "saveData", "compatibility", "galleryTrust", "resume", "shutdown", "liveFlight"):
         require(row[name] is True)

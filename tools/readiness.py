@@ -46,6 +46,7 @@ def diagnoses(output):
         "graphics": (WARNING, "GPU process exited", "GPU process isn't usable"),
         "desktop-probe": ("Check failed.", "Unexpected native check output"),
         "settings-layout": ("function setupFits()", "Check location: src/checks/settings.cjs:"),
+        "reader-layout": ("Missing reader layout at ",),
         "guided-check": ("Check location: src/checks/compatibility.cjs:",),
         "gallery-layout": ("Check location: src/checks/gallery.cjs:",),
         "console-flow": ("Check location: src/checks/console.cjs:",),
@@ -91,6 +92,11 @@ def checkpoints(output):
                                      r"(?:  | was )([a-zA-Z, ]{1,40})(?:[.]|$)", output, re.M)[-26:]:
         if stage in stages:
             yield f"Desktop {int(seconds)} s {stage}"
+    for stage, seconds in re.findall(r"\. ([A-Za-z, ]{1,40}) started at \+([0-9]{1,3})\.[0-9]s\.", output)[-1:]:
+        if stage in CHECKS:
+            yield f"Package {int(seconds)} s {stage}"
+    for zoom, state in re.findall(r"Missing reader layout at (1|1\.5|2|3) (wide|empty|narrow)\b", output)[:1]:
+        yield f"Reader {zoom}x {state}"
 
 
 def explain(output):

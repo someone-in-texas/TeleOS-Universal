@@ -48,8 +48,9 @@ class LogOverlay {
     const [width, height] = this.window.getContentSize()
     const y = this.handlers.top?.() || 0
     const bounds = { x: 0, y, width, height: Math.max(1, height - y) }
-    if (y) fitView(this.view, bounds)
-    else this.view.setBounds(bounds)
+    // Windows can give an offscreen reader the outer window's frame
+    // dimensions even without a toolbar. Match the actual content area.
+    fitView(this.view, bounds)
     this.reader.resize(width)
   }
 

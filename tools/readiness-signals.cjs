@@ -11,6 +11,8 @@ function signals({ target, official }, { probe, game, home, phases }) {
   assert.equal(home.saveData, true)
   assert.equal(home.compatibility, true)
   assert.equal(home.signalBench, !official)
+  assert.equal(typeof home.softwareOutput, 'boolean')
+  if (!target.startsWith('macos-')) assert.equal(home.softwareOutput, true)
   assert.equal(phases.length, 3)
   for (const [i, part] of phases.entries()) {
     assert.equal(part.phase, ['write', 'read', 'reopen'][i])

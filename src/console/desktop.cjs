@@ -1021,6 +1021,7 @@ async function checkConsole(desktop, target) {
     return run(desktop)
   }
   const result = await check('home', value => checks.verifyConsole(value, stage))
+  result.softwareOutput = !app.isHardwareAccelerationEnabled()
   result.virtualControllers = false
   result.usbReports = false
   result.switchReaders = 0

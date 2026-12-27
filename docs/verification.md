@@ -4,6 +4,8 @@ These instructions are for host maintainers. Players and game authors can use th
 
 ## Reproduce one desktop job
 
+Windows and Linux offscreen console checks use Electron's [software output device](https://www.electronjs.org/docs/latest/tutorial/offscreen-rendering#software-output-device) for captures. This avoids the GPU readback path that was interrupted on hosted x64 desktops. Check `softwareOutput` on source and packaged consoles. The independent game, shader, media, storage and launch probes use normal graphics settings, as do interactive windows. Keep every unexpected graphics exit visible. Verify accelerated Home rendering and physical display behavior separately.
+
 Both suites run [the launcher storage test](../tests/save-location.test.cjs). Four processes open the real save catalog using synthetic account folders. Each launch gets a new browser home. The check removes that home after exit, reopens the first pilot, checks a second library is empty and verifies the original pilot again. Run `node --test tests/save-location.test.cjs` to repeat it without touching a player profile.
 
 Use a fresh disposable clone per invocation. Select a reviewed commit, leave the tree clean and run from its root. The runner replaces installed npm dependencies, prepares disposable profiles and writes to new directories. Never point it at your installation, a personal library or an existing backup.
