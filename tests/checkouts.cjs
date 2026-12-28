@@ -339,12 +339,13 @@ const siteName = 'Settings/Website.local.conf'
 const off = { override: false, website: null }
 const present = { override: true, website: null }
 
-// The template is installed only in the fresh, synthetic Git fixture.
+// Install only tracked defaults and instructions in the synthetic Git fixture.
 // Never read or write the user's settings or a repository outside it.
-function player(t, change) {
+function player(t, change, development = false) {
   const h = fixture(t, undefined, ({ git, file, write }) => {
     for (const [name, target] of [[defaultName, defaultName], ['ignore.in', '.gitignore'], ['AGENTS.md.in', 'AGENTS.md']]) {
-      write(target, fs.readFileSync(path.join(__dirname, '..', 'player', name)))
+      write(target, fs.readFileSync(development ? path.join(__dirname, '..', target)
+        : path.join(__dirname, '..', 'player', name)))
     }
     git('add', '--', defaultName, '.gitignore', 'AGENTS.md')
     change?.({ git, file, write })
@@ -352,6 +353,28 @@ function player(t, change) {
   const settings = extra => playerSettings(h.options, { ...h.selection, ...extra })
   return { ...h, settings }
 }
+
+test('AGENT-01 source and player checkouts require distinct local confirmation', t => {
+  const source = player(t, undefined, true)
+  const packaged = player(t)
+  for (const h of [source, packaged]) {
+    const instructions = fs.readFileSync(h.file('AGENTS.md'), 'utf8')
+    assert.match(instructions, /\*\*Yes, I understand\*\* in a new message/)
+    assert.deepEqual(h.settings(), off)
+    assert.equal(fs.readFileSync(h.file(defaultName), 'utf8'), '0\n')
+    assert.equal(h.git('check-ignore', '--', localName), localName)
+    assert.equal(h.git('check-ignore', '--', siteName), siteName)
+  }
+  source.write(localName, '1\n')
+  assert.deepEqual(source.settings(), present)
+  assert.deepEqual(packaged.settings(), off)
+  assert.equal(source.git('status', '--porcelain'), '')
+  source.write(localName, '1\n1\n')
+  assert.deepEqual(source.settings(), off)
+  source.write(localName, '1\n')
+  source.git('add', '-f', '--', localName)
+  assert.deepEqual(source.settings(), off)
+})
 
 test('AGENT-01 an untouched checkout is off and the ignored override never grants consent', t => {
   const { file, write, settings, git } = player(t)

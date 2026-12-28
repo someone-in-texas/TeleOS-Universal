@@ -87,7 +87,10 @@ def audit_source(root):
             require(name in NOTICES)
     for name, digest in NOTICES.items():
         require(name.casefold() in seen and hashlib.sha256((root / name).read_bytes()).hexdigest() == digest)
-    require((root / "player/Settings/Contributor.conf").read_bytes() == b"0\n")
+    for prefix in ("", "player"):
+        require((root / prefix / "Settings/Contributor.conf").read_bytes() == b"0\n")
+    for agreement in ("AGENTS.md", "player/AGENTS.md.in"):
+        require("**Yes, I understand** in a new message" in (root / agreement).read_text("utf-8"))
     verify_instructions((root / "README.md").read_text("utf-8"),
                         (root / "docs/agent-install-instructions.md").read_text("utf-8"),
                         json.loads((root / "package.json").read_bytes()))

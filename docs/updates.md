@@ -255,7 +255,7 @@ A [reference transaction](https://git-scm.com/docs/git-update-ref) verifies both
 
 ## Player checkouts
 
-The [agent agreement](../player/AGENTS.md.in), [zero default](../player/Settings/Contributor.conf) and [local exclusions](../player/ignore.in) describe a **player source checkout**. The exclusions apply at its Git root. Universal development here has its own [instructions](../AGENTS.md). Running the console from source does not create a player checkout. A personal library does not need a Git root. Keep a separate repository inside each project that needs version control.
+The [agent agreement](../player/AGENTS.md.in), [zero default](../player/Settings/Contributor.conf) and [local exclusions](../player/ignore.in) describe a **player source checkout**. The exclusions apply at its Git root. The [Universal source agreement](../AGENTS.md#protect-this-checkout) uses the same confirmation and an independent, default-off setting in this checkout. No override travels in an update. Running the console from source does not create a player checkout. A personal library does not need a Git root. Keep a separate repository inside each project that needs version control.
 
 The [read-only review](../tools/player-access.cjs) needs an independently selected Git executable, empty scratch directory, absolute checkout root, full revision, branch and canonical HTTPS GitHub address. It checks the origin and tracking configuration, committed and staged default and local override separately. It leaves all files intact. It returns an absent override on ambiguity. Only an explicit companion review can return the optional literal path, which remains private. There is no path lookup, shell expansion or grant of write access.
 
