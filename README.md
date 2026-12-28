@@ -152,11 +152,11 @@ Home puts unplayed titles first, followed by recent games. In [All Games](docs/c
 
 Press **Ctrl+Shift+S** to capture a moment. On Home, press **V** to open [Gallery](docs/console.md#gallery). Select a picture and press Enter to see it full size.
 
-![Gallery with a Comet Run flight and TeleOS menu screenshots](https://raw.githubusercontent.com/someone-in-texas/TeleOS-for-Mac/9148132a1d6d32cee1d44fba02f27d49b28bb1ed/docs/images/gallery.jpg)
+![Gallery with a Comet Run flight and TeleOS menu screenshots](https://raw.githubusercontent.com/someone-in-texas/TeleOS-for-Mac/cc40ccab099707d8fb8459de81758d3a37aa433d/docs/images/gallery.jpg)
 
 Press Enter again to try a filter. **Save a Copy** keeps the original. In a window, use the folder button to find your pictures. Visit **Settings → Save Data → Gallery** to compare storage by game or export a group.
 
-![Filter previews and the Save a Copy action](https://raw.githubusercontent.com/someone-in-texas/TeleOS-for-Mac/9148132a1d6d32cee1d44fba02f27d49b28bb1ed/docs/images/photo-filters.jpg)
+![Filter previews and the Save a Copy action](https://raw.githubusercontent.com/someone-in-texas/TeleOS-for-Mac/cc40ccab099707d8fb8459de81758d3a37aa433d/docs/images/photo-filters.jpg)
 
 ## Controllers
 

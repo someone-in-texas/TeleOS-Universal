@@ -21,8 +21,8 @@ def with_starter(project, plan):
     release = pin["release"]
     check(pin["format"] == 1 and pin["id"] == games[0]["id"] and release == {
         "version": "5.0.0", "minimumTeleOSVersion": "0.0.0",
-        "commit": "6522459cc176377a65bc0863815d550da695644a",
-        "bytes": 26081280, "sha256": "76435ddad9d9969f65614c23e06dcd747884ecb26290668e1f5a8f37debc8efc"
+        "commit": "91a4250f5a5adeff37ee7ddf550b48f5dfb5940d",
+        "bytes": 25999360, "sha256": "3a5c589e907bd6571dc2eed96c9e13233eabdf8c0a318698aef5883fb013e710"
     }, "unexpected Comet Run release")
     data = regular_file(source, release["bytes"])
     check(len(data) == release["bytes"] and sha(data) == release["sha256"], "unreviewed starter package")
