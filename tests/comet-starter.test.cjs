@@ -206,7 +206,8 @@ test('unavailable, transferred, redirected or damaged public packages never disp
 })
 
 test('reject tar links, prefix fields, path aliases, duplicate records and broken checksums', () => {
-  assert.equal(pack.files.size, 89)
+  assert.equal(pack.files.size, 105)
+  assert.deepEqual(Object.fromEntries(Array.from(pack.files, ([name, data]) => [name, sha(data)])), pin.files)
   for (const [offset, change] of [[0, '../bad'], [0, 'NOTICE'], [156, '2'], [156, '1'],
     [345, 'Elsewhere'], [124, '77777777777'], [257, 'other'], [100, '0000777']]) {
     const data = Buffer.from(archive)

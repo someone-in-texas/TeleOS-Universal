@@ -34,8 +34,8 @@ test('BUILD-02 default offline selection launches Comet Run with portable pilots
   const updates = {
     'teleos.comet-run': { version, files: delta },
     [gallery.id]: { version: gallery.version, files: {
-      'TeleOS-Shop.xml': 'becba08b7d20f45f68a88259b9c61c696d6919cb2a5e2f20ff8824d4dc48e813',
-      NOTICE: '0f09c89bb0a28ece85a5945f45db08caed7351f9f9488f6b6ee6564d857469f9'
+      'TeleOS-Shop.xml': '4522d26b0b2988ce878d6d1fa78768ccababe36affd962740e385838faccae0e',
+      NOTICE: '97b044a862f1123b7337605dd72057bc62792a9a8112b34e961806a424dca7cc'
     } }
   }
   const selection = require('../vendor/contract/profiles/official.json')
