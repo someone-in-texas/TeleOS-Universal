@@ -3,6 +3,7 @@ const path = require('node:path')
 const { createHash } = require('node:crypto')
 const { isDeepStrictEqual } = require('node:util')
 const { check } = require('../packages/xml.cjs')
+const comet = require('../packages/comet.cjs')
 const { directory, readDirect } = require('../packages/files.cjs')
 const { project, projectFolder } = require('../packages/project.cjs')
 const grants = require('./game-grants.cjs')
@@ -24,7 +25,9 @@ function registration(snapshot) {
   const { game, folder, fingerprint } = snapshot
   const { id, info: { title } } = game
   if (reserved.has(id) || id.startsWith('teleos.')) {
-    check(reserved.get(id) === fingerprint, 'This game ID belongs to a different reviewed package')
+    const exactComet = id === comet.id && (fingerprint ===
+      '9f689f6a4737c737fcf65cbd733feec8ad2434ee04cf5d4927c440c78ed96f5a' || comet.reviewed(snapshot.files))
+    check(reserved.get(id) === fingerprint || exactComet, 'This game ID belongs to a different reviewed package')
   }
   return { id, title, folder, fingerprint, manifest: game.manifest }
 }
@@ -155,7 +158,10 @@ class LocalGames {
   open(id) {
     const record = this.records().find(item => item.id === id)
     check(record)
-    return reviewedGame(verified(record, this.storage.cartridgeFolder()).files, { reviewNetwork: true })
+    const { files } = verified(record, this.storage.cartridgeFolder())
+    const game = reviewedGame(files, { reviewNetwork: true })
+    if (id === comet.id && comet.reviewed(files)) return Object.freeze({ ...game, reviewedStarter: true })
+    return game
   }
 }
 

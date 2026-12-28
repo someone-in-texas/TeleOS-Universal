@@ -50,7 +50,7 @@ function installed(library,menu,live) {
       const root = path.dirname(library.manifest(id))
       const cartridge = library.open(id)
       check(cartridge.metadata.id === id)
-      if (cartridge.saves) item.c = { ...cartridge.saves, source:bundled ? 'bundle' : sha(root) }
+      if (cartridge.saves) item.c = { ...cartridge.saves, source:bundled || cartridge.reviewedStarter ? 'bundle' : sha(root) }
       try { item.size = usage(root) } catch { /* Show an explicit unavailable size. */ }
     } catch { item.unavailable = true }
     return item

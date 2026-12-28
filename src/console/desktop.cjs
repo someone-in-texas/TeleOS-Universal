@@ -548,7 +548,7 @@ class Desktop {
       if (cartridge.network === 'https' && decision?.cartridge !== cartridge) {
         return this.gameAccess.ask(cartridge, fragment)
       }
-      const saves = this.progress.launch(cartridge, this.library.includesGame(id) ? 'bundle' :
+      const saves = this.progress.launch(cartridge, this.library.includesGame(id) || cartridge.reviewedStarter ? 'bundle' :
         sha(path.dirname(this.library.manifest(id))))
       menu.phase = 'loading'
       this.present('launch')
@@ -1001,6 +1001,15 @@ class Desktop {
 async function runConsole(target, storage, smoke, fail, login, scope, distribution, progress) {
   const home = openHome(app.getAppPath(), target.id)
   if (scope !== home.profilePreview) throw new Error('The profile changed before launch')
+  if (home.starter) {
+    try {
+      await require('../runtime/starter.cjs').setupStarter(app.getAppPath(), storage, home, {
+        online: !smoke && process.env.TELEOS_OFFLINE !== '1'
+      })
+    } catch {
+      home.starterIssue = 'Check MyCartridges and its installation records. Existing games were kept.'
+    }
+  }
   const subscriptions = new LocalShops(home, storage)
   await subscriptions.open()
   const desktop = new Desktop(target, storage, smoke, fail, home, subscriptions, login, distribution?.services, progress)

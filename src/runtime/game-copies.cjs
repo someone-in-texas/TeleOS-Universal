@@ -2,6 +2,7 @@
 const path = require('node:path')
 const { createHash } = require('node:crypto')
 const { check } = require('../packages/xml.cjs')
+const comet = require('../packages/comet.cjs')
 const { gameID } = require('../packages/cartridge.cjs')
 const { validNetwork } = require('../packages/identity.cjs')
 const { directory, portable, readDirect } = require('../packages/files.cjs')
@@ -20,6 +21,7 @@ function validRecord(entry) {
   if (!entry || !gameID(entry.id) || !portable(entry.id) ||
       ![entry.manifest, entry.digest, entry.runtime].every(digest)) return false
   const keys = Object.keys(entry).length
+  if (Object.hasOwn(entry, 'starter')) return keys === 5 && entry.id === comet.id && digest(entry.starter)
   if (Object.hasOwn(entry, 'direct')) return keys === 5 && digest(entry.direct)
   return digest(entry.shop) && digest(entry.source) &&
     (Object.hasOwn(entry, 'pin') ? keys === 7 && digest(entry.pin) : keys === 6)
@@ -101,6 +103,13 @@ class GameCopies {
     return { version: 1, entries, checksum: hash(JSON.stringify(entries)) }
   }
 
+  without(id) {
+    const ledger = this.records()
+    check(ledger.delete(id))
+    const entries = [...ledger.values()]
+    return { version: 1, entries, checksum: hash(JSON.stringify(entries)) }
+  }
+
   remember(record) {
     check(validRecord(record))
     this.manifest(record)
@@ -139,6 +148,13 @@ class GameCopies {
     const snapshot = project(path.dirname(this.manifest(record)))
     // At launch, only this exact manifest and runtime subset enter the
     // renderer. The whole-tree digest belongs to the install review.
+    if (record.id === comet.id && (record.starter || record.direct || record.pin)) {
+      const receipt = require('../updates/receipts.cjs').receipts(this.storage).get(record.id)
+      check(record.starter ? !receipt : comet.official(receipt) && matchesReceipt(record, receipt))
+      comet.manifest(snapshot.game)
+      check(snapshot.game.manifest === record.manifest && snapshot.fingerprint === record.runtime)
+      return snapshot
+    }
     const current = registration(snapshot)
     check(current.id === record.id && current.manifest === record.manifest && current.fingerprint === record.runtime)
     return snapshot
@@ -148,7 +164,10 @@ class GameCopies {
     this.storage.checkCurrent()
     const record = this.records().get(id)
     check(record)
-    return reviewedGame(this.verified(record).files, { reviewNetwork: true })
+    const { files } = this.verified(record)
+    const game = reviewedGame(files, { reviewNetwork: true })
+    if (id === comet.id && comet.reviewed(files)) return Object.freeze({ ...game, reviewedStarter: true })
+    return game
   }
 }
 

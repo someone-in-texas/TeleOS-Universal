@@ -58,12 +58,12 @@ function race(game, phases) {
   check(phases.every(({ pilots }, i) => pilots?.slots === (i ? 6 : 5) && (!i || pilots.protectedSlots === true)))
   check(phases[2].pilots.quotaWarning === true)
   const { normal, reduced, pressure } = comet.pacing
-  check(pressure?.paused?.[0] === 3840 && pressure.paused[1] === 2160 && pressure.moving?.length === 2)
-  const [w, h] = pressure.moving
-  check(Number.isInteger(w) && Number.isInteger(h) && w >= 2304 && w < 3840 && h >= 1296 && h < 2160)
+  check(pressure?.output?.[0] === 3840 && pressure.output[1] === 2160 &&
+    pressure.moving?.length === 2 && pressure.paused?.length === 2 &&
+    [pressure.moving, pressure.paused].every(([w, h]) => w === 1280 && h === 720))
   return 'Comet Run used a pointer and synthetic players. Normal motion ' + intervals(normal, 120) +
-    '. Reduced motion ' + intervals(reduced, 120) + '. Under simulated frame pressure the ' +
-    w + ' x ' + h + ' image returned to 3840 x 2160 on pause. Physical display and controllers remain open.'
+    '. Reduced motion ' + intervals(reduced, 120) + '. Under simulated frame pressure, the scene used ' +
+    '1280 x 720 with a 3840 x 2160 output. Physical display and controllers remain open.'
 }
 
 function shopChecks(home, add, official) {

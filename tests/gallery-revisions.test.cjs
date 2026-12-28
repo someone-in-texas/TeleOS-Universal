@@ -15,7 +15,7 @@ function example(item = listing) {
     (item ? '<collection name="First">' + item + '</collection>' : '') + '</shop>'))
 }
 
-test('SHOP-04 restore only the three known prior seeds and exact included identity', () => {
+test('SHOP-04 restore only the four known prior seeds and exact included identity', () => {
   const current = { ...seed, policy: 'version' }
   assert.equal(edition(current), 'included')
   for (const [version, commit, manifest] of [
@@ -23,13 +23,15 @@ test('SHOP-04 restore only the three known prior seeds and exact included identi
       'd2bf3b8644411cae91eb0fe1abe5a0ab747e095c093adb5e01844bfbe0d026f8'],
     ['1.1.0', '68b0440d763733f66d3e31f004d6ea4168243fb9',
       '85b35475c021d7ad96bdcddb387c5af02f51aa1ac8dff93d5c31a6c077f58ef1'],
+    ['1.2.1', '4be6c5bd381f4e9cb8ebd6fca56d5306b7027330',
+      '4d267e6694464052a7719f3bf71b7255686cd6e75290cc682ef496fb2d197608'],
     ['1.2.0', 'b787ae33de420c4ab0c47ee071278cb2bbbc7076',
       'b318853b366a370960ce736dd330f2c5038328df0bacd34b69f634efacecc857']
   ]) {
     const previous = { ...current, version, commit, manifest }
     assert.equal(edition(previous), 'previous')
     for (const record of [current, previous]) {
-      for (const patch of [{ version: '1.2.2' }, { manifest: '1'.repeat(64) }, { commit: pin },
+      for (const patch of [{ version: '1.2.3' }, { manifest: '1'.repeat(64) }, { commit: pin },
         { branch: 'other' }, { policy: 'commit' }, { tag: { commit } }, { id: 'other.gallery' },
         { owner: '123' }, { repository: '456' }, { source: 'https://github.com/example/one' }]) {
         assert.throws(() => edition({ ...record, ...patch }))

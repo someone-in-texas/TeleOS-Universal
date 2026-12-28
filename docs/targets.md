@@ -155,11 +155,11 @@ During smoke tests only, the app listens for [unexpected GPU process exits](http
 
 ### Comet Run
 
-The built-in save-enabled cartridge is 4.1.0. Keep results for earlier cartridges and builds separate. Record the game version and build digest for each run.
+The offline starter is Comet Run 5.0.0. Keep results for earlier cartridges and builds separate. Record the installed game version and build digest for each run.
 
 The official smoke check resizes the hidden window and samples the game's Canvas. One keyboard player and three synthetic pads start Quick Race. The test waits for the clock to move and exercises Player 4's boost. A pointer event on the canvas triggers Player 1's boost. Two sets of 120 animation intervals measure the four-player race with ordinary and reduced motion emulated. The report gives median, nearest-rank p95, maximum and the count over 34 ms. These are frame callback intervals in a hidden view.
 
-The test then [requests 20 frames per second](https://www.electronjs.org/docs/latest/api/web-contents#contentssetframeratefps) on the offscreen view and emulates 1920 × 1080 at 2×. It checks that the moving scene reduces its resolution while the CSS size stays fixed. Pressing Escape must restore the 3840 × 2160 drawing buffer on pause. The original rate and viewport return after this check.
+The test then [requests 20 frames per second](https://www.electronjs.org/docs/latest/api/web-contents#contentssetframeratefps) on the offscreen view and emulates 1920 × 1080 at 2×. It checks that the moving scene reduces its resolution while the CSS size stays fixed. Pressing Escape must hold the adapted 1280 × 720 scene on pause. The desktop still presents at 3840 × 2160 with a separate full-resolution interface. The original rate and viewport return after this check.
 
 The test creates a disposable pilot through the Campaign UI and lets the game write its own flight checkpoint. A [second test pilot](../src/checks/comet-tour.cjs) steers and boosts in the unchanged simulation at accelerated speed. The pilot clears all 14 courses, earns 42 stars and buys 12 upgrades with game credits. The test retires the first session, rehashes the cartridge and reopens the checkpoint. It compares every best score, decodes each ghost and verifies that a lower score leaves the better recording in place. This run skips real-time drawing of the 14 courses. These checks have no access to personal saves.
 

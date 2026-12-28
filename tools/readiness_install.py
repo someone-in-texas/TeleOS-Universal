@@ -11,8 +11,8 @@ MIT = "2e82fd9b9a342413288763ee56fd9cec2357feabb8247d565e7adb9b86bc94ba"
 MEDIA = "8a7777c6767bc64562d3c2959d8df17fbc436cb0bf22aed6f77ff7bff612242c"
 NOTICES = {
     "LICENSE": MIT,
-    "NOTICE": "910eb2820a4f7fb9a94e666e6fbc0e727a837c515d2cc7542bfd8a0f527fbf3e",
-    "reference/gallery-v1/NOTICE": "781a6fbac083edc755105cea1a1a6dccccd0336fa1b74cdc77666cc038ad6ec6",
+    "NOTICE": "d0431c7d2a2ff3ac546b84a3e64eb474b8737becdf74fd1058e21efa6ef75b98",
+    "reference/gallery-v1/NOTICE": "0f09c89bb0a28ece85a5945f45db08caed7351f9f9488f6b6ee6564d857469f9",
     "reference/mac/home/LICENSE": MIT,
     "reference/mac/home/NOTICE": MEDIA,
     "reference/mac/bundle/LICENSE": MIT,

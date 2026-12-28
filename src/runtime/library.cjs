@@ -11,6 +11,7 @@ const { LocalGames, details } = require('./local-games.cjs')
 const { GameCopies, records } = require('./game-copies.cjs')
 const { GameSearch } = require('./game-search.cjs')
 const { personalFolder } = require('./game-grants.cjs')
+const comet = require('../packages/comet.cjs')
 const { receipts } = require('../updates/receipts.cjs')
 const { track, changed } = require('./game-files.cjs')
 const { orbitRoot, orbitID } = require('./shops.cjs')
@@ -96,7 +97,8 @@ class GameLibrary {
     this.target = target
     this.storage = storage
     this.home = home
-    const included = home.bundledGames ?? (home.game ? [home.game] : [])
+    const included = (home.bundledGames ?? (home.game ? [home.game] : []))
+      .filter(game => !home.starter || game.id !== comet.id)
     this.#included = new Map(included.map(game => [game.id, game]))
     check(this.#included.size === included.length, 'Repeated bundled game')
     this.local = new LocalGames(storage)
@@ -106,7 +108,9 @@ class GameLibrary {
 
   // The standard smoke fixtures each have one known starter. Never
   // infer the full set from the currently highlighted card.
-  get bundled() { return this.#included.values().next().value }
+  get bundled() {
+    return this.home.starter ? this.home.games.find(game => game.id === comet.id) : this.#included.values().next().value
+  }
   includesGame(id) { return this.#included.has(id) }
 
   verifyBundled() {
@@ -203,6 +207,7 @@ class GameLibrary {
     this.retained = running && !games.some(game => game.id === running.id)
     if (this.retained) games.push(running)
     this.home.games = games
+    if (this.home.starterIssue) issues.push(this.home.starterIssue)
     this.home.gameIssues = issues
     this.home.game = games.find(g => g.id === this.home.game?.id) || games[0]
   }

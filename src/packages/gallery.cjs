@@ -16,6 +16,8 @@ const keyOf = item => hash(item.sourceKey.normalize())
 // Previous bundled revisions recognized by the pinned Mac Gallery reader.
 // Match the full tuple before using an included catalog without a cache.
 const older = [
+  ['1.2.1', '4be6c5bd381f4e9cb8ebd6fca56d5306b7027330',
+    '4d267e6694464052a7719f3bf71b7255686cd6e75290cc682ef496fb2d197608'],
   [baseline.version, baseline.commit, baseline.manifest],
   ['1.0.0', '8fc13f4f562d5efe2e1ae9e27205c29733e0fff3',
     'd2bf3b8644411cae91eb0fe1abe5a0ab747e095c093adb5e01844bfbe0d026f8'],

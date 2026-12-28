@@ -71,23 +71,28 @@ async function pressure(contents) {
       viewPosition: { x: 0, y: 0 }, deviceScaleFactor: 2, scale: 1 })
     await until(contents, function television() {
       return innerWidth === 1920 && innerHeight === 1080 && devicePixelRatio === 2 &&
-        document.querySelector('canvas').width > 2000
+        document.querySelector('canvas').clientWidth === 1920 && !document.querySelector('#hud').hidden
     })
-    const intervals = await timing(contents, 30)
+    const intervals = await timing(contents, 120)
     await until(contents, function adapted() {
-      return document.body.dataset.page === 'flight' && document.querySelector('canvas').width < 3840
+      return document.body.dataset.page === 'flight' && document.querySelector('canvas').width === 1280
     })
     const moving = await dimensions()
     assert.deepEqual(moving.slice(0, 2), [1920, 1080])
     assert.deepEqual(moving.slice(4), [1920, 1080])
-    assert.ok(moving[2] >= 2304 && moving[2] < 3840 && moving[3] >= 1296 && moving[3] < 2160)
+    assert.deepEqual(moving.slice(2, 4), [1280, 720])
     assert.ok(Math.abs(moving[2] * 9 / 16 - moving[3]) < 1)
     for (const type of ['keyDown', 'keyUp']) contents.sendInputEvent({ type, keyCode: 'Escape' })
     await until(contents, function paused() {
-      return document.body.dataset.page === 'paused' && document.querySelector('canvas').width === 3840
+      return document.body.dataset.page === 'paused' && document.querySelector('canvas').width === 1280
     })
-    assert.deepEqual(await dimensions(), [1920, 1080, 3840, 2160, 1920, 1080])
-    return { intervals, moving: moving.slice(2, 4), paused: [3840, 2160] }
+    const paused = await dimensions()
+    assert.deepEqual(paused, moving)
+    const output = await read(contents, function display() {
+      return [innerWidth * devicePixelRatio, innerHeight * devicePixelRatio]
+    })
+    assert.deepEqual(output, [3840, 2160])
+    return { intervals, moving: moving.slice(2, 4), paused: paused.slice(2, 4), output }
   } finally {
     contents.frameRate = original
     contents.disableDeviceEmulation()

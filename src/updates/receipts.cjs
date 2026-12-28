@@ -209,6 +209,31 @@ function reserveReceipt(storage, record, copies, { previous, backup, local, writ
     recovery.set(record.id, backup)
   } else check(!book.has(record.id) && !backup)
   book.set(record.id, record)
+  return storeBook(storage, book, recovery, copies, write)
+}
+
+// Unregister one installed copy without disturbing any other entry,
+// recovery point or progress. Retain previous package files on disk.
+function forgetReceipt(storage, id, copies) {
+  requireIdle(storage)
+  storage.checkCurrent()
+  const { book, recovery } = receiptBook(storage)
+  check(!copies.entries.some(entry => entry.id === id))
+  if (book.has(id)) {
+    check(book.get(id).kind === 'game')
+    book.delete(id)
+    recovery.delete(id)
+    return storeBook(storage, book, recovery, copies, () => storage.write())
+  }
+  const before = storage.values.gameCopies
+  storage.values.gameCopies = copies
+  try { storage.write() } catch (error) {
+    storage.values.gameCopies = before
+    throw error
+  }
+}
+
+function storeBook(storage, book, recovery, copies, write) {
   const entries = [...book.values()]
   ledger(entries)
   const saved = [...recovery.values()]
@@ -239,4 +264,4 @@ function reserveReceipt(storage, record, copies, { previous, backup, local, writ
   }
 }
 
-module.exports = { channelOf, reviewExport, exportReceipt, receiptKey, localKey, receipts, receiptBook, reserveReceipt, follows }
+module.exports = { channelOf, reviewExport, exportReceipt, receiptKey, localKey, receipts, receiptBook, reserveReceipt, forgetReceipt, follows }

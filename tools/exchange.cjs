@@ -12,10 +12,10 @@ const { SaveBatch } = require('../src/saves/transfer.cjs')
 const { scratch } = require('./scratch.cjs')
 const { host } = require('./targets.cjs')
 const codec = require('../vendor/contract/saves/v1/SaveCodec.js')(sha)
-const sample = path.resolve(__dirname, '../reference/comet-v1')
-const game = declaration(fs.readFileSync(path.join(sample, 'cartridge.xml')))
+const sample = require('../src/packages/comet.cjs').unpack(fs.readFileSync(path.resolve(__dirname,'../reference/CometRun.tar'))).files
+const game = declaration(sample.get('cartridge.xml'))
 const { id } = game
-const c = { ...saveContract(game, fs.readFileSync(path.join(sample, 'site', game.portable.path))), source: 'bundle' }
+const c = { ...saveContract(game, sample.get('site/' + game.portable.path)), source: 'bundle' }
 const seed = fs.readFileSync(path.resolve(__dirname, '../vendor/contract/saves/v1/fixtures/ivy-01.json'))
 assert.equal(sha(seed), 'a9a1a0f83bdd96acbc24ef28d1ad6f09ab8ff99b9a8ea6b51d3c7e08def2ed19')
 const { entries: [pilot], model } = codec.open(seed.toString())

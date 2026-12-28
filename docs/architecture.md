@@ -50,6 +50,12 @@ The [local package worker](../src/runtime/shop-copy.cjs) reads the complete visi
 
 The [game receipt store](../src/runtime/game-copies.cjs) records a game ID, opaque shop and listing identifiers, whole-package digest, manifest digest and runtime fingerprint in the developer library. A normal installed game can reopen offline after the original shop disappears. Its runtime grant covers the captured files that matched the fingerprint. A missing receipt or changed runtime cannot authorize a fresh launch. A suspended document retains its old snapshot until it closes. A damaged receipt registry or missing expected manifest blocks new copy approvals. No update channel, trust or credentials are inherited from a shop.
 
+## Installing Comet Run
+
+[First setup](../src/runtime/starter.cjs) is specific to the official bundle. The host checks the public repository identity, reads its version index at an immutable revision and considers only higher, compatible releases. The anonymous request accepts one fixed GitHub release path and the designated asset host. A size bound, SHA-256, restricted tar reader and offline game declaration protect the installation. Failure leaves the verified packaged starter available. No shop can request this operation.
+
+The host registers the copy through the normal publication journal before showing Home. A per-library setting preserves removal across restarts. Update and Gallery approvals still apply. Only [the exact reviewed runtime](../src/packages/comet.cjs) inherits the previous built-in pilot origin. A different build follows the existing save source review. A safe legacy project moves within this library for ordinary review. Conflicts, linked folders and source checkouts stay in place.
+
 ## First game session
 
 The launcher admits two byte-pinned offline development bundles. The host checks the build, catalog, manifest and every captured runtime file before loading. Each request indexes an immutable snapshot, including media ranges. A separate session serves the exact `teleos://` cartridge origin, enforces navigation and request policy, and denies permissions and automatic downloads. No game shares the probe session. The UUID derived from the cartridge ID follows the Mac key derivation. Direct play and tests have disposable storage. The [interactive console](console.md) keeps its own per-ID storage.

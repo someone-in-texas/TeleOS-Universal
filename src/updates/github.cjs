@@ -402,4 +402,51 @@ function treeAccess(api, send, kind, head, commit, exportable, allowArtwork = fa
   })
 }
 
-module.exports = { updateRepository, publicSnapshot, repositorySnapshot, shopSnapshot }
+// The optional starter uses the same anonymous metadata reader as public
+// previews. Its index can select a version, never a repository or a URL.
+async function cometStarter(version, send = https.request) {
+  const { origin, newest, unpack } = require('../packages/comet.cjs')
+  const limit = AbortSignal.timeout(7000)
+  const api = connection(origin.source, limit, send)
+  const head = await api.branch(undefined, origin)
+  const slug = githubSource(origin.source).slug
+  const data = await receive(send, '/' + slug + '/' + head.commit + '/installer.json', true, 65536, limit, true)
+  const release = newest(data, version)
+  if (!release) return
+  const deadline = AbortSignal.timeout(30000)
+  const name = '/' + slug + '/releases/download/v' + release.version + '/CometRun.tar'
+  async function download(hostname, path) {
+    const response = await new Promise((resolve, reject) => {
+      const request = send({ protocol: 'https:', method: 'GET', hostname, port: 443, path,
+        agent: false, signal: deadline, rejectUnauthorized: true, maxHeaderSize: 16384,
+        headers: { 'User-Agent': 'TeleOS-Universal', 'Accept-Encoding': 'identity' } }, resolve)
+      request.once('error', reject)
+      request.end()
+    })
+    try {
+      const { headers, statusCode } = response
+      if (statusCode === 302 && hostname === 'github.com') {
+        const url = new URL(headers.location)
+        check(url.origin === 'https://release-assets.githubusercontent.com' && !url.username && !url.password)
+        return download(url.hostname, url.pathname + url.search)
+      }
+      check(statusCode === 200 && headers['content-range'] === undefined &&
+        [undefined, 'identity'].includes(headers['content-encoding']) &&
+        [undefined, String(release.bytes)].includes(headers['content-length']))
+      let count = 0
+      const body = Buffer.alloc(release.bytes)
+      for await (const chunk of response) {
+        deadline.throwIfAborted()
+        check(Buffer.isBuffer(chunk) && chunk.length <= release.bytes - count)
+        count += chunk.copy(body, count)
+      }
+      check(response.complete && count === body.length)
+      return body
+    } finally {
+      response.destroy()
+    }
+  }
+  return unpack(await download('github.com', name), release)
+}
+
+module.exports = { updateRepository, publicSnapshot, repositorySnapshot, shopSnapshot, cometStarter }

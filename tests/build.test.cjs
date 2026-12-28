@@ -28,13 +28,14 @@ test('BUILD-02 default offline selection launches Comet Run with portable pilots
   const out = path.join(cwd, 'out')
   const folders = fs.readdirSync(out).sort()
   assert.equal(folders.length, 6)
-  const { files: delta, version, baseVersion } = require('../reference/comet-v1.json')
+  const { files: delta, release: { version } } = require('../reference/comet-starter.json')
+  const baseVersion = '4.0.1'
   const gallery = require('../reference/gallery-v1.json')
   const updates = {
     'teleos.comet-run': { version, files: delta },
     [gallery.id]: { version: gallery.version, files: {
-      'TeleOS-Shop.xml': '4d267e6694464052a7719f3bf71b7255686cd6e75290cc682ef496fb2d197608',
-      NOTICE: '781a6fbac083edc755105cea1a1a6dccccd0336fa1b74cdc77666cc038ad6ec6'
+      'TeleOS-Shop.xml': 'becba08b7d20f45f68a88259b9c61c696d6919cb2a5e2f20ff8824d4dc48e813',
+      NOTICE: '0f09c89bb0a28ece85a5945f45db08caed7351f9f9488f6b6ee6564d857469f9'
     } }
   }
   const selection = require('../vendor/contract/profiles/official.json')
@@ -43,6 +44,7 @@ test('BUILD-02 default offline selection launches Comet Run with portable pilots
     const app = path.join(dir, 'app')
     const home = openHome(app, target.id)
     assert.equal(home.game.id, 'teleos.comet-run')
+    assert.equal(home.starter, true)
     const comet = declaration(fs.readFileSync(bundledManifest(app, target.id, home.game.id)))
     assert.equal(comet.policy, 'version')
     assert.equal(comet.info.version, home.game.version)
@@ -67,6 +69,10 @@ test('BUILD-02 default offline selection launches Comet Run with portable pilots
     assert.deepEqual(catalog.shops, [{ id: gallery.id, manifest: gallery.manifest, version: gallery.version }])
     const expected = { 'manifest.json': catalog.bundle }
     for (const item of selection.resources) {
+      if (item.id === home.game.id) {
+        for (const [key, hash] of Object.entries(delta)) expected['Starter/CometRun/' + key] = hash
+        continue
+      }
       const overlay = updates[item.id]?.files ?? {}
       for (const [key, hash] of Object.entries({ ...item.files, ...overlay })) expected[item.destination + '/' + key] = hash
     }
@@ -87,13 +93,18 @@ test('BUILD-02 default offline selection launches Comet Run with portable pilots
   const id = validate()[0].id
   assert.equal(build(id, '--bundle', 'official').status, 0)
   assert.deepEqual(fs.readdirSync(out).sort(), folders)
-  const pin = path.join(cwd, 'reference/comet-v1.json')
+  const pin = path.join(cwd, 'reference/comet-starter.json')
   const original = fs.readFileSync(pin)
-  for (const change of [{ version: baseVersion }, { baseVersion: version }]) {
+  for (const change of [{ files: {} }, { release: { version: baseVersion } }]) {
     fs.writeFileSync(pin, JSON.stringify({ ...JSON.parse(original), ...change }))
     assert.notEqual(build(id).status, 0)
   }
   fs.writeFileSync(pin, original)
+  const tar = path.join(cwd, 'reference/CometRun.tar')
+  const archive = fs.readFileSync(tar)
+  fs.appendFileSync(tar, 'x')
+  assert.notEqual(build(id).status, 0)
+  fs.writeFileSync(tar, archive)
   for (const asset of ['TeleOS-Shop.xml', 'NOTICE']) {
     const file = path.join(cwd, 'reference/gallery-v1', asset)
     const bytes = fs.readFileSync(file)
@@ -101,7 +112,7 @@ test('BUILD-02 default offline selection launches Comet Run with portable pilots
     assert.notEqual(build(id).status, 0)
     fs.writeFileSync(file, bytes)
   }
-  // A modified original must fail even if the portable pilot adapter replaces that same file.
+  // A modified original must fail before independent game selection.
   const xml = path.join(cwd, 'reference/mac/bundle/Cartridges/CometRun/cartridge.xml')
   fs.appendFileSync(xml, ' ')
   assert.notEqual(build(id).status, 0)

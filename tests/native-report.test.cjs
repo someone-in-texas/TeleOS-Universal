@@ -47,7 +47,7 @@ function sample(target = 'linux-x64', official = false) {
     game.comet = { players: 4, pointer: true, resize: true, canvas: true, resourcesIntact: true,
       campaign: true, replay: true, courses: 14, stars: 42, upgrades: 12, ghosts: 14, ...expectedTour,
       pacing: { normal: { ...offscreen, samples: 120 }, reduced: { ...offscreen, samples: 120 },
-        pressure: { moving: [2918, 1642], paused: [3840, 2160] } } }
+        pressure: { moving: [1280, 720], paused: [1280, 720], output: [3840, 2160] } } }
     phases[0].pilots = { slots: 5 }
     phases[1].pilots = { slots: 6, protectedSlots: true }
     phases[2].pilots = { slots: 6, protectedSlots: true, quotaWarning: true }

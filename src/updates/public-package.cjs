@@ -17,6 +17,7 @@ const plans = new WeakMap()
 const received = new WeakSet()
 const copies = new WeakMap()
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
+const comet = require('../packages/comet.cjs')
 const maximum = 48 * 1024 ** 2
 
 class PackageRequirement extends Error {
@@ -37,14 +38,20 @@ function allowed(options) {
   check(options.active() === true && typeof options.reader === 'function')
 }
 
-function selected(tree, prefix) {
+function selected(tree, prefix, standalone) {
   const rows = []
   let total = 0
   for (const row of tree.entries()) {
     if (!row.path.startsWith(prefix)) continue
     const name = row.path.slice(prefix.length)
     if (name.split('/').some(part => part.startsWith('.'))) continue
+    // Game development tools live at the repository root. Only the
+    // identified, offline cartridge and its two notices may be installed.
     const folder = row.type === 'tree'
+    if (standalone && !comet.asset(name)) {
+      if (name !== 'site' && !name.startsWith('site/')) continue
+      check(folder)
+    }
     check(exportPath(name, folder))
     if (folder) continue
     const { sha, size, mode } = tree.file(row.path)
@@ -84,8 +91,14 @@ async function inspect(item, options, listing) {
   let payload, count, size, files, mapping
   if (item.kind === 'game') {
     const pkg = declaration(bytes)
-    check(portable(pkg.id) && !pkg.id.startsWith('teleos.') && !['example.bench', 'local.orbit-arcade.relay'].includes(pkg.id))
-    const { rows, total } = selected(tree, prefix)
+    const standalone = pkg.id === comet.id
+    if (standalone) {
+      check(comet.official(release) && prefix === '' && listing !== folderListing)
+      comet.manifest(pkg)
+    } else {
+      check(portable(pkg.id) && !pkg.id.startsWith('teleos.') && !['example.bench', 'local.orbit-arcade.relay'].includes(pkg.id))
+    }
+    const { rows, total } = selected(tree, prefix, standalone)
     const names = new Set(rows.map(row => row.name))
     check(names.has(manifest) && names.has(pkg.prefix + pkg.entry) &&
       (!pkg.log || names.has(pkg.prefix + pkg.log)) && (!pkg.icon?.src || names.has(pkg.icon.src)))
@@ -134,6 +147,10 @@ async function download(item, expected, options, listing) {
       data.set(name, Buffer.from(tree.verify(path, body)))
     }
     check(data.size === files.length && readGame(data).manifest === expected.release.digest)
+    if (expected.release.id === comet.id) {
+      const { version, minimum } = expected.release
+      comet.verified(data, { version, minimumTeleOSVersion: minimum ?? '0.0.0' })
+    }
   }
   allowed(options)
   await snapshot.recheck()

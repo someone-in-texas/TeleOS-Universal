@@ -142,7 +142,7 @@ function describe(menu, layer) {
           row('gameStats', 'Play Stats'), row('saves-game', 'Save Data'),
           ...(!history.status(game).unread ? [row('mark', 'Mark as Unread')] : []),
           row('revealGame', mac ? 'Show in Finder' : 'Show in Folder', '', menu.desktopBlocked),
-          ...(game.external && !paused ? [forget] : [])] }
+          ...((game.external || home.starter && game.id === 'teleos.comet-run') && !paused ? [forget] : [])] }
     case 'library': {
       const titles = menu.libraryRows
       return { title: 'All Games', detail: titles.length + (titles.length === 1 ? ' game' : ' games'),
@@ -224,7 +224,9 @@ function describe(menu, layer) {
     }
     case 'forgetGame':
       return { title: 'Remove ' + layer.review.title + '?', detail: layer.review.id,
-        text: 'This removes the library reference only. The game files, saves and play history stay on this computer.',
+        text: layer.review.starter ?
+          'The game files move to a recovery folder. Your pilots and play history stay here. Reinstall from Game Gallery.' :
+          'This removes the library reference only. The game files, saves and play history stay on this computer.',
         rows: [cancel, row(layer.action, 'Remove from Library', '', menu.desktopBlocked)] }
     case 'settings': return settingsPanel(menu, row)
     case 'saves': return layer.panel

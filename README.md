@@ -99,7 +99,9 @@ For game and controller updates, the preview needs the optional [channel helper]
 
 ## Build options
 
-**Comet Run** comes with Universal. You can play offline, start six independent pilot files and [make your own games](#make-your-first-game). The Twilight sky, controller mark and menu sounds are included. Adjust the Home music in **Settings → Sound**.
+**Comet Run** comes with Universal. You can play offline, start six independent pilot files and [make your own games](#make-your-first-game). On first launch Universal checks [Comet Run’s releases](https://github.com/someone-in-texas/Comet-Run-for-TeleOS) for the latest compatible version and installs it in `MyCartridges/teleos.comet-run`. Offline, it installs the included copy. Close the game and choose **Game Details → Remove from Library…** to take it off Home. Your pilots stay safe. [Reinstall from the Game Gallery](docs/console.md#installing-a-gallery-package) any time.
+
+The Twilight sky, controller mark and menu sounds are included. Adjust the Home music in **Settings → Sound**.
 
 [Physical controllers](docs/controllers.md#device-build-and-limits) and [managed GitHub installs](docs/updates.md#shop-markers) have separate setup steps.
 
@@ -150,11 +152,11 @@ Home puts unplayed titles first, followed by recent games. In [All Games](docs/c
 
 Press **Ctrl+Shift+S** to capture a moment. On Home, press **V** to open [Gallery](docs/console.md#gallery). Select a picture and press Enter to see it full size.
 
-![Gallery sorted by game with a filtered copy and TeleOS menu screenshots](https://raw.githubusercontent.com/someone-in-texas/TeleOS-for-Mac/fc3e814f16f52e65c06a2c87944fab8f150630aa/docs/images/gallery.jpg)
+![Gallery with a Comet Run flight and TeleOS menu screenshots](https://raw.githubusercontent.com/someone-in-texas/TeleOS-for-Mac/65a2a118ff8d23734bd50a681121dd61d11a1ae5/docs/images/gallery.jpg)
 
 Press Enter again to try a filter. **Save a Copy** keeps the original. In a window, use the folder button to find your pictures. Visit **Settings → Save Data → Gallery** to compare storage by game or export a group.
 
-![Filter previews and the Save a Copy action](https://raw.githubusercontent.com/someone-in-texas/TeleOS-for-Mac/fc3e814f16f52e65c06a2c87944fab8f150630aa/docs/images/photo-filters.jpg)
+![Filter previews and the Save a Copy action](https://raw.githubusercontent.com/someone-in-texas/TeleOS-for-Mac/65a2a118ff8d23734bd50a681121dd61d11a1ae5/docs/images/photo-filters.jpg)
 
 ## Controllers
 

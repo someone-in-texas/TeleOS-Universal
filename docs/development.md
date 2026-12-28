@@ -35,7 +35,7 @@ npm run storage:smoke -- --bundle official macos-arm64
 npm run console:smoke -- --bundle official --snapshot macos-arm64
 ```
 
-Select your actual target. The offline official bundle is a prerequisite for Comet Run. [The reviewed overlay](../reference/comet-v1.json) describes the portable pilot changes applied during packaging to the verified public game. The base reference remains pinned. Use the ordinary console smoke on the sample bundle too. Keep the long simulated handoff test separate from evidence on two physical machines.
+Select your actual target. The offline official bundle is a prerequisite for Comet Run. The [starter inventory](../reference/comet-starter.json) pins the standalone game, including its six-slot validator and unchanged Home cover. Test first launch, removal, Gallery reinstall and pilot continuity with `node --test tests/comet-starter.test.cjs`. The base reference remains pinned. Use the ordinary console smoke on the sample bundle too. Keep the long simulated handoff test separate from evidence on two physical machines.
 
 In a normal window, try File 02 to File 05 and back, a full set of occupied files, a canceled replacement, a restored version, an interrupted backup and a gallery conflict. Use a physical controller to inspect every detail and try to confirm a restricted operation. Verify the desktop-only explanation and unchanged data. Record native Windows and Linux x64 and ARM64 separately from emulation. Mac Universal runs are development checks.
 

@@ -3,11 +3,12 @@ const assert = require('node:assert/strict')
 const { releaseInfo } = require('../updates/manifest.cjs')
 const { read, until } = require('./renderer.cjs')
 
+const comet = require('../packages/comet.cjs')
 const source = 'https://github.com/example/planets'
 const mapping = 'https://github.com/example/guide'
 const changes = {
   game: '<cartridge schema="1" id="sample.planets"><title>Planet Chart</title><runtime type="web"/>' +
-    '<version>2.4</version><minimumTeleOSVersion>2.2</minimumTeleOSVersion></cartridge>',
+    '<version>2.4</version><minimumTeleOSVersion>3.2</minimumTeleOSVersion></cartridge>',
   controller: '<controller schema="1" id="sample.guide" name="Guide Pad" version="2.2" driver="gamecontroller" ' +
     'layout="standard"><match vendor="Guide Field Pad"/><axes leftY="-leftY"/></controller>'
 }
@@ -18,13 +19,15 @@ async function verifyUpdates(desktop, { paint, changed, pointer }) {
   const press = key => desktop.dispatch(key)
   assert.ok(desktop.smoke && !desktop.live && !software.repository && !updates.copy)
   assert.ok(!software.automatic && !software.last && !software.count)
-  assert.deepEqual(software.items.map(item => item.source), [source, mapping])
+  const sources = [...(menu.home.starter ? [comet.origin.source] : []), source, mapping]
+  assert.deepEqual(software.items.map(item => item.source), sources)
   const calls = []
   let copied, pause = true
   updates.copy = value => { copied = value }
   software.repository = ({ source, kind }, signal) => {
     calls.push({ source, signal })
-    const origin = { source, branch: 'main', commit: 'd'.repeat(40), repository: '17', owner: '8' }
+    const game = source === comet.origin.source
+    const origin = game ? { ...comet.origin, commit: comet.pin.release.commit } : { source, branch: 'main', commit: 'd'.repeat(40), repository: '17', owner: '8' }
     return {
       select() {
         if (!pause) return origin
@@ -32,7 +35,8 @@ async function verifyUpdates(desktop, { paint, changed, pointer }) {
           signal.addEventListener('abort', () => reject(signal.reason), { once: true })
         })
       },
-      inspect: () => ({ ...origin, ...releaseInfo(kind, Buffer.from(changes[kind])) })
+      inspect: () => ({ ...origin, ...releaseInfo(kind, game ?
+        require('node:fs').readFileSync(desktop.library.manifest(comet.id)) : Buffer.from(changes[kind])) })
     }
   }
 
@@ -60,7 +64,8 @@ async function verifyUpdates(desktop, { paint, changed, pointer }) {
   assert.equal(calls.length, 0)
   await until(contents, function sourceReview() {
     const list = document.querySelectorAll('.updateSources li')
-    return list.length === 2 && list[0].textContent.includes('example/planets') &&
+    return list.length === (Array.from(list).some(row => row.textContent.includes('Comet-Run-for-TeleOS')) ? 3 : 2) &&
+      Array.from(list).some(row => row.textContent.includes('example/planets')) &&
       document.activeElement.dataset.id === 'back'
   })
   await paint(contents, 'updateReview')
@@ -77,13 +82,13 @@ async function verifyUpdates(desktop, { paint, changed, pointer }) {
   assert.equal(menu.layer.focus, 'back')
   await press('click-' + menu.layer.action)
   await changed(function finished() { return !software.busy })
-  assert.deepEqual(calls.map(row => row.source), [source, source, mapping])
+  assert.deepEqual(calls.map(row => row.source), [sources[0], ...sources])
   assert.ok(software.automatic && software.last)
   assert.equal(software.count, 2)
   await until(contents, function updates() {
     const [game, pad] = document.querySelectorAll('.choice.hasUpdate')
     return game?.querySelector('.padDetail')?.textContent === 'Game  ·  1' &&
-      game.querySelector('.value')?.textContent === '2.4 needs TeleOS 2.2' &&
+      game.querySelector('.value')?.textContent === '2.4 needs TeleOS 3.2' &&
       pad?.querySelector('.padDetail')?.textContent === 'Controller  ·  2.1' &&
       pad.querySelector('.value')?.textContent === 'Update to 2.2' &&
       document.querySelectorAll('.choice.hasUpdate use[href="#availableUpdate"]').length === 2 &&
@@ -91,13 +96,13 @@ async function verifyUpdates(desktop, { paint, changed, pointer }) {
   })
   await paint(contents, 'updates')
   await pointer(contents, function pickGame() {
-    const rect = document.querySelector('[data-id="updItem-0"]').getBoundingClientRect()
+    const rect = Array.from(document.querySelectorAll('[data-id^="updItem-"]')).find(row => row.textContent.includes('Planet Chart')).getBoundingClientRect()
     return { x: Math.round(rect.x + 16), y: Math.round(rect.y + rect.height / 2) }
   })
   await until(contents, function required() {
     return document.querySelector('#panelTitle')?.textContent === 'Planet Chart' &&
       document.querySelector('[data-id="updInstall"]')?.disabled &&
-      document.querySelector('.description')?.textContent.includes('needs TeleOS 2.2')
+      document.querySelector('.description')?.textContent.includes('needs TeleOS 3.2')
   })
   await paint(contents, 'updateItem')
   assert.ok(!desktop.capture.permitted())
@@ -108,12 +113,12 @@ async function verifyUpdates(desktop, { paint, changed, pointer }) {
   await press('click-updMute')
   await press('click-updHide')
   assert.equal(software.count, 1)
-  assert.ok(software.detail(software.items[0]).muted)
+  assert.ok(software.detail(software.items.find(item => item.source === source)).muted)
   await press('back')
   const summary = '1 update  ·  You can check now. Close the suspended game before installing.'
   assert.equal(menu.view().panel.detail, summary)
   await until(contents, function muted() {
-    const item = document.querySelector('[data-id="updItem-0"]')
+    const item = Array.from(document.querySelectorAll('[data-id^="updItem-"]')).find(row => row.textContent.includes('Planet Chart'))
     return item?.querySelector('.padDetail')?.textContent === 'Game  ·  1  ·  Muted' &&
       item.querySelector('use')?.getAttribute('href') === '#availableUpdate' &&
       !item.classList.contains('hasUpdate') && document.querySelectorAll('.choice.hasUpdate').length === 1

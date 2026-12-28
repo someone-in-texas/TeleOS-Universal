@@ -93,6 +93,8 @@ The [local checker](resources.md#local-cartridge-validation) can inspect a proje
 
 The reference stays in this checkout's private console state. The game stays in its original folder. Returning to Home or reactivating the window on the shelf checks known manifests and entry pages. Modified times trigger a rescan. Identical bytes alone produce no update badge. Use Refresh All Games to check other assets and find restored folders. Choose the affected title under Add Manually to review new files or remove a missing reference. An approved update takes effect on the next fresh launch. Resume keeps the previous document.
 
+Close Comet Run before choosing **Game Details → Remove from Library…** for the starter. This keeps a recovery copy in a hidden `.Game-Recovery-` folder under MyCartridges and leaves all pilot files intact. Restarting the console respects your choice. To play again, [install Comet Run from the Game Gallery](#installing-a-gallery-package).
+
 From Game Details in a normal window, reveal the selected manifest in your file manager. **Remove from Library…** is available for an external game once you close it. The original folder, saves and history remain intact. To move a project, remove its reference and choose the new file.
 
 ### Game Internet access

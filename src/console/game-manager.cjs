@@ -78,9 +78,11 @@ class GameManager {
   remove(id) {
     const { menu, library, live } = this.host
     check(id && id !== live?.revision.id && id !== menu.suspendedID)
-    const record = library.local.records().find(item => item.id === id)
+    const starter = menu.home.starter && id === 'teleos.comet-run' && !menu.contextGame?.external
+    const record = starter ? require('../runtime/starter.cjs').removable(library) :
+      library.local.records().find(item => item.id === id)
     check(record)
-    const review = Object.freeze({ id, title: record.title })
+    const review = Object.freeze(starter ? { id, title: 'Comet Run', starter } : { id, title: record.title })
     const action = 'confirmForget-' + (++this.#sequence)
     menu.show('forgetGame', { review, action })
     this.#pending = { layer: menu.layer, review, action, record: structuredClone(record) }
@@ -98,10 +100,14 @@ class GameManager {
       check(menu.home.game.id === review.id && !menu.home.missingGames.some(item => item.id === review.id))
       this.host.toast(live?.revision.id === review.id ? 'Close the game to use the new files' : 'Ready to play')
     } else {
-      check(layer.key === 'forgetGame' && review.id !== menu.suspendedID &&
-        isDeepStrictEqual(record, library.local.records().find(item => item.id === review.id)))
+      check(layer.key === 'forgetGame' && review.id !== menu.suspendedID)
+      if (review.starter) {
+        require('../runtime/starter.cjs').removeStarter(library, record)
+      } else {
+        check(isDeepStrictEqual(record, library.local.records().find(item => item.id === review.id)))
+        library.local.forget(review.id)
+      }
       this.cancel()
-      library.local.forget(review.id)
       library.refresh(live?.revision)
       menu.shelf()
       this.host.toast('Removed from the library. Files and saves are unchanged.')

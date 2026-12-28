@@ -208,7 +208,10 @@ function accepted(line, phase) {
     (result.id === 'teleos.comet-run' && result.comet?.campaign && result.comet.replay &&
       result.comet.players === 4 && result.comet.canvas && result.comet.resize &&
       result.comet.pointer && result.comet.pacing?.normal?.samples === 120 && result.comet.pacing?.reduced?.samples === 120 &&
-      result.comet.pacing.pressure?.intervals?.samples === 30 && result.comet.pacing.pressure.paused?.[0] === 3840 &&
+      result.comet.pacing.pressure?.intervals?.samples === 120 &&
+      result.comet.pacing.pressure.output?.[0] === 3840 && result.comet.pacing.pressure.output[1] === 2160 &&
+      [result.comet.pacing.pressure.moving, result.comet.pacing.pressure.paused]
+        .every(dim => dim?.[0] === 1280 && dim[1] === 720) &&
       result.comet.courses === 14 && result.comet.stars === 42 && result.comet.upgrades === 12 && result.comet.ghosts === 14 &&
       result.comet.samples > 0 && /^[0-9a-f]{64}$/.test(result.comet.tourDigest) &&
       result.comet.resourcesIntact && result.mp3Decoded))
@@ -306,6 +309,7 @@ function prepare(home) {
   const env = require('./launch-environment.cjs').launchEnvironment(root, home,
     consoleMode && !smoke, process.env, os.homedir())
   if (github) env.TELEOS_GITHUB_CLI = github
+  if (consoleMode && !smoke && process.env.TELEOS_OFFLINE === '1') env.TELEOS_OFFLINE = '1'
   if (consoleMode && smoke) {
     const workspace = path.join(home, 'Author', 'MyCartridges')
     fs.mkdirSync(workspace, { recursive: true, mode: 0o700 })

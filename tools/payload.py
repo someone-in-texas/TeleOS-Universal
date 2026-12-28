@@ -57,10 +57,10 @@ APP_FILES = (
     "src/input/switch.cjs", "src/input/switch-output.cjs", "src/input/switch-link.cjs",
     "tools/pads.cjs", "reference/sdl.json",
     "src/input/profiles.cjs", "src/packages/identity.cjs", "reference/mac/orbit.json", "reference/mac/gallery.json",
-    "reference/gallery-v1.json",
+    "reference/gallery-v1.json", "reference/comet-starter.json",
     "src/input/manifest.cjs", "src/packages/xml.cjs", "src/packages/listing.cjs", "src/packages/art.cjs",
     "src/packages/characters.cjs",
-    "src/packages/cartridge.cjs", "src/runtime/package.cjs", "src/checks/source-log.cjs", "src/checks/network.cjs",
+    "src/packages/cartridge.cjs", "src/packages/comet.cjs", "src/runtime/package.cjs", "src/checks/source-log.cjs", "src/checks/network.cjs",
     "src/packages/catalog.cjs", "src/packages/shop.cjs", "src/packages/music.cjs", "src/packages/gallery.cjs",
     "src/runtime/shops.cjs", "src/runtime/shop-view.cjs", "src/runtime/gallery-store.cjs", "src/updates/gallery.cjs", "src/updates/listing.cjs",
     "src/updates/shop-media.cjs", "src/updates/shop-history.cjs", "src/updates/storefront.cjs",
@@ -75,7 +75,7 @@ APP_FILES = (
     "src/checks/local-games.cjs", "src/checks/statistics.cjs", "src/runtime/game-files.cjs", "src/packages/installed.cjs",
     "src/packages/project.cjs", "src/packages/tree.cjs", "src/runtime/local-games.cjs",
     "src/runtime/game-search.cjs", "src/runtime/game-grants.cjs", "src/console/game-access.cjs",
-    "src/runtime/game-copies.cjs", "src/runtime/shop-copy.cjs",
+    "src/runtime/game-copies.cjs", "src/runtime/starter.cjs", "src/runtime/shop-copy.cjs",
     "src/packages/install.cjs", "src/console/shop-manager.cjs", "src/console/shop-trust.cjs",
     "src/console/shop-management.cjs", "src/console/developer-site.cjs",
     "src/console/personal-install.cjs", "src/checks/shop-management.cjs",
@@ -260,7 +260,7 @@ def build(target_id, label=None, theme=None, orbit=False, *, profile=None, roots
     revision = verify()
     sys.path.insert(0, str(VENDOR))
     from cartridges import metadata, preview, selection
-    from comet import with_portable_pilots
+    from comet import with_starter
     from gallery import with_gallery
     if (profile is not None and (label is not None or orbit)) or (roots and profile is None):
         raise ValueError("use --root with --profile and omit the bundle label and --orbit")
@@ -278,7 +278,7 @@ def build(target_id, label=None, theme=None, orbit=False, *, profile=None, roots
     payload = application()
     plan = selection(PROJECT, label) if profile is None else preview(PROJECT, profile, roots)
     if profile is None:
-        plan = with_gallery(PROJECT, with_portable_pilots(PROJECT, plan))
+        plan = with_gallery(PROJECT, with_starter(PROJECT, plan))
     catalog = (json.dumps(metadata(plan), sort_keys=True, indent=2) + "\n").encode()
     if max(len(plan.content), len(catalog)) > 2 * 1024**2:
         raise ValueError("resource index exceeds the runtime limit")

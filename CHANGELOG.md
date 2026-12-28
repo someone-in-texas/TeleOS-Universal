@@ -1,5 +1,11 @@
 # TeleOS Universal changes
 
+## TeleOS Universal 3.0.1 · Development preview, build 92
+
+- **Comet Run 5.0** brings new scenery to the same 14 courses. The Home cover, controls and six pilot files carry over.
+- The first launch puts the latest compatible game in MyCartridges. A verified copy is included for offline setup. Remove it in Game Details and reinstall it from Game Gallery 1.2.2 whenever you like.
+- The console checkout uses the same contributor confirmation as TeleOS for Mac. Each checkout starts with contributor mode off.
+
 ## TeleOS Universal · 3.0 development preview
 
 The preview runs from a checkout. The package keeps its development version and reports an independent build number.

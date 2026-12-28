@@ -55,8 +55,12 @@ function compatible(minimum) {
   if (minimum && compareVersions(version, minimum) < 0) throw new Error('Requires TeleOS ' + minimum)
 }
 
+function starter(game) {
+  return game.id === 'teleos.comet-run' && game.directory === 'Starter/CometRun'
+}
+
 function verifyGame(root, game, preview) {
-  check(/^[a-z][a-z0-9.-]{0,119}$/.test(game.id) && /^Cartridges\/[^/]+$/.test(game.directory) &&
+  check(/^[a-z][a-z0-9.-]{0,119}$/.test(game.id) && (starter(game) || /^Cartridges\/[^/]+$/.test(game.directory)) &&
     (game.root === game.directory || game.root.startsWith(game.directory + '/')))
   const xml = readFile(root, game.directory + '/cartridge.xml', game.manifest, 8 * 1024 ** 2)
   const pkg = declaration(xml)
@@ -207,7 +211,8 @@ function openHome(appDir, target) {
   if (extra) shops.push(extra)
   return {
     media, profiles, inputProfiles: new Profiles(profiles), shops, buildID, profilePreview: build.profilePreview,
-    bundledGames, games: [...bundledGames], game: bundledGames[0]
+    bundledGames, games: [...bundledGames], game: bundledGames[0],
+    starter: !build.profilePreview && bundle.profile === 'official' && ordered.some(starter)
   }
 }
 
@@ -229,7 +234,7 @@ function openCartridge(appDir, target, selected) {
 function bundledManifest(appDir, target, id) {
   const { root, games } = readCatalog(appDir, target)
   const game = games.get(id)
-  check(game && /^Cartridges\/[^/]+$/.test(game.directory))
+  check(game && (starter(game) || /^Cartridges\/[^/]+$/.test(game.directory)))
   const name = game.directory + '/cartridge.xml'
   readFile(root, name, game.manifest, 8 * 1024 ** 2)
   return path.join(root, name)

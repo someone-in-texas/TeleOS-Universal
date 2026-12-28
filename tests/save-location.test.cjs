@@ -58,9 +58,9 @@ function session() {
   const parent = consoleParent({ env: process.env, checkout, scratch })
   assert.equal(parent, expected)
   assert.equal(process.env.TELEOS_PROGRESS_PARENT, undefined)
-  const folder = 'reference/comet-v1'
-  const game = declaration(fs.readFileSync(path.join(folder, 'cartridge.xml')))
-  const saves = saveContract(game, fs.readFileSync(path.join(folder, 'site', game.portable.path)))
+  const folder = require('./src/packages/comet.cjs').unpack(fs.readFileSync('reference/CometRun.tar')).files
+  const game = declaration(folder.get('cartridge.xml'))
+  const saves = saveContract(game, folder.get('site/' + game.portable.path))
   const payload = require('./vendor/contract/saves/v1/fixtures/ivy-01.json').entries[0].payload
   const storage = openStorage(checkout)
   const profile = new SaveProfile(parent, storage)

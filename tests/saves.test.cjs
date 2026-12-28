@@ -19,10 +19,10 @@ const { Photos } = require('../src/photos/worker.cjs')
 const { Gallery } = require('../src/photos/gallery.cjs')
 const { encode } = require('../src/photos/pixels.cjs')
 
-const sample = path.resolve(__dirname,'../reference/comet-v1')
-const xml = fs.readFileSync(path.join(sample,'cartridge.xml'))
+const sample = require('../src/packages/comet.cjs').unpack(fs.readFileSync(path.resolve(__dirname,'../reference/CometRun.tar'))).files
+const xml = sample.get('cartridge.xml')
 const game = declaration(xml)
-const contract = saveContract(game,fs.readFileSync(path.join(sample,'site',game.portable.path)))
+const contract = saveContract(game,sample.get('site/' + game.portable.path))
 const cartridge = { metadata:game.metadata, saves:contract }
 const { id } = game
 const pkg = fs.readFileSync(path.join(__dirname,'../vendor/contract/saves/v1/fixtures/ivy-01.json'))
@@ -268,6 +268,8 @@ test('S07/S18 snapshot inputs, no replacement, contiguous members, links, tamper
 function consoleFixture(t) {
   const {root,dir,defer} = sandbox(t)
   const folder = dir('photos'), temp = dir('staging'), external = dir('transfer')
+  const installed = dir('installed')
+  fs.writeFileSync(path.join(installed, 'cartridge.xml'), xml)
   const storage = { photoFolder:()=>folder, checkCurrent() {}, values:{edition:'universal'},
     approvalScope:sha(root), write() {} }
   const menu = new ConsoleMenu({game:game.metadata, media:new Map(), shops:[], profiles:[]},storage,'linux-arm64')
@@ -279,7 +281,7 @@ function consoleFixture(t) {
   const controller = { root,menu,progress,storage,photos,active:true,smoke:true,
     window:{isDestroyed:()=>false,isFullScreen:()=>false,isMinimized:()=>false},
     gallery:new Gallery(photos,()=>{},()=>{}), capture:{pending:new Set()}, present() {},
-    library:{includesGame:()=>true, open:()=>cartridge, manifest:()=>path.join(sample,'cartridge.xml')} }
+    library:{includesGame:()=>true, open:()=>cartridge, manifest:()=>path.join(installed,'cartridge.xml')} }
   const state = {path:external,accept:false,dialogs:0,pickers:0}
   const center = new SaveCenter(controller,{temp,excluded:[],choose:async () => {
     state.pickers++

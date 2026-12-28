@@ -22,7 +22,7 @@ If the matching packages are already installed, start with the second command. T
 
 If the check fails, stop before opening persistent storage. Check the desktop, tool versions, available space, download and architecture first. Keep the sandbox enabled. Never work around a failure by elevating the console, changing security settings or clearing an existing profile.
 
-Comet Run, two controller profiles, the Game Gallery catalog and the Home artwork and sounds are included. Use the default commands. Leave existing preferences, game projects and earlier exports intact. Other games and optional hardware helpers need their own setup. Skip test cartridges during player setup. If someone specifically wants to help develop the console, follow the [contributor guide](agent-console-development.md).
+Comet Run, two controller profiles, the Game Gallery catalog and the Home artwork and sounds are included. Use the default commands. Leave existing preferences, game projects and earlier exports intact. Explain that first launch checks the public Comet Run repository on GitHub anonymously for a compatible release. Use the environment variable `TELEOS_OFFLINE=1` for an offline starter installation. Universal keeps the included copy available and moves eligible games in its own legacy Cartridges folder to MyCartridges for review. It leaves conflicts and linked projects in place. Other games and optional hardware helpers need their own setup. Skip test cartridges during player setup. If someone specifically wants to help develop the console, follow the [contributor guide](agent-console-development.md).
 
 ## Play together
 

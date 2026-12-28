@@ -7,11 +7,19 @@ const { project } = require('../packages/project.cjs')
 const { stageGame, fillExport, discard } = require('../packages/install.cjs')
 const { readDirect } = require('../packages/files.cjs')
 const { personalProfile } = require('../input/manifest.cjs')
+const comet = require('../packages/comet.cjs')
 const { registration } = require('./local-games.cjs')
 const { reviewedGame } = require('./package.cjs')
 
-function runtime(folder, id, manifest, canceled, stagedManifest, records) {
+function runtime(folder, id, manifest, canceled, stagedManifest, records, managed = false) {
   const snapshot = project(folder, { stagedManifest, canceled, records })
+  // Only the verified public installer and checks of an owned copy can
+  // inspect a reserved game. Local imports keep the normal identity rules.
+  if (id === comet.id && managed) {
+    comet.manifest(snapshot.game)
+    check(snapshot.game.manifest === manifest)
+    return snapshot.fingerprint
+  }
   const record = registration(snapshot)
   check(record.id === id && record.manifest === manifest)
   check(reviewedGame(snapshot.files, { reviewNetwork: true }).metadata.id === id)
@@ -25,7 +33,7 @@ function inspectExport({ stage, files, hashes, id, manifest }, canceled) {
     for (const [name, data] of files) files.set(name, Buffer.from(data))
     fillExport(stage, files, hashes, canceled)
     const copy = tree(stage.target, { strict: true, manifest: stage.staged, canceled })
-    const fingerprint = runtime(stage.target, id, manifest, canceled, stage.staged)
+    const fingerprint = runtime(stage.target, id, manifest, canceled, stage.staged, undefined, true)
     recheck(copy.records)
     stage.records = copy.records
     return { stage, runtime: fingerprint, digest: copy.digest }
@@ -62,7 +70,7 @@ function inspect({ folder, id, kind, manifest, review, root, origin, pinned, ref
     { canceled, strict: true, byteLimit: 48 * 1024 ** 2 } : { canceled })
   const result = { digest, count, size }
   if (pinned) result.records = records
-  if (kind === 'game') result.runtime = runtime(folder, id, manifest, canceled)
+  if (kind === 'game') result.runtime = runtime(folder, id, manifest, canceled, undefined, undefined, pinned)
   else {
     const profile = personalProfile(readDirect(path.join(folder, 'Controller.xml'), 65536))
     check(profile.id === id && profile.manifest === manifest)
