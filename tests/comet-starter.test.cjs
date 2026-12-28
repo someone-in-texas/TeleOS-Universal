@@ -15,7 +15,12 @@ const { publicTree } = require('../src/checks/public-source.cjs')
 const { GameLibrary } = require('../src/runtime/library.cjs')
 const { setupStarter, removable, removeStarter } = require('../src/runtime/starter.cjs')
 const { activateExport } = require('../src/runtime/public-install.cjs')
-const { inspectPackage, receivePackage } = require('../src/updates/public-package.cjs')
+const { SoftwareUpdates } = require('../src/updates/software.cjs')
+const { releaseInfo } = require('../src/updates/manifest.cjs')
+const { ownedCopy, verifiedCopy } = require('../src/runtime/verified-copy.cjs')
+const { replaceExport } = require('../src/runtime/replace-export.cjs')
+const { previousCopy } = require('../src/runtime/recovery.cjs')
+const { inspectPackage, receivePackage, inspectRepository, receiveRepository } = require('../src/updates/public-package.cjs')
 const { cometStarter } = require('../src/updates/github.cjs')
 const { receipts } = require('../src/updates/receipts.cjs')
 const { inventory } = require('../src/updates/inventory.cjs')
@@ -118,6 +123,61 @@ test('starter selects stable numeric versions and a verified, compatible public 
   assert.equal(choose('5.0.0', '4.1.0'), undefined)
   assert.throws(() => choose('5.0.1', '5.0.1'))
   assert.throws(() => choose('5.0.1-rc.1'))
+})
+
+test('move an installed starter to a new verified version with an independent update', async t => {
+  // Start in a prepared library, then go through the Settings review and
+  // registration exchange. First-run release selection is already complete.
+  const h = fixture(t)
+  await h.setup()
+  const library = h.library()
+  assert.equal(library.open(id).reviewedStarter, true)
+  const { body, release } = updated()
+  const { files } = unpack(body, release)
+  files.set('README.md', Buffer.from('Release'))
+  files.set('scripts/tool.py', Buffer.from('External tool'))
+  const index = publicTree(files)
+  const manifest = files.get('cartridge.xml')
+  const revision = { ...origin, commit: 'e'.repeat(40) }
+  const current = { ...revision, ...releaseInfo('game', manifest) }
+  const software = new SoftwareUpdates(library, {
+    version, changed() {}, allowed: () => true,
+    repository: () => ({ select: () => revision, inspect: () => current })
+  })
+  const original = software.items.find(item => item.id === id)
+  assert.ok(original && software.scan.owned(original))
+  assert.ok(await software.approve(software.review(false, original)))
+  const shared = software.shared(original)
+  assert.equal(shared.expected.version, '5.1.0')
+  const signal = new AbortController().signal
+  const options = { shared, signal, active: () => true, reader: async () => ({
+    revision, head: revision, index: () => index, recheck() {},
+    file: (name, limit) => index.verify(name, files.get(name), limit), gameFile: name => files.get(name)
+  }) }
+  const target = await ownedCopy(library, software.scan, original, shared, signal)
+  const item = { kind: 'game', source: origin.source }
+  const plan = await inspectRepository(item, options)
+  const event = { ...item, hostVersion: version, shared, release: plan.release }
+  const data = await receiveRepository(item, plan, options)
+  let approvals = 0
+  const result = await replaceExport(data, event, undefined, target, {
+    library, signal, active: () => true, verify: async () => true, confirm: () => ++approvals === 1
+  })
+  assert.equal(approvals, 1)
+  assert.equal(result.version, '5.1.0')
+  const again = h.library()
+  const view = again.open(id)
+  assert.equal(view.metadata.version, '5.1.0')
+  assert.equal(view.reviewedStarter, undefined)
+  await verifiedCopy(again, result, signal)
+  const upgraded = inventory(again).items.find(item => item.id === id)
+  assert.equal(upgraded.previous, '5.0.0')
+  const backup = previousCopy(again, upgraded)
+  assert.deepEqual(fs.readFileSync(path.join(backup, 'cartridge.xml')), pack.files.get('cartridge.xml'))
+  assert.equal(await h.setup(), false)
+  removeStarter(again, removable(again))
+  assert.equal(h.library().home.games.length, 0)
+  assert.equal(await h.setup(), false)
 })
 
 test('unavailable, transferred, redirected or damaged public packages never displace the offline copy', async t => {
