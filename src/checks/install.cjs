@@ -51,7 +51,10 @@ async function installExamples(desktop, paint) {
   await send('click-' + stale)
   assert.equal(menu.layer.focus, 'back')
   await send('select')
-  assert.deepEqual(fs.readdirSync(gameRoot), ['owner'])
+  const initial = menu.home.starter ? ['owner', 'teleos.comet-run'] : ['owner']
+  assert.deepEqual(fs.readdirSync(gameRoot).sort(), initial)
+  const starters = library.copies.records()
+  if (menu.home.starter) assert.equal(library.open('teleos.comet-run').reviewedStarter, true)
 
   // Another folder appears after preview. The installer cannot adopt it.
   const target = path.join(gameRoot, relayID)
@@ -77,6 +80,9 @@ async function installExamples(desktop, paint) {
   assert.equal(menu.layer.focus, 'play')
   assert.deepEqual(menu.games.map(game => game.id), [relayID, library.bundled.id])
   assert.equal(menu.home.game.id, library.bundled.id)
+  assert.deepEqual(fs.readdirSync(gameRoot).sort(), [...initial, relayID].sort())
+  assert.deepEqual(library.copies.records(), starters)
+  if (menu.home.starter) assert.equal(library.open('teleos.comet-run').reviewedStarter, true)
   const copied = readLocked(target, gameLock)
   for (const [name, bytes] of copied) {
     const key = ['LICENSE', 'NOTICE'].includes(name) ? name : relayPrefix + name
