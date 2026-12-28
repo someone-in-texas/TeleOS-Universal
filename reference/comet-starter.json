@@ -4,9 +4,9 @@
   "release": {
     "version": "5.0.0",
     "minimumTeleOSVersion": "0.0.0",
-    "commit": "b0d4a3089df35c67f3e0180a6b70256726ba7aaa",
+    "commit": "6522459cc176377a65bc0863815d550da695644a",
     "bytes": 26081280,
-    "sha256": "621ab164a4e7b815771161a1144580885b1ab6eab36901a8e68fc4a1bdc3de6d"
+    "sha256": "76435ddad9d9969f65614c23e06dcd747884ecb26290668e1f5a8f37debc8efc"
   },
   "files": {
     "LICENSE": "2e82fd9b9a342413288763ee56fd9cec2357feabb8247d565e7adb9b86bc94ba",
@@ -64,8 +64,8 @@
     "site/fleet/trim.js": "a9d29554297503671728d0d4e7b8e1dc3bf17207fcca9b9362b0ffa283957887",
     "site/fleet/vapor.webp": "b135971095d8854990d1bb1ca2daea22be6e1fcd1d53a83d683c28f464d45190",
     "site/flight-log.html": "0cdb9fcf327ceba85f91bfe57deb89e027fb65f895518c82537ebffde13ce9b0",
-    "site/flight-view.js": "acdd2b4084fd391c44d6176f91c9a232b22d490a198390e9bfea75ed07881d19",
-    "site/game.css": "4fe12915cc1e8ba7234576622e43a0e60c8ea334b718604ed748be67ccebc0f6",
+    "site/flight-view.js": "75e46142815eb83021decd0e54da7a50246d122383315dd8f430f49e1a6d6af6",
+    "site/game.css": "8256f994d4f8d255b7028e05a3331c78bcef34822b6d6bb13a3d4b5659649e9a",
     "site/game.js": "af57574030373afae73eb259d8d305d610b0a42ad892c5fdf7ed5713ef18b457",
     "site/ground.js": "d05ccb5013f919f2b90428330b1cd35aa37a91c40c4ca4be2d9157f63e05ecd3",
     "site/hulls.js": "24efd769b11ff2c20a40e3d46ca33da93319619aa50398ed119f1e12f6c3f3ee",
@@ -80,7 +80,7 @@
     "site/polar.jpg": "5c84f54bd3ce25b122749584ad831ca4878eb62ac0b9ea8df79d6f1902c74e68",
     "site/pose.js": "9cabb4030879754936c6d2eb8a642fb4af85f6b6cc32674693c2d109714dfea7",
     "site/propulsion.js": "4d7690296c8b7b3e241bf82320805894cdff38d107db8b44799a6335e3347c2a",
-    "site/skyway.js": "12a5007838be2db88a1ca840396fb1480d6ba1c838c8d856e86611b08f8f4530",
+    "site/skyway.js": "b13888807929ddbb9da9b37bc0647cf629e840c84fcd29a2401a356fbcfbca20",
     "site/sound.js": "5d12cff44074e7e090d835d0c78686c9ac6163cd65348c213fcd735eec51e166",
     "site/validators/pilot-v1.json": "9d31ab7e4fede74558149f3ad9bc0bced905731109e42f7a672caea6d5232693",
     "site/weather.js": "28a27cb948bedbf7c139854fce1a3ef849f7df2781238ee6bc973cf261cdd2c4",
