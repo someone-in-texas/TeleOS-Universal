@@ -10,6 +10,7 @@ const { scratch } = require('../tools/scratch.cjs')
 const { ConsoleMenu } = require('../src/console/menu.cjs')
 const { declaration, saveContract } = require('../src/packages/cartridge.cjs')
 const { SaveProfile, SaveStore, sha, reason } = require('../src/saves/store.cjs')
+const { GameSaves } = require('../src/saves/session.cjs')
 const saveBridge = require('../vendor/contract/saves/v1/SaveBridge.js')
 const { SaveCenter } = require('../src/saves/center.cjs')
 const { SaveBatch, publish } = require('../src/saves/transfer.cjs')
@@ -135,6 +136,104 @@ function session(profile) {
   for (const method of ['inventory','adopt']) send({method,values:Array(6).fill(null)})
   return {run,send}
 }
+
+// Exercise the native IPC reply and the service's SQLite transaction in
+// one disposable profile. Reading the catalog inside the callback would
+// fail if the import were still in progress.
+function migration({root,defer}, immersive, response = 1) {
+  const profile = new SaveProfile(root)
+  defer(() => profile.close())
+  const setup = profile.launch(cartridge,'bundle')
+  const {store} = setup
+  const snapshot = () => store.run({op:'snapshot',id})
+  const notices = [], prompts = []
+  const entry = 'teleos://example.test/index.html'
+  let receive
+  const contents = { isDestroyed:() => false, getURL:() => entry, ipc:{
+    handle(name,handler) { assert.equal(name,'game:progress'); receive = handler }
+  }}
+  const callbacks = {
+    confirmSave:async prompt => { prompts.push(prompt); return {response} },
+    saveImported:count => notices.push({count, saved:snapshot().slots.filter(slot => slot.record).length})
+  }
+  const saves = new GameSaves({contents, access:{entry}, callbacks, immersive}, setup, () => true)
+  saves.start()
+  async function send(method,values) {
+    return JSON.parse(await receive({}, JSON.stringify({session:saves.session,request:{method,values}})))
+  }
+  return {store,notices,prompts,send,snapshot,close() { saves.end(); profile.close() }}
+}
+
+test('S06 notify only after a clean first import commits, including full screen, without changing API 1',async t => {
+  for (const count of [0,1,3]) {
+    const testHome = sandbox(t)
+    const files = Array.from({length:6},(_,i) => i < count ? JSON.stringify({...pilot,name:'Pilot '+i}) : null)
+    const first = migration(testHome,count === 3)
+    assert.deepEqual(await first.send('inventory',files),{value:true})
+    assert.deepEqual(first.notices,[])
+    assert.deepEqual(await first.send('adopt',files),{value:true})
+    assert.deepEqual(first.prompts,[])
+    assert.deepEqual(first.notices,count ? [{count,saved:count}] : [])
+    const snapshot = first.snapshot()
+    first.close()
+    const next = migration(testHome,true)
+    assert.deepEqual(await next.send('inventory',files),{value:true})
+    assert.deepEqual(await next.send('adopt',files),{value:true})
+    assert.deepEqual(next.snapshot(),snapshot)
+    assert.deepEqual(next.notices,[])
+    assert.deepEqual(next.prompts,[])
+    next.close()
+  }
+})
+
+test('S06 a failed import commit stays silent and can be retried with the originals',async t => {
+  const testHome = sandbox(t)
+  const files = [null,JSON.stringify(pilot),null,null,null,null]
+  const first = migration(testHome,true)
+  assert.deepEqual(await first.send('inventory',files),{value:true})
+  const db = first.store.db
+  const exec = db.exec.bind(db)
+  db.exec = sql => {
+    if (sql === 'COMMIT') throw new Error('Interrupted')
+    return exec(sql)
+  }
+  assert.deepEqual(await first.send('adopt',files),{error:'IO'})
+  assert.deepEqual(first.notices,[])
+  first.close()
+  const retry = migration(testHome,true)
+  assert.equal(retry.snapshot(),null)
+  assert.deepEqual(await retry.send('inventory',files),{value:true})
+  assert.deepEqual(await retry.send('adopt',files),{value:true})
+  assert.deepEqual(retry.notices,[{count:1,saved:1}])
+  retry.close()
+})
+
+test('S06 mixed originals still need desktop review, cancellation keeps legacy play and approval stays silent',async t => {
+  const testHome = sandbox(t)
+  const files = [JSON.stringify(pilot),'{"name":',JSON.stringify({circuit:9}),null,null,null]
+  const full = migration(testHome,true)
+  assert.deepEqual(await full.send('inventory',files),{error:'DESKTOP'})
+  assert.deepEqual(full.prompts,[])
+  assert.deepEqual(full.notices,[])
+  assert.equal(full.snapshot(),null)
+  full.close()
+  const cancel = migration(testHome,false,0)
+  assert.deepEqual(await cancel.send('inventory',files),{error:'LEGACY'})
+  assert.equal(cancel.prompts.length,1)
+  assert.deepEqual(cancel.prompts[0].buttons,['Cancel','Continue'])
+  assert.equal(cancel.prompts[0].defaultId,0)
+  assert.equal(cancel.prompts[0].cancelId,0)
+  assert.equal(cancel.snapshot(),null)
+  assert.deepEqual(cancel.notices,[])
+  cancel.close()
+  const approve = migration(testHome,false)
+  assert.deepEqual(await approve.send('inventory',files),{value:true})
+  assert.equal(approve.prompts.length,1)
+  assert.deepEqual(await approve.send('adopt',files),{value:true})
+  assert.deepEqual(approve.snapshot().slots.slice(0,3).map(s => s.status),['ready','damaged','unsupported'])
+  assert.deepEqual(approve.notices,[])
+  approve.close()
+})
 
 test('S03 a rejected write rolls back even without the SQLite transaction status getter',t => {
   const {root,defer} = sandbox(t)

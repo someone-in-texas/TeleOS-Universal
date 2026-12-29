@@ -171,6 +171,31 @@ test('PHOTO-02 a canceled X11 receipt stays hidden even if its first paint arriv
   }
 })
 
+test('S06 imports share the screenshot position and clear after four seconds or a newer receipt', async t => {
+  const { saveHint } = require('../src/console/notice.cjs')
+  const { notice, shown } = firstPopup()
+  t.after(() => notice.close())
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  notice.firstPaint = false
+  notice.host.menu = { phase:'playing', full:true }
+  assert.deepEqual(saveHint(1), { kind:'save', success:true, text:'1 save imported', detail:'Original kept' })
+  assert.deepEqual(saveHint(3), { kind:'save', success:true, text:'3 saves imported', detail:'Originals kept' })
+  await notice.show(saveHint(1))
+  assert.equal(notice.currentKind, 'save')
+  assert.deepEqual(notice.bounds(), noticeFrame(notice.parent.getContentBounds(), 'capture'))
+  t.mock.timers.tick(3999)
+  assert.ok(notice.visible)
+  t.mock.timers.tick(1)
+  assert.ok(!notice.visible)
+  await notice.show(saveHint(3))
+  await notice.show({ text:'Screenshot saved', success:true })
+  assert.equal(notice.currentKind, 'capture')
+  await notice.show(saveHint(1))
+  t.mock.timers.tick(1600)
+  assert.ok(notice.visible && notice.currentKind === 'save')
+  assert.deepEqual(shown,['1 save imported','3 saves imported','Screenshot saved','1 save imported'])
+})
+
 test('HOST-08 an unavailable first paint does not suppress the warning', async t => {
   const { notice, paints, shown } = firstPopup()
   t.after(() => notice.close())

@@ -1108,6 +1108,13 @@ async function verifyConsole(desktop, stage) {
     assert.ok(menu.view().status.unplayed)
   }
   const loading = desktop.dispatch('select')
+  // Inject only the trusted count into this hidden launch. Native save tests
+  // exercise the commit separately, keeping this game's six files empty.
+  const migration = !!desktop.live.game.saves
+  if (migration) {
+    desktop.live.game.callbacks.saveImported(3)
+    assert.notEqual(desktop.notice.currentKind, 'save')
+  }
   await desktop.background()
   await loading
   assert.equal(contents.isAudioMuted(), true)
@@ -1150,8 +1157,17 @@ async function verifyConsole(desktop, stage) {
   await until(contents, function resumedLabel() {
     return document.getElementById('primary').textContent === 'Resume' && !document.querySelector('.power').disabled
   })
+  if (migration) {
+    assert.notEqual(desktop.notice.currentKind, 'save')
+    await desktop.display(true)
+  }
   await homeClick(desktop, '.game', 0, 'left')
   await changed(function playing() { return menu.phase === 'playing' && !game.suspended })
+  if (migration) {
+    await changed(function imported() { return notice.visible && notice.currentKind === 'save' })
+    await require('./saves.cjs').verifyImportNotice(desktop)
+    await desktop.display(false)
+  }
   assert.equal(menu.view().status.unplayed, false)
   assert.equal(contents.isAudioMuted(), true)
   assert.equal(game.contents.isAudioMuted(), false)

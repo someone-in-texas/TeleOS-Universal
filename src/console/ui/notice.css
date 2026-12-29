@@ -27,11 +27,16 @@ body.noticePage { margin: 0 }
 }
 .receipt[data-kind=capture]:has(canvas[hidden])::before { content: "✓"; font-size: 1.3em; color: #73faff; flex: none }
 .receipt[data-kind=capture].error:has(canvas[hidden])::before { content: "!"; color: #ffc761 }
-.receipt[data-kind=capture] {
+.receipt[data-kind=capture], .receipt[data-kind=save] {
   justify-content: center; gap: calc(4.28 * var(--unit)); background: #060a25f5;
   border: max(1px, .34 * var(--unit)) solid #73faff85;
   border-radius: calc(5.14 * var(--unit)); font-size: calc(6 * var(--unit));
 }
+.receipt[data-kind=save] { font-size: calc(4.86 * var(--unit)) }
+.receipt[data-kind=save] p { flex: 0 1 auto }
+.receipt[data-kind=save] p strong { font-weight: 600 }
+.receipt[data-kind=save] .hintMark { width: calc(7.43 * var(--unit)); color: #73faff }
+.receipt[data-kind=save] .hintMark svg { height: auto }
 .receipt[data-kind=capture] canvas {
   width: calc(24.86 * var(--unit)); height: calc(14.86 * var(--unit)); object-fit: contain;
   border-radius: calc(1.72 * var(--unit)); flex: none;
@@ -49,10 +54,10 @@ body.noticePage { margin: 0 }
 #home:not([inert]) ~ #receipts [data-kind=power] { top: 14.5% }
 
 @media (prefers-contrast: more) {
-  .receipt { background: #060a25; border-color: white }
+  .receipt, .receipt[data-kind=save] { background: #060a25; border-color: white }
 }
 @media (forced-colors: active) {
-  .receipt .hintMark, .receipt[data-kind=power] .hintMark[data-seat] svg { color: CanvasText }
+  .receipt .hintMark, .receipt[data-kind=save] .hintMark, .receipt[data-kind=power] .hintMark[data-seat] svg { color: CanvasText }
   .receipt .seatLamps i { forced-color-adjust: none; background: Canvas; border: 1px solid CanvasText; box-sizing: border-box }
   .receipt .seatLamps i.on { background: CanvasText }
 }

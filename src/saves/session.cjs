@@ -72,6 +72,15 @@ class GameSaves {
       if (result.cleanup) {
         try { store.run({ op:'prune', id:result.cleanup }) } catch { game.callbacks.saveWarning?.() }
       }
+      // Only the host sees the count, after COMMIT and the store's read-back.
+      // A presentation failure must not turn a durable import into a failed save.
+      if (Object.hasOwn(result, 'imported')) {
+        const { imported, ...reply } = result
+        if (reply.value === true && Number.isSafeInteger(imported) && imported > 0 && imported <= this.c.slots) {
+          try { game.callbacks.saveImported?.(imported) } catch { /* Already committed. */ }
+        }
+        return JSON.stringify(reply)
+      }
       return JSON.stringify(result)
     } catch (error) { return JSON.stringify({ error:reason(error) }) }
   }

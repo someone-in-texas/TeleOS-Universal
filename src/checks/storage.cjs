@@ -35,6 +35,7 @@ async function checkStorage(target, store, phase, progress) {
     await checkFlight(window, openCartridge(appDir, target.id), progress, phase)
     pilots.referenceFlight = true
     if (phase === 'write') {
+      await checkCleanImport(window, () => openCartridge(appDir,target.id), progress)
       await checkSharedCapacity(window,store,progress)
       pilots.sharedBoundary = true
     }
@@ -45,6 +46,46 @@ async function checkStorage(target, store, phase, progress) {
     temporaryRoot: true, indexedDB: true, domStorage: true, coldPreferences: true, pilots,
     benchCheckpoint: cartridge.metadata.id === 'example.bench' }))
   window.destroy()
+}
+
+// Use the disposable in-memory game partition and a fresh native vault.
+// Exercise the real bridge without a desktop confirmation callback.
+async function checkCleanImport(window, open, progress) {
+  const { SaveProfile } = require('../saves/store.cjs')
+  const root = require('node:path').join(progress,'clean-import')
+  const imports = []
+  for (const phase of ['legacy','import','reopen']) {
+    const cartridge = open()
+    const profile = phase === 'legacy' ? null : new SaveProfile(root)
+    const view = createView(cartridge)
+    const contents = view.webContents
+    window.contentView.addChildView(view)
+    view.setBounds({ x:0, y:0, width:960, height:540 })
+    const game = new GameSession(contents,cartridge,{
+      saves: profile?.launch(cartridge,'bundle'), saveImported: n => imports.push(n)
+    })
+    try {
+      await game.load()
+      await until(contents, function ready() {
+        return document.body.dataset.page === 'title' && !document.body.ariaBusy
+      })
+      assert.equal(await read(contents, async function pilot(legacy) {
+        const key = Circuit.slotKey(0)
+        const original = JSON.stringify(Circuit.pilot('River'))
+        if (legacy) {
+          if (localStorage.getItem(key) !== null) return false
+          localStorage.setItem(key,original)
+          return true
+        }
+        const file = await TeleOS.saves.read(1)
+        return file.entry.payload.name === 'River' && localStorage.getItem(key) === original
+      },phase === 'legacy'),true)
+      assert.deepEqual(imports, phase === 'legacy' ? [] : [1])
+    } finally {
+      await retire(contents, () => game.close())
+      profile?.close()
+    }
+  }
 }
 
 async function checkSharedCapacity(window,storage,progress) {
@@ -106,8 +147,8 @@ async function checkCutover(window, cartridge, storage, progress, mode) {
   const contents = view.webContents
   window.contentView.addChildView(view)
   view.setBounds({x:0,y:0,width:960,height:540})
-  const prompts = []
-  const game = new GameSession(contents,cartridge,{saves,confirmSave: async prompt => {
+  const prompts = [], imports = []
+  const game = new GameSession(contents,cartridge,{saves,saveImported:n => imports.push(n),confirmSave: async prompt => {
     assert.equal(prompt.defaultId,0)
     assert.equal(prompt.cancelId,0)
     assert.equal(prompt.buttons[0],'Cancel')
@@ -156,6 +197,7 @@ async function checkCutover(window, cartridge, storage, progress, mode) {
         if (before) assert.equal(before.slots[0].record.saveId,after.slots[0].record.saveId)
       }
     }
+    assert.deepEqual(imports,[],'No automatic receipt for a reviewed or unchanged migration')
     assert.deepEqual(await fingerprints(contents),original)
   } finally {
     await retire(contents,()=>game.close())

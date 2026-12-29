@@ -173,18 +173,20 @@ test('HOST-07 announce one sentence for a new warning without repeating it on an
   assert.match(messages[5].text, /11%/)
 })
 
-test('HOST-07 and HOST-08 join the two lines for speech and fall back to the live status', () => {
+test('HOST-07, HOST-08 and save imports join both lines for speech and fall back to the live status', () => {
   const vm = require('node:vm')
   const source = require('node:fs').readFileSync(require.resolve('../src/console/notice-preload.cjs'), 'utf8')
   const document = {}
-  const announce = vm.runInNewContext(source + '\nannouncePower', {
+  const announce = vm.runInNewContext(source + '\nannounceHint', {
     process: {}, location: { href: 'teleos-lab://home/index.html' }, document,
     require(name) { assert.equal(name, 'electron'); return {} }
   })
-  const { batteryHint } = require('../src/console/notice.cjs')
+  const { batteryHint, saveHint } = require('../src/console/notice.cjs')
   const host = { kind: 'power', announce: true, ...batteryHint({ kind: 'host', percent: 12 }, false) }
   const pad = { kind: 'power', announce: true, ...batteryHint({ kind: 'pad', index: 1 }, false) }
+  const imported = { ...saveHint(3), announce: true }
   assert.equal(announce(host), false)
+  assert.equal(announce(imported), false)
   document.ariaNotify = () => { throw new Error('Off') }
   assert.equal(announce(host), false)
   const speech = []
@@ -194,9 +196,11 @@ test('HOST-07 and HOST-08 join the two lines for speech and fall back to the liv
   assert.ok(announce(host))
   assert.ok(announce({ ...host, announce: false }))
   assert.ok(announce(pad))
+  assert.ok(announce(imported))
   assert.deepEqual(speech, [
     'Battery low, 12%. Connect your computer to power.',
-    'Player 2, Battery critical. Plug in this controller to charge it.'
+    'Player 2, Battery critical. Plug in this controller to charge it.',
+    '3 saves imported. Originals kept.'
   ])
 })
 

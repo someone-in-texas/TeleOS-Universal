@@ -1,6 +1,30 @@
 'use strict'
 const assert = require('node:assert/strict')
 const { read, until } = require('./renderer.cjs')
+const { snapshot } = require('./snapshot.cjs')
+
+async function verifyImportNotice(desktop) {
+  const { notice, menu, live, window } = desktop
+  assert.ok(desktop.smoke && menu.full && !window.isVisible() && !desktop.sheetOpen)
+  assert.notEqual(notice.contents.session, live.game.contents.session)
+  await until(notice.contents, function imported() {
+    const card = document.querySelector('.receipt[data-kind=save]:not([hidden])')
+    const label = card?.querySelector('[role=status][aria-live=polite][aria-atomic=true]')
+    return label?.clientWidth && label.scrollWidth <= label.clientWidth && label.scrollHeight <= card.clientHeight &&
+      label.querySelector('strong')?.textContent === '3 saves imported' &&
+      label.querySelector('span')?.textContent === 'Originals kept' &&
+      card.textContent === '3 saves imported Originals kept' &&
+      card.querySelector('svg[aria-hidden=true]')?.clientWidth > 0 &&
+      !document.querySelector('button, a, input, [tabindex], canvas:not([hidden])')
+  })
+  assert.ok(await read(live.game.contents, function uninterrupted() {
+    return TeleOS.fullscreen && !TeleOS.suspended && !document.querySelector('.receipt') && !window.showNotice
+  }))
+  const delivery = notice.generation
+  desktop.present()
+  assert.equal(notice.generation, delivery, 'An ordinary repaint repeated the import receipt')
+  await snapshot(notice.contents, 'saveImport')
+}
 
 async function verifySaves(desktop, paint, comet, session) {
   const { menu, window, contents, saves } = desktop
@@ -128,4 +152,4 @@ async function verifySaves(desktop, paint, comet, session) {
   }
 }
 
-module.exports = { verifySaves }
+module.exports = { verifySaves, verifyImportNotice }

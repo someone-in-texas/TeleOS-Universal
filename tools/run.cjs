@@ -269,7 +269,7 @@ function preview() {
     'contrastSelector.png', 'forcedSelector.png', 'contrastShop.png', 'forcedShop.png', 'wishlist.png', 'emptyWishlist.png',
     'settingsSound.png', 'settingsDisplay.png', 'settingsControllers.png', 'settingsKeyboard.png', 'settingsAccessibility.png',
     'settingsShops.png', 'settingsUpdates.png', 'settingsSystem.png', 'settingsHelp.png',
-    'settingsSaveData.png', 'saveStorage.png', 'saveGallery.png', 'saveAlbum.png', 'saveFiles.png', 'saveDetail.png', 'saveBackup.png',
+    'settingsSaveData.png', 'saveImport.png', 'saveStorage.png', 'saveGallery.png', 'saveAlbum.png', 'saveFiles.png', 'saveDetail.png', 'saveBackup.png',
     'consoleLog.png', 'settingsEnd.png', 'settingsSmall.png', 'settingsTV.png', 'settingsScroll.png', 'help.png', 'localShop.png', 'manageShop.png', 'copy.png', 'developer.png', 'power.png', 'shutdown.png',
     'updates.png', 'updateItem.png', 'updateReview.png', 'updateBadge.png', 'rankings.png', 'record.png',
     'catalogReview.png', 'catalogChecks.png', 'checkedListing.png', 'shopLog.png', 'search.png', 'paired.png',
@@ -287,7 +287,7 @@ function preview() {
     : play ? ['game.png', 'log.png', 'race.png'] : ['probe.png']
   for (const file of files) {
     const source = path.join(profile, file)
-    if (['race.png', 'saveDetail.png', 'selector.png', 'collections.png', 'shopPreview.png', 'shopDetails.png', 'shopAbout.png', 'trust.png',
+    if (['race.png', 'saveImport.png', 'saveDetail.png', 'selector.png', 'collections.png', 'shopPreview.png', 'shopDetails.png', 'shopAbout.png', 'trust.png',
       'contrastShop.png', 'forcedShop.png', 'wishlist.png', 'emptyWishlist.png', 'wireless.png', 'player.png',
       'homeReminder.png', 'padAlert.png',
       'packageSource.png', 'padAccess.png', 'packageReview.png', 'packageChecked.png', 'trustedGame.png',

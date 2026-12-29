@@ -38,7 +38,11 @@ Repeat on the desktop with a screen reader. Listen for one announcement of the s
 
 Run `npm run storage:smoke` and `npm run storage:smoke -- --bundle bench`. Each run starts three separate processes. The first writes existing-format settings, a remapped shortcut and a cleared shortcut. The second reads and edits the settings through the console menu. The third checks the persisted values and untouched keys.
 
-The official run also records a 40-second Comet Run flight in a separate temporary vault. It reloads the 12,900-point pilot, finishes the course and reopens it at 33,460 points with three stars, 113 credits, a 450-sample ghost and no active flight. The full payloads must match the frozen v1 checkpoints. This runs alongside the six-file migration, cancellation and recovery checks. It uses no personal saves.
+The official run opens one synthetic pilot with the real save bridge, verifies one import without a confirmation handler, and reopens it to check the original bytes and the absence of a second notice.
+
+It also records a 40-second Comet Run flight in a separate temporary vault. It reloads the 12,900-point pilot, finishes the course and reopens it at 33,460 points with three stars, 113 credits, a 450-sample ghost and no active flight. The full payloads must match the frozen v1 checkpoints. This runs alongside the six-file migration, cancellation and recovery checks. It uses no personal saves.
+
+For a manual check, open a game with one readable synthetic pilot and no prior Save Data in a disposable profile. In full screen, expect **1 save imported** once, with no prompt or loss of input. Check that the original stays intact, the pilot loads and a cold relaunch shows no notice. In a normal window, repeat in a fresh profile with a damaged second file. Expect a review with **Cancel** selected. Verify cancellation keeps the original files active and continuing on another launch protects the damaged slot.
 
 The starter run also moves a tiny synthetic game between launches, then reopens it with a different title under the same game ID. It must retain the original browser data.
 

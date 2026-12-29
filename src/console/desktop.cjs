@@ -25,7 +25,7 @@ const { ConsoleMenu } = require('./menu.cjs')
 const { Photos } = require('../photos/worker.cjs')
 const { Gallery } = require('../photos/gallery.cjs')
 const { Capture, origin } = require('../photos/capture.cjs')
-const { Notice } = require('./notice.cjs')
+const { Notice, saveHint } = require('./notice.cjs')
 const { Controllers } = require('./controllers.cjs')
 const { waiting, Wireless } = require('./wireless.cjs')
 const { bluetoothSettings, nativeBluetooth } = require('../host/bluetooth.cjs')
@@ -377,6 +377,7 @@ class Desktop {
     contents.send('console:view', { ...view, foreground, navigation: this.navigation }, cue, this.lastView)
     if (menu.layer?.key === 'test' && foreground) this.controllers.test()
     showDocuments(this)
+    this.presentImport()
     this.compatibility?.game?.show(!!trial && foreground)
     this.toolbar.sync()
     this.menus.sync()
@@ -427,10 +428,28 @@ class Desktop {
     if (record) this.gallery.include(record)
     if (!this.active || this.sheetOpen) return
     const sound = !!record && this.menu.settings.chimes && this.menu.home.media.has('Audio/capture.m4a')
-    this.notice.show({ text, success, sound, preview }).catch(() => {
-      if (this.smoke) this.fail(new Error('Photo receipt unavailable'))
+    this.receipt({ text, success, sound, preview })
+  }
+
+  presentImport() {
+    const { live, notice } = this
+    if (this.menu.phase !== 'playing' || !this.active || this.ending || this.sheetOpen || this.log) {
+      if (notice.currentKind === 'save') notice.hide()
+      return
+    }
+    // A game can adopt before its first frame or while switching to full
+    // screen. Keep the count with this launch until it is in the foreground.
+    if (!live?.imported || this.transitioning) return
+    const hint = saveHint(live.imported)
+    delete live.imported
+    this.receipt(hint)
+  }
+
+  receipt(info) {
+    this.notice.show(info).catch(() => {
+      if (this.smoke) this.fail(new Error('Receipt unavailable'))
       else if (!this.ending) {
-        this.toast(text)
+        this.toast(info.detail ? info.text + '  ·  ' + info.detail : info.text)
         this.present()
       }
     })
@@ -558,6 +577,11 @@ class Desktop {
         saves,
         confirmSave:options => this.live === live && ['loading','playing'].includes(menu.phase) &&
           !this.log && !this.profiles.busy && this.window.isFocused() ? this.confirmSave?.(options) : undefined,
+        saveImported: count => {
+          if (this.live !== live) return
+          live.imported = count
+          this.presentImport()
+        },
         saveWarning:() => this.toast('Save not confirmed. Check Save Data before continuing.'),
         files: this.smoke ? null : fileDialogs(this.window, cartridge.metadata.title, () =>
           this.live === live && menu.phase === 'playing' && !menu.full && !this.log && this.active &&

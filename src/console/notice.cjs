@@ -11,6 +11,11 @@ function playerHint(seat) {
     detail: 'Home › Controllers › Change Order', success: true }
 }
 
+function saveHint(count) {
+  return { kind: 'save', success: true, text: count === 1 ? '1 save imported' : count + ' saves imported',
+    detail: count === 1 ? 'Original kept' : 'Originals kept' }
+}
+
 function batteryHint(warning, mac) {
   if (warning.kind === 'host') {
     return { text: (mac ? 'Mac battery low' : 'Battery low') + ' · ' + warning.percent + '%',
@@ -113,17 +118,19 @@ class Notice {
     this.ready = this.contents.loadURL(page)
   }
 
-  async show({ text, detail, seat, success = false, sound = false, preview, announce = true }) {
+  async show({ text, detail, seat, success = false, sound = false, preview, announce = true, kind = this.kind }) {
     if (this.closed || this.parent.isDestroyed()) return
     // An extra visible document switches Orca out of focus mode even if
     // it never gets the keyboard. Keep the receipt in the active Home page.
-    const { host, kind } = this
+    const { host } = this
     const inHome = this.usesHomeDocument
     if (this.visible && this.inHome !== inHome) this.hide()
     const id = ++this.generation
     const info = { text, detail, seat, success, sound, kind,
       preview: kind === 'capture' && success && text ? preview : undefined }
-    if (kind === 'power' && host.screenReader) info.announce = announce
+    if ((kind === 'power' || kind === 'save') && host.screenReader) info.announce = announce
+    // Saves share the capture surface. A newer receipt replaces the old one.
+    if (text) this.currentKind = kind
     this.inHome = inHome
     if (inHome) {
       if (host.contents.isDestroyed() || host.contents.getURL() !== entry) return
@@ -133,7 +140,7 @@ class Notice {
     this.visible = true
     clearTimeout(this.timer)
     if (kind !== 'power') {
-      this.timer = setTimeout(() => this.hide(), kind === 'player' ? 4000 : success ? 1600 : 3000)
+      this.timer = setTimeout(() => this.hide(), kind === 'player' || kind === 'save' ? 4000 : success ? 1600 : 3000)
     }
     return true
   }
@@ -170,6 +177,7 @@ class Notice {
   hide() {
     this.generation++
     this.visible = false
+    this.currentKind = null
     clearTimeout(this.timer)
     clearTimeout(this.reset)
     if (this.inHome) {
@@ -201,4 +209,4 @@ class Notice {
   }
 }
 
-module.exports = { Notice, playerHint, batteryHint }
+module.exports = { Notice, playerHint, batteryHint, saveHint }
