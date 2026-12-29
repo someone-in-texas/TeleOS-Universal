@@ -165,7 +165,7 @@ test('HOME-03 open only a visible update count and return through Settings witho
 
 test('HOST-02 remove power and focus an enabled action when the desktop becomes unavailable', () => {
   const menu = build('linux-arm64', {})
-  go(menu, 'power')
+  menu.action('power', true)
   assert.equal(menu.layer.key, 'power')
   menu.displayMode(false, true)
   go(menu, 'power', 'settings', 'add')
@@ -637,23 +637,43 @@ test('HOME-08 and HOME-12 retain parent selection and require a deliberate confi
   assert.equal(go(menu, 'click-confirmQuit'), undefined)
 })
 
-test('power is desktop-only and affects the console only with confirmation', () => {
-  const menu = build()
-  menu.full = true
-  go(menu, 'power')
-  assert.equal(menu.layer, undefined)
-  menu.full = false
-  menu.action('power', true)
-  assert.equal(menu.layer, undefined)
-  go(menu, 'power')
-  const stale = menu.layer.action
-  menu.action('down', true)
-  assert.equal(menu.layer.focus, 'back')
-  go(menu, 'select', 'power')
-  assert.equal(go(menu, 'click-' + stale), undefined)
-  assert.equal(menu.layer.focus, 'back')
-  assert.equal(go(menu, 'click-confirmQuit'), undefined)
-  assert.equal(go(menu, 'down', 'select'), 'powerOff')
+test('HOST-05 Power is reachable above the shelf and only controller input needs a disconnect warning', () => {
+  for (const full of [false, true]) {
+    const menu = build()
+    menu.displayMode(full, false)
+    const pad = command => menu.action(command, true)
+    assert.equal(go(menu, 'power'), 'powerOff')
+    assert.equal(menu.layer, undefined)
+    pad('up')
+    assert.equal(menu.focus, 'power')
+    pad('down')
+    assert.equal(menu.focus, menu.card)
+    pad('up')
+    pad('select')
+    assert.match(menu.view().panel.text, /try to disconnect supported controllers/)
+    assert.equal(menu.layer.focus, 'back')
+    const stale = menu.layer.action
+    pad('select')
+    assert.equal(menu.layer.focus, 'back')
+    menu.layer.selectAfter = 0
+    pad('select')
+    assert.equal(menu.layer, undefined)
+    pad('select')
+    assert.equal(go(menu, 'click-' + stale), undefined)
+    assert.equal(menu.layer.focus, 'back')
+    assert.equal(go(menu, 'click-confirmQuit'), undefined)
+    pad('down')
+    assert.equal(pad('select'), undefined)
+    menu.layer.selectAfter = 0
+    assert.equal(pad('select'), 'powerOff')
+    pad('back')
+    menu.suspended = true
+    go(menu, 'power')
+    assert.match(menu.view().panel.text, /unsaved progress/)
+    assert.doesNotMatch(menu.view().panel.text, /disconnect/)
+    assert.equal(menu.layer.focus, 'back')
+    assert.equal(go(menu, 'down', 'select'), 'powerOff')
+  }
 })
 
 test('HOME-08 closing a player or paired devices restores the first available Controllers row', () => {
@@ -873,6 +893,36 @@ test('STAT-03 navigate days, periods and filters without moving the shelf', () =
   assert.equal(menu.view().panel.calendar.period, 'Day')
   go(menu, 'back')
   assert.equal(menu.focus, 'game')
+})
+
+test('STAT-03 controller switches panes, scrolls by game and leaves the selected day alone', () => {
+  const menu = build()
+  const pad = (...commands) => commands.forEach(key => menu.action(key, true))
+  menu.history.records = Object.fromEntries(Array.from({ length: 16 }, (_, i) =>
+    ['retired' + i, { title: 'Archived ' + i, days: { '2024-02-29': (16 - i) * 1000 } }]))
+  menu.show('stats', { cursor: '2024-02-29' })
+  pad('select')
+  assert.equal(menu.view().panel.calendar.totalsFocused, true)
+  assert.equal(menu.layer.period, 0)
+  pad('right', 'right', ...Array(20).fill('down'))
+  assert.equal(menu.layer.period, 2)
+  assert.equal(menu.layer.cursor, '2024-02-29')
+  assert.equal(menu.layer.rank, 'retired15')
+  assert.ok(menu.view().panel.calendar.ranking.at(-1).focused)
+  pad('up', 'select')
+  assert.equal(menu.layer.filter, 'retired14')
+  pad('select')
+  assert.equal(menu.layer.filter, null)
+  assert.ok(menu.view().panel.calendar.ranking[14].focused)
+  pad('right', 'select', 'up')
+  assert.equal(menu.layer.rank, undefined)
+  assert.equal(menu.layer.period, 0)
+  pad('back', 'left', 'select', 'down', 'select')
+  assert.equal(menu.layer.cursor, '2024-02-28')
+  assert.equal(menu.layer.rank, undefined)
+  assert.equal(menu.layer.totals, true)
+  pad('back', 'back')
+  assert.equal(menu.layer, undefined)
 })
 
 test('STAT-03 speak compact durations in full while totals retain seconds', () => {

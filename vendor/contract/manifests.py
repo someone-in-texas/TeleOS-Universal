@@ -156,6 +156,10 @@ def cartridge(root, files, shop_listing=False):
         shape(saves, "api model slots schema validator")
         validators.declaration(saves.attrib)
         validators.validator(files.get(base + safe(saves.get("validator")), b""))
+    migration = files.get(base + "teleos-save-migration.json")
+    if migration is not None:
+        check(saves is not None, "save migration requires portableSaves")
+        validators.migration(migration, int(saves.get("slots")))
     entry = runtime.get("entry", "index.html")
     pages = [entry]
     log = root.find("developerLog")

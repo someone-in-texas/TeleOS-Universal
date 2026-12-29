@@ -99,6 +99,7 @@ class SaveStore {
           this.touched.set(key, digest(value))
           return true
         },
+        currentSource:() => !this.currentSource || this.currentSource(),
         member:index => this.member(index),
         emit:(index, body) => this.emit(index, body)
       })
@@ -126,12 +127,13 @@ class SaveStore {
     this.uncertain = previous
   }
 
-  run(command) {
+  run(command, currentSource) {
     check(!this.uncertain, 'REOPEN')
     check(this.db && !this.touched)
     this.verify()
     this.db.exec('BEGIN IMMEDIATE')
     this.touched = new Map()
+    this.currentSource = currentSource
     let committing = false
     try {
       const result = this.engine(command)
@@ -147,7 +149,10 @@ class SaveStore {
       // to roll back unless SQLite confirms the transaction already ended.
       try { if (this.db.isTransaction !== false) this.db.exec('ROLLBACK') } catch { this.uncertain = true }
       throw error
-    } finally { this.touched = null }
+    } finally {
+      this.currentSource = undefined
+      this.touched = null
+    }
   }
 
   close() {

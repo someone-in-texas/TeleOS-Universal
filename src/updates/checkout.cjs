@@ -44,7 +44,7 @@ function declaration(git, files, kind, candidate = false) {
   // copy with a missing page can still receive a repair.
   if (candidate && kind === 'game') {
     let total = bytes.length
-    const game = readGame({ get(name, maximum) {
+    const game = readGame({ has: name => files.has(name), get(name, maximum) {
       if (name === manifest) return bytes
       projectPath(name)
       const data = readBlob(git, files.get(name), projectLimit(total, maximum))

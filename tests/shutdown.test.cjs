@@ -34,6 +34,22 @@ test('HOST-06 request connection-specific sleep first, fall back at four seconds
   assert.deepEqual(completion(count, true), { message: '2 controllers may need to be turned off manually.', duration: 2000 })
 })
 
+test('HOST-06 a late timer still sends one fallback without extending the wait', async () => {
+  let time = 0
+  const sent = []
+  const devices = new Map([[1, {}], [2, {}]])
+  const remaining = await powerDown(devices, token => ({
+    sleep() { sent.push(['sleep', token]) },
+    disconnect() { sent.push(['disconnect', token]) }
+  }), () => time, async () => {
+    assert.equal(time, 0)
+    time = 7000
+    devices.set(2, {})
+  })
+  assert.deepEqual(sent, [['sleep', 1], ['sleep', 2], ['disconnect', 1]])
+  assert.equal(remaining, 1)
+})
+
 test('HOST-06 stop waiting when the exact connections leave, ignoring a reconnect at the same address', async () => {
   let time = 0, repeats = 0
   const devices = new Map([[1, {}]])

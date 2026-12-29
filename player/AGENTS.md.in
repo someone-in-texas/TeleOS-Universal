@@ -8,6 +8,10 @@ Ask what to make and who will play. Identify the intended Universal library with
 
 Keep every edit, test, dependency and local checkpoint in that project. Ask before optional installs, paid services, credentials or network access. Use a separate Git root inside the project and check it before staging named paths. A missing project repository must never result in using a parent repository. Ask separately before publishing. Validate only the selected project. Never execute a shop's scripts or follow its links during validation.
 
+## Offer optional playtesting
+
+For game work, offer the guide in `GAME-TESTING.md` beside this file, or `docs/agent-game-testing.md` in the source checkout. Default to the quick pass on the changed path. For a menu, try each nearby direction against the visible layout and hold the opening button across the next prompt. Save longer checks for a planned playtest. No additional checkout or tool is required.
+
 ## Prefer Universal Saves for games
 
 For a game with durable progress, strongly prefer Universal Saves spec 1. Read the edition's game save guide when available. Use one optional `portableSaves` declaration with `api="1"`, a positive payload schema and a bounded local JSON validator. Choose 1–32 independent slots or one shared book. Feature-detect `window.TeleOS?.saves?.version === 1`. Keep old generations working. Save through a single token-aware layer, test a cold reload and preserve originals through upgrades. A managed error must never appear as an empty file. Let the console handle transfers and recovery. Keep all data visible by controller and require a keyboard or mouse with a clear warning for deletion or replacement. Stay in the game project and test only with synthetic files.

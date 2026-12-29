@@ -145,20 +145,20 @@ function project(value, { stagedManifest, canceled, records } = {}) {
     directory(base, identity)
   }
 
-  const game = readGame({ get })
+  const exists = name => {
+    const file = checked(name)
+    const parts = name.split('/')
+    let parent = folder
+    for (const part of parts.slice(0, -1)) {
+      parent = path.join(parent, part)
+      if (!info(parent)) return false
+      directory(parent)
+    }
+    return !!info(file)
+  }
+  const game = readGame({ get, has:exists })
   scan(game.prefix.slice(0, -1))
   if (game.source) {
-    const exists = name => {
-      const file = checked(name)
-      const parts = name.split('/')
-      let parent = folder
-      for (const part of parts.slice(0, -1)) {
-        parent = path.join(parent, part)
-        if (!info(parent)) return false
-        directory(parent)
-      }
-      return !!info(file)
-    }
     const { html, assets } = game.source
     if (exists(html)) {
       get(html)

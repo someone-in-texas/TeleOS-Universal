@@ -115,7 +115,10 @@ class GameSession {
       if (this.closing || this.failure || !this.access.document(contents.getURL())) return
       this.ready = true
       if (this.suspended) this.#send('suspend').catch(error => this.failed(error))
-      else this.#refresh().catch(error => this.failed(error))
+      else {
+        this.#refresh().catch(error => this.failed(error))
+        this.beginSaves().catch(error => this.failed(error))
+      }
       this.displayMode(this.immersive).catch(error => this.failed(error))
     })
     contents.on('render-process-gone', () => this.failed(new Error('Game renderer exited')))
@@ -213,6 +216,11 @@ class GameSession {
     await this.#refresh()
   }
 
+  async beginSaves() {
+    if (this.saves && this.ready && !this.suspended && !this.closing && !this.failure &&
+        this.callbacks.canBeginSaves?.() !== false) await this.#send('beginSaves')
+  }
+
   async suspend() {
     if (this.closing || this.suspended) return
     this.choosers.invalidate()
@@ -233,6 +241,7 @@ class GameSession {
     this.suspended = false
     this.contents.setAudioMuted(false)
     if (this.ready) await this.#send('resume', this.inputs.resume())
+    await this.beginSaves()
   }
 
   close() {

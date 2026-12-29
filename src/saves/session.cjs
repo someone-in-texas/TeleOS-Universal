@@ -56,13 +56,17 @@ class GameSaves {
       const [text] = args
       if (args.length !== 1 || typeof text !== 'string' || text.length > 64 * 1024 ** 2) return '{"error":"INVALID"}'
       const command = { op:'message', session, text }
-      let result = store.run(command)
+      let result = store.run(command, game.callbacks.currentSaveSource)
       if (result.ask) {
         if (game.immersive) return '{"error":"DESKTOP"}'
         let answer
         this.prompting = true
         try {
-          if (!game.immersive) answer = await game.callbacks.confirmSave?.(warning(result))
+          for (const page of result.pages ?? [result]) {
+            if (!valid() || game.immersive) return '{"error":"STALE"}'
+            answer = await game.callbacks.confirmSave?.(warning(page))
+            if (answer?.response !== 1) break
+          }
         } finally { this.prompting = false }
         if (!valid() || game.immersive) return '{"error":"STALE"}'
         if (answer === undefined) return '{"error":"DESKTOP"}'

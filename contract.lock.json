@@ -1,7 +1,7 @@
 {
   "format": 1,
   "upstream": "https://github.com/someone-in-texas/TeleOS-Platform",
-  "revision": "f6d8cee0070fa07283d5a7616dccdb39561e93fe",
+  "revision": "5f7603915871474c53c6fc0ecb83e01b83fd29a8",
   "files": {
     "contract/__init__.py": "4ac1a574e1684af997b18e71621e62ddf064f1158d4c83e3500673ba621e04ef",
     "contract/bundle.py": "02d9e8eecc691cf0b6f9bb7479b9a1745b3bc42ce376e81a72032a739a09cd1e",
@@ -16,7 +16,7 @@
     "contract/fixtures/Pad/Controller.xml": "1d8e2aa98235959eb13405c083b684cda3dbac506fc8fd04d846400e5c89c41d",
     "contract/fixtures/TeleOS-Shop.xml": "f28e84d9267af7c4a4d792fbb581d65aea0555cae8dd05d30a5cf827e0750804",
     "contract/home.json": "f837b71642f259d8ad5f6646a380b652df89c57d6e6b208ade651b8ae04c6f56",
-    "contract/manifests.py": "85efc74cb9eb39789042f9eaa9586e429b0105f4e4e89a91b0e1a2b1ef7e175e",
+    "contract/manifests.py": "ba650c1d5e424140b4c980504db26ad6e5ef36b7f343cefffe0870c447a73dd3",
     "contract/profile.schema.json": "c1cc3f3b51e20669e722e329faffd7afea910e0443146ef5708d97bf7edee9f8",
     "contract/profiles/fork.json": "0b6d6739ff6787193f659d5a82b028baefef4b54dd73cb68731a45bc62deff7e",
     "contract/profiles/minimal.json": "30035acf13c61e1b35da658982cbc62cfddc77573623c1f642675fbed0007d47",
@@ -30,16 +30,17 @@
     "contract/readiness/v1/routing.py": "18a7718cf183b42fc58a0c9e5f901dbf62c419022a33587446300856e6043eea",
     "contract/safety.py": "3e0596a4cc53bf230bd2cacae349302e460e0506ff6aca5193d5a3f194a5f9ae",
     "contract/saves/v1/SaveArchive.js": "e1cb2f3e5bc7281764983ac7c4a3d4dd284cf0f786d237fd0d5f1f1240a48fc0",
-    "contract/saves/v1/SaveBridge.js": "9bd782bd137521158d3b9dbcd3dcb876e585f36ff8d6f962c9f048d95a9739f2",
-    "contract/saves/v1/SaveCatalog.js": "da3d39f48aa785dafab47217743e08a60a22e965400775c974abd4f908aa3734",
+    "contract/saves/v1/SaveBridge.js": "869bd5956f5bf1cb863a7d2796ca6f1044dd4134ac732f89c7df02739518213d",
+    "contract/saves/v1/SaveCatalog.js": "0e75bc4963572100950048fad4d46b5342360bf412b092ab24724c67dfb1f686",
     "contract/saves/v1/SaveCodec.js": "70138a06e91717527c1e121a36ea14bdd09bd29328ca33681b47a89a678b47a2",
-    "contract/saves/v1/SaveDesk.js": "2d1db69d4be378ffb70d657b7df0b035983d93746e96fe8b052d59bd7b531a09",
+    "contract/saves/v1/SaveDesk.js": "0b2a96562e0b9f5c575054fe7e8faf4fd15e513cdfe83c4ba4eccf6c197fbf8b",
     "contract/saves/v1/SaveGallery.js": "d7f7d4073bd6dc1dac972a28f4fcd46925b658ef7fc4ce3eec5ca8b0680e6b3a",
-    "contract/saves/v1/SavePlanner.js": "6e64ddd07ae4cec9debcd65a5bd8e75a2c2af6fe3c27e0120638613bc28c6cce",
-    "contract/saves/v1/SaveService.js": "d82bb96bb5d6d7d3179bec41d6221988de93280f0e3fb5dc502aacd1cd432554",
-    "contract/saves/v1/SaveValidator.js": "5554a6bca6c92ccdf77ae2c0b0fec438dd4073445d095a9f76d74d07d9c7cc08",
+    "contract/saves/v1/SaveLegacy.js": "c113971a5c807ff19da8bc4dc4168f4c2aa730a92c759bf69de1f9759d746f3e",
+    "contract/saves/v1/SavePlanner.js": "d33f06bbdf4028340cc98d72c406b5f07cbae15e623d3a56c2cce72a021ab798",
+    "contract/saves/v1/SaveService.js": "c309fc204c1947cead84b05b77f2103b3965ae51fefda9e97e5bd2e819063d3b",
+    "contract/saves/v1/SaveValidator.js": "d56cfb074604850931dd467bfdec304bd041ba0c017baba4e4e20a4b225028a0",
     "contract/saves/v1/collection-1.schema.json": "a54d5e0a2ee14e812c0b214a76feafe898a1315dd4f9341c48c173e94fd84b82",
-    "contract/saves/v1/conformance.cjs": "e3b7a27fac30f1a97ad74154c4e4e64bb1c27da9979f1c1c781bd444cbaf1318",
+    "contract/saves/v1/conformance.cjs": "709ef95cdd6e205ec98c615358e0b4e10dd7fe2c0f35cf4275a08fc4315eb44c",
     "contract/saves/v1/exchange-2.schema.json": "a41741d75d5a58db3a74e8c3a6a1013b65b20ff24ba2d0e698141435edaec6f8",
     "contract/saves/v1/fixtures/adventure-v1.json": "5b8481c2b6110ce1828c6362f6de0b4a8a7a92e21e8fdba5a94d80380cf7107e",
     "contract/saves/v1/fixtures/book-v1.json": "d5e703096996f4336be1b6ba33a05188a83e4725b66b6111d6c465b23cea9dac",
@@ -52,6 +53,6 @@
     "contract/saves/v1/fixtures/pilot-v1.json": "9d31ab7e4fede74558149f3ad9bc0bced905731109e42f7a672caea6d5232693",
     "contract/saves/v1/gallery-1.schema.json": "28a570a34d8a48c01b469f4929effe085afe41d2e71ebfef0838cb95f7d3bcad",
     "contract/schema.py": "7ebc705fcfeff6fdf2b730eb1d840f83e23c1439264ca54fd98e8356308f5e3e",
-    "contract/validators.py": "fa09f1f0c454426444841ef42855b1d99f49a30338f758704002e57d990b7d4b"
+    "contract/validators.py": "80ca50cd308d6fa1c3056cd62701d98d058ebc183c59566ece4db5874d4efece"
   }
 }

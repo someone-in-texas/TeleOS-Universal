@@ -63,7 +63,7 @@ function verifyPreview(appDir, target, binary, argv) {
     // these separately from the game and runtime notices beside them.
     check(Array.isArray(build.locales) && build.locales.length > 0 && build.locales.length <= 128 &&
       build.locales.every(name => typeof name === 'string' && /^[a-z]{2,3}(?:_[A-Z0-9]{2,3})?\.lproj$/.test(name)) &&
-      ['AGENTS.md', 'LICENSE', 'LICENSES.chromium.html', 'electron.icns', 'version'].every(key => build.files[key]) &&
+      ['AGENTS.md', 'GAME-TESTING.md', 'LICENSE', 'LICENSES.chromium.html', 'electron.icns', 'version'].every(key => build.files[key]) &&
       build.files['Settings/Contributor.conf'] === hash('0\n') && build.files.version === hash(electron))
   } else check(build.locales === undefined)
   // Check every application file, game and notice before creating state.

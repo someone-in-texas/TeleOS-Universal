@@ -30,8 +30,14 @@ Offer extra tools only when they help the chosen task. Examples include virtual 
 
 Use a disposable profile and ask which step failed. Keep the [five-minute Compatibility Check](testing.md) separate from these optional follow-ups.
 
-- **Home and power.** Start a Comet Run flight. Press **Ctrl+Enter** to return Home, check that play has paused and resume. Save any progress you want to keep. Return to windowed Home, press **P** and confirm **Power Off TeleOS** with a mouse or keyboard. Check that the console closes and Windows stays on. Ordinary Quit skips the power screen. If the power screen stays open, note the last visible prompt and which controller was connected. A successful check with a virtual pad cannot establish that a physical device reconnected.
+- **Home and power.** Start a Comet Run flight. Press **Ctrl+Enter** to return Home, check that play has paused and resume. Save any progress you want to keep. On full screen Home, press Up from a game cover and hold A. Try a quick double press and check the Power warning stays on Cancel. Use B to leave it. Close the window or choose Quit and check that shutdown runs after any unsaved progress warning. Confirm only when ready to end the session. The computer stays on. If the power screen stays open, note the last visible prompt and which controller was connected. A successful check with a virtual pad cannot establish that a physical device reconnected.
 - **Developer Log.** On Home, highlight a game with a log and press **L**. Verify text and navigation, close the reader and open it again. Record whether the game was suspended and could resume.
 - **Gallery.** Capture a test screenshot with **Ctrl+Shift+S**. Press **V** on Home and use the [Gallery controls](console.md#gallery) to move quickly from Sepia to Neon Glow. Check the full image, all eight thumbnails and the active input hint. Press **I** twice to compare Before and After. Save a copy with **Enter** once the selected preview finishes. In [Save Data](save-data.md#what-is-taking-up-space), check the original and copy under the same game. Keep real screenshots out of reports.
 
 Include the edition, build, CPU, OS, desktop session, input type and whether the machine was virtual or physical. Describe the first failed step and any data at risk. Request a private review before sharing anything.
+
+## Keep game rules in cartridges
+
+Design shared capabilities for both hosts. Keep game-specific keys, decoding and behavior in the cartridge. Check ownership and validate data in TeleOS. The installer can name the games it bundles. Keep compatibility for older packages isolated and covered by tests. See the [Platform guidance](https://github.com/someone-in-texas/TeleOS-Platform/blob/main/docs/agent-console-development.md#keep-game-rules-in-cartridges).
+
+For an author's own game, offer the [optional playtest guide](agent-game-testing.md). A quick change usually needs just the affected path and the way back.

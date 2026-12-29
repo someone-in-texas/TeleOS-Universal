@@ -17,7 +17,7 @@ TOOLS = ("Electron Framework.framework/Versions/A/Helpers/app_shim_loader",
          "Squirrel.framework/Versions/A/Resources/ShipIt")
 FRAMEWORKS = ("Electron Framework", "Mantle", "ReactiveObjC", "Squirrel")
 HELPERS = ("", " (Renderer)", " (Plugin)", " (GPU)")
-EXTRAS = ("LICENSE", "LICENSES.chromium.html", "version", "AGENTS.md", DEFAULT)
+EXTRAS = ("LICENSE", "LICENSES.chromium.html", "version", "AGENTS.md", "GAME-TESTING.md", DEFAULT)
 EXECUTABLE = CONTENTS + "MacOS/" + TITLE
 
 

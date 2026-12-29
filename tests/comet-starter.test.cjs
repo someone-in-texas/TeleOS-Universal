@@ -50,7 +50,7 @@ function fixture(t) {
     storage.close()
     fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 })
   })
-  const home = { starter: true, profiles: [], media: new Map(), games: [{ id }], bundledGames: [{ id }] }
+  const home = { starter: true, starterID: id, profiles: [], media: new Map(), games: [{ id }], bundledGames: [{ id }] }
   const library = () => {
     const result = new GameLibrary(app, 'linux-x64', storage, home)
     result.channels = channels

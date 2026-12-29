@@ -72,6 +72,8 @@ Start with a small game you can play together. The [game creation guide](docs/au
 
 Paste this into Codex or Claude Code in your Universal checkout.
 
+The [optional game-testing guide](docs/agent-game-testing.md) has a one-minute check for quick edits and a longer checklist for playtests.
+
 > Read docs/authoring.md and player/AGENTS.md.in. Ask me about my idea, players and controls. Help me make a first playable round in a new MyCartridges project outside this checkout. Let me play and give feedback, then help me test Home and resume. Keep changes in that project.
 
 <details>
@@ -127,7 +129,7 @@ Use the arrow keys to move, Enter to select and Escape to go back. In a game, Es
 | Play Stats | S on Home | Play Stats |
 | Discover | Ctrl+B | Discover |
 | Settings | Ctrl+Comma | Settings |
-| Power menu in a window | P or the power icon | Mouse or keyboard only |
+| Power Off TeleOS | P or the power icon on Home | Up from a game cover, then A |
 | Full screen on Windows and Linux | F11 | Mouse or keyboard only |
 
 ### Keyboard & Mouse
@@ -176,7 +178,9 @@ Press **X** on the controller you want to use as Player 1. To swap two other sea
 
 ## Power off
 
-On Home in a window, press **P** or click the power icon. The prompt starts on **Cancel**. Use the keyboard or mouse to choose **Power Off TeleOS**. This closes the console and leaves the computer running.
+On Home, press **P** or click the power icon beside the clock, even in full screen. With a controller, press **Up** from a game cover, then **A**. TeleOS warns that it will try to disconnect supported controllers. **Cancel** is selected first. Press **Down**, then **A** to confirm. Press **B** to cancel.
+
+Closing the window or choosing Quit also shows **Shutting down TeleOS**. Mouse and keyboard users skip the controller warning. If a game is open, TeleOS still asks before closing it because you could lose unsaved progress. The current SDL controller service stops input and rumble. You may need to turn controllers off by hand. The computer stays on.
 
 ## On a TV
 
@@ -235,6 +239,8 @@ The [project guide](docs/authoring.md#create-one-project) can start an empty sho
 ![Play Stats calendar with illustrative test activity](https://raw.githubusercontent.com/someone-in-texas/TeleOS-for-Mac/fc3e814f16f52e65c06a2c87944fab8f150630aa/docs/images/play-stats.jpg)
 
 [Play Stats](docs/console.md#play-stats) shows when you played and for how long. Move between dates with the arrows. Tab to a game and press Enter to see just that game’s history.
+
+With a controller, use the D-pad or stick to move around the calendar. Press **A** to move to the totals on the right. **Left** and **Right** switch between Day, Month and All Time. Press **Down** or **A** to enter the game list, then **Up** and **Down** to scroll. Press **A** on a game to filter, then **A** again to clear the filter. **B** returns to the selected date. Press **B** again to leave Play Stats.
 
 Press Home to suspend a game while the console stays open. To keep progress after closing, save inside the game. Games that support **Universal Saves** appear in [Settings → Save Data](docs/save-data.md). Open a game to see its files, recover a version or transfer progress between computers. Games with their own storage may have different backup options.
 

@@ -1,6 +1,7 @@
 'use strict'
 const path = require('node:path')
 const { once } = require('node:events')
+const { isDeepStrictEqual } = require('node:util')
 const { setTimeout: wait } = require('node:timers/promises')
 const { completion } = require('../input/shutdown.cjs')
 const { app, BaseWindow, WebContentsView, session, shell, dialog, powerMonitor } = require('electron')
@@ -567,14 +568,23 @@ class Desktop {
       if (cartridge.network === 'https' && decision?.cartridge !== cartridge) {
         return this.gameAccess.ask(cartridge, fragment)
       }
-      const saves = this.progress.launch(cartridge, this.library.includesGame(id) || cartridge.reviewedStarter ? 'bundle' :
-        sha(path.dirname(this.library.manifest(id))))
+      const source = game => this.library.includesGame(id) || game.reviewedStarter ? 'bundle' :
+        sha(path.dirname(this.library.manifest(id)))
+      const saves = this.progress.launch(cartridge, source(cartridge))
       menu.phase = 'loading'
       this.present('launch')
       const view = createView(cartridge, { storage: this.storage, permission: decision?.permission,
         zoomFactor: this.bounds(cartridge.metadata.viewportWidth).zoom })
       const game = new GameSession(view.webContents, cartridge, {
         saves,
+        canBeginSaves:() => this.live === live && menu.phase === 'playing' && this.active && !this.ending,
+        currentSaveSource:() => {
+          try {
+            const fresh = this.library.open(id)
+            return fresh.metadata.id === id && source(fresh) === saves.c.source &&
+              isDeepStrictEqual(fresh.saves,cartridge.saves)
+          } catch { return false }
+        },
         confirmSave:options => this.live === live && ['loading','playing'].includes(menu.phase) &&
           !this.log && !this.profiles.busy && this.window.isFocused() ? this.confirmSave?.(options) : undefined,
         saveImported: count => {
@@ -636,6 +646,7 @@ class Desktop {
     this.present(resuming ? 'resume' : undefined)
     live.game.contents.setAudioMuted(false)
     if (resuming) await live.game.resume()
+    else await live.game.beginSaves()
   }
 
   checkLibrary() {
@@ -698,7 +709,7 @@ class Desktop {
       }
     })().finally(() => {
       this.closing = null
-      menu.phase = 'home'
+      if (menu.phase !== 'shutdown') menu.phase = 'home'
       this.present()
     })
     return this.closing
@@ -787,6 +798,10 @@ class Desktop {
       this.controllers.hub.desktop(motion)
       const wasPad = menu.pad
       menu.pad = false
+      if (menu.layer?.key === 'stats' && wasPad) {
+        menu.layer.totals = false
+        delete menu.layer.rank
+      }
       if (key === 'motion') {
         if (wasPad) this.present()
         return
@@ -856,7 +871,7 @@ class Desktop {
     if (effect?.type === 'repository') menu.repositories.action(effect.key)
     if (effect?.type === 'package') menu.packages?.action(effect.key, pad && player)
     if (effect?.type === 'gameAccess') return this.gameAccess.choose(effect.key)
-    if (pad && key === 'down' && !previous) this.controllers.hub.release(0, { keepHint: true })
+    if (pad && ['up', 'down'].includes(key) && !previous) this.controllers.hub.release(0, { keepHint: true })
     if (pad && previous?.key === 'order' && menu.layer !== previous) this.controllers.hub.release()
     switch (effect) {
       case 'refocus': return this.present()
@@ -865,7 +880,7 @@ class Desktop {
       case 'switch': return this.switchGame()
       case 'cancel':
       case 'close': return this.stop()
-      case 'quit': return this.quit()
+      case 'quit': return this.shutDown()
       case 'powerOff': return this.powerOff(previous)
       case 'full': return this.toggleFull()
       case 'log': return this.openLog()
@@ -952,10 +967,19 @@ class Desktop {
     this.present(cue)
   }
 
-  async powerOff(layer) {
+  powerOff(layer) {
+    const { menu } = this
+    if (!this.ready || !this.active || this.transitioning || this.sheetOpen || this.log ||
+        menu.phase !== 'home' || menu.layer !== layer || menu.changing || this.window.isDestroyed()) return
+    if (layer ? layer.key !== 'power' || !layer.action || layer.focus !== layer.action : menu.pad || this.live) return
+    return this.shutDown()
+  }
+
+  async shutDown() {
     const { menu, controllers } = this
-    if (layer?.key !== 'power' || !layer.action || layer.focus !== layer.action || this.sheetOpen ||
-        !this.profiles.available(layer)) return
+    if (this.ending || this.sheetOpen || menu.phase === 'shutdown') return
+    this.log?.close()
+    this.log = null
     this.navigation++
     this.held.clear()
     this.notice.hide()
@@ -979,11 +1003,12 @@ class Desktop {
   async requestQuit() {
     if (this.ending || this.sheetOpen || this.menu.phase === 'shutdown') return
     if (this.compatibility) await this.compatibility.close()
-    if (!this.live || this.live.game.closing || this.menu.phase === 'loading') return this.quit()
     if (!this.smoke) {
       if (this.window.isMinimized()) this.window.restore()
       this.window.show()
     }
+    if (!this.live || this.live.game.closing || this.menu.phase === 'loading') return this.shutDown()
+    if (this.menu.layer?.key === 'power') return
     this.log?.close()
     this.log = null
     if (this.menu.phase === 'playing') this.home().catch(this.fail)
@@ -1064,7 +1089,8 @@ async function checkConsole(desktop, target) {
   const result = {}
   if (part === 'library') await check('home', checks.libraryStart)
   else Object.assign(result, await checkPlay(desktop, checks, check, stage))
-  if (part !== 'play') await checkLibrary(result, checks, check, part === 'library' || result.orbit)
+  if (part !== 'play') await checkLibrary(result, checks, check, part === 'library' || result.orbit,
+    part === 'library' || result.signalBench)
   const access = require('../checks/accessibility.cjs').coreAccess(desktop.contents, result, part)
   if (part) {
     console.log('TELEOS_SESSION ' + JSON.stringify({ part, target: target.id, access,
@@ -1093,7 +1119,7 @@ async function checkPlay(desktop, checks, check, stage) {
   return result
 }
 
-async function checkLibrary(result, checks, check, orbit) {
+async function checkLibrary(result, checks, check, orbit, windowExit) {
   if (orbit) Object.assign(result, await check('installs', checks.verifyInstall))
   Object.assign(result, await check('local', checks.verifyLocalGames))
   Object.assign(result, await check('stats', checks.verifyStatistics))
@@ -1102,7 +1128,8 @@ async function checkLibrary(result, checks, check, orbit) {
   Object.assign(result, await check('catalog', checks.verifyCatalog))
   Object.assign(result, await check('repositories', checks.verifyRepository))
   Object.assign(result, await check('public', checks.verifyPublicShop))
-  Object.assign(result, await check('exit', checks.verifyShutdown))
+  Object.assign(result, await check('exit', (desktop, stage) =>
+    checks.verifyShutdown(desktop, stage, windowExit)))
 }
 
 module.exports = { runConsole }

@@ -20,6 +20,7 @@ APP_FILES = (
     "src/saves/transfer.cjs", "src/saves/inventory.cjs",
     "src/saves/center.cjs",
     "src/checks/saves.cjs", "src/checks/compatibility.cjs",
+    "vendor/contract/saves/v1/SaveLegacy.js",
     "vendor/contract/saves/v1/SaveCodec.js", "vendor/contract/saves/v1/SaveValidator.js",
     "vendor/contract/saves/v1/SavePlanner.js", "vendor/contract/saves/v1/SaveCatalog.js",
     "vendor/contract/saves/v1/SaveArchive.js", "vendor/contract/saves/v1/SaveGallery.js",

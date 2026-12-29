@@ -508,6 +508,7 @@ function playTotals(calendar) {
   for (const entry of calendar.ranking) {
     const row = button('rank-' + entry.index, '', 'rank', true)
     row.setAttribute('aria-pressed', String(calendar.filtered))
+    if (entry.focused) row.classList.add('padFocus')
     const share = entry.share < .001 ? 'less than ' + percent.format(.001) : percent.format(entry.share)
     row.setAttribute('aria-label', entry.title + ', ' + entry.spoken + ', ' + share)
     row.title = calendar.filtered ? 'Show all games' : 'Show only ' + entry.title
@@ -571,13 +572,24 @@ function statPanel(panel) {
   const legend = element('div', 'statLegend')
   legend.setAttribute('aria-hidden', 'true')
   const pad = calendar.pad
+  const browsing = calendar.totalsFocused
+  const onGame = calendar.ranking.some(entry => entry.focused)
+  view.classList.toggle('browsingTotals', browsing)
+  if (browsing && !onGame) layout.querySelector('.periods [aria-pressed="true"]').classList.add('padFocus')
   const help = element('span', 'statSpeech', pad
-    ? 'Use the D-pad to move by day or week. L and R change months. X changes games. A changes the period. B goes back.'
+    ? browsing
+      ? 'Left and right change the period. ' + (calendar.ranking.length ? 'Up and down scroll games. A selects a game. ' : '') +
+        'B returns to the calendar.'
+      : 'Use the D-pad to move by day or week. L and R change months. X changes games. Y goes to today. A opens totals. B goes back.'
     : 'Arrow keys move by day or week. Brackets change months. T jumps to today. I changes games. ' +
       'Enter on a date changes the period. Tab reaches the period buttons and ranked games. Escape goes back.')
   help.id = 'statHelp'
-  for (const [keys, action] of [['← ↑ ↓ →', 'Day'], [pad ? 'L / R' : '[  ]', 'Month'], [pad ? 'X' : 'I', 'Game'],
-    [pad ? 'A' : '↵', 'Period'], [pad ? 'B' : 'Esc', 'Back']]) {
+  const hints = browsing
+    ? [['← →', 'Period'], ...(calendar.ranking.length
+      ? [['↑ ↓', 'Scroll games'], ['A', onGame ? calendar.filtered ? 'All Games' : 'Filter' : 'Games']] : []), ['B', 'Calendar']]
+    : [['← ↑ ↓ →', 'Date'], [pad ? 'L / R' : '[  ]', 'Month'], [pad ? 'X' : 'I', 'Game'], [pad ? 'Y' : 'T', 'Today'],
+      [pad ? 'A' : '↵', pad ? 'Totals' : 'Period'], [pad ? 'B' : 'Esc', 'Back']]
+  for (const [keys, action] of hints) {
     const hint = element('span')
     hint.append(element('kbd', '', keys), ' ', action)
     legend.append(hint, ' ')
@@ -650,6 +662,11 @@ function panelRenderer(layer) {
     if (panel.editor) return layer.contains(document.activeElement) ? document.activeElement : layer.querySelector('input')
     if (panel.gallery) return layer.querySelector('.album .current') || layer.querySelector('.album button:enabled')
     if (panel.calendar) {
+      if (panel.calendar.totalsFocused) {
+        const focused = layer.querySelector('.padFocus')
+        if (focused?.closest('.periods')) layer.querySelector('.rankings').scrollTop = 0
+        return focused
+      }
       const active = document.activeElement
       return layer.contains(active) && active.matches('button:enabled') ? active : layer.querySelector('.date.current')
     }

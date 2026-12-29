@@ -222,9 +222,9 @@ function renderShelf(view) {
   setAttributeIfChanged(music, 'title', (settings.music ? 'Mute' : 'Play') + ' Home music')
   setAttributeIfChanged(music, 'aria-label', music.title)
   const power = $('.power')
-  power.toggleAttribute('disabled', !!(full || view.changing))
-  power.classList.toggle('dim', pad)
-  setAttributeIfChanged(power, 'title', power.disabled ? 'Available in windowed mode' : 'Power Off TeleOS…  ·  P')
+  power.toggleAttribute('disabled', !!view.changing)
+  setAttributeIfChanged(power, 'title', 'Power Off TeleOS  ·  P')
+  $('#powerHint').toggleAttribute('hidden', !pad || focus !== card)
   const display = $('[data-id=full]')
   setText(display.lastChild, full ? 'Windowed' : 'Full Screen')
   setAttributeIfChanged(display.querySelector('use'), 'href', full ? '#shrink' : '#expand')
@@ -257,7 +257,7 @@ function renderShelf(view) {
   const selected = cards.find(item => item.key === focus)
   const addLabel = pad ? 'Discover' : 'Add'
   setAttributeIfChanged($('.cover.add'), 'aria-label', pad ? 'Add Game, open Discover' : 'Add Game')
-  setText($('#primary'), selected ? selected.suspended ? 'Resume' : 'Play' : focus === 'add' ? addLabel : 'Select')
+  setText($('#primary'), focus === 'power' ? 'Power Off' : selected ? selected.suspended ? 'Resume' : 'Play' : focus === 'add' ? addLabel : 'Select')
   return markSelection(home, focus)
 }
 

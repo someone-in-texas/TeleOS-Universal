@@ -3,7 +3,7 @@ const { createHash } = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
 const { relative, grant } = require('./assets.cjs')
-const { declaration, entryDigestLimit } = require('../packages/cartridge.cjs')
+const { declaration, entryDigestLimit, migrationFile, saveContract } = require('../packages/cartridge.cjs')
 const { pathOrder } = require('../packages/files.cjs')
 const { compareVersions } = require('../packages/identity.cjs')
 const { minimumVersion, parse } = require('../packages/xml.cjs')
@@ -64,11 +64,14 @@ function verifyGame(root, game, preview) {
     (game.root === game.directory || game.root.startsWith(game.directory + '/')))
   const xml = readFile(root, game.directory + '/cartridge.xml', game.manifest, 8 * 1024 ** 2)
   const pkg = declaration(xml)
+  const migrate = Object.hasOwn(game.assets, migrationFile)
+  check(pkg.portable || !migrate)
   if (pkg.portable) {
     const name = pkg.portable.path
     check(Object.hasOwn(game.assets, name))
     const rules = readFile(root, game.root + '/' + name, game.assets[name], 131072)
-    game.saves = require('../packages/cartridge.cjs').saveContract(pkg,rules)
+    const sources = migrate ? readFile(root, game.root + '/' + migrationFile, game.assets[migrationFile], 32768) : undefined
+    game.saves = saveContract(pkg,rules,sources)
   }
   if (!preview) return
   compatible(pkg.minimum)
@@ -140,6 +143,7 @@ function readCatalog(appDir, target) {
 
 function shopFiles(root, bundle, base) {
   return {
+    has(name) { return Object.hasOwn(bundle.files, base + '/' + name) },
     get(name, limit) {
       const file = base + '/' + name
       check(Object.hasOwn(bundle.files, file))
@@ -207,12 +211,13 @@ function openHome(appDir, target) {
     check(result.id === shop.id && result.version === shop.version && result.manifest === shop.manifest)
     return result
   })
+  const starterGame = !build.profilePreview && bundle.profile === 'official' && ordered.find(starter)
   const extra = orbitShop(appDir, build, media)
   if (extra) shops.push(extra)
   return {
     media, profiles, inputProfiles: new Profiles(profiles), shops, buildID, profilePreview: build.profilePreview,
     bundledGames, games: [...bundledGames], game: bundledGames[0],
-    starter: !build.profilePreview && bundle.profile === 'official' && ordered.some(starter)
+    starter: !!starterGame, starterID: starterGame?.id
   }
 }
 

@@ -60,8 +60,10 @@ function stats(menu, layer) {
   const prefix = [cursor, cursor.slice(0, 7), ''][period]
   const totals = summary({ days }, prefix)
   const games = menu.games
-  const ranking = menu.history.ranking(games, prefix, filter).map(({ index, title, total, cover }) =>
-    ({ index, title, cover, time: duration(total), spoken: spokenDuration(total), share: total / totals.total }))
+  const totalsFocused = !!(menu.pad && layer.totals)
+  const ranking = menu.history.ranking(games, prefix, filter).map(({ id, index, title, total, cover }) =>
+    ({ index, title, cover, time: duration(total), spoken: spokenDuration(total), share: total / totals.total,
+      focused: totalsFocused && layer.rank === id }))
   const current = civilDay(cursor)
   const month = monthLabel.format(current)
   const selected = [selectedDay.format(current), month, 'Since your first game'][period]
@@ -70,7 +72,7 @@ function stats(menu, layer) {
       menu.history.records[filter]?.title || filter : 'All Games',
     calendar: { data, cursor, period: periodNames[period], periods: periodNames, total: duration(totals.total),
       spoken: spokenDuration(totals.total), activeDays: totals.activeDays, selected, month, ranking,
-      filtered: !!filter, pad: menu.pad,
+      filtered: !!filter, pad: menu.pad, totalsFocused,
       cover: filter ? games.find(game => game.id === filter)?.cover : undefined,
       returnTo: menu.layers.length > 1 ? 'Back' : 'Home',
       empty: Object.values(menu.history.records).some(record => Object.keys(record.days).length)
@@ -142,7 +144,7 @@ function describe(menu, layer) {
           row('gameStats', 'Play Stats'), row('saves-game', 'Save Data'),
           ...(!history.status(game).unread ? [row('mark', 'Mark as Unread')] : []),
           row('revealGame', mac ? 'Show in Finder' : 'Show in Folder', '', menu.desktopBlocked),
-          ...((game.external || home.starter && game.id === 'teleos.comet-run') && !paused ? [forget] : [])] }
+          ...((game.external || home.starter && game.id === home.starterID) && !paused ? [forget] : [])] }
     case 'library': {
       const titles = menu.libraryRows
       return { title: 'All Games', detail: titles.length + (titles.length === 1 ? ' game' : ' games'),
@@ -174,9 +176,10 @@ function describe(menu, layer) {
       return { title: 'Quit TeleOS?', text: 'Closing the game may lose unsaved progress.',
         rows: [cancel, row('confirmQuit', 'Close Game & Quit')] }
     case 'power':
-      return { title: 'Power off TeleOS?', text: 'This closes the console. Your computer will stay on.' +
-        (suspended ? ' Any unsaved game progress will be lost.' : ''),
-      rows: [cancel, row(layer.action, 'Power Off TeleOS', '', menu.full || menu.changing)] }
+      return { title: layer.controller ? 'Power off TeleOS?' : 'Quit TeleOS?',
+        text: [layer.controller && 'TeleOS will try to disconnect supported controllers before it quits. Your computer will stay on.',
+          suspended && 'Closing the game may lose unsaved progress.'].filter(Boolean).join(' '),
+        rows: [cancel, row(layer.action, layer.controller ? 'Power Off TeleOS' : 'Close Game & Quit', '', menu.changing)] }
     case 'add':
       return { title: 'Add Game', rows: [
         { ...row('shop', 'Discover'), detail: 'Browse games in your shops.' },
@@ -225,7 +228,7 @@ function describe(menu, layer) {
     case 'forgetGame':
       return { title: 'Remove ' + layer.review.title + '?', detail: layer.review.id,
         text: layer.review.starter ?
-          'The game files move to a recovery folder. Your pilots and play history stay here. Reinstall from Game Gallery.' :
+          'The game files move to a recovery folder. Your saves and play history stay here. Reinstall from Game Gallery.' :
           'This removes the library reference only. The game files, saves and play history stay on this computer.',
         rows: [cancel, row(layer.action, 'Remove from Library', '', menu.desktopBlocked)] }
     case 'settings': return settingsPanel(menu, row)

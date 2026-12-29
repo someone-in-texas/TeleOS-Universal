@@ -59,6 +59,7 @@ function readShop(files, { page } = {}) {
     const bytes = read(prefix + file, Math.min(game ? 8 * MiB : 65536, 16 * MiB - usage.manifests))
     usage.manifests += bytes.length
     const folder = {
+      has(name) { return files.has?.(prefix + name) },
       get(name, max = 128 * MiB) { return name === file ? bytes : read(prefix + name, max) }
     }
     const item = !game ? personalProfile(bytes)

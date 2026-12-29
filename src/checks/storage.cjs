@@ -36,6 +36,7 @@ async function checkStorage(target, store, phase, progress) {
     pilots.referenceFlight = true
     if (phase === 'write') {
       await checkCleanImport(window, () => openCartridge(appDir,target.id), progress)
+      await checkDeclaredTransfer(window,store,progress)
       await checkSharedCapacity(window,store,progress)
       pilots.sharedBoundary = true
     }
@@ -84,6 +85,84 @@ async function checkCleanImport(window, open, progress) {
     } finally {
       await retire(contents, () => game.close())
       profile?.close()
+    }
+  }
+}
+
+// A real, unrelated cartridge exercises the sandboxed preload and the
+// native SQLite session. The original storage stays in its own partition.
+async function checkDeclaredTransfer(window,storage,progress) {
+  const { reviewedGame } = require('../runtime/package.cjs')
+  const { SaveProfile } = require('../saves/store.cjs')
+  const rows = Array.from({length:8},(_,i)=>({slot:i+1,keys:['run.'+i,'copy.'+i],
+    maxBytes:256,versions:{version:1}}))
+  const manifest = `<cartridge schema="1" id="checks.old-scores"><title>Stored scores</title>
+    <runtime type="web" root="site" entry="index.html" network="offline"/>
+    <portableSaves api="1" model="independent" slots="8" schema="1" validator="score.json"/>
+    </cartridge>`
+  const rules = {type:'object',properties:{score:{type:'integer',minimum:0}},required:['score'],additionalProperties:false}
+  const page = `<!doctype html><title>Scores</title><script>
+    if (localStorage.getItem('run.0') === null) {
+      for (let i=0;i<8;i++) localStorage.setItem('copy.'+i,JSON.stringify({version:1,score:i+1}))
+      localStorage.setItem('run.0','broken')
+    }
+    window.addEventListener('teleos:saves-legacy-v1',({detail})=>{
+      const {slot,copies,states,propose} = detail
+      if (!Object.isFrozen(copies) || copies[0] !== null || states[0] !== (slot===1?'damaged':'empty')) return
+      const row = {index:1,label:'Run '+slot,payload:{score:JSON.parse(copies[1]).score}}
+      propose(row)
+      row.payload.score = 200
+    })
+    window.opening = 'waiting'
+    TeleOS.saves.list().then(async rows=>{
+      const {entry} = await TeleOS.saves.read(8)
+      opening = rows.every(r=>r.status==='ready') && entry.payload.score===8 &&
+        localStorage.getItem('run.0')==='broken' && JSON.parse(localStorage.getItem('copy.7')).score===8
+        ? 'ready' : 'wrong copy'
+    }).catch(error=>{ opening=error.code })
+  </script>`
+  for (const mode of ['close','cancel','replace','adopt','reopen']) {
+    const cartridge = reviewedGame(new Map([['cartridge.xml',Buffer.from(manifest)],
+      ['site/teleos-save-migration.json',Buffer.from(JSON.stringify({version:1,slots:rows}))],
+      ['site/index.html',Buffer.from(page)],['site/score.json',Buffer.from(JSON.stringify(rules))]]))
+    const profile = new SaveProfile(progress,storage)
+    const saves = profile.launch(cartridge,'bundle')
+    const snapshot = () => saves.store.run({op:'snapshot',id:cartridge.metadata.id})
+    const view = createView(cartridge,{storage})
+    window.contentView.addChildView(view)
+    const contents = view.webContents
+    const prompts = []
+    let foreground = false
+    const game = new GameSession(contents,cartridge,{
+      saves, canBeginSaves:()=>foreground, currentSaveSource:()=>mode!=='replace',
+      confirmSave:async prompt=>{
+        prompts.push(prompt)
+        return {response:mode==='cancel' && prompts.length===2 ? 0 : 1}
+      }
+    })
+    try {
+      await game.load()
+      await game.suspend()
+      assert.equal(await read(contents,()=>TeleOS.suspended && window.opening),'waiting')
+      assert.deepEqual(prompts,[])
+      if (mode!=='reopen') assert.equal(snapshot(),null)
+      if (mode==='close') continue
+      foreground = true
+      await game.resume()
+      await until(contents,function settled() { return window.opening !== 'waiting' })
+      const expected = mode==='cancel' ? 'LEGACY' : mode==='replace' ? 'STALE' : 'ready'
+      assert.equal(await read(contents,()=>window.opening),expected)
+      assert.deepEqual(prompts.map(row=>row.buttons[1]),mode==='reopen'?[]:['Next','Continue'])
+      for (const prompt of prompts) {
+        assert.equal(prompt.defaultId,0)
+        assert.equal(prompt.cancelId,0)
+        assert.equal(prompt.buttons[0],'Cancel')
+        assert.match(prompt.detail,/copy\./)
+      }
+      if (expected!=='ready') assert.equal(snapshot(),null)
+    } finally {
+      await retire(contents,()=>game.close())
+      profile.close()
     }
   }
 }

@@ -52,8 +52,11 @@ function reviewedGame(files, { reviewNetwork = false } = {}) {
   }
   const access = grant(game, assets)
   const reader = sourceMount(game, files, assets)
+  // Reopening a declared migration must also compare the bounded entry
+  // digest, including a rebuild that changes only the HTML script links.
+  const saves = game.saves?.migration ? Object.freeze({ ...game.saves, entryHash:game.info.entryHash }) : game.saves
   const cartridge = Object.freeze({ access, reader, metadata: game.metadata, network: game.network,
-    ...(game.saves && { saves:game.saves }) })
+    ...(saves && { saves }) })
   if (game.network === 'https') requests.add(cartridge)
   return cartridge
 }

@@ -78,11 +78,13 @@ class GameManager {
   remove(id) {
     const { menu, library, live } = this.host
     check(id && id !== live?.revision.id && id !== menu.suspendedID)
-    const starter = menu.home.starter && id === 'teleos.comet-run' && !menu.contextGame?.external
+    const game = menu.contextGame
+    check(game?.id === id)
+    const starter = menu.home.starter && id === menu.home.starterID && !game.external
     const record = starter ? require('../runtime/starter.cjs').removable(library) :
       library.local.records().find(item => item.id === id)
-    check(record)
-    const review = Object.freeze(starter ? { id, title: 'Comet Run', starter } : { id, title: record.title })
+    check(record && (!starter || record.record.id === id))
+    const review = Object.freeze(starter ? { id, title: game.title, starter } : { id, title: record.title })
     const action = 'confirmForget-' + (++this.#sequence)
     menu.show('forgetGame', { review, action })
     this.#pending = { layer: menu.layer, review, action, record: structuredClone(record) }

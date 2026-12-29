@@ -45,6 +45,7 @@ test('BUILD-02 default offline selection launches Comet Run with portable pilots
     const home = openHome(app, target.id)
     assert.equal(home.game.id, 'teleos.comet-run')
     assert.equal(home.starter, true)
+    assert.equal(home.starterID, home.game.id)
     const comet = declaration(fs.readFileSync(bundledManifest(app, target.id, home.game.id)))
     assert.equal(comet.policy, 'version')
     assert.equal(comet.info.version, home.game.version)
@@ -483,7 +484,8 @@ function verifyMacResources(dir, target, copy) {
   assert.throws(verify)
   fs.mkdirSync(path.join(folder, 'Settings'))
   for (const [name, text] of Object.entries({ LICENSE: 'runtime', 'LICENSES.chromium.html': 'terms',
-    'electron.icns': 'icon', version: data.electron, 'AGENTS.md': 'player', 'Settings/Contributor.conf': '0\n' })) {
+    'electron.icns': 'icon', version: data.electron, 'AGENTS.md': 'player',
+    'GAME-TESTING.md': 'optional guide', 'Settings/Contributor.conf': '0\n' })) {
     fs.writeFileSync(path.join(folder, name), text)
     data.files[name] = hash(text)
   }

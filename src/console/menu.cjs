@@ -200,7 +200,7 @@ class ConsoleMenu {
     this.full = full
     this.changing = changing
     this.cancelRecording()
-    if ((full || changing) && this.layer?.key === 'power') this.back()
+    if (changing && this.layer?.key === 'power') this.back()
     this.restoreFocus()
   }
 
@@ -326,7 +326,7 @@ class ConsoleMenu {
         // Remember the row we left. A pointer can skip the shortcut
         // row entirely, even if it visited a tool earlier.
         if (this.focus !== key) this.lastTool = this.onTool ? this.focus : tools[0]
-      } else if (!tools.includes(key)) return false
+      } else if (!tools.includes(key) && key !== 'power') return false
       this.focus = key
     }
     return true
@@ -337,6 +337,14 @@ class ConsoleMenu {
     const available = this.pad ? tools.slice(0, -1) : tools
     const onCard = this.cards.includes(this.focus)
     const library = this.focus === 'library'
+    if (this.focus === 'power') {
+      if (action === 'down') this.point(this.card)
+      return
+    }
+    if (this.pad && onCard && action === 'up') {
+      this.point('power')
+      return
+    }
     const choices = onCard ? this.cards : available
     if (action === 'up') {
       this.point(library ? available.includes(this.lastTool) ? this.lastTool : available[0] : this.card)
@@ -396,6 +404,35 @@ class ConsoleMenu {
     }
     const keys = this.items.map(item => item.key)
     layer.focus = keys[clamp(keys.indexOf(layer.focus) + delta, keys.length - 1)]
+  }
+
+  // The calendar owns the date. The right pane has a period strip and a
+  // ranked list whose stable game IDs survive filtering and reordering.
+  browseStats(command) {
+    const layer = this.layer
+    if (!layer.totals) {
+      if (command !== 'select') return false
+      layer.totals = true
+    } else if (command === 'back') {
+      layer.totals = false
+      delete layer.rank
+    } else if (command === 'left' || command === 'right') {
+      layer.period = cycle(layer.period, command === 'right' ? 1 : -1, periodNames.length)
+      delete layer.rank
+    } else if (['up', 'down', 'select'].includes(command)) {
+      const games = this.history.ranking(this.games, [layer.cursor, layer.cursor.slice(0, 7), ''][layer.period], layer.filter)
+      const index = games.findIndex(game => game.id === layer.rank)
+      if (command === 'select' && index >= 0) {
+        layer.filter = layer.filter === layer.rank ? null : layer.rank
+      } else if (command === 'up') {
+        layer.rank = games[index - 1]?.id
+      } else if (index + 1 < games.length) layer.rank = games[index + 1].id
+    } else {
+      if (['close', 'today'].includes(command)) layer.totals = false
+      if (['previous', 'next', 'details', 'today', 'close'].includes(command)) delete layer.rank
+      return false
+    }
+    return true
   }
 
   selectDate(cursor, period = 0) {
@@ -558,6 +595,11 @@ class ConsoleMenu {
       }
       return
     }
+    if (!layer && key === 'power') {
+      if (!this.pad && !this.suspended) return 'powerOff'
+      return this.show('power', { controller: this.pad, action: 'confirmPower-' + (++this.#power),
+        selectAfter: performance.now() + 300 })
+    }
     if (!layer && this.cards.includes(key) && key !== 'add') return 'play'
     if (key === 'shop' || (this.pad && key === 'add')) {
       this.dismissPanels()
@@ -678,7 +720,13 @@ class ConsoleMenu {
       return
     }
     const layer = this.layer
-    if (pad && layer?.key === 'power') return
+    // The hub suppresses held inputs on entry. Ignore rapid follow-up
+    // presses too, including a second press on the default Cancel button.
+    if (pad && command === 'select' && layer?.key === 'power' && layer.controller &&
+        performance.now() < layer.selectAfter) {
+      layer.selectAfter = performance.now() + 300
+      return
+    }
     if (layer?.key === 'saves') {
       if (command === 'back' || command === 'left') return {type:'saves',back:true}
       if (command === 'right' && !this.items.find(row => row.key === layer.focus)?.desktopOnly) {
@@ -702,6 +750,12 @@ class ConsoleMenu {
       return
     }
     if (layer && this.recoverFocus(command)) return command === 'select' ? 'refocus' : undefined
+    if (layer?.key === 'stats') {
+      if (!pad) {
+        layer.totals = false
+        delete layer.rank
+      } else if (this.browseStats(command)) return
+    }
     if (layer?.key === 'stats' && /^day-\d{1,2}$/.test(command)) {
       const dates = describe(this, layer).calendar.data
       this.selectDate(dates[Number(command.slice(4))]?.key)
@@ -794,9 +848,7 @@ class ConsoleMenu {
     if (layer) return
     if (command === 'close' && this.suspended) return this.show('confirmClose')
     if (command === 'mute') return this.volume(this.settings.music ? 0 : this.settings.previousVolume)
-    if (command === 'power' && !pad && !this.full) {
-      return this.show('power', { action: 'confirmPower-' + (++this.#power) })
-    }
+    if (command === 'power') return this.activate(command)
     if (/^gameDetails(?:-[1-9]\d{0,2})?$/.test(command)) {
       if (this.point(command.replace('gameDetails', 'game'))) return this.show('details')
       return

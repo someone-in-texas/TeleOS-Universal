@@ -154,7 +154,8 @@ time { font-size: 2.7rem; font-weight: 640; font-variant-numeric: tabular-nums }
   border: .13rem solid #ffffff3b;
 }
 .power:disabled { filter: grayscale(1) }
-.power.dim, .power:disabled { opacity: .48 }
+.power:disabled { opacity: .48 }
+.status .power.current { border: .3rem solid var(--ice); transform: scale(1.12) }
 .status button:enabled:hover { color: var(--ice) }
 .heading { top: 21.5%; gap: 2rem; max-width: 78vw; white-space: nowrap }
 h1 {
@@ -253,7 +254,8 @@ body:not(.paused) .tools .hasNotice .shopArrival rect { animation: shimmer 4.05s
 }
 .tools button:disabled { opacity: .42; filter: grayscale(1) }
 footer { top: 93.2%; border-top: max(1px,.1rem) solid #ffffff47; padding-top: 1.8rem; gap: 3.3rem }
-footer button { gap: 1rem; font-size: 2rem; font-weight: 640; text-shadow: inherit }
+#powerHint { display: flex; align-items: center }
+footer button, #powerHint { gap: 1rem; font-size: 2rem; font-weight: 640; text-shadow: inherit }
 footer button:hover { color: var(--ice) }
 .all { position: relative; margin-right: auto; border-radius: .9rem; transition: transform .16s ease-out }
 .all.current { background: #73faff24 }

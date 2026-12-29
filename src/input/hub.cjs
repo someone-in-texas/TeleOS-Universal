@@ -254,7 +254,7 @@ class ControllerHub {
     if (this.consent) return this.consent.input(action, index, player)
     const now = this.now()
     if (action === 'capture') return this.callbacks.action?.(action, index, player.token)
-    if (this.panel === 'power' || (this.panel === 'test' && action !== 'home')) return
+    if (this.panel === 'test' && action !== 'home') return
     const hasFirst = this.seats.slots[0] !== null
     const promoting = action === 'details' && this.panel === 'order'
     if (!this.playing && !this.priority.accept(index, now, hasFirst, promoting)) {

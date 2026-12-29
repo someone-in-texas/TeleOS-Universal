@@ -454,6 +454,9 @@ class Tests(unittest.TestCase):
             image.finish()
             self.assertEqual(image.data[DEFAULT], b"0\n")
             self.assertIn(b"Yes, I understand", image.data["AGENTS.md"])
+            self.assertIn(b"GAME-TESTING.md", image.data["AGENTS.md"])
+            self.assertIn(b"## Quick pass", image.data["GAME-TESTING.md"])
+            self.assertIn(b"## Catch accidental presses", image.data["GAME-TESTING.md"])
             for name in ["Settings/CONTRIBUTOR.local.conf", "settings/More.txt",
                          "Settings/Website.local.conf", "resources/app/Contributor.local.conf"]:
                 with self.assertRaises(ValueError):

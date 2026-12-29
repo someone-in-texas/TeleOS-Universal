@@ -332,7 +332,7 @@
           <i aria-hidden="true"><b></b></i><svg aria-hidden="true"><use href="#plug"/></svg><span></span>
         </span>
         <time id="clock"></time>
-        <button class="power" data-action="power" aria-label="Power off TeleOS"><svg><use href="#power"/></svg></button>
+        <button class="power danger" data-action="power" data-id="power" aria-label="Power off TeleOS"><svg><use href="#power"/></svg></button>
       </div>
     </header>
     <section class="heading">
@@ -353,6 +353,7 @@
       <div class="tools" role="group" aria-label="Console shortcuts"></div>
       <footer>
         <button class="all" data-id="library" title="All Games  ·  G"><svg aria-hidden="true"><use href="#grid"/></svg>All Games <b>1</b></button>
+        <span id="powerHint" hidden><kbd>↑</kbd>Power</span>
         <button data-action="close"><kbd>⌫</kbd>Close Game</button>
         <button data-action="details"><kbd>I</kbd>Details</button>
         <button data-action="select"><kbd>↵</kbd><span id="primary">Play</span></button>
@@ -364,7 +365,7 @@
   <section id="layer" role="dialog" aria-modal="true" aria-labelledby="panelTitle" hidden></section>
   <section id="loading" role="status" hidden><span></span><h2></h2><button data-action="back">Cancel</button></section>
   <section id="shutdown" role="status" aria-live="polite" aria-atomic="true" hidden>
-    <svg aria-hidden="true"><use href="#power"/></svg><h2>Powering off TeleOS</h2><p></p><span aria-hidden="true"></span>
+    <svg aria-hidden="true"><use href="#power"/></svg><h2>Shutting down TeleOS</h2><p></p><span aria-hidden="true"></span>
   </section>
 </body>
 </html>

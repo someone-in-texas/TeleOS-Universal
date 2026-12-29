@@ -85,3 +85,47 @@ def declaration(attributes):
     for name, limit in (("slots", 1 if attributes["model"] == "shared" else 32), ("schema", 2**31 - 1)):
         value = attributes[name]
         check(re.fullmatch("[1-9][0-9]{0,9}", value) and int(value) <= limit, "invalid save " + name)
+
+
+def migration(data, slots):
+    """Validate the optional runtime data file without executing the game."""
+    check(0 < len(data) <= 32 * 1024, "missing or oversized save migration")
+    try:
+        spec = json.loads(data.decode("utf-8"), object_pairs_hook=unique)
+    except (ValueError, RecursionError, UnicodeError) as error:
+        raise Invalid("invalid save migration") from error
+
+    def number(n, low, high):
+        return type(n) in (float, int) and low <= n <= high and int(n) == n
+
+    def field(value):
+        return isinstance(value, str) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,31}", value)
+
+    check(isinstance(spec, dict) and spec.keys() == {"version", "slots"} and
+          number(spec["version"], 1, 1) and isinstance(spec["slots"], list) and
+          1 <= len(spec["slots"]) <= slots, "unsupported save migration")
+    assigned, names = set(), set()
+    required = {"slot", "keys", "versions", "maxBytes"}
+    for row in spec["slots"]:
+        check(isinstance(row, dict) and required <= row.keys() <= required | {"wrapped", "receipt", "labels"} and
+              number(row["slot"], 1, slots) and row["slot"] not in assigned and
+              number(row["maxBytes"], 1, 8 * 1024**2) and isinstance(row["keys"], list) and
+              1 <= len(row["keys"]) <= 4, "invalid save migration slot")
+        assigned.add(row["slot"])
+        for key in row["keys"] + ([row["receipt"]] if "receipt" in row else []):
+            check(isinstance(key, str) and re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", key) and
+                  key not in names, "invalid or repeated storage key")
+            names.add(key)
+        if "labels" in row:
+            labels = row["labels"]
+            check(isinstance(labels, list) and len(labels) == len(row["keys"]) and
+                  all(isinstance(s, str) and s.strip() and len(s) <= 32 and
+                      not re.search(r"[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]", s)
+                      and not any(0xd800 <= ord(c) <= 0xdfff or 0xfdd0 <= ord(c) <= 0xfdef or
+                                  (ord(c) & 65535) >= 65534 for c in s) for s in labels),
+                  "invalid save migration labels")
+        versions = row["versions"]
+        check(("wrapped" not in row or field(row["wrapped"])) and
+              isinstance(versions, dict) and 1 <= len(versions) <= 4 and
+              all(field(k) and number(v, 0, 2**31 - 1) for k, v in versions.items()),
+              "invalid save migration version limit")

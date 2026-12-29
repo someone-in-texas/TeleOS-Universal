@@ -54,6 +54,14 @@ function selection(file, filename, expected, observed) {
   const identity = directory(folder)
   return {
     folder,
+    has(name) {
+      const parts = name.split('/')
+      assertDirect(parts.every(portable))
+      directory(folder, identity)
+      const file = path.join(folder, ...parts)
+      directory(path.dirname(file))
+      return !!info(file)
+    },
     get(name, max) {
       const parts = name.split('/')
       assertDirect(parts.every(portable))

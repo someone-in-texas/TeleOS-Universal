@@ -25,12 +25,21 @@ def compile_preload(project, name):
         raise ValueError("Mac bridge differs from reviewed revision")
     source = data.decode("utf-8")
     changes = {
-        "  const api = Object.freeze({": """  const pilots = options.saves ? saveBridge(options, progress,
-    () => suspended || closing) : null
+        "  const api = Object.freeze({": """  // A game may call list() in its first inline script. Hold the first
+  // request until the active host permits play, just as on Mac.
+  let beginSaves
+  const firstPlay = options.saves && new Promise(resolve => {
+    beginSaves = () => { beginSaves = null; resolve() }
+  })
+  const saveAPI = options.saves ? saveBridge(options, async text => {
+    if (beginSaves) await firstPlay
+    if (suspended || closing) return '{"error":"BUSY"}'
+    return progress(text)
+  }, () => closing || (suspended && !beginSaves)) : null
   const api = Object.freeze({
-    ...(pilots ? { saves: pilots.api } : {}),""",
+    ...(saveAPI ? { saves: saveAPI.api } : {}),""",
         "    suspend, resume, displayMode,": """    suspend, resume, displayMode,
-    ...(pilots ? { saveCheckpoint: pilots.checkpoint } : {}),""",
+    ...(saveAPI ? { saveCheckpoint: saveAPI.checkpoint, beginSaves: () => beginSaves?.() } : {}),""",
         "window.webkit.messageHandlers.consoleHost.postMessage(message)": "post(message)",
         "window.webkit.messageHandlers.gamepadRumble.postMessage(JSON.stringify({ index, id, effect }))":
             "playRumble(JSON.stringify({ index, id, effect }))",

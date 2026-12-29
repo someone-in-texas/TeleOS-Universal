@@ -1144,7 +1144,7 @@ async function verifyConsole(desktop, stage) {
   await desktop.display(true)
   await until(contents, function visiblePower() {
     const button = document.querySelector('.power')
-    return button.disabled && button.clientWidth > 0 && button.title.includes('windowed')
+    return !button.disabled && button.clientWidth > 0 && button.title.includes('Power Off')
   })
   assert.deepEqual(await read(game.contents, function mode() {
     return [typeof consoleMenu, TeleOS.suspended, TeleOS.fullscreen]
@@ -1158,6 +1158,12 @@ async function verifyConsole(desktop, stage) {
     return document.getElementById('primary').textContent === 'Resume' && !document.querySelector('.power').disabled
   })
   if (migration) {
+    // The game requested its list during page parsing. A background launch
+    // must keep that request pending, without adopting or returning BUSY.
+    assert.equal(desktop.progress.open().run({op:'snapshot', id:game.metadata.id}), null)
+    assert.equal(await read(game.contents, function opening() {
+      return document.body.hasAttribute('aria-busy')
+    }), true)
     assert.notEqual(desktop.notice.currentKind, 'save')
     await desktop.display(true)
   }
@@ -1437,7 +1443,7 @@ function verifyCatalog(desktop) {
 
 // Last check. Confirm against the disposable game installed from the test
 // shop. Exercise real game close, renderer retirement and window teardown.
-async function verifyShutdown(desktop, stage) {
+async function verifyShutdown(desktop, stage, windowExit) {
   const { menu, controllers, contents, window } = desktop
   const send = key => desktop.dispatch(key)
   assert.ok(desktop.smoke && !desktop.live && !menu.layer && !menu.full)
@@ -1461,8 +1467,18 @@ async function verifyShutdown(desktop, stage) {
   await send('power')
   assert.equal(menu.phase, 'playing')
   await send('home')
-  await desktop.dispatch('power', true)
-  assert.ok(!menu.layer)
+  await desktop.display(true)
+  await desktop.dispatch('up', true)
+  assert.equal(menu.focus, 'power')
+  await desktop.dispatch('select', true)
+  assert.match(menu.view().panel.text, /try to disconnect supported controllers/)
+  await desktop.dispatch('select', true)
+  assert.equal(menu.layer.focus, 'back')
+  await wait(330)
+  await desktop.dispatch('select', true)
+  assert.ok(!menu.layer && !game.closing)
+  await desktop.dispatch('down', true)
+  await desktop.display(false)
   await send('settings')
   await send('power')
   assert.equal(menu.layer.key, 'settings')
@@ -1482,27 +1498,39 @@ async function verifyShutdown(desktop, stage) {
     assert.equal(controllers.hub.devices.size, 5)
     desktop.toast('')
   }
+  assert.doesNotMatch(menu.view().panel.text, /disconnect/)
+  if (windowExit) await paint(contents, 'power')
   await desktop.dispatch('down', true)
-  assert.equal(menu.layer.focus, 'back')
-  await send('select')
+  assert.equal(menu.layer.focus, menu.layer.action)
+  await send('back')
   assert.ok(!menu.layer && game.suspended)
   keys(contents, 'P')
   await changed(function keyboardPower() { return menu.layer?.key === 'power' })
   await send('down')
   const previous = menu.layer
-  await desktop.dispatch('select', true)
-  assert.equal(menu.layer, previous)
   await desktop.display(false, true)
   await desktop.display(false)
   await desktop.powerOff(previous)
   assert.ok(!menu.layer && !game.closing)
-  await send('power')
-  await paint(contents, 'power')
-  await send('down')
+  window.close()
+  await changed(function closeRequest() { return menu.layer?.key === 'quit' })
+  assert.equal(menu.layer.focus, 'back')
+  assert.doesNotMatch(menu.view().panel.text, /disconnect/)
+  if (windowExit) {
+    await send('down')
+    assert.equal(menu.layer.focus, 'confirmQuit')
+  } else {
+    await send('back')
+    await desktop.dispatch('up', true)
+    await desktop.dispatch('select', true)
+    await paint(contents, 'power')
+    await wait(330)
+    await desktop.dispatch('down', true)
+  }
   const count = controllers.hub.devices.size
   const start = performance.now()
   stage('shutdownRequest')
-  const quitting = send('select')
+  const quitting = desktop.dispatch('select', !windowExit)
   await until(contents, function poweringOff() {
     return !document.querySelector('#shutdown').hidden && document.querySelector('#home').inert &&
       document.querySelector('#shutdown p').textContent !== 'Checking controllers…'

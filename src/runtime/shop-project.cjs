@@ -34,6 +34,7 @@ function snapshot({ library, value, previous, reopen = false, observe = false })
   const saved = !live || !live.equals(xml)
   const resources = new Map(), media = new Map()
   const catalog = readShop({
+    has:input.has,
     get(file, max) {
       const bytes = file === name ? xml : input.get(file, max)
       const digest = hash(bytes)

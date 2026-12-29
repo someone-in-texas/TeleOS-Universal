@@ -76,7 +76,8 @@ def player_files(records):
     settings = {name for name in records if name.split("/")[0].casefold() == "settings"}
     check(settings == {"Settings", DEFAULT} and records["Settings"] == {"kind": "directory"}
           and records[DEFAULT] == {"kind": "file", "size": 2, "sha256": digest(b"0\n"), "executable": False}
-          and records.get("AGENTS.md", {}).get("kind") == "file", "expected player defaults")
+          and all(records.get(key, {}).get("kind") == "file" for key in ("AGENTS.md", "GAME-TESTING.md")),
+          "expected player defaults")
     for name in records:
         check(not {"contributor.local.conf", "website.local.conf"}.intersection(name.casefold().split("/")),
               "unexpected local setting")
@@ -201,10 +202,11 @@ class Layout:
         self.add("resources/teleos.sha256", (fingerprint + "\n").encode())
 
     def finish(self):
-        # Read exactly two files from the trusted checkout. Local settings,
-        # exclusions and any other files beside the templates stay behind.
-        for source, dest in (("AGENTS.md.in", "AGENTS.md"), (DEFAULT, DEFAULT)):
-            file = ROOT / "player" / source
+        # Add only the named player agreement, default and optional guide.
+        # Local settings and other files beside them stay behind.
+        for source, dest in (("player/AGENTS.md.in", "AGENTS.md"), ("player/" + DEFAULT, DEFAULT),
+                             ("docs/agent-game-testing.md", "GAME-TESTING.md")):
+            file = ROOT / source
             check(file.resolve() == file and file.is_file() and file.stat().st_nlink == 1
                   and file.stat().st_size <= 16384, "invalid player template")
             self.add(dest, file.read_bytes())

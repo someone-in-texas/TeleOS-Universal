@@ -55,7 +55,17 @@ function position(menu) {
 }
 
 function step(menu, { key, pad }) {
+  const power = pad && key === 'up' && menu.focus === menu.card
+  const card = menu.card
   menu.action(key === 'tab' ? shortcut({ code: 'Tab' }, 'home', false, menu) : key, pad)
+  if (power) {
+    // 3.0.2 adds a route above the shelf. The pinned 2.1.0 reader
+    // stayed on this card. Check both legs before resuming its trace.
+    assert.equal(menu.focus, 'power')
+    assert.equal(menu.card, card)
+    menu.action('down', true)
+    assert.equal(menu.focus, card)
+  }
   assert.ok(!menu.layer)
   return position(menu)
 }

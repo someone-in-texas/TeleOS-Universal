@@ -37,7 +37,8 @@ async function powerDown(devices, controls, now = () => performance.now(), sleep
   while (true) {
     const current = remaining()
     const elapsed = now() - started
-    if (!current.length || elapsed >= 6000) return current.length
+    if (!current.length) return 0
+    // A delayed wake can cross both deadlines. Still dispatch the fallback once.
     if (!fallback && elapsed >= 4000) {
       fallback = true
       for (const row of current) {
@@ -45,6 +46,7 @@ async function powerDown(devices, controls, now = () => performance.now(), sleep
       }
       continue
     }
+    if (elapsed >= 6000) return current.length
     await sleep(Math.min(75, (fallback ? 6000 : 4000) - elapsed))
   }
 }

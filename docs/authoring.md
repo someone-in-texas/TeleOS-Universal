@@ -4,6 +4,10 @@ Choose one project with its author. Read the [player agreement](../player/AGENTS
 
 For a first game, use only the Universal checkout and the chosen game folder. The starter and checker ship here. You can skip Platform, the website, the Game Gallery, other games and the Mac checkout. The specification links below are reading material.
 
+## Offer a short playtest
+
+Use the [optional game-testing guide](agent-game-testing.md) for a short check of the change. For menu edits, compare movement with visible neighbors and hold the button across a confirmation. Save the full list for a planned playtest. Extracted previews include `GAME-TESTING.md` beside `AGENTS.md`.
+
 ## Plan progress with the player
 
 **Use [Universal Saves spec 1](game-saves.md) by default for every game with persistent progress.** Choose independent campaigns or a single shared scorebook. Ship the validator and API integration in the selected game. Test a cold relaunch, an offline transfer and a damaged file.

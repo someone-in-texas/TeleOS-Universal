@@ -112,7 +112,10 @@ function create(kind, folder) {
       'Choose independent files or one shared book. Add `portableSaves`, its validator and the save code together.',
     '',
     'When updating the game, preserve its ID and keep older saves readable. ' +
-      'Test relaunch, transfer, cancellation and recovery with fictional progress before offering a migration.'
+      'Test relaunch, transfer, cancellation and recovery with fictional progress before offering a migration.',
+    '', '## Optional playtesting', '',
+    'Use the quick pass in TeleOS Universal’s `docs/agent-game-testing.md` or the installed `GAME-TESTING.md`. ' +
+      'Check menu directions and held buttons across transitions. Save the full checklist for a planned playtest.'
   )
   files.set('README.md', Buffer.from(notes.join('\n') + '\n'))
   files.set('.gitignore', Buffer.from(ignore.join('\n')))

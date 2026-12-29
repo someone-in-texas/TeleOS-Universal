@@ -13,6 +13,7 @@ const entryDigestLimit = 2 * 1024 ** 2
 const gameFields = ['title', 'developer', 'version', 'updated', 'genre', 'description',
   'controls', 'players', 'runtime', 'input', 'developerLog', 'icon', 'repository', 'updatePolicy',
   'minimumTeleOSVersion', 'shopListing', 'portableSaves']
+const migrationFile = 'teleos-save-migration.json'
 const labels = new Set(['title', 'developer', 'genre', 'description', 'controls', 'version', 'updated'])
 const manifestLimit = 8 * 1024 ** 2
 const localText = {
@@ -113,12 +114,17 @@ function cover(icon, asset) {
 
 // An update check reads the declaration alone. It does not fetch artwork,
 // open the game or confer permission to run it.
-function saveContract(game, raw) {
+function saveContract(game, raw, sources) {
   if (!game.portable) return null
   check(Buffer.isBuffer(raw) && raw.length && raw.length <= 131072, 'Missing or oversized save validator')
   const rules = new TextDecoder('utf-8', { fatal:true, ignoreBOM:true }).decode(raw)
   const { id, info: { title, version }, portable: { model, slots, schema } } = game
   const c = { api:1, id, title, version:version || null, model, slots, schema, rules }
+  if (sources !== undefined) {
+    check(Buffer.isBuffer(sources) && sources.length && sources.length <= 32768, 'Missing or oversized save migration')
+    c.migration = new TextDecoder('utf-8', { fatal:true, ignoreBOM:true }).decode(sources)
+    c.manifest = game.manifest
+  }
   validator.contract(c)
   return Object.freeze(c)
 }
@@ -227,7 +233,16 @@ function gameListing(files, page) {
 function readGame(files, { shop = false } = {}) {
   const game = declaration(files.get('cartridge.xml'), { installed: !shop })
   const { prefix, entry, log } = game
-  if (game.portable) game.saves = saveContract(game, files.get(prefix + game.portable.path,131072))
+  // Catalog previews do not authorize a launch. Check the optional companion
+  // against the actual package during installation and again when reopening.
+  const name = prefix + migrationFile
+  let sources
+  if (files.has?.(name)) {
+    check(game.portable, 'A save migration file requires portableSaves')
+    sources = files.get(name,32768)
+    check(sources, 'Missing save migration')
+  }
+  if (game.portable) game.saves = saveContract(game, files.get(prefix + game.portable.path,131072),sources)
   const page = files.get(prefix + entry)
   check(page?.length, 'Missing cartridge entry')
   if (log) check(files.get(prefix + log)?.length, 'Missing or invalid developer log')
@@ -236,4 +251,4 @@ function readGame(files, { shop = false } = {}) {
   return withCover(game, files, shop)
 }
 
-module.exports = { readGame, gameListing, gameID, claimedGameID, declaration, entryDigestLimit, saveContract }
+module.exports = { readGame, gameListing, gameID, claimedGameID, declaration, entryDigestLimit, saveContract, migrationFile }

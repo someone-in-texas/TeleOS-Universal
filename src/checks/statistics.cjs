@@ -182,6 +182,28 @@ async function verifyStatistics(desktop, { keys, paint, pointer, changed }) {
     keys(contents, 'I')
     await changed(function clearRank() { return !menu.layer.filter })
     await until(contents, function allTitles() { return document.querySelectorAll('.rank').length === 8 })
+    const pad = action => desktop.dispatch(action, true)
+    await pad('select')
+    await until(contents, function totals() {
+      return document.activeElement.matches('.periods .padFocus') && document.querySelector('.statLegend').textContent.includes('Scroll games')
+    })
+    await pad('left')
+    for (let i = 0; i < 8; ++i) await pad('down')
+    await until(contents, function lastControllerRow() {
+      const list = document.querySelector('.rankings')
+      const box = list.getBoundingClientRect()
+      const row = list.lastElementChild.getBoundingClientRect()
+      return list.scrollTop > 0 && list.lastElementChild === document.activeElement &&
+        row.bottom <= box.bottom + 1 && row.top >= box.top - 1
+    })
+    assert.equal(menu.layer.cursor, '2024-02-29')
+    assert.equal(menu.layer.period, 1)
+    await pad('select')
+    assert.ok(menu.layer.filter)
+    await pad('select')
+    assert.equal(menu.layer.filter, null)
+    await pad('back')
+    await until(contents, function anchored() { return document.activeElement.dataset.date === '2024-02-29' })
     await click('[data-date="2024-02-25"]')
     await until(contents, function oneGame() {
       return document.activeElement.dataset.date === '2024-02-25' &&

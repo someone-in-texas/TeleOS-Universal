@@ -38,7 +38,7 @@ The [Linux desktop adapter](../src/host/linux-desktop.cjs) reads the `ScreenRead
 | Full screen | F11 on Windows and Linux or ⌃⌘F on Mac |
 | Close a suspended game | Backspace on Home, then confirm |
 | Refresh All Games | Ctrl+R on Home |
-| Power menu | P on bare, windowed Home |
+| Power Off TeleOS | P on Home, including full screen |
 
 On Mac use ⌘ in place of Ctrl for the ordinary shortcuts. Escape stays with the game. On Home, Add Game ends the shelf. With a controller that tile opens Discover. With the keyboard or mouse it also offers manual imports. The bottom legends follow the current input. Down enters the shortcuts. Down again reaches All Games.
 
@@ -46,7 +46,9 @@ Press **C**, **V** or **S** to open Controllers, Gallery or Play Stats. Escape r
 
 If a pointer leaves focus on **Full Screen** or **Windowed**, picking up a controller moves that focus to **Settings**. A first press of A leaves Settings selected. X can still open Game Details and Y can offer to close a suspended game. Back returns to Settings in either case.
 
-**Power Off TeleOS** closes the console and leaves the computer on. From windowed Home, press P or click the power icon. Cancel has focus first. A controller cannot operate this confirmation. After confirmation TeleOS stops routing input, shows the shutdown status and closes a suspended game through its normal save handlers. Save your progress before quitting. The current [controller service](controllers.md) cannot power down hardware, so turn off connected controllers manually. Ordinary Quit skips the power screen.
+On Home, press **P** or click the power icon beside the clock, even in full screen. With a controller, press **Up** from a game cover, then **A**. TeleOS warns that it will try to disconnect supported controllers. **Cancel** is selected first. Press **Down**, then **A** to confirm. Press **B** to cancel.
+
+Closing the window or choosing Quit also shows **Shutting down TeleOS**. Mouse and keyboard users skip the controller warning. If a game is open, TeleOS still asks before closing it because you could lose unsaved progress. TeleOS stops input and closes games through their normal save handlers. The current SDL controller service stops input and rumble. You may need to turn controllers off by hand. The computer stays on. See [controller support](controllers.md).
 
 Move the mouse and rest it on a cover for 180 ms to focus it. Scroll either way along the Home shelf or through Gallery photos. In Discover, scroll vertically for shelves and horizontally for listings. Pixel scrolling uses the dominant axis and a 50-pixel threshold. Each deliberate scroll that reaches the threshold moves one place. The console ignores [inertial events](https://github.com/chromium/chromium/blob/156.0.8078.159/third_party/blink/renderer/core/events/wheel_event.cc#L95-L106). If an event supplies neither momentum nor gesture phase information, a continuous burst in one direction advances once until a 150 ms pause. Physical trackpad and wheel behavior still need checking on each desktop.
 
@@ -254,6 +256,8 @@ The library remembers each approved local game independently of its shop. A chan
 ### Play Stats
 
 Play Stats opens to today if you have played, or to this month otherwise. Use arrows for days and weeks, brackets for months, T for today, Enter to cycle periods and I to change the game. Click a ranked game to focus on it, then click it again to show all games. Bars show each game's share of the selected period. The list includes played games you have removed. A renamed game keeps its history under its existing ID.
+
+With a controller, use the D-pad or stick to move around the calendar. Press **A** to move to the totals on the right. **Left** and **Right** switch between Day, Month and All Time. Press **Down** or **A** to enter the game list, then **Up** and **Down** to scroll. Press **A** on a game to filter, then **A** again to clear the filter. **B** returns to the selected date. Press **B** again to leave Play Stats.
 
 Tab and Shift+Tab move between the selected date, period buttons, ranked games and header controls. The calendar uses one tab stop. Press Enter or Space on a ranked game to show only its history. Page Up and Page Down scroll the list, moving focus with the page if you’re already on a game. Each game’s accessible name includes its time and share of the total. In the monthly view, a screen reader uses the calendar’s month heading. Day and All time keep their own headings above the totals.
 
@@ -477,6 +481,6 @@ Each console check also adds six disposable local projects with simulated dialog
 
 With `--channels`, the [repository check](../src/checks/repository.cjs) uses simulated public responses. It rejects a branch URL, cancels on a display change, imports a game and mapping, then updates the game without changing its display version. The replacement launches with the original test storage. A [shared project](../src/checks/shared-project.cjs) is updated separately. Its original files remain in place and the installed copy reads a score from the earlier local game. The [local shop update check](../src/checks/owned-updates.cjs) updates a game and a mapping and verifies the complete contents of both recovered copies. All three checks use a substitute file manager.
 
-The final check uses Power Off on the suspended synthetic game. It verifies cancellation, controller exclusion, a stale confirmation after a display change, the status interval, ordered close and page-hide events, and window teardown. With virtual controllers it checks a manual reminder for all five attached connections. It sends no device power commands.
+The final check uses Power Off on the suspended synthetic game. It verifies cancellation, the controller warning, a window close request, a stale confirmation after a display change, the status interval, ordered close and page-hide events, and window teardown. With virtual controllers it checks a manual reminder for all five attached connections. It sends no device power commands.
 
 Inspect optional previews in a new ignored `.local/preview-*/` directory. Keep them private. The smoke checks never open an external link. They simulate background and display changes in a hidden window. Also verify visible window behavior, high DPI, audio, keyboard layouts, accessibility, sleep, display transitions and controller hardware before making a target claim. No native results transfer across targets.

@@ -1,5 +1,7 @@
 # Working on TeleOS Universal
 
+For game work, offer the [optional playtest guide](docs/agent-game-testing.md). Keep quick checks focused on the change, including spatial navigation and held input across menu transitions.
+
 Universal is an independent desktop host. TeleOS for Mac remains the official, recommended option on macOS. Permit voluntary Universal testing there. Never block it or route Mac users to it by default.
 
 For a player, follow the [preview setup guide](docs/agent-install-instructions.md). For a personal game, use the [authoring guide](docs/authoring.md) and [player agreement](player/AGENTS.md.in). These paths use this checkout without cloning Platform, the website, the Game Gallery or another edition. Leave console code and contributor settings alone for both tasks.

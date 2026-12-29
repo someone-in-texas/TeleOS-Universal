@@ -85,6 +85,7 @@ class MacAppTests(unittest.TestCase):
                 self.assertEqual(manifest["locales"], ["en.lproj", "pt_BR.lproj"])
                 self.assertEqual(image.data[RESOURCES + "teleos.sha256"], (digest(raw) + "\n").encode())
                 self.assertEqual(image.data[RESOURCES + DEFAULT], b"0\n")
+                self.assertIn(b"## Quick pass", image.data[RESOURCES + "GAME-TESTING.md"])
                 for key, value in manifest["files"].items():
                     self.assertEqual(digest(image.data[RESOURCES + key]), value)
 

@@ -209,7 +209,7 @@ test('HOME-07 desktop cancels repeats, Capture stays reserved and promotion bypa
   show({ panel: 'power' })
   send(1)
   press(1, 0)
-  assert.equal(actions.length, 4)
+  assert.deepEqual(actions.at(-1), ['select', 0, 1])
 })
 
 test('HOME-07 canceling, suspending or closing a game clears earlier input priority', () => {
@@ -614,4 +614,17 @@ test('MENU-09 feedback targets the acting player and rate limits each connection
   assert.deepEqual(motors.filter(m => m[3]).map(m => m[3]), [13, 18, 21])
   show({ playing: true })
   assert.equal(await hub.rumble({ index: 0, id: hub.frames()[0].rumble.id, effect: menuEffect('tick') }), true)
+})
+
+test('HOST-05 held Select cannot cross the Power prompt, even after the repeat delay', () => {
+  const { hub, show, send, press, at, actions } = fixture()
+  press(1, 0)
+  show({ panel: 'power', usingPad: true })
+  at(900)
+  hub.tick()
+  press(1, 0)
+  send(1)
+  assert.deepEqual(actions, [['select', 0, 1]])
+  press(1, 0)
+  assert.deepEqual(actions, [['select', 0, 1], ['select', 0, 1]])
 })

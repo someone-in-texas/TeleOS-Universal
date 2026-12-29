@@ -15,6 +15,8 @@ The first explicitly downloads the pinned Electron release into memory. The seco
 
 For the [optional Signal Bench test](agent-console-development.md), append `--bundle bench` to either command. Verify the media notices and obtain any needed rights before distribution. Both selections include the [standard Home media](resources.md#home-artwork-and-audio). Use `--plain` for a diagnostic package. The default package omits the controller service. All packages omit Orbit Arcade, personal projects, settings, captures and links to a local repository or library. The archive carries the [agent agreement](../player/AGENTS.md.in) and an exact zero followed by a newline in `Settings/Contributor.conf`. The builder and external checker reject additional settings and local overrides. Older unsigned archives without this default need a fresh build. No contributor access is enabled. Use the [checkout launcher](controllers.md) or [include a controller build](#include-a-controller-build) to test gamepads.
 
+Each new preview includes the [optional game testing guide](agent-game-testing.md) as `GAME-TESTING.md` next to `AGENTS.md`. In the local Mac app they are in `Contents/Resources`. Ask for the quick pass when working on a small change.
+
 ## Inspect and run
 
 The builder prints the archive path under `dist/`, its SHA-256 and a separate **Inventory SHA-256**. Keep both full hashes from the original trusted build. The output filename has only a short prefix. Neither a digest found beside a download nor the inventory inside an archive proves who supplied it.

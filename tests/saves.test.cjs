@@ -140,12 +140,12 @@ function session(profile) {
 // Exercise the native IPC reply and the service's SQLite transaction in
 // one disposable profile. Reading the catalog inside the callback would
 // fail if the import were still in progress.
-function migration({root,defer}, immersive, response = 1) {
+function migration({root,defer}, immersive, response = 1, selected = cartridge) {
   const profile = new SaveProfile(root)
   defer(() => profile.close())
-  const setup = profile.launch(cartridge,'bundle')
+  const setup = profile.launch(selected,'bundle')
   const {store} = setup
-  const snapshot = () => store.run({op:'snapshot',id})
+  const snapshot = () => store.run({op:'snapshot',id:setup.c.id})
   const notices = [], prompts = []
   const entry = 'teleos://example.test/index.html'
   let receive
@@ -153,7 +153,10 @@ function migration({root,defer}, immersive, response = 1) {
     handle(name,handler) { assert.equal(name,'game:progress'); receive = handler }
   }}
   const callbacks = {
-    confirmSave:async prompt => { prompts.push(prompt); return {response} },
+    confirmSave:async prompt => {
+      prompts.push(prompt)
+      return {response: typeof response === 'function' ? response(prompts.length) : response}
+    },
     saveImported:count => notices.push({count, saved:snapshot().slots.filter(slot => slot.record).length})
   }
   const saves = new GameSaves({contents, access:{entry}, callbacks, immersive}, setup, () => true)
@@ -638,4 +641,66 @@ test('Gallery rechecks membership after native consent and blocks fullscreen bul
   assert.equal(a.menu.layer.panel.title,'Check Save Data')
   assert.equal(store.index().photos.length,3)
   assert(store.known.has(first.id))
+})
+
+test('local and shop admission validate cartridge migration before launch', () => {
+  const input = xml.toString().replace('teleos.comet-run','example.stars')
+  const row = {slot:2,keys:['sky','sky.bak'],maxBytes:512,versions:{v:2},receipt:'sky.marker'}
+  const text = JSON.stringify({version:1,slots:[row]})
+  const { readGame } = require('../src/packages/cartridge.cjs')
+  const { reviewedGame } = require('../src/runtime/package.cjs')
+  const files = new Map(sample)
+  files.set('cartridge.xml',Buffer.from(input))
+  const name = 'site/teleos-save-migration.json'
+  assert.equal(reviewedGame(files).saves.migration,undefined)
+  files.set(name,Buffer.from(text))
+  const approved = reviewedGame(files).saves
+  const entry = game.prefix + game.entry
+  files.set(entry,Buffer.concat([files.get(entry),Buffer.from('<!-- rebuilt -->')]))
+  assert.notEqual(reviewedGame(files).saves.entryHash,approved.entryHash)
+  files.set(name,Buffer.from(text.replace('512','513')))
+  assert.notEqual(reviewedGame(files).saves.migration,approved.migration)
+  for (const shop of [false,true]) {
+    files.set(name,Buffer.from(text))
+    assert.equal(readGame(files,{shop}).saves.migration,text)
+    files.set('cartridge.xml',Buffer.from(input.replace(/<portableSaves[^>]*\/>/,'')))
+    assert.throws(()=>readGame(files,{shop}))
+    files.set('cartridge.xml',Buffer.from(input))
+    for (const bad of [text+text,'',Buffer.from([255]),' '.repeat(32769),
+      text.replace('sky.bak','sky'),text.replace('sky.marker','../sky'),text.replace('512','0'),
+      text.replace('"slot":2','"slot":7')]) {
+      files.set(name,Buffer.from(bad))
+      assert.throws(()=>readGame(files,{shop}))
+    }
+  }
+})
+
+test('S06 multi-page transfer defaults to Cancel on every page and waits for final approval',async t=>{
+  const scratch = sandbox(t)
+  const {games:[sample]} = guideExamples()
+  const slots = Array.from({length:12},(_,i)=>({slot:i+1,keys:['old.'+i],maxBytes:128,versions:{version:1}}))
+  const selected = {...sample,saves:{...sample.saves,slots:slots.length,migration:JSON.stringify({version:1,slots})}}
+  const rows = slots.map(({slot})=>[JSON.stringify({version:1,score:slot})])
+  const values = slots.map(({slot})=>({index:0,label:'File '+slot,payload:{score:slot}}))
+  const first = migration(scratch,false,page=>page===2?0:1,selected)
+  await first.send('probe',rows)
+  assert.deepEqual(await first.send('inventory',values),{error:'LEGACY'})
+  assert.equal(first.prompts.length,2)
+  assert.equal(first.snapshot(),null)
+  first.close()
+  const second = migration(scratch,false,1,selected)
+  await second.send('probe',rows)
+  assert.deepEqual(await second.send('inventory',values),{value:true})
+  assert.equal(second.snapshot(),null)
+  assert.ok(second.prompts.length >= 3)
+  for (const [i,prompt] of second.prompts.entries()) {
+    assert.deepEqual(prompt.buttons,['Cancel',i===second.prompts.length-1?'Continue':'Next'])
+    assert.equal(prompt.defaultId,0)
+    assert.equal(prompt.cancelId,0)
+    assert.match(prompt.detail,/old\./)
+  }
+  await second.send('probe',rows)
+  assert.deepEqual(await second.send('adopt',values),{value:true})
+  assert.equal(second.snapshot().slots.filter(row=>row.status==='ready').length,12)
+  second.close()
 })

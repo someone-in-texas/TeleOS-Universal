@@ -303,6 +303,9 @@ h2 { flex: 1; font-size: 3.4rem; font-weight: 700; line-height: 1.16; letter-spa
 .date span { color: var(--ice); font-size: 1.5rem; font-weight: 700; white-space: nowrap }
 .date:has(span) { background: rgb(115 250 255 / calc(.1 + .24 * var(--strength))) }
 button.date.current { box-shadow: inset 0 0 0 .3rem var(--ice), 0 0 .8rem #00ffff52 }
+.browsingTotals .date.current { box-shadow: inset 0 0 0 .15rem #73faff73 }
+.stats .periods .padFocus { outline: .3rem solid var(--gold); outline-offset: .15rem }
+.stats .rank.padFocus { outline: .3rem solid var(--gold); outline-offset: -.3rem; background: #ffffff12 }
 button.date:focus-visible { outline: none; border-radius: 1.2rem }
 .totals {
   display: flex; flex-direction: column; padding-left: 3.2rem; gap: 1.6rem; border-left: .14rem solid #ffffff26;

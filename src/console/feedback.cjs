@@ -15,7 +15,7 @@ function position({ menu, gallery }) {
   if (menu.browsing) return [layer.key, layer.focus, shops.index, shops.wishCursor, layer.shelf,
     layer.selection, shops.detail?.photo, layer.page, layer.source]
   if (layer.key === 'gallery') return ['gallery', gallery.cursor, gallery.effect]
-  if (layer.key === 'stats') return ['stats', layer.cursor]
+  if (layer.key === 'stats') return ['stats', layer.cursor, layer.period, layer.totals, layer.rank]
   return [layer.key, layer.focus, menu.order, menu.settings.music]
 }
 
