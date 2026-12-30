@@ -53,7 +53,7 @@ npm run console:smoke
 npm run console
 ```
 
-The [helper](../tools/official.py) checks the 70 pinned inputs against [one public Mac commit](https://github.com/someone-in-texas/TeleOS-for-Mac/tree/fc3e814f16f52e65c06a2c87944fab8f150630aa). The builder verifies that historical input before selecting the independent [Comet Run starter](../reference/comet-starter.json) and the [1.2.2 catalog](../reference/gallery-v1.json) with its [credits](../reference/gallery-v1/NOTICE). It keeps the verified theme and fallback images. The other games, their save data and the Orbit test shop stay outside the build.
+The [helper](../tools/official.py) checks the 70 pinned inputs against [one public Mac commit](https://github.com/someone-in-texas/TeleOS-for-Mac/tree/fc3e814f16f52e65c06a2c87944fab8f150630aa). The builder verifies that historical input before selecting the independent [Comet Run starter](../reference/comet-starter.json) and the [1.2.3 catalog](../reference/gallery-v1.json) with its [credits](../reference/gallery-v1/NOTICE). It keeps the verified theme and fallback images. The other games, their save data and the Orbit test shop stay outside the build.
 
 For an independent comparison, `python3 -I tools/official.py --download` can fetch the original 70 files (about 17.7 MiB) over HTTPS from `raw.githubusercontent.com` into a separate verified stage. Only use this optional command after reviewing the source. `--check` verifies any existing `out/official` too. Preserve a different existing selection and use a clean checkout for comparison. Ordinary launches read the included files even if a separate stage exists.
 

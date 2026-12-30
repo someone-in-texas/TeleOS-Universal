@@ -22,6 +22,7 @@ GALLERY = {
     "1.2.0": "b318853b366a370960ce736dd330f2c5038328df0bacd34b69f634efacecc857",
     "1.2.1": "4d267e6694464052a7719f3bf71b7255686cd6e75290cc682ef496fb2d197608",
     "1.2.2": "332a852eb11746e38283e3b41b862992fca617e25747386c969a12cda69862f6",
+    "1.2.3": "5bd557d70aa7d1b3fd20d6fa81d7f3e4b35ec460704f4835ad76161120dc08af",
 }
 BUTTONS = "south east west north leftShoulder rightShoulder leftTrigger rightTrigger view menu leftStick rightStick up down left right".split()
 AXES = ["leftX", "leftY", "rightX", "rightY"]

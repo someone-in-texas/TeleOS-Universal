@@ -1,10 +1,11 @@
 # TeleOS Universal changes
 
-## TeleOS Universal 3.0.2 · Development preview, build 97
+## TeleOS Universal 3.0.2 · Development preview, build 98
 
 - Use Power in full screen. On a controller, press Up from a game cover and A to see the warning. Closing the window or choosing Quit uses the same shutdown sequence.
 - In [Play Stats](docs/console.md#play-stats), press A on a date to reach the totals, Left or Right to change periods and Down to browse ranked games.
 - Review [older progress](docs/save-data.md#older-games-and-rollback) from cartridges that [declare their sources](docs/save-migration.md). The originals stay in place and changes can be kept in History.
+- **Game Gallery 1.2.3** includes four updated listings with save transfer reviews. Open Discover to install an update. Existing games stay in place.
 - The [optional game testing guide](docs/agent-game-testing.md) includes a short pass for quick changes, controller navigation and accidental presses. Standalone previews include `GAME-TESTING.md`.
 
 ## TeleOS Universal 3.0.1 · Development preview, build 96

@@ -10,8 +10,8 @@ def with_gallery(project, plan):
     root = project / "reference"
     previous = read_json(root / "mac/gallery.json")
     seed = read_json(root / "gallery-v1.json")
-    check(seed == {**previous, "version": "1.2.2", "manifest": GALLERY["1.2.2"],
-                   "commit": "1a9021fcd656c63bcdce39b9383766e200dcd0e9"},
+    check(seed == {**previous, "version": "1.2.3", "manifest": GALLERY["1.2.3"],
+                   "commit": "d4f60d1031bfd92b2383f74b055f55595f4de880"},
           "unreviewed Game Gallery selection")
     prefix = "Shops/Game Gallery/"
     resources = plan.manifest["resources"]
@@ -23,7 +23,7 @@ def with_gallery(project, plan):
     source = root / "gallery-v1"
     changed = checked_files(source, {
         "TeleOS-Shop.xml": seed["manifest"],
-        "NOTICE": "f57e453a961a1169eb0f16a4aeb94d7aa40ec012bc2401545d710865cb0ed955",
+        "NOTICE": "a5d3e2baa27916fc517f96bb67b53cd26fe24284e6523e06da2ce917fd486635",
     })
     files = {**plan.files, **{prefix + path: data for path, data in changed.items()}}
     updated = [{**item, "version": seed["version"]} if item is shops[0] else item for item in resources]
