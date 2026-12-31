@@ -1,6 +1,6 @@
 'use strict'
 const { createHash } = require('node:crypto')
-const { fetchMoves } = require('../packages/source-moves.cjs')
+const { fetchMoves, filename } = require('../packages/source-moves.cjs')
 const { catalog } = require('../packages/catalog.cjs')
 const { readShop } = require('../packages/shop.cjs')
 const { imagePath, mediaPath } = require('../packages/listing.cjs')
@@ -85,6 +85,16 @@ async function fetchMedia(access, xml, signal) {
   return { ...view, cache: { bytes, digest: hash(bytes) } }
 }
 
+// Reproduce the exact cache digest used by the preceding reader, which
+// requested every declared asset but never requested the optional companion.
+// Only call on a freshly verified snapshot, never on untrusted cache input.
+function priorMediaDigest(cache) {
+  const { format, pages, entries } = JSON.parse(cache.bytes)
+  const prior = entries.filter(([name]) => name !== filename)
+  check(prior.length + 1 === entries.length)
+  return hash(Buffer.from(JSON.stringify({ format, pages, entries: prior }) + '\n'))
+}
+
 function readMedia(bytes, digest) {
   check(Buffer.isBuffer(bytes) && bytes.length <= maximum && hash(bytes) === digest)
   const raw = JSON.parse(bytes)
@@ -104,4 +114,4 @@ function readMedia(bytes, digest) {
   return present(files, new Set(pages))
 }
 
-module.exports = { fetchMedia, readMedia, maximum, manifest }
+module.exports = { fetchMedia, readMedia, priorMediaDigest, maximum, manifest }

@@ -7,11 +7,11 @@ const { createHash } = require('node:crypto')
 const { exported } = require('./activate.cjs')
 const { access } = require('./source-move.cjs')
 const { previous, game, manifest } = require('./public-gallery.cjs')
-const { seed, previousXML, artwork } = require('../src/packages/gallery.cjs')
+const { seed, previousXML, artwork, reconcile } = require('../src/packages/gallery.cjs')
 const { readShop } = require('../src/packages/shop.cjs')
 const { catalog } = require('../src/packages/catalog.cjs')
 const { filename } = require('../src/packages/source-moves.cjs')
-const { shopPaths, encodeGallery, previousGallery } = require('../src/updates/gallery.cjs')
+const { shopPaths, encodeGallery, previousGallery, restoreEarlierReader } = require('../src/updates/gallery.cjs')
 const { LocalShops } = require('../src/runtime/local-shops.cjs')
 const { galleryStore, presentShop, shopEntry, shopSource } = require('../src/runtime/shops.cjs')
 const { ShopTrust } = require('../src/console/shop-trust.cjs')
@@ -42,7 +42,7 @@ function github() {
     const revision = { source, owner, repository, branch: 'main', commit: spec.pin }
     if (spec.kind === 'shop') {
       const old = reader.conflict
-      return access(old ? conflict : current, { ...revision, commit: old ? gallery.conflict.commit : seed.commit })
+      return access(old ? conflict : current, { ...revision, commit: old ? gallery.conflict.commit : reader.tip ?? seed.commit })
     }
     const earlier = spec.pin === gallery.previous.listing.commit
     const item = earlier ? null : games.find(entry => entry.commit === spec.pin)
@@ -105,6 +105,68 @@ test('SHOP-04 all archived XML hashes resolve to their original pins, including 
   }
   assert.equal(hash(current.get(filename)), moves)
   assert.equal(current.get(filename).toString(), gallery.companion)
+})
+
+function earlier() {
+  const files = new Map(current)
+  files.delete(filename)
+  const { moves, ...base } = seed
+  const revision = { ...base, policy: 'version' }
+  const { history } = reconcile(readShop(files))
+  const cache = encodeGallery({ revision, history, files })
+  const saved = { format: 1, revision, checked: 500, cache: cache.digest }
+  return { files, history, saved, cache }
+}
+
+for (const present of [true, false]) {
+  test('SHOP-04 an earlier reader already accepted the destination, cache present = ' + present, async t => {
+    const f = await setup(t, 'fresh')
+    const { saved, history, cache } = earlier()
+    const h = f.h.storage
+    if (present) fs.writeFileSync(path.join(h.galleryFolder(), cache.digest + '.json'), cache.bytes)
+    h.values.galleryCatalog = saved
+    h.write()
+    await f.open()
+    assert.deepEqual(f.h.storage.values.galleryCatalog, saved)
+    assert.equal(f.store.revision.moves, seed.moves)
+    assert.ok(!f.item.sourcePending)
+    assert.equal(f.requests.length, 0)
+    assert.equal(await f.refresh(), false)
+    const written = f.h.storage.values.galleryCatalog
+    assert.equal(written.cache, undefined)
+    assert.deepEqual(written.evidence.history, history)
+    assert.ok(written.evidence.sources)
+    await f.open()
+    assert.ok(!f.item.sourcePending)
+    assert.equal(f.item.commit, gallery.conflict.listing.commit)
+  })
+}
+
+test('SHOP-04 an earlier reader cannot supply a different endpoint, receipt, image or pin', () => {
+  const { saved, cache, files, history } = earlier()
+  for (const revision of [{ commit: gallery.previous.commit }, { repository: '20' },
+    { version: '1.0.0' }, { artwork: '0'.repeat(64) }, { moves: seed.moves }]) {
+    assert.throws(() => restoreEarlierReader({ ...saved, revision: { ...saved.revision, ...revision } }, cache.bytes, current))
+  }
+  assert.throws(() => restoreEarlierReader({ ...saved, evidence: {} }, cache.bytes, current))
+  assert.throws(() => restoreEarlierReader(saved, Buffer.from('changed'), current))
+  for (const rows of [history.slice(1), history.map(row => row[2] === id ?
+    [...row.slice(0, 3), gallery.previous.listing.commit, ...row.slice(4)] : row)]) {
+    const { digest, bytes } = encodeGallery({ revision: saved.revision, history: rows, files })
+    assert.throws(() => restoreEarlierReader({ ...saved, cache: digest }, bytes, current))
+  }
+})
+
+test('SHOP-04 a later documentation tip proves ancestry and keeps the move pending at the checked seed', async t => {
+  const f = await setup(t, 'reviewed')
+  f.reader.tip = 'b'.repeat(40)
+  assert.ok(await f.refresh())
+  assert.equal(f.store.revision.commit, seed.commit)
+  assert.ok(f.item.sourcePending)
+  assert.deepEqual(f.requests.filter(row => row.kind === 'shop').map(row => row.previous),
+    [gallery.previous.commit, seed.commit])
+  await f.open()
+  assert.ok(f.item.sourcePending)
 })
 
 for (const kind of ['reviewed', 'missing', 'bundled']) {

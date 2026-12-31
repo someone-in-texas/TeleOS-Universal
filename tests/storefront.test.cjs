@@ -94,6 +94,37 @@ test('SHOP-10 recover missing public media at its exact revision or accept a ver
   await assert.rejects(check(previous, { image: image(90) }, { recover: true }))
 })
 
+test('SHOP-10 a prior reader missed only the companion at an independently verified destination', async () => {
+  const { publication } = require('./source-move.cjs')
+  const original = publication()
+  const previous = await opened({ xml: original.files.get(manifest), commit: revised })
+  assert.equal(previous.revision.moves, undefined)
+  const restored = await reviewStorefront(address, { previous, reader: original.reader, recover: true })
+  assert.equal(restored.revision.commit, previous.revision.commit)
+  assert.notEqual(restored.revision.contents, previous.revision.contents)
+  assert.deepEqual(restored.history, previous.history)
+  assert.ok(restored.revision.moves && !restored.sources.retired.length)
+  assert.deepEqual(restoreStorefront(restored, restored.cache.bytes).sources, restored.sources)
+  const tip = publication(undefined, { commit: 'e'.repeat(40) })
+  const update = await reviewStorefront(address, { previous, reader: tip.reader })
+  assert.deepEqual(update.revision, restored.revision)
+  assert.deepEqual(update.sources, restored.sources)
+  assert.equal(await reviewStorefront(address, { previous, reader: tip.reader, verify: true }), undefined)
+  const damaged = { ...previous, revision: { ...previous.revision, contents: '1'.repeat(64) } }
+  for (const prior of [damaged, { ...previous, history: [] }]) {
+    await assert.rejects(reviewStorefront(address, { previous: prior, reader: original.reader, recover: true }))
+  }
+  const tampered = publication()
+  tampered.files.set('art.png', image(20))
+  await assert.rejects(reviewStorefront(address, { previous, reader: tampered.reader, recover: true }))
+  const missing = async request => {
+    const live = await tip.reader(request)
+    const old = await remote({ commit: revised, xml: original.files.get(manifest) }).reader(request)
+    return { ...live, accepted: old }
+  }
+  await assert.rejects(reviewStorefront(address, { previous, reader: missing }))
+})
+
 test('SHOP-04 release shops require exact stable tag evidence, commit shops can advance at the same version', async () => {
   const policy = 'release'
   const xml = market({ policy, version: '2.1+one' })

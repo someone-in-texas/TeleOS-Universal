@@ -166,8 +166,15 @@ async function refreshGallery(previous, { signal, reader = publicSnapshot, permi
   const next = reconcile(shop, history, false, sources)
   check(next.changed.every(({ item }) => permit(item) === true))
   const candidate = await media(live, shop, files, signal)
-  const revision = stamp(live.revision, candidate)
+  let revision = stamp(live.revision, candidate)
   if (order === 0) check(sameContent(prior, revision))
+  if (order < 0 && shop.version === seed.version && revision.commit !== seed.commit) {
+    // A later documentation commit can serve the exact bundled edition.
+    // Prove both lines of ancestry and pin the fully checked seed bytes.
+    const tip = await opened(seed.commit, reader, signal)
+    check(isDeepStrictEqual(tip.revision, live.revision) && isDeepStrictEqual(await tip.recheck(), live.revision))
+    revision = stamp(included(candidate), candidate)
+  }
   for (const change of next.changed) {
     check(permit(change.item) === true)
     const { release } = await loadPreview(change.item, { reader, signal, previousCommit: change.previous })
@@ -192,14 +199,39 @@ function encodeGallery(snapshot) {
   return { bytes, digest: checksum(bytes) }
 }
 
+// A pre-move reader cached the manifest and every declared image, with
+// no companion or separate decision history. Only reconstruct a missing
+// companion from the identical, verified bundle. Never infer a move.
+function earlierReader(revision) {
+  const { moves, ...prior } = seed
+  return !!moves && isDeepStrictEqual(revision, { ...prior, policy: 'version' })
+}
+
+function restoreEarlierReader(old, bytes, bundled) {
+  check(earlierReader(old.revision) && old.cache && old.evidence === undefined)
+  const candidate = readShop(bundled)
+  const revision = stamp(included(candidate), candidate)
+  const saved = bytes && decode(bytes, old.cache, old.revision, undefined, true)
+  const { history, sources, changed } = reconcile(candidate, saved?.history)
+  check(!changed.length && !sources.retired.length && !sources.skipped.length &&
+    (!saved || isDeepStrictEqual(saved.history, history)))
+  verifyEvidence(revision, history, sources)
+  return { revision, history, files: bundled, sources }
+}
+
 function decodeGallery(bytes, digest, expected, retained) {
+  return decode(bytes, digest, expected, retained, false)
+}
+
+function decode(bytes, digest, expected, retained, earlier) {
   check(Buffer.isBuffer(bytes) && bytes.length <= maximum && checksum(bytes) === digest)
   const value = JSON.parse(bytes)
   const { format, revision, entries } = value
   const history = retained?.history ?? value.history
   check(format === 1 && Object.keys(value).length === 4 && isDeepStrictEqual(revision, expected) &&
     Array.isArray(entries) && entries.length > 0 && entries.length <= 4096)
-  edition(revision)
+  if (earlier) check(earlierReader(revision))
+  else edition(revision)
   if (retained) {
     check(Array.isArray(value.history) && value.history.length === history.length)
     for (const [i, saved] of value.history.entries()) {
@@ -221,12 +253,12 @@ function decodeGallery(bytes, digest, expected, retained) {
   freeCatalog(parsed)
   check(files.size === paths(parsed).size + 1 + Number(files.has(filename)))
   const shop = readShop(files)
-  if (revision.commit === seed.commit) included(shop)
+  if (!earlier && revision.commit === seed.commit) included(shop)
   const fresh = stamp(revision, shop)
   check(isDeepStrictEqual(fresh, revision))
   const restored = reconcile(shop, history, true, sources)
   return { revision: fresh, history: restored.history, files, ...(sources && { sources }) }
 }
 
-module.exports = { reviewGallery, confirmGallery, refreshGallery, recoverGallery, previousGallery,
+module.exports = { earlierReader, restoreEarlierReader, reviewGallery, confirmGallery, refreshGallery, recoverGallery, previousGallery,
   encodeGallery, decodeGallery, maximum, shopPaths: paths }
