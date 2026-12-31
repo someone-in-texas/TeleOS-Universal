@@ -1,5 +1,8 @@
 # TeleOS Universal
 
+> [!NOTE]
+> **Boot integration branch** · This branch supplies the console for TeleOS Boot 3.0.2. The system settings menu, full-screen default and additional controller prompts are active only inside a Boot session. For Windows and Linux desktop setup, use the [Universal preview on main](https://github.com/someone-in-texas/TeleOS-Universal/tree/main).
+
 [Official website · teleos.games](https://teleos.games/)
 
 Turn a Windows or Linux PC into a living-room game console. Take off in **Comet Run**, solo or with up to three friends. Press Home to pause, then come back to the same spot. Browse more games in the [TeleOS Game Gallery](https://teleos.games/game-gallery/).

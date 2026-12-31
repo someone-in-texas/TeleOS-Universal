@@ -28,6 +28,7 @@ APP_FILES = (
     "LICENSE", "NOTICE", "package.json", "package-lock.json", "targets.json",
     "src/main.cjs", "src/preload.cjs", "src/host/isolation.cjs", "src/host/services.cjs",
     "src/host/transfers.cjs", "src/host/file-dialogs.cjs", "src/host/portable.cjs", "src/host/channels.cjs",
+    "src/host/boot.cjs",
     "src/host/channel-reader.cjs",
     "src/host/native-helper.cjs", "src/host/native-power.cjs", "src/host/bluetooth.cjs", "src/input/paired.cjs",
     "src/host/linux-desktop.cjs", "src/host/github-cli.cjs",

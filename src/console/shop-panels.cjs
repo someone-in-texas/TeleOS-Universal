@@ -132,7 +132,8 @@ function installs(menu, item, local, status) {
       trusted || saved ? 'Check preview first' : 'Needs desktop approval')
     return [row('pkgInstall', 'Install…', hint || (trusted ? 'Trusted game' : 'Approved for pad'), !!hint)]
   }
-  const windowed = menu.desktopBlocked ? 'Windowed desktop only' : ''
+  const windowed = menu.desktopBlocked ? menu.boot && trusted ? 'Use a gamepad or switch to windowed mode' :
+    'Windowed desktop only' : ''
   const hint = limit ? 'Unavailable' : windowed || reason
   const rows = [row('pkgInstall', 'Review Installation…', hint || (trusted ? 'Trusted game' : ''), !!hint)]
   if (saved) rows.push(row('pkgRevoke', 'Revoke Approval', windowed || 'Approved for pad', !!windowed))
@@ -172,6 +173,14 @@ function listing(menu, layer) {
   const source = network ? network === 'offline' ? 'Plays offline' : 'Requests HTTPS access' :
     item.repository?.replace(/^https:\/\/github\.com\//, '') || (item.folder && 'Local folder')
   const buttons = installs(menu, selected, local, status)
+  const byPad = menu.boot && (online || lookup) && checks.padCheck(selected)
+  const previewFirst = byPad && !status?.shown && !status?.limit
+  const preview = online || lookup ? [checks.busy ? row('catalogStop', 'Stop Checking') :
+    row('catalogPreview', item.preview?.details ? 'Refresh Preview…' : 'Check Preview…',
+      byPad ? 'Trusted game' : menu.desktopBlocked ? 'Windowed desktop only' : '',
+      checks.blocked || !checks.reader || (lookup && !lookup.commit && !menu.repositories?.reader) ||
+      checks.previews.blocked || checks.previews.working || menu.home.localShops?.blocked ||
+      menu.software.busy || (menu.desktopBlocked && !byPad))] : []
   const update = status?.offer && local && menu.packages.update(selected)
   return { title: item.label, detail: detail([summary(item), state]), text: item.description, cover: item.cover,
     address: site?.url, store: shopHeader(menu),
@@ -183,19 +192,14 @@ function listing(menu, layer) {
     controls: limit || layer.previewMessage || (item.note && item.description !== item.note ? item.note : undefined),
     rows: [
       ...(game ? [row('play', local.id === menu.suspendedID ? 'Resume' : 'Play')] : []),
-      ...buttons.filter(button => ['pkgUpdate', 'pkgInstall'].includes(button.key)),
+      ...(previewFirst ? preview : buttons.filter(button => ['pkgUpdate', 'pkgInstall'].includes(button.key))),
       ...(available ? [row('reviewShop', layer.working ? 'Checking files…' : 'Review Installation…',
         reason, !!reason || !!layer.working)] : []),
       ...(!local && item.access ? [row('site', site ? site.title + '…' : 'Developer site',
         !site ? 'Check address' : menu.desktopBlocked ? 'Windowed desktop only' : '', !site || menu.desktopBlocked)] : []),
       row('shopAbout', 'About'), ...(count ? [row('shopPreview', 'Previews', (layer.photo + 1) + ' / ' + count)] : []),
       ...(item.preview?.log ? [row('shopLog', 'Dev log')] : game && local.hasLog ? [row('log', 'Dev log')] : []),
-      ...(online || lookup ? [checks.busy ? row('catalogStop', 'Stop Checking') :
-        row('catalogPreview', item.preview?.details ? 'Refresh Preview…' : 'Check Preview…',
-          menu.desktopBlocked ? 'Windowed desktop only' : '', checks.blocked || !checks.reader ||
-          (lookup && !lookup.commit && !menu.repositories?.reader) ||
-          checks.previews.blocked || checks.previews.working || menu.home.localShops?.blocked ||
-          menu.software.busy || menu.desktopBlocked)] : []),
+      ...(previewFirst ? [] : preview),
       ...buttons.filter(button => ['pkgApprove', 'pkgRevoke'].includes(button.key))] }
 }
 
@@ -395,7 +399,8 @@ function shopPanel(menu, layer) {
       const remote = store !== checks.included
       const repair = remote && !!store.repairable && store.blocked && !schedule.damaged
       const blocked = (checks.blocked && !repair) || menu.home.localShops?.blocked
-      const disabled = blocked || menu.desktopBlocked || !checks.reader || menu.software.busy || store.working
+      const disabled = blocked || (menu.desktopBlocked && !(menu.boot && checks.padCheck())) || !checks.reader ||
+        menu.software.busy || store.working
       const checked = store.checked ? 'Last checked ' + new Date(store.checked).toLocaleString(undefined,
         { dateStyle: 'medium', timeStyle: 'short' }) : 'No checks yet'
       return { title: remote ? 'Shop Checks' : 'Gallery Checks', detail: blocked ? 'Check the saved shop files.' : checks.message || checked,

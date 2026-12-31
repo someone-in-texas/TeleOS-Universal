@@ -236,7 +236,9 @@ class UpdateManager {
     if (listing && key === 'updIssues') return menu.problem('Managed Locally', software.issues.join('\n'))
     if (listing && key === 'updHelp') {
       return menu.problem('Local installations', 'A shared game or controller can declare a public GitHub repository. ' +
-        'Manage local checkouts separately. Bundled packages update with Universal. This development build has no console update channel.')
+        'Manage local checkouts separately. Bundled packages update with Universal. ' +
+        (menu.boot ? 'Find TeleOS updates in System → System settings.' :
+          'This development build has no console update channel.'))
     }
     const item = layer.item
     if (!listing && (key === 'updHide' || key === 'updMute')) {

@@ -1,5 +1,10 @@
 # TeleOS Universal changes
 
+## TeleOS Universal 3.0.2 · Boot integration, build 99
+
+- Boot sessions start in full screen unless you saved a different choice. Open the operator panel through **Settings → System → System settings**.
+- On Boot, use a gamepad to check a trusted shop or game preview before the separate installation or update confirmation. Desktop sessions retain their existing controls and defaults.
+
 ## TeleOS Universal 3.0.2 · Development preview, build 98
 
 - Use Power in full screen. On a controller, press Up from a game cover and A to see the warning. Closing the window or choosing Quit uses the same shutdown sequence.

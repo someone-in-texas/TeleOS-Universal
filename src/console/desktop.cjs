@@ -9,6 +9,7 @@ const { preferences } = require('../host/isolation.cjs')
 const { channels, channelService } = require('../host/channels.cjs')
 const { nativePower, powerReader } = require('../host/native-power.cjs')
 const { fileDialogs, parentFocused } = require('../host/file-dialogs.cjs')
+const { bootSettings } = require('../host/boot.cjs')
 const { openHome } = require('../runtime/cartridge.cjs')
 const { GameLibrary } = require('../runtime/library.cjs')
 const { LocalShops } = require('../runtime/local-shops.cjs')
@@ -65,14 +66,16 @@ function homeView(home, smoke, previews) {
 }
 
 class Desktop {
-  constructor(target, storage, smoke, fail, home, subscriptions, login, services, progress) {
+  constructor(target, storage, smoke, fail, home, subscriptions, login, distribution, progress) {
+    const services = distribution?.services
     this.storage = storage
     this.smoke = smoke
     this.screenReader = target.platform === 'linux' && app.commandLine.hasSwitch('force-renderer-accessibility')
     this.fail = fail
     this.root = app.getAppPath()
     this.catalog = galleryStore(subscriptions, storage)
-    this.menu = new ConsoleMenu(home, storage, target.id)
+    this.systemSettings = bootSettings(target.id, distribution?.root, smoke)
+    this.menu = new ConsoleMenu(home, storage, target.id, !!this.systemSettings)
     this.menu.screenReader = this.screenReader
     const work = smoke ? { width: 1152, height: 648 } : initialSize(require('electron').screen.getPrimaryDisplay().workAreaSize)
     // Offscreen surfaces can include the parent frame (37 px on Weston).
@@ -472,8 +475,11 @@ class Desktop {
 
   async withSheet(show) {
     const { window, menu } = this
-    const allowed = () => this.active && !this.ending && !this.transitioning && !menu.full &&
-      !window.isDestroyed() && !window.isFullScreen() && !window.isMinimized()
+    // Only the trusted operator panel can cover a full-screen window.
+    const system = !!this.systemSettings && show === this.systemSettings
+    const allowed = () => this.active && !this.ending && !this.transitioning &&
+      !window.isDestroyed() && !window.isMinimized() &&
+      (system || (!menu.full && !window.isFullScreen()))
     if (this.sheetOpen || !allowed()) return
     const revision = ++this.sheetRevision
     this.sheetOpen = true
@@ -483,6 +489,7 @@ class Desktop {
       menu.history.sheet(true)
       this.present()
       const result = await show()
+      if (system && allowed()) window.focus()
       if (revision !== this.sheetRevision || !allowed()) return
       if (!this.smoke && !await parentFocused(window)) return
       if (revision === this.sheetRevision && allowed()) return result
@@ -867,13 +874,20 @@ class Desktop {
     if (effect?.type === 'wireless') menu.wireless.action(effect.key)
     if (effect?.type === 'control') this.controllers.hub.control(effect.index, effect.key)
     if (effect?.type === 'update') this.updates.action(effect.key)
-    if (effect?.type === 'catalog') menu.catalogChecks?.action(effect.key)
+    if (effect?.type === 'catalog') menu.catalogChecks?.action(effect.key, pad && player)
     if (effect?.type === 'repository') menu.repositories.action(effect.key)
     if (effect?.type === 'package') menu.packages?.action(effect.key, pad && player)
     if (effect?.type === 'gameAccess') return this.gameAccess.choose(effect.key)
     if (pad && ['up', 'down'].includes(key) && !previous) this.controllers.hub.release(0, { keepHint: true })
     if (pad && previous?.key === 'order' && menu.layer !== previous) this.controllers.hub.release()
     switch (effect) {
+      case 'bootSettings':
+        if (this.systemSettings && this.ready && !this.log && menu.phase === 'home' &&
+            menu.settingsPane === 'system' && menu.layer.focus === effect) {
+          const opened = await this.withSheet(this.systemSettings).catch(() => false)
+          if (opened === false) this.toast('System settings unavailable. Return to Boot to try again.')
+        }
+        return
       case 'refocus': return this.present()
       case 'play': return this.play()
       case 'resume': return this.play(undefined, menu.suspendedID)
@@ -1061,7 +1075,7 @@ async function runConsole(target, storage, smoke, fail, login, scope, distributi
   }
   const subscriptions = new LocalShops(home, storage)
   await subscriptions.open()
-  const desktop = new Desktop(target, storage, smoke, fail, home, subscriptions, login, distribution?.services, progress)
+  const desktop = new Desktop(target, storage, smoke, fail, home, subscriptions, login, distribution, progress)
   if (!smoke) return desktop.open(distribution?.prepareControllers)
   const { checkAndClose } = require('../checks/progress.cjs')
   return checkAndClose(async () => {

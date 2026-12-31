@@ -14,9 +14,9 @@ const toggles = ['chimes', 'haptics', 'lights', 'tvScale', 'fullAtLaunch', 'redu
 const clamp = (n, maximum) => Math.min(maximum, Math.max(0, n))
 const cycle = (n, step, length) => (n + step + length) % length
 
-function preferences(data) {
+function preferences(data, fullAtLaunch = false) {
   const values = { music: 2, previousVolume: 2, chimes: true, haptics: true, lights: true,
-    tvScale: true, fullAtLaunch: false, reduced: false }
+    tvScale: true, fullAtLaunch, reduced: false }
   for (const key of toggles) {
     if (typeof data?.[key] === 'boolean') values[key] = data[key]
   }
@@ -32,14 +32,15 @@ class ConsoleMenu {
   #rowPositions = new WeakMap()
   #lastCover
 
-  constructor(home, storage, target) {
+  constructor(home, storage, target, boot = false) {
     this.home = home.shops ? home : { ...home, shops: [] }
     this.storage = storage
     this.history = new History(storage)
     this.target = target
     this.mac = target.startsWith('macos-')
     this.settingsNav = new SettingsNavigation()
-    this.settings = preferences(storage.values.settings)
+    this.boot = boot === true && target === 'linux-x64'
+    this.settings = preferences(storage.values.settings, this.boot)
     this.shortcuts = new Shortcuts(this.mac, storage.values.keyboardShortcuts)
     this.mutedShops = new Set(Array.isArray(storage.values.mutedShops) ?
       storage.values.mutedShops.filter(id => typeof id === 'string') : [])
@@ -498,6 +499,8 @@ class ConsoleMenu {
       return
     }
     if (layer && !this.items.some(item => item.key === key)) return
+    if (this.boot && this.settingsPane === 'system' && key === 'bootSettings' &&
+        layer.focus === key && !this.changing) return 'bootSettings'
     if (layer?.key === 'about' && key === 'compatibility') return 'compatibility'
     if (layer?.key === 'compatibility') return { type: 'compatibility', key }
     if (layer?.key === 'saves' && key !== 'back') return { type:'saves', key }
