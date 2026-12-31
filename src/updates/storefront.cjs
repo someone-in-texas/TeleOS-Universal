@@ -10,7 +10,7 @@ const { shopKey } = require('./approvals.cjs')
 const { verifiedTag } = require('./releases.cjs')
 const { offers } = require('./resolver.cjs')
 const { shopSnapshot } = require('./github.cjs')
-const { fetchMedia, readMedia, manifest } = require('./shop-media.cjs')
+const { fetchMedia, readMedia, priorMediaDigest, manifest } = require('./shop-media.cjs')
 const { reconcileShop, rememberListing, checkedSources } = require('./shop-history.cjs')
 const { loadPreview } = require('./preview.cjs')
 
@@ -75,6 +75,23 @@ async function readCandidate(access, tag, expected, signal) {
   return { ...media, revision }
 }
 
+// A player may have already accepted every destination on an older
+// reader. Rebuild that exact commit, including its original asset digest.
+// No new listing, changed pin, permission or source decision can enter.
+async function earlierSnapshot(previous, live, next, signal) {
+  const { revision: current, history } = previous
+  const prior = current.commit === next.revision.commit ? next :
+    await readCandidate(live.accepted, current.tag, current, signal)
+  const { contents, moves } = prior.revision
+  check(moves && isDeepStrictEqual(prior.revision, { ...current, contents, moves }) &&
+    next.revision.contents === contents && next.revision.moves === moves &&
+    priorMediaDigest(prior.cache) === current.contents)
+  const state = reconcileShop(prior.shop, history)
+  check(!state.changed.length && !state.sources.retired.length && !state.sources.skipped.length &&
+    isDeepStrictEqual(state.history, history))
+  return { ...prior, history, sources: state.sources }
+}
+
 // A failed check leaves the accepted revision and all permissions alone.
 // During install a new offer blocks activation until independently reviewed.
 // Missing media can be repaired at the exact accepted commit, even after
@@ -98,13 +115,18 @@ async function reviewStorefront(source, {
   if (!same || recover) {
     next = await readCandidate(live, live.tag, current ?? live.discovered, signal)
     const changed = !current || offers(current, next.revision)
-    if (!changed) {
+    const earlier = !changed && !current.moves && next.revision.moves
+    if (earlier) {
+      check(isDeepStrictEqual(next.revision.tag, current.tag))
+      next = await earlierSnapshot(previous, live, next, signal)
+      if (verify) next = undefined
+    } else if (!changed) {
       check(next.revision.contents === current.contents && isDeepStrictEqual(next.revision.tag, current.tag))
       if (recover && !same) next = await readCandidate(live.accepted, current.tag, current, signal)
       else if (!recover) next = undefined
       if (next) check(isDeepStrictEqual(next.revision, current))
     }
-    if (next) {
+    if (next && !earlier) {
       check(!verify)
       const result = reconcileShop(next.shop, previous?.history, !changed, sources)
       if (result.sources) next.sources = result.sources

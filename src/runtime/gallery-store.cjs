@@ -5,7 +5,7 @@ const { seed, edition, verifyEvidence, reconcile, remember } = require('../packa
 const { accepting } = require('../updates/source-history.cjs')
 const { readShop } = require('../packages/shop.cjs')
 const { reviewGallery, confirmGallery, refreshGallery, encodeGallery, decodeGallery, maximum,
-  previousGallery, recoverGallery } = require('../updates/gallery.cjs')
+  previousGallery, recoverGallery, earlierReader, restoreEarlierReader } = require('../updates/gallery.cjs')
 const { membership, manual, changeMembership } = require('./gallery-membership.cjs')
 const { contentCache } = require('./catalog-cache.cjs')
 const { retireApprovals } = require('./shop-permissions.cjs')
@@ -70,11 +70,13 @@ class GalleryStore {
       if (!instance && saved === undefined) return
       check(saved?.format === 1 && Number.isSafeInteger(saved.checked) && saved.checked >= 0)
       check(saved.instance === instance)
-      const kind = edition(saved.revision)
+      const kind = earlierReader(saved.revision) ? 'earlier' : edition(saved.revision)
       const data = evidence(saved)
       const missing = this.#missing = saved.cache !== undefined && this.#cache.missing(saved.cache)
       let next
-      if (saved.cache !== undefined && !missing) {
+      if (kind === 'earlier') {
+        next = restoreEarlierReader(saved, missing ? undefined : this.#cache.read(saved.cache), included.files)
+      } else if (saved.cache !== undefined && !missing) {
         const bytes = this.#cache.read(saved.cache)
         next = decodeGallery(bytes, saved.cache, saved.revision, data)
       } else if (kind === 'previous') {
@@ -91,7 +93,7 @@ class GalleryStore {
         display(included?.shop, undefined, undefined, true).publish()
         return
       }
-      this.#legacy = kind === 'previous'
+      this.#legacy = kind === 'previous' || kind === 'earlier'
       this.#adopt(next, display(included?.shop, next, instance))
     } catch {
       this.#blocked = true
@@ -258,7 +260,8 @@ class GalleryStore {
       const old = this.#saved?.cache
       this.#verify()
       if (next) pending = this.#cache.stage(encodeGallery(next))
-      const cache = pending?.digest ?? (this.#missing ? undefined : old)
+      const replaced = old && earlierReader(this.#saved.revision)
+      const cache = pending?.digest ?? (this.#missing || replaced ? undefined : old)
       if (this.#missing && pending?.digest === old) this.#settings()
       else this.#verify()
       const checked = now()

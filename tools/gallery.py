@@ -11,7 +11,7 @@ def with_gallery(project, plan):
     previous = read_json(root / "mac/gallery.json")
     seed = read_json(root / "gallery-v1.json")
     check(seed == {**previous, "version": "1.2.8", "manifest": GALLERY["1.2.8"],
-                   "moves": GALLERY_MOVES["1.2.8"], "commit": "6163ce6d3fcd87c567d2a5f7a6067f5a7e4f0928"},
+                   "moves": GALLERY_MOVES["1.2.8"], "commit": "2407e531487d76bbfc8cee7fada546aef78aec62"},
           "unreviewed Game Gallery selection")
     prefix = "Shops/Game Gallery/"
     resources = plan.manifest["resources"]
