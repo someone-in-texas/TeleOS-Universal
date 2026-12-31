@@ -1250,6 +1250,12 @@ async function verifyConsole(desktop, stage) {
   assert.equal(menus.main.getMenuItemById('close').enabled, true)
   assert.equal(menus.launcher.getMenuItemById('resume').enabled, true)
   if (comet) {
+    // Home can show Controllers while the final save is still in flight.
+    // Observe that same drain, with its original deadline, before checking
+    // the live document and the committed slot independently.
+    assert.ok(game.saves.frozen && game.saves.draining)
+    await game.saves.draining
+    assert.equal(game.saves.lastFailure, undefined)
     await until(game.contents, function checkpointed() {
       if (TeleOS.saves?.version !== 1 || !TeleOS.suspended ||
           localStorage.getItem(Circuit.slotKey(0)) !== null) return false
@@ -1257,7 +1263,9 @@ async function verifyConsole(desktop, stage) {
       return live.t >= 1 && live.trace.lanes.length >= 6 && live.trace.lanes.length === live.trace.scores.length
     })
     const snapshot = desktop.progress.open().run({op:'snapshot', id:game.metadata.id})
-    assert.ok(snapshot.slots[0].record && !snapshot.warning && snapshot.activeBytes > 0)
+    assert.ok(!snapshot.warning)
+    assert.ok(snapshot.slots[0].record)
+    assert.ok(snapshot.activeBytes > 0)
   }
   const time = () => summary(menu.history.entry(menu.home.game)).total
   const elapsed = time()

@@ -391,6 +391,11 @@ async function homeReceipts(desktop) {
     await warnings.show(batteryHint({ kind: 'pad', index: 3 }))
     await notice.show({ text: 'Screenshot saved', success: true, preview: { width: 2, height: 2, rgba } })
     assert.ok(!notice.surface && !warnings.surface)
+    // This synthetic marker must outlive the compositor round trips.
+    // Keep it in the test window until both captures restore receipts.
+    // Otherwise expiry could be mistaken for successful suppression.
+    assert.ok(notice.visible && notice.timer)
+    clearTimeout(notice.timer)
     await until(contents, function samePage() {
       const card = document.querySelector('#receipts [data-kind=capture]')
       return card?.querySelector('[role=status]')?.textContent === 'Screenshot saved' &&
@@ -414,10 +419,13 @@ async function homeReceipts(desktop) {
     }
     // Establish that the marker reached the compositor before trying to
     // suppress it. Both reads during capture must be clean on the first try.
-    for (let tries = 0; !await visible(); tries++) {
-      assert.ok(tries < 8, 'Missing test thumbnail')
-      await read(contents, async function nextFrame() { await new Promise(requestAnimationFrame) })
+    const marker = async () => {
+      for (let tries = 0; !await visible(); tries++) {
+        assert.ok(tries < 8, 'Missing test thumbnail')
+        await read(contents, async function nextFrame() { await new Promise(requestAnimationFrame) })
+      }
     }
+    await marker()
     const a = host.captureTarget(), b = host.captureTarget()
     try {
       try {
@@ -433,6 +441,7 @@ async function homeReceipts(desktop) {
     await until(contents, function visibleAgain() {
       return getComputedStyle(document.getElementById('receipts')).opacity === '1'
     })
+    await marker()
   } finally {
     notice.close()
     warnings.close()
