@@ -84,12 +84,30 @@ async function verifyUSB(desktop) {
   }), [17, 0, 'standard', null, null, false, false])
   input(rest)
   await released()
+  // The host can see neutral before the game has painted the release or
+  // finished reading its saves. Check the game side before requesting Home.
+  await until(game.contents, function usbReleased() {
+    const pad = navigator.getGamepads()[0]
+    return document.readyState === 'complete' && !document.body.matches('[aria-busy=true]') &&
+      pad?.id === 'f00d-0007-Survey Pad' && !pad.buttons.some(button => button.pressed)
+  })
+  await read(game.contents, function releasedFrame() {
+    return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))
+  })
   const home = Buffer.from(rest)
   home[1] = 2
   input(home)
   await changed(() => game.suspended && menu.phase === 'home', 'USB Home button')
   input(rest)
   await released()
+  // The menu changes first. Require a real checkpoint and a suspended
+  // renderer before Resume, keeping both normal session deadlines.
+  if (game.saves) {
+    assert.ok(game.saves.frozen && game.saves.draining)
+    await game.saves.draining
+    assert.equal(game.saves.lastFailure, undefined)
+  }
+  await until(game.contents, function usbPaused() { return TeleOS.suspended })
   await send('select')
   assert.equal(desktop.live.game, game)
   endpoint.simulate('close', 1)
