@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict')
 const { openCartridge } = require('../runtime/cartridge.cjs')
 const { pad } = require('./pads.cjs')
-const { read, until, retire } = require('./renderer.cjs')
+const { driverWait, read, until, retire } = require('./renderer.cjs')
 const { open } = require('./documents.cjs')
 const { completeTour, checkTour } = require('./comet-tour.cjs')
 const { timing } = require('./timing.cjs')
@@ -148,13 +148,15 @@ async function race(game, stage) {
 // Execute once in the game document. A slow host can miss an entire
 // countdown label between IPC calls. Require two different rendered positions
 // and a clock consistent with at least one real second of simulation.
-function firstSecondFlown() {
+// The offline Boot guest may need extra wall time to render the same
+// second. Keep the progress, timer, screen and monotonicity checks intact.
+function firstSecondFlown(timeout = 4500) {
   const duration = Circuit.tour[0].seconds
   const bar = document.getElementById('progress').firstChild
   const timer = document.getElementById('timer')
   return new Promise(resolve => {
     let frame, previous, issue = 'stalled'
-    const limit = setTimeout(() => finish(issue), 4500)
+    const limit = setTimeout(() => finish(issue), timeout)
     function finish(state) {
       clearTimeout(limit)
       cancelAnimationFrame(frame)
@@ -198,7 +200,7 @@ async function startFlight(game) {
   await until(contents, function firstFlight() { return document.body.dataset.page === 'flight' })
   await until(contents, pixels)
   for (const type of ['keyDown', 'keyUp']) contents.sendInputEvent({ type, keyCode: 'Space' })
-  const progress = await read(contents, firstSecondFlown)
+  const progress = await read(contents, firstSecondFlown, driverWait(4500))
   if (progress !== 'advanced') {
     const issue = ['view', 'clock', 'stalled'].includes(progress) ? progress : 'view'
     throw new Error('Flight progress check failed (' + issue + ')')

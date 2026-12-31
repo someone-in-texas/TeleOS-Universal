@@ -145,14 +145,14 @@ test('SETUP-04 split sessions never overlap and both must exit within their own 
 
 test('Comet Run verifies moving HUD and countdown even if the host missed the first label', async () => {
   const { firstSecondFlown } = require('../src/checks/comet.cjs')
-  function observe(frames) {
+  function observe(frames, timeout) {
     let callback, expire, ended = false
     const clock = t => Math.floor(t / 60) + '∶' + String(t % 60).padStart(2, '0')
     const bar = { style: {} }, timer = {}, page = { dataset: {} }
     const run = require('node:vm').runInNewContext('(' + firstSecondFlown.toString() + ')', {
       document: { body: page, getElementById: id => id === 'timer' ? timer : { firstChild: bar } },
       Circuit: { tour: [{ seconds: 90 }], time: clock },
-      setTimeout(fn, ms) { assert.equal(ms, 4500); expire = fn },
+      setTimeout(fn, ms) { assert.equal(ms, timeout ?? 4500); expire = fn },
       clearTimeout() { ended = true },
       requestAnimationFrame(fn) { callback = fn },
       cancelAnimationFrame() { callback = null }
@@ -162,7 +162,7 @@ test('Comet Run verifies moving HUD and countdown even if the host missed the fi
       page.dataset.page = screen
       timer.textContent = clock(90 - shown)
       bar.style.transform = 'scaleX(' + (elapsed / 90).toPrecision(6) + ')'
-      if (!pending) pending = run()
+      if (!pending) pending = run(timeout)
       else if (callback) callback()
     }
     if (!ended) expire()
@@ -176,4 +176,19 @@ test('Comet Run verifies moving HUD and countdown even if the host missed the fi
   assert.equal(await observe([[0.5], [2.1, 1]]), 'clock')
   assert.equal(await observe([[0], [1.2, 1, 'paused']]), 'view')
   assert.equal(await observe([[1.5], [1.1]]), 'view')
+
+  const guest = { platform: 'linux', arch: 'x64', env: {} }
+  const budget = require('node:vm').runInNewContext(
+    '(' + require('../src/checks/renderer.cjs').driverWait.toString() + ')', { process: guest })
+  assert.equal(budget(4500), 4500)
+  guest.env.TELEOS_BOOT_GUEST_TEST = '1'
+  assert.equal(budget(4500), 4500)
+  guest.env.TELEOS_PREVIEW_CHECK = '1'
+  assert.equal(budget(4500), 22500)
+  assert.equal(await observe([[0], [0.4], [1.5]], budget(4500)), 'advanced')
+  assert.equal(await observe([[0], [0.6], [0.6]], budget(4500)), 'stalled')
+  assert.equal(await observe([[0], [1.2, 0]], budget(4500)), 'clock')
+  assert.equal(await observe([[0], [1.5, 1, 'paused']], budget(4500)), 'view')
+  guest.platform = 'darwin'
+  assert.equal(budget(4500), 4500)
 })
