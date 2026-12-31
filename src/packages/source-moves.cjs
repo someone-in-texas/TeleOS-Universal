@@ -31,8 +31,14 @@ function check(ok) {
   if (!ok) throw new SourceMoveError()
 }
 
+// Match XML whitespace exactly. JavaScript trim() also removes NBSP
+// and an embedded byte order mark, neither of which is indentation.
+function fields(node, attributes, children) {
+  structure(node, attributes, children, text => text.replace(/[\t\n\r ]/g, ''))
+}
+
 function endpoint(node) {
-  structure(node, ['url', 'owner', 'repository', 'subdirectory'])
+  fields(node, ['url', 'owner', 'repository', 'subdirectory'])
   const { url, owner, repository, subdirectory } = node.attrs
   const { slug } = githubSource(url)
   check(url === 'https://github.com/' + slug && numeric(owner) && numeric(repository))
@@ -50,7 +56,7 @@ function readMoves(bytes, shop, entries = []) {
   try {
     check(Buffer.isBuffer(bytes) && bytes.length <= limit && !bytes.includes('<!'))
     const root = parse(bytes, limit)
-    structure(root, ['format', 'shop'], ['move'])
+    fields(root, ['format', 'shop'], ['move'])
     check(root.tag === 'sourceMoves' && root.attrs.format === '1' && root.attrs.shop === shop &&
       gameID(shop) && shop.includes('.') && root.children.length >= 1 && root.children.length <= 128)
     const names = new Map(), numbers = new Map(), owners = new Map(), people = new Map()
@@ -68,7 +74,7 @@ function readMoves(bytes, shop, entries = []) {
       bind(claimed, key, id)
     }
     for (const node of root.children) {
-      structure(node, ['id', 'kind'], ['from', 'to', 'reason'])
+      fields(node, ['id', 'kind'], ['from', 'to', 'reason'])
       const { id, kind } = node.attrs
       check(kind === 'cartridge' && gameID(id) &&
         ['from,to', 'from,to,reason'].includes(node.children.map(n => n.tag).join(',')))
