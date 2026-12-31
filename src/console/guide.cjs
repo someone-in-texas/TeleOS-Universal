@@ -9,11 +9,11 @@ function release(version, build, date, changes, detail, edition = 'TeleOS Univer
 
 const releases = Object.freeze([
   release(version, teleosBuild, null, [
-    'Press Up from the first shelf to reach Wishlist and Refresh.',
-    'Automatic shop checks run sooner after a TeleOS upgrade.',
-    'Changing an installed game’s update source is a separate choice.'
-  ], 'If a publisher moves a game, choose Review New Source in Discover. For a trusted shop with the same verified owner, ' +
-     'you can use your controller. Your installed copy stays playable while you decide.'),
+    'Press Up on the first shelf for Wishlist and Refresh.',
+    'Automatic shop checks run sooner after an upgrade.',
+    'Choose Review New Source in Discover.'
+  ], 'If you trust the shop and the owner stays the same, you can review with a controller. ' +
+     'Changing an installed game’s update source is a separate choice. Keep playing while you decide.'),
   release('3.0.2', 98, 'Dec 29, 2026', [
     'Use Power and browse Play Stats with a controller in full screen.',
     'Review older progress in Save Data when a game supports it.'
