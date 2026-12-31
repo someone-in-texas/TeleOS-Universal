@@ -34,7 +34,9 @@ function snapshot({ library, value, previous, reopen = false, observe = false })
   const saved = !live || !live.equals(xml)
   const resources = new Map(), media = new Map()
   const catalog = readShop({
-    has:input.has,
+    // An accepted local manifest is only for browsing. Never let a newly
+    // added file in the working folder create a verified source transition.
+    has(file) { return !(reopen && file === 'TeleOS-Source-Moves.xml') && input.has(file) },
     get(file, max) {
       const bytes = file === name ? xml : input.get(file, max)
       const digest = hash(bytes)
@@ -43,6 +45,7 @@ function snapshot({ library, value, previous, reopen = false, observe = false })
       return bytes
     }
   })
+  check(!catalog.moves, 'Use the verified GitHub shop to review source moves')
   const shop = projectShop(catalog, media, 'local', previous)
   const record = subscription(folder, shop, xml, previous)
   shop.key = record.key

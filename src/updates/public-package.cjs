@@ -68,15 +68,20 @@ function selected(tree, prefix, standalone) {
 // object ID of each file. A controller has one XML file and no companions.
 async function inspect(item, options, listing) {
   allowed(options)
-  const { reader, signal, previous, upgrade, shared } = options
+  const { reader, signal, previous, upgrade, shared, migration } = options
+  // Preparing the destination for a proposed channel change checks it
+  // independently. Replacement still requires a live source decision.
+  if (migration) check(listing === pinnedListing && !upgrade && !shared &&
+    migration.kind === 'game' && !migration.channel && item.expectedID === migration.id && !item.access)
   if (shared !== undefined) check(listing === repositoryListing && !upgrade && !previous)
-  const replacing = upgrade && receiptKey(upgrade.installed)
+  const replacing = migration ? receiptKey(migration) : upgrade && receiptKey(upgrade.installed)
   if (listing === folderListing) check(!upgrade && !previous)
   else if (listing === repositoryListing) {
     check(previous === undefined && (!upgrade || (Object.keys(upgrade).length === 1 &&
       upgrade.installed.channel === 'repository')))
   } else if (upgrade) checkUpdateRoute(item, upgrade)
   const pin = await listing(item, { reader, signal, previous, installed: upgrade?.installed, shared,
+    ...(migration?.policy === 'release' && { requireRelease: true }),
     ...(listing === repositoryListing && options.authenticated === true && { authenticated: true }) })
   allowed(options)
   const { snapshot, release, bytes, prefix } = pin
@@ -156,7 +161,7 @@ async function download(item, expected, options, listing) {
   await snapshot.recheck()
   allowed(options)
   const hashes = Object.freeze(Object.fromEntries(Array.from(data, ([name, bytes]) => [name, hash(bytes)])))
-  const recheck = listing !== pinnedListing ? async () => {
+  const recheck = listing !== pinnedListing || options.migration ? async () => {
     allowed(options)
     await snapshot.recheck()
     allowed(options)

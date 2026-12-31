@@ -9,7 +9,7 @@ import unicodedata
 from xml.etree import ElementTree as ET
 
 from .safety import Invalid, check, safe, sha
-from . import validators
+from . import source_moves, validators
 
 MANIFEST = {"cartridge": "cartridge.xml", "controller": "Controller.xml", "shop": "TeleOS-Shop.xml"}
 LIMITS = {"cartridge": 8 * 1024**2, "controller": 65536, "shop": 262144}
@@ -23,7 +23,9 @@ GALLERY = {
     "1.2.1": "4d267e6694464052a7719f3bf71b7255686cd6e75290cc682ef496fb2d197608",
     "1.2.2": "332a852eb11746e38283e3b41b862992fca617e25747386c969a12cda69862f6",
     "1.2.3": "5bd557d70aa7d1b3fd20d6fa81d7f3e4b35ec460704f4835ad76161120dc08af",
+    "1.2.8": "9bf8d6e204a53cc65a162a78a1e76261a4ce8c80bde2e4aa84e3e0df67dd3677",
 }
+GALLERY_MOVES = {"1.2.8": "0878a11037a2d3399693a127687902bf0db49a28842c8de54316bba232d83bca"}
 BUTTONS = "south east west north leftShoulder rightShoulder leftTrigger rightTrigger view menu leftStick rightStick up down left right".split()
 AXES = ["leftX", "leftY", "rightX", "rightY"]
 DECLARATION = re.compile(
@@ -317,7 +319,25 @@ def shop(root, files):
     if identity == "org.teleos.game-gallery":
         # Only the reviewed catalog is eligible. Never resolve its listed packages.
         check(sha(files[MANIFEST["shop"]]) == GALLERY.get(version), "unreviewed Gallery catalog")
+        moves = files.get(source_moves.FILENAME)
+        check((sha(moves) if moves is not None else None) == GALLERY_MOVES.get(version),
+              "unreviewed or missing Gallery source history")
+        if moves is not None:
+            rows = {}
+            for item in root.findall("collection/cartridge"):
+                key = item.get("id")
+                row = rows.setdefault(key, {"kind": "cartridge", "id": key})
+                row.update(url=item.findtext("repository"), commit=item.findtext("commit"))
+                if item.find("identity") is not None:
+                    row.update(item.find("identity").attrib)
+                if item.find("subdirectory") is not None:
+                    row.update(subdirectory=item.findtext("subdirectory"))
+            try:
+                source_moves.validate(moves, identity, rows.values())
+            except ValueError as error:
+                raise Invalid(str(error)) from error
         return identity, version
+    check(source_moves.FILENAME not in files, "local folder bundles cannot declare repository moves")
     shape(root, "format", "id name publisher version description collection updatePolicy", "collection")
     policy(root, version, field(root, "updatePolicy", 16))
     groups = root.findall("collection")

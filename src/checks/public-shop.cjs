@@ -11,19 +11,20 @@ const address = 'https://github.com/example/coastline'
 const id = 'example.coastline'
 const revision = { source: address, owner: '410', repository: '412', branch: 'main', commit: 'd'.repeat(40) }
 
-function catalog(listings = games[4].xml, version = '1.0') {
-  const chosen = version === '1.0' ? revision : { ...revision, commit: 'e'.repeat(40) }
+function catalog(listings = games[4].xml, version = '1.0', moves) {
+  const chosen = version === '1.0' ? revision : { ...revision, commit: (moves ? 'f' : 'e').repeat(40) }
   const xml = '<shop format="1"><id>' + id + '</id><name>Coastline</name><publisher>Shore Studio</publisher>' +
     '<version>' + version + '</version><description>Independent games from the coast.</description>' +
     '<theme><logo>Coast.png</logo><accentColor>#FFBC72</accentColor></theme>' +
     '<collection name="After sunset">' + listings + '</collection></shop>'
   const files = new Map([['TeleOS-Shop.xml', Buffer.from(xml)], ['Coast.png', picture(160, 160)]])
+  if (moves) files.set('TeleOS-Source-Moves.xml', Buffer.from(moves))
   const tree = publicTree(files)
   const reads = [], requests = []
   const reader = async ({ source, current }, signal) => {
     assert.equal(source, address)
     requests.push(current)
-    return { revision: chosen, discovered: { id, policy: 'version' }, file(name, limit) {
+    return { revision: chosen, index: () => tree, discovered: { id, policy: 'version' }, file(name, limit) {
       reads.push(name)
       return tree.verify(name, files.get(name), limit)
     }, recheck() { signal.throwIfAborted(); return chosen } }
@@ -275,15 +276,22 @@ async function verifyPublicShop(desktop, { paint, keys, changed }) {
     await send('shop')
     await manage()
   }
+  await require('./source-review.cjs').verifySourceReview(desktop,
+    { catalog, choose, record, inventory, installable, changed, paint, manage })
   await remove()
   await send('home')
   if (installable) {
     assert.equal(inventory(), undefined)
     menu.shelf(game.id)
     await send('select')
+    // A source or installation review must never preapprove network access.
+    assert.equal(menu.layer.key, 'gameAccess')
+    assert.equal(menu.layer.focus, 'back')
+    assert.equal(desktop.live, null)
+    await click(menu.layer.offline)
     await until(desktop.live.game.contents, function standaloneAgain() {
       return TeleOS.id === 'example.painter' && localStorage.getItem('canvas') === '7' &&
-        document.body.textContent.includes('Installation test 2.0')
+        document.body.textContent.includes('Installation test 3.0')
     })
     await desktop.stop()
     menu.shelf()
@@ -292,7 +300,7 @@ async function verifyPublicShop(desktop, { paint, keys, changed }) {
   const folderPad = await require('./folder-shop.cjs').verifyFolderShop(desktop, { paint, changed })
   const linkedUpdate = await require('./listing-identity.cjs').verifyListingIdentity(desktop, { paint, changed })
   return { galleryMembership: true, publicShop: true, publicRemoval: true, freshTrust: true, publicRefresh: true,
-    publicPreview: true, identityPreview: true, linkedUpdate, folderGame: true, folderMapping: true, folderPad,
+    publicPreview: true, sourceReview: true, identityPreview: true, linkedUpdate, folderGame: true, folderMapping: true, folderPad,
     publicInstall: installable, publicUpdate: installable }
 }
 

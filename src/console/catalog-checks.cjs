@@ -3,6 +3,7 @@ const { CatalogSchedule, sourceReview } = require('../updates/catalog-schedule.c
 const { shopEntry, lookupEntry } = require('../runtime/shops.cjs')
 const { publicSlots } = require('../runtime/shop-permissions.cjs')
 const { PreviewShelf } = require('./preview-shelf.cjs')
+const { SourceMoveError } = require('../packages/source-moves.cjs')
 
 const day = 86400000
 
@@ -26,7 +27,7 @@ class CatalogChecks {
     this.previews = new PreviewShelf(host.menu.home, host.storage)
   }
 
-  get included() { if (this.gallery?.shop) return this.gallery }
+  get included() { if (this.gallery?.shop || this.gallery?.repairable) return this.gallery }
 
   forShop(shop) {
     if (!shop) return
@@ -53,7 +54,7 @@ class CatalogChecks {
     if (panel?.key === 'listing' || panel?.key === 'browseShop') return this.forShop(menu.shops.current)
     if (panel?.key === 'shops') {
       if (panel.kind === 'public') return this.subscriptions?.store(panel.source)
-      if (panel.kind !== 'gallery' || this.included?.shop.key !== panel.source) return
+      if (panel.kind !== 'gallery' || this.included?.shop?.key !== panel.source) return
     }
     return this.included
   }
@@ -277,10 +278,11 @@ class CatalogChecks {
     const title = store === this.included ? 'Gallery' : 'shop'
     state.message = 'Checking the ' + title + '…'
     let changed
-    try { changed = await store.refresh(options) } catch {
+    try { changed = await store.refresh(options) } catch (error) {
       if (options.active()) {
         state.failed = true
-        state.message = 'Couldn’t verify the ' + title + '. Your catalog is unchanged.'
+        state.message = error instanceof SourceMoveError ? error.message + ' Your catalog is unchanged.' :
+          'Couldn’t verify the ' + title + '. Your catalog is unchanged.'
       }
       return
     }
@@ -291,6 +293,9 @@ class CatalogChecks {
     if (!options.active()) return
     state.failed = false
     state.message = 'The ' + title + (changed ? ' has been updated.' : ' is up to date.')
+    if (Object.values(store.shop.items ?? {}).some(item => item.sourcePending)) {
+      state.message += ' Choose Review New Source in Discover to check a moved game.'
+    }
     if (automatic && state.schedule.matches(this.#state(store).review)) {
       await this.previews.warm(store.shop, options, budget)
     }

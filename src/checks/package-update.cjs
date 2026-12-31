@@ -28,8 +28,8 @@ async function advance(desktop, specs, newer) {
   checks.reader = async (source, signal) => {
     if (source.kind !== 'shop') return api.reader(source, signal)
     assert.equal(source.previous, original.commit)
-    return { revision, file(name) { assert.equal(name, 'TeleOS-Shop.xml'); return xml },
-      recheck() { signal.throwIfAborted() } }
+    return { ...require('./public-source.cjs').catalogFiles(desktop, revision, xml),
+      recheck() { signal.throwIfAborted(); return revision } }
   }
   for (const key of ['home', 'shop', 'click-shops', 'click-catalogChecks', 'click-catalogOnce']) {
     await desktop.dispatch(key)

@@ -126,7 +126,7 @@ class Desktop {
     subscriptions.public.reader = smoke ? null : shopSnapshot
     this.menu.catalogChecks = new CatalogChecks(this, this.catalog, smoke ? null : publicSnapshot,
       Date.now, subscriptions.public)
-    this.menu.packages = new PublicManager(this, this.menu.catalogChecks)
+    this.menu.packages = new PublicManager(this, this.menu.catalogChecks, smoke ? null : url => shell.openExternal(url))
     this.menu.repositories = new RepositoryManager(this, smoke ? null : repositorySnapshot, subscriptions.public, login)
     this.shopManager = new ShopManager(this)
     this.management = new ShopManagement(this, subscriptions, choose, confirm,

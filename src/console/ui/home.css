@@ -99,11 +99,11 @@ img { -webkit-user-drag: none }
 @keyframes drift { from { transform: translateX(calc(-1 * var(--drift))) } to { transform: translateX(var(--drift)) } }
 body:is(.paused,.reduced) :is(#stars,.halo) { display: none }
 @media (prefers-reduced-motion: reduce) { body :is(#stars,.halo) { display: none } }
-header, .heading, .shelf, .tools, footer {
+:where(#home) header, .heading, .shelf, .tools, :where(#home) footer {
   position: absolute; display: flex; align-items: center; transform: translateY(-50%);
   inset-inline: var(--margin); text-shadow: 0 .2rem .5rem #02031790;
 }
-header { top: 9.3%; gap: 1.3rem }
+:where(#home) header { top: 9.3%; gap: 1.3rem }
 .brand, .status, #updateBadge { flex: none }
 #updateBadge {
   color: var(--night); background: #ffd478; font-size: 1.8rem; font-weight: 700; padding: .8rem 1.5rem;
@@ -253,7 +253,7 @@ body:not(.paused) .tools .hasNotice .shopArrival rect { animation: shimmer 4.05s
   background: linear-gradient(#ffffff61, #ffffff08), #0f1952cc; transform: scale(1.06);
 }
 .tools button:disabled { opacity: .42; filter: grayscale(1) }
-footer { top: 93.2%; border-top: max(1px,.1rem) solid #ffffff47; padding-top: 1.8rem; gap: 3.3rem }
+:where(#home) footer { top: 93.2%; border-top: max(1px,.1rem) solid #ffffff47; padding-top: 1.8rem; gap: 3.3rem }
 #powerHint { display: flex; align-items: center }
 footer button, #powerHint { gap: 1rem; font-size: 2rem; font-weight: 640; text-shadow: inherit }
 footer button:hover { color: var(--ice) }

@@ -194,7 +194,7 @@ function follows(previous, record) {
 
 // First installs reserve before linking. Replacements commit only after
 // verifying the exchanged directories. Both ledgers share one write.
-function reserveReceipt(storage, record, copies, { previous, backup, local, write = () => storage.write() } = {}) {
+function reserveReceipt(storage, record, copies, { previous, backup, local, decision, write = () => storage.write() } = {}) {
   requireIdle(storage)
   storage.checkCurrent()
   check(record.xmlOnly === (copies === undefined))
@@ -204,7 +204,9 @@ function reserveReceipt(storage, record, copies, { previous, backup, local, writ
       backup.before === localKey(local, record) && backup.version === local.version)
     recovery.set(record.id, backup)
   } else if (previous) {
-    check(receiptKey(book.get(record.id)) === receiptKey(previous) && follows(previous, record))
+    check(receiptKey(book.get(record.id)) === receiptKey(previous))
+    if (decision !== undefined) require('../runtime/source-review.cjs').migrationProof(decision, previous, record, true)
+    else check(follows(previous, record))
     check(backup?.id === record.id && backup.before === receiptKey(previous) && backup.version === previous.version)
     recovery.set(record.id, backup)
   } else check(!book.has(record.id) && !backup)

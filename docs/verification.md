@@ -77,6 +77,19 @@ npm run console:smoke -- --bundle official --orbit --linked --virtual-controller
 
 Omit `--split-console` for a single continuous session. To reproduce resource contention, replace it with `--parallel-console` to run both isolated consoles concurrently under the original shared 90-second limit. Linux, optional macOS, screenshots, individual helpers and the relocated preview retain their continuous sessions. Keep any earlier deadline failures with their original revision.
 
+### Source changes and release notes
+
+Run these on a disposable checkout before the native checks.
+
+```sh
+npm run shop:check -- --gallery
+node --test tests/gallery-source.test.cjs tests/source-moves.test.cjs tests/source-approval.test.cjs tests/source-controller.test.cjs tests/source-install.test.cjs tests/menu.test.cjs
+```
+
+The fixtures restore the old Gallery’s actual IDs, subdirectory, pin and reviewed manifest. Check that 1.2.7 is rejected and 1.2.8 leaves one pending game across both shelves. Repeat with missing cache files and a different shop. Check lost focus, disconnect, held input, changed trust, older receipts, edited copies, interrupted writes and offline recovery.
+
+With the channel and virtual controller helpers, the native shop check verifies a pending game, windowed links and acknowledgement, full-screen controller navigation and separate update consent. It runs offline with injected sources and a synthetic library. It also checks the dedicated Developer Log and the return to Settings. Repeat on each primary target and review the prompts on a physical display and controller before claiming hardware coverage.
+
 ### Disposable updates
 
 The full check uses native Git and the channel helper on synthetic repositories under the test checkout. It checks that ordinary player defaults stay off, verifies the exact old and new revisions, preserves local edits and tests recovery after interruption. It never uses your project as an update target. See [how to rerun the checkout tests](updates.md).

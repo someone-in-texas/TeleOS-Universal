@@ -84,11 +84,8 @@ async function verifyMembership(desktop, { paint, changed, keys }) {
     calls++
     assert.deepEqual(source, { source: seed.source, owner: seed.owner, repository: seed.repository,
       previous: seed.commit, kind: 'shop', branch: seed.branch })
-    return { revision, file(name, limit) {
-      if (files) return files.get(name, limit)
-      assert.equal(name, 'TeleOS-Shop.xml')
-      return xml
-    }, recheck() { signal.throwIfAborted(); return revision } }
+    return { ...require('./public-source.cjs').catalogFiles(desktop, revision, files ? undefined : xml),
+      recheck() { signal.throwIfAborted(); return revision } }
   }
   await click('githubShop')
   await until(contents, function addressEditor() { return document.activeElement?.id === 'repositoryURL' })

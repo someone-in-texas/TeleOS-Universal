@@ -94,7 +94,11 @@ function panelRows(panel) {
   for (const row of panel.rows) {
     const choice = button(row.key, '', 'choice')
     choice.disabled = row.disabled
-    if (typeof row.checked === 'boolean') {
+    if (row.github) {
+      choice.classList.add('githubLink')
+      choice.append(icon('link'))
+      choice.title = 'Open on GitHub'
+    } else if (typeof row.checked === 'boolean') {
       choice.setAttribute('role', 'checkbox')
       choice.setAttribute('aria-checked', String(row.checked))
       const box = element('span', 'sourceCheck', row.checked ? '✓' : '')
@@ -158,7 +162,7 @@ function panelRows(panel) {
       choice.title = 'Use a mouse or keyboard in windowed mode'
       choice.setAttribute('aria-description', choice.title)
       choice.append(hint)
-    } else if (!row.readOnly && !row.disabled && row.checked === undefined) {
+    } else if (!row.github && !row.readOnly && !row.disabled && row.checked === undefined) {
       const tail = element('span', 'arrow', '›')
       tail.setAttribute('aria-hidden', 'true')
       choice.append(tail)
@@ -222,29 +226,66 @@ function shortcutPanel(panel) {
 function guidePanel(panel) {
   const view = element('div', 'sheet guide')
   view.append(titleBar(panel.title))
-  if (panel.releases) {
-    view.append(element('p', 'byline', panel.detail))
-    const table = element('table', 'releases')
-    table.append(element('caption', '', 'TeleOS for Mac release history'))
-    const body = element('tbody')
-    for (const [version, build, summary] of panel.releases) {
-      const row = element('tr')
-      const name = element('th', '', 'Version ' + version)
-      name.scope = 'row'
-      row.append(name, element('td', '', 'Build ' + build), element('td', '', summary))
-      body.append(row)
-    }
-    table.append(body)
-    view.append(table)
-  } else {
-    const list = element('dl')
-    for (const [name, instruction] of panel.guide) {
-      list.append(element('dt', '', name), element('dd', '', instruction))
-    }
-    view.append(list)
+  const list = element('dl')
+  for (const [name, instruction] of panel.guide) {
+    list.append(element('dt', '', name), element('dd', '', instruction))
   }
-  view.append(panelRows(panel))
+  view.append(list, panelRows(panel))
   return view
+}
+
+// Keep the navigation buttons mounted on focus changes. Keyboard, pad and
+// pointer selection update one live article, without fetching a web page.
+function developerLog(panel) {
+  const view = element('div', 'settingsScreen developerLog')
+  const title = titleBar(panel.title, false)
+  title.classList.add('settingsTitle')
+  title.prepend(icon('book'))
+  title.append(element('span', '', 'Help & About'))
+  const list = element('nav', 'settingsRail releases')
+  list.setAttribute('aria-label', 'TeleOS versions')
+  panel.rows.forEach(({ key, label }, index) => {
+    const { date, edition, build } = panel.releases[index]
+    const item = button(key, '', 'releaseItem')
+    item.setAttribute('aria-controls', 'releasePage')
+    item.setAttribute('aria-label', [label, edition, 'Build ' + build, index ? date : 'Current build'].filter(Boolean).join(', '))
+    const text = element('span', '', label)
+    text.append(element('small', '', index ? date || 'Build ' + build : 'Current build'))
+    const arrow = element('span', 'arrow', '›')
+    arrow.setAttribute('aria-hidden', 'true')
+    item.append(icon(index ? 'calendar' : 'update'), text, arrow)
+    list.append(item)
+  })
+  const page = element('article', 'settingsPage releasePage')
+  page.id = 'releasePage'
+  page.setAttribute('aria-live', 'polite')
+  page.setAttribute('aria-atomic', 'true')
+  const hints = element('div', 'settingsHints releaseHints')
+  const done = button('back', 'Done', 'releaseDone', true)
+  done.prepend(icon('checkmark'))
+  hints.append(element('span', '', panel.pad ? '↑ ↓   Choose a release    ·    L / R   Skip five' :
+    '↑ ↓   Choose a release    ·    Click a version to read its notes'), done)
+  view.append(title, list, page, hints)
+  return view
+}
+
+function showRelease(layer, panel) {
+  const index = panel.rows.findIndex(row => row.key === panel.focus)
+  const page = layer.querySelector('.releasePage')
+  if (index < 0 || page.dataset.key === panel.focus) return
+  page.dataset.key = panel.focus
+  const { edition, build, date, changes, detail } = panel.releases[index]
+  const heading = element('header')
+  heading.append(element('h3', '', panel.rows[index].label), element('span', '', 'Build ' + build))
+  const bullets = element('ul')
+  for (const change of changes) bullets.append(element('li', '', change))
+  const footer = element('footer')
+  footer.append(element('span', '', [edition, index ? date : 'Installed version'].filter(Boolean).join('  ·  ')),
+    element('span', '', (index + 1) + ' of ' + panel.rows.length))
+  page.replaceChildren(heading, bullets)
+  if (detail) page.append(element('p', '', detail))
+  page.append(footer)
+  page.scrollTop = 0
 }
 
 function recordPanel(panel) {
@@ -374,13 +415,41 @@ function checkResults(groups) {
   return grid
 }
 
+function sourceSummary(model) {
+  const section = element('section', 'sourceSummary')
+  const owner = element('p', 'sourceOwner')
+  owner.append(element('bdi', '', model.name), element('span', '', '  ·  ' + model.owner))
+  section.append(owner)
+  const grid = element('div', 'sourcePair')
+  for (const point of model.points) {
+    const card = element('section', 'sourceEndpoint')
+    const address = element('b', '', point.address)
+    const folder = element('span', '', point.folder)
+    address.dir = folder.dir = 'ltr'
+    card.append(element('h3', '', point.name), address, folder, element('small', '', point.version))
+    grid.append(card)
+  }
+  section.append(grid)
+  if (model.reason) {
+    const message = element('p', 'sourceQuote')
+    const reason = element('bdi', '', '“' + model.reason + '”')
+    message.append(element('strong', '', 'From the publisher  '), reason)
+    section.append(message)
+  }
+  if (model.steps > 1) section.append(element('p', 'instructions', model.steps + ' moves in the source history'))
+  return section
+}
+
 function basicPanel(panel) {
   if (panel.editor) return repositoryPanel(panel)
-  if (panel.guide || panel.releases) return guidePanel(panel)
+  if (panel.releases) return developerLog(panel)
+  if (panel.guide) return guidePanel(panel)
   if (panel.record) return recordPanel(panel)
   if (panel.key === 'keys') return shortcutPanel(panel)
   const view = element('div', 'sheet')
   const bar = titleBar(panel.title)
+  if (panel.summary) view.classList.add('moveSummary')
+  if (panel.sourceDetails) view.classList.add('moveDetails')
   view.append(bar)
   if (panel.player) view.append(playerHeader(panel.player))
   if (panel.heading) {
@@ -410,6 +479,7 @@ function basicPanel(panel) {
       address.dir = 'ltr'
       body.append(address)
     }
+    if (panel.summary) body.append(sourceSummary(panel.summary))
     if (panel.text) body.append(element('p', '', panel.text))
     if (panel.controls) body.append(element('p', 'instructions', panel.controls))
     if (panel.results) body.append(checkResults(panel.results))
@@ -643,6 +713,10 @@ function panelRenderer(layer) {
       layer.dataset.panel = panel.key
       layer.replaceChildren(view)
       if (panel.store || panel.shop || panel.selector || panel.manager) fitShopText(layer)
+      if (panel.key === 'packagePad' && panel.summary) {
+        const area = view.querySelector('.description')
+        if (area.scrollHeight > area.clientHeight + 1) view.classList.add('compactMove')
+      }
       if (top && layer.querySelector('.choices')) layer.querySelector('.choices').scrollTop = top
       if (rankingTop) view.querySelector('.rankings').scrollTop = rankingTop
       if (position && check === view.querySelector('[role=checkbox]')?.dataset.id) {
@@ -670,6 +744,7 @@ function panelRenderer(layer) {
       const active = document.activeElement
       return layer.contains(active) && active.matches('button:enabled') ? active : layer.querySelector('.date.current')
     }
+    if (panel.releases) showRelease(layer, panel)
     if (panel.selector) selectorHelp(layer, panel)
     if (panel.manager) managerHelp(layer, panel)
     if (panel.shop?.wishlist) {

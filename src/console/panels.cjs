@@ -258,7 +258,8 @@ function describe(menu, layer) {
       return { title: helpTitle(mac), guide: guide(menu), rows: [done] }
     case 'consoleLog':
       return { title: 'TeleOS Developer Log', detail: 'Universal development  ·  ' + buildLabel(menu),
-        releases, rows: [done] }
+        releases, pad: menu.pad,
+        rows: releases.map(({ version }, index) => row('release-' + index, 'Version ' + version)) }
     case 'about':
       return { title: 'TeleOS Universal', detail: buildLabel(menu) + '  ·  ' + menu.target,
         text: copyright() + '  ·  Games run in Chromium with Electron.' +

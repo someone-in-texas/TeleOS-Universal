@@ -63,7 +63,7 @@ function card(menu, store, item, index, arrivals) {
     (local.version ? 'Installed version ' + local.version + '. ' : '') + 'Open the listing to review version ' + update + '.'
   const minimum = details?.minimum
   const suspended = local && kind === 'game' && menu.suspendedID === id
-  const state = !compatible(version, minimum) ? ['lock', local ? 'Installed · Needs ' + minimum : 'TeleOS ' + minimum + '+']
+  const state = item.sourcePending ? ['shield', 'Source change pending'] : !compatible(version, minimum) ? ['lock', local ? 'Installed · Needs ' + minimum : 'TeleOS ' + minimum + '+']
     : update ? ['update', 'Update to ' + update] : suspended ? ['pausedGame', 'Suspended']
       : local ? ['installedGame', 'Installed'] : item.access ? ['compass', 'Developer site']
         : arrivals.has(id) ? ['arrival', 'New'] : []
@@ -160,20 +160,25 @@ function listing(menu, layer) {
   const online = shopEntry(current, selected) && checks
   const lookup = checks && lookupEntry(current, selected)
   const savedVersion = item.details?.version && 'v' + item.details.version
-  const state = local ? 'In your library' : item.preview ? detail([savedVersion, 'Saved preview'])
+  const move = menu.packages?.sourceStatus?.(selected, current)
+  const state = item.sourcePending ? 'Source Change Pending' : local ? 'In your library' : item.preview ? detail([savedVersion, 'Saved preview'])
     : item.repository ? 'Unchecked repository' : current.channel === 'public' ? 'Shop folder' : 'Local package'
   const status = (online || rollingEntry(current, selected) || folderEntry(current, selected)) &&
     menu.packages?.status(selected)
   const limit = status?.limit && local ? 'The update ' + status.limit.replace(/^Requires /, 'requires ') +
-    (local.version ? '. Version ' + local.version + ' is installed.' : '.') : status?.limit
-  const site = !local && developerSite(item)
+    (local.version ? '. Version ' + local.version + ' is installed.' : '.') : move?.limit || status?.limit
+  const site = !local && !item.sourcePending && developerSite(item)
   const info = item.details
   const network = item.kind === 'game' && !item.access && menu.shops.trust.trusted(current) && info?.network
   const source = network ? network === 'offline' ? 'Plays offline' : 'Requests HTTPS access' :
     item.repository?.replace(/^https:\/\/github\.com\//, '') || (item.folder && 'Local folder')
-  const buttons = installs(menu, selected, local, status)
+  const buttons = move ? [] : installs(menu, selected, local, status)
   const update = status?.offer && local && menu.packages.update(selected)
-  return { title: item.label, detail: detail([summary(item), state]), text: item.description, cover: item.cover,
+  const text = item.sourcePending ? 'This shop now lists the game at a new location. ' +
+    (game ? 'You can still play your copy. Accepting the listing won’t change where your updates come from.' :
+      'Compare both sources before you decide. Other games in this shop are still available.') :
+    move?.offer?.replacing ? 'Your copy still uses its previous source. Review a separate update to switch it.' : item.description
+  return { title: item.label, detail: detail([summary(item), state]), text, cover: item.cover,
     address: site?.url, store: shopHeader(menu),
     listing: { saved, readOnly: data.readOnly, developer: info?.developer, facts: summary(item),
       state: update ? 'Installed ' + versionChange(update, status.offer) : state,
@@ -183,10 +188,12 @@ function listing(menu, layer) {
     controls: limit || layer.previewMessage || (item.note && item.description !== item.note ? item.note : undefined),
     rows: [
       ...(game ? [row('play', local.id === menu.suspendedID ? 'Resume' : 'Play')] : []),
+      ...(move ? [row('pkgSource', item.sourcePending ? 'Review New Source…' : 'Change Update Source…',
+        move.reason || (item.sourcePending ? 'Check the old and new sources' : 'Review a separate update'), !!move.reason)] : []),
       ...buttons.filter(button => ['pkgUpdate', 'pkgInstall'].includes(button.key)),
       ...(available ? [row('reviewShop', layer.working ? 'Checking files…' : 'Review Installation…',
         reason, !!reason || !!layer.working)] : []),
-      ...(!local && item.access ? [row('site', site ? site.title + '…' : 'Developer site',
+      ...(!local && !item.sourcePending && item.access ? [row('site', site ? site.title + '…' : 'Developer site',
         !site ? 'Check address' : menu.desktopBlocked ? 'Windowed desktop only' : '', !site || menu.desktopBlocked)] : []),
       row('shopAbout', 'About'), ...(count ? [row('shopPreview', 'Previews', (layer.photo + 1) + ' / ' + count)] : []),
       ...(item.preview?.log ? [row('shopLog', 'Dev log')] : game && local.hasLog ? [row('log', 'Dev log')] : []),
@@ -275,6 +282,8 @@ function shopReading(menu, action) {
     }
     if (item.preview) {
       lines.push('Saved public preview. Check the package again before installing.')
+    } else if (item.sourcePending) {
+      lines.push('Source change pending. Review the new repository before installing. Your current game stays playable.')
     } else lines.push('Repository unchecked. Review the source before installing.')
   } else lines.push('Shop folder  ·  ' + item.folder, 'Installs an independent local copy.')
   if (local) lines.push(...installation(menu, item, local))
@@ -315,6 +324,8 @@ function management(menu, layer) {
       rows.push(row('catalogChecks', 'Refresh', 'Daily checks ' + menu.catalogChecks.status.toLowerCase()))
     }
     if (selected) {
+      const pending = Object.values(shop.items).filter(item => item.sourcePending).length
+      if (pending) rows.push(row('sourceChanges', 'Sources (' + pending + ')', 'Review pending game sources'))
       const reason = pages.trust.blocked(shop) ? 'Check preferences' : window ||
         (!trusted && menu.suspended ? 'Close the game first' : '')
       rows.push({ ...row('gameTrust', trusted ? 'Untrust' : 'Trust shop',
@@ -322,7 +333,11 @@ function management(menu, layer) {
       const buttons = permissions(menu)
       approved = buttons[0]?.key === 'pkgDisable'
       rows.push(...buttons)
-    } else if (gallery) warning = 'The saved Game Gallery files are unavailable.'
+      if (pending) warning = pending === 1 ? 'One game has a source change pending.' :
+        pending + ' games have source changes pending.'
+    } else if (gallery) warning = menu.catalogChecks?.gallery?.repairable ?
+      'Use Refresh to restore the saved Gallery from its original source.' :
+      'Check the saved Gallery files. Keep the subscription and restore a verified library backup.'
     else warning = entry.repairable ? 'The saved catalog is unavailable. Check the source to recover it.' :
       'Check the saved listing history. Automatic checks and installs are paused.'
     if (!gallery || menu.catalogChecks?.gallery?.registered) {
@@ -393,7 +408,7 @@ function shopPanel(menu, layer) {
       const { store, busy, status, schedule } = checks
       if (!store) return { title: 'Shop unavailable', rows: [done] }
       const remote = store !== checks.included
-      const repair = remote && !!store.repairable && store.blocked && !schedule.damaged
+      const repair = !!store.repairable && store.blocked && !schedule.damaged
       const blocked = (checks.blocked && !repair) || menu.home.localShops?.blocked
       const disabled = blocked || menu.desktopBlocked || !checks.reader || menu.software.busy || store.working
       const checked = store.checked ? 'Last checked ' + new Date(store.checked).toLocaleString(undefined,

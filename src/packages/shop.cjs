@@ -1,5 +1,6 @@
 'use strict'
 const { catalog } = require('./catalog.cjs')
+const moves = require('./source-moves.cjs')
 const { readGame, gameListing } = require('./cartridge.cjs')
 const { personalProfile } = require('../input/manifest.cjs')
 const { artInfo } = require('./art.cjs')
@@ -10,7 +11,7 @@ const MiB = 1024 ** 2
 
 // The source is a map or an explicitly bounded file reader. Only follow
 // author-declared resources. No repository, preview URL or script is opened.
-function readShop(files, { page } = {}) {
+function readShop(files, { page, omitTheme = false } = {}) {
   let remaining = 512 * MiB
   function read(name, max) {
     const limit = Math.min(max, remaining)
@@ -48,7 +49,7 @@ function readShop(files, { page } = {}) {
     charge(bytes.length, 0)
     return { ...audio, bytes }
   }
-  const { background, logo, music: track, accentColor, textColor } = shop.theme
+  const { background, logo, music: track, accentColor, textColor } = omitTheme ? {} : shop.theme
   const art = { background: image(background), logo: image(logo), music: music(track), accentColor, textColor }
   const pictures = (frames = [], prefix = '') => frames.map(({ src, caption }) => ({ image: image(prefix + src), caption }))
 
@@ -91,6 +92,15 @@ function readShop(files, { page } = {}) {
       artwork: entry.cover?.mode === 'override' ? fallback : pkg?.cover ?? fallback,
       pictures: frames ?? pkg?.pictures ?? [] }
   })
+  if (files instanceof Map) {
+    for (const name of files.keys()) {
+      check(name.toLowerCase() !== moves.filename.toLowerCase() || name === moves.filename,
+        'Use the exact filename ' + moves.filename)
+    }
+  }
+  if (files.has?.(moves.filename)) {
+    shop.moves = moves.readMoves(read(moves.filename, moves.limit), shop.id, entries)
+  }
   return { ...shop, art, usage, entries }
 }
 

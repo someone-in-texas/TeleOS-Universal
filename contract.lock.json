@@ -1,7 +1,7 @@
 {
   "format": 1,
   "upstream": "https://github.com/someone-in-texas/TeleOS-Platform",
-  "revision": "9ed71917bb9fa2ae61b94f0d680d8241f228429a",
+  "revision": "1cc01665323726188d51fb2949eceb4b59bfe461",
   "files": {
     "contract/__init__.py": "4ac1a574e1684af997b18e71621e62ddf064f1158d4c83e3500673ba621e04ef",
     "contract/bundle.py": "02d9e8eecc691cf0b6f9bb7479b9a1745b3bc42ce376e81a72032a739a09cd1e",
@@ -15,8 +15,9 @@
     "contract/fixtures/NOTICE": "08ce6cdda72a220f44c9926d329a8cfe5f320fd4b7de048b7f5a3ce2e6ae4ef0",
     "contract/fixtures/Pad/Controller.xml": "1d8e2aa98235959eb13405c083b684cda3dbac506fc8fd04d846400e5c89c41d",
     "contract/fixtures/TeleOS-Shop.xml": "f28e84d9267af7c4a4d792fbb581d65aea0555cae8dd05d30a5cf827e0750804",
+    "contract/fixtures/source-moves.json": "e428ade3420d343bff0f4e3bf7f9cb5c9587186930b853042990c268a8766a07",
     "contract/home.json": "f837b71642f259d8ad5f6646a380b652df89c57d6e6b208ade651b8ae04c6f56",
-    "contract/manifests.py": "473dadee362fee4852e443daa6f07c134eebf208dfdef39391398d5adf42d0e4",
+    "contract/manifests.py": "3a598feabab68981ce8ed8a2dd033173bb5f36961ed6dc7c08ff29bec8db6fc8",
     "contract/profile.schema.json": "c1cc3f3b51e20669e722e329faffd7afea910e0443146ef5708d97bf7edee9f8",
     "contract/profiles/fork.json": "0b6d6739ff6787193f659d5a82b028baefef4b54dd73cb68731a45bc62deff7e",
     "contract/profiles/minimal.json": "30035acf13c61e1b35da658982cbc62cfddc77573623c1f642675fbed0007d47",
@@ -53,6 +54,7 @@
     "contract/saves/v1/fixtures/pilot-v1.json": "9d31ab7e4fede74558149f3ad9bc0bced905731109e42f7a672caea6d5232693",
     "contract/saves/v1/gallery-1.schema.json": "28a570a34d8a48c01b469f4929effe085afe41d2e71ebfef0838cb95f7d3bcad",
     "contract/schema.py": "7ebc705fcfeff6fdf2b730eb1d840f83e23c1439264ca54fd98e8356308f5e3e",
+    "contract/source_moves.py": "207f60baf0d53e14b7c08040e67af952f64c5901d6f842efbe29daa514b22ce4",
     "contract/validators.py": "80ca50cd308d6fa1c3056cd62701d98d058ebc183c59566ece4db5874d4efece"
   }
 }

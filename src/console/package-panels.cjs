@@ -191,9 +191,10 @@ function packagePanel(menu, layer, row) {
   const { model, action, toggle, checked } = layer
   const { title, detail, text, controls, check, fields, button } = model
   const rows = [row('back', 'Cancel')]
+  for (const link of model.links ?? []) rows.push({ ...row(link.key, link.label, '', menu.desktopBlocked), github: true })
   if (check) rows.push({ ...row(toggle, check, '', menu.desktopBlocked), checked })
   if (button) rows.push(row(action, button, '', menu.desktopBlocked || (!!check && !checked)))
-  return { title, detail, text, controls, fields, rows }
+  return { title, detail, text, controls, fields, rows, ...(model.summary && { summary: model.summary }) }
 }
 
 module.exports = { sources, enable, packageDetails, working, packagePanel, repositorySource, repositoryDetails,

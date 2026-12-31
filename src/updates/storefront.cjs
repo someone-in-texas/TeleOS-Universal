@@ -11,7 +11,7 @@ const { verifiedTag } = require('./releases.cjs')
 const { offers } = require('./resolver.cjs')
 const { shopSnapshot } = require('./github.cjs')
 const { fetchMedia, readMedia, manifest } = require('./shop-media.cjs')
-const { reconcileShop, rememberListing } = require('./shop-history.cjs')
+const { reconcileShop, rememberListing, checkedSources } = require('./shop-history.cjs')
 const { loadPreview } = require('./preview.cjs')
 
 function check(ok) {
@@ -35,10 +35,12 @@ function revisionFor(transport, details, contents, tag) {
   packageVersion(version)
   check(updatePolicy(policy, version) && [manifest, contents].every(value =>
     typeof value === 'string' && /^[a-f0-9]{64}$/.test(value)))
+  const moves = typeof details.moves === 'object' ? details.moves?.digest : details.moves
+  check(moves === undefined || typeof moves === 'string' && /^[a-f0-9]{64}$/.test(moves))
   if (policy === 'release') verifiedTag(tag, commit, version)
   else check(tag === undefined)
   return Object.freeze({ source, owner, repository, branch, commit, id, name, version, policy, manifest, contents,
-    ...(tag && { tag: Object.freeze({ name: tag.name, commit }) }) })
+    ...(moves && { moves }), ...(tag && { tag: Object.freeze({ name: tag.name, commit }) }) })
 }
 
 function checkedRevision(saved) {
@@ -51,8 +53,9 @@ function restoreStorefront(previous, bytes) {
   const revision = checkedRevision(previous.revision)
   const { shop, xml } = readMedia(bytes, revision.contents)
   check(isDeepStrictEqual(revision, revisionFor(revision, shop, revision.contents, revision.tag)))
-  const { history } = reconcileShop(shop, previous.history, true)
-  return { revision, history, shop, xml }
+  const state = checkedSources(revision, previous.history, previous.sources)
+  const { history, sources } = reconcileShop(shop, previous.history, true, state)
+  return { revision, history, shop, xml, ...(sources && { sources }) }
 }
 
 async function readCandidate(access, tag, expected, signal) {
@@ -81,6 +84,7 @@ async function reviewStorefront(source, {
 } = {}) {
   independent(source)
   const current = previous && checkedRevision(previous.revision)
+  const sources = current && checkedSources(current, previous.history, previous.sources)
   check(!current || (current.source === source && Array.isArray(previous.history)))
   check((!verify && !recover) || (current && !(verify && recover)))
   signal?.throwIfAborted()
@@ -102,7 +106,8 @@ async function reviewStorefront(source, {
     }
     if (next) {
       check(!verify)
-      const result = reconcileShop(next.shop, previous?.history, !changed)
+      const result = reconcileShop(next.shop, previous?.history, !changed, sources)
+      if (result.sources) next.sources = result.sources
       const allowed = ({ item }) => !!(item.expectedID && item.identity && !item.access && permit(item) === true)
       check(result.changed.every(allowed))
       let history = result.history

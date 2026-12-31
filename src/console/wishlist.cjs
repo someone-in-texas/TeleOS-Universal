@@ -1,6 +1,7 @@
 'use strict'
 const { createHash } = require('node:crypto')
 const { boundedLabel } = require('../packages/characters.cjs')
+const { previousEntries } = require('../runtime/shops.cjs')
 const { trimmed } = require('../packages/identity.cjs')
 
 const hash = text => createHash('sha256').update(text).digest('hex')
@@ -58,17 +59,34 @@ class Wishlist {
   get items() { return [...this.saved.values()] }
   get size() { return this.saved.size }
 
+  // A matching prior bookmark is useful even while the player postpones
+  // review. It never moves between subscriptions or grants authority.
+  previous(shop, item, current) {
+    for (const point of previousEntries(shop, item)) {
+      const saved = this.saved.get(hash(point.entryID))
+      if (saved && saved.shopKey === current.shopKey && saved.package && saved.package === current.package &&
+          saved.kind === 'game' && saved.origin === hash(point.owner + '/' + point.repository)) return saved
+    }
+  }
+
   contains(shop, item) {
     if (!this.size || shop.items[item.id] !== item) return false
     const current = evidence(shop, item)
     const saved = this.saved.get(current.id)
-    return !!saved && agrees(saved, current)
+    return saved ? agrees(saved, current) : !!this.previous(shop, item, current)
   }
 
   toggle(shop, item) {
     if (shop.items[item.id] !== item) throw new Error('Open the current listing again.')
     const current = evidence(shop, item)
     const saved = this.saved.get(current.id)
+    if (!saved) {
+      const prior = this.previous(shop, item, current)
+      if (prior) {
+        this.saved.delete(prior.id)
+        return
+      }
+    }
     if (saved) {
       if (!agrees(saved, current)) throw new Error('Package identity changed. Review the saved item in Wishlist.')
       this.saved.delete(saved.id)
@@ -86,6 +104,8 @@ class Wishlist {
     for (const shop of shops) {
       for (const listing of Object.values(shop.items)) {
         const current = evidence(shop, listing)
+        const prior = this.previous(shop, listing, current)
+        if (prior) found.set(prior.id, { shop, listing })
         const saved = this.saved.get(current.id)
         if (saved && agrees(saved, current) && (!found.has(saved.id) || saved.shopKey === current.shopKey)) {
           found.set(saved.id, { shop, listing })

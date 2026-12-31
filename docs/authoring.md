@@ -114,6 +114,8 @@ node "UNIVERSAL/tools/project.cjs" --check shop "WORKSPACE/MyShops/Projects/Shop
 
 Run only the relevant line. The [review tool](../tools/project.cjs) reads the selected project without executing scripts or requesting a listing. The game checker covers the declared site, so leave private assets and packaging output outside that site. A shop may include local packages. Check each independently before deciding to distribute it. A companion website path never grants write or deployment permission.
 
+For a GitHub shop moving a game between repositories or folders, [keep the old source history](resources.md#move-a-listed-game) and check the catalog and companion file together.
+
 ## Make a checkpoint
 
 Keep work, dependencies, ignored output, tests and checkpoints in the chosen project. For a new project without Git, initialize its own repository with `git init -b main` **inside the new project**. Verify the Git executable and inspect repository configuration first. Never fall through to a parent repository. For an independent root check using an existing, empty scratch directory outside the project, run the relevant form of this command.

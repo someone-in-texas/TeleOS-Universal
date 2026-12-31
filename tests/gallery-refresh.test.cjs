@@ -8,12 +8,12 @@ const { baseline, previous, manifest, source, pin, commit, revised, xml, game, i
   require('./public-gallery.cjs')
 
 test('SHOP-04 exact live Gallery revision skips downloads and repeats the source check', async () => {
-  const api = publicFiles({ commit: seed.commit })
+  const api = publicFiles({ commit: previous.revision.commit })
   assert.equal(await refreshGallery(previous, api), undefined)
   assert.deepEqual(api.reads, [])
   assert.deepEqual(api.checked, ['shop'])
   assert.deepEqual(api.requests, [{ source: seed.source, owner: seed.owner, repository: seed.repository,
-    branch: seed.branch, previous: seed.commit, kind: 'shop' }])
+    branch: seed.branch, previous: previous.revision.commit, kind: 'shop' }])
 })
 
 test('SHOP-04 a higher free catalog reads declared shop media once and no package content', async () => {

@@ -96,7 +96,7 @@ readers(({ home, env, compile }) => {
     const folder = path.join(home, 'Shops', name)
     compare(shop, [option], 0, [folder])
     compare(shop, [path.join(folder, 'TeleOS-Shop.xml')])
-    if (bundled) compare(shop, [option])
+    if (bundled) compare(shop, [option], 0, [option === '--gallery' ? '--reference-gallery' : option])
   }
 
   const folder = path.join(home, 'Local Shop')

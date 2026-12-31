@@ -14,6 +14,8 @@ const { compareVersions } = require('../packages/identity.cjs')
 const { version } = require('../../package.json')
 const { sources, enable, packageDetails, working, versionChange } = require('./package-panels.cjs')
 const pad = require('./package-consent.cjs')
+const { sourceOffer, prepareSource, acceptSource } = require('../runtime/source-review.cjs')
+const { checkSources, desktopSource, controllerSource } = require('./source-panels.cjs')
 
 function check(ok) {
   if (!ok) throw new Error('Review the selected package again')
@@ -28,7 +30,8 @@ class PublicManager {
   #limits = new WeakMap()
   #permissions = new WeakMap()
 
-  constructor(host, checks) {
+  constructor(host, checks, openLink) {
+    this.openLink = openLink
     this.host = host
     this.checks = checks
   }
@@ -94,6 +97,24 @@ class PublicManager {
     return { ...access, trusted, reason, limit, shown, offer, independent: !!(folder || link), link }
   }
 
+  sourceStatus(item, shop = this.shop) {
+    const { menu, library, photos } = this.host
+    const store = this.checks.forShop(shop)
+    if (!store || !item) return
+    const offer = sourceOffer(shop, item, library)
+    if (!offer && !item.sourcePending) return
+    const limit = this.#limits.get(item)
+    const reason = limit || (!offer ? 'Check the saved shop and game' :
+      menu.storage.values.pendingExchange !== undefined ? 'Finish update recovery' :
+      this.checks.unavailable(store) || menu.home.localShops?.blocked ? 'Check the catalog' :
+      this.checks.busy || this.busy || menu.software.busy || store.working ? 'Check in progress' :
+      menu.suspended ? 'Close the game first' : photos.writes?.size ? 'Saving photo' :
+      !this.checks.reader || (store !== this.checks.included && !store.reader) ? 'Unavailable' :
+      menu.pad ? offer.allowsPad ? '' : 'Windowed desktop only' :
+      menu.desktopBlocked ? 'Windowed desktop only' : '')
+    return { offer, reason, limit }
+  }
+
   #desktop(layer) {
     const { menu, profiles, updates } = this.host
     return !this.#closed && !menu.desktopBlocked && profiles.available(layer) && updates.allowed()
@@ -116,6 +137,13 @@ class PublicManager {
           menu.full !== request.full || menu.changing || hub.players[index]?.token !== token ||
           (request.prompt && hub.consent !== request.prompt && request.prompt.phase !== 'consumed')) return false
     } else if (!this.#desktop(layer)) return false
+    if (kind === 'move') {
+      if (menu.shops.current !== shop || menu.shops.selected !== item || menu.shops.detail !== request.listing ||
+          request.store.reader !== request.catalogReader || !this.host.updates.allowed()) return false
+      const { trust } = menu.shops
+      return !trust.blocked(shop) && trust.trusted(shop) === request.trusted &&
+        (!request.player || request.trusted)
+    }
     const state = this.status(item)
     if (kind === 'enable') return menu.shops.managed === shop && !state.blocked && !state.enabled
     if (!item || menu.shops.current !== shop || menu.shops.selected !== item ||
@@ -195,9 +223,33 @@ class PublicManager {
     }
   }
 
+  #beginMove(player) {
+    const { menu, storage } = this.host
+    const shop = this.shop, item = menu.shops.selected, store = this.checks.store
+    if (this.busy || this.#request || !store || menu.layer?.key !== 'listing' || menu.shops.current !== shop ||
+        (player ? !menu.pad : !this.#desktop(menu.layer))) return
+    const status = this.sourceStatus(item)
+    if (!status?.offer || status.reason) return
+    const { offer } = status
+    const request = this.#request = { shop, item, store, kind: 'move', reader: this.checks.reader,
+      catalogReader: store.reader, trusted: offer.trusted, replacing: offer.replacing,
+      listing: menu.shops.detail, player, full: menu.full, installed: offer.replacing && offer.installed }
+    try {
+      storage.checkCurrent()
+      if (!player) return this.#show(request, checkSources(offer), 'source')
+      check(offer.allowsPad)
+      menu.show('packagePad', { token: String(++this.#serial), move: true, player: player.index + 1,
+        pages: [], page: null, phase: 'waiting', replacing: offer.replacing })
+      request.layer = menu.layer
+      request.prompt = this.host.controllers.hub.beginConsent(player.index, player.token, () => this.#live(request))
+      this.#start(request, true)
+    } catch { this.#dismiss(request, 'Check the source in a window.') }
+  }
+
   presented(id) {
     const request = this.#request
-    if (request?.prompt && request.layer.token === id && this.#live(request)) request.prompt.presented()
+    if (request?.prompt && request.layer.token === id && this.#live(request) &&
+        (request.kind !== 'move' || request.review)) request.prompt.presented()
   }
 
   tick() {
@@ -221,6 +273,7 @@ class PublicManager {
     const { menu } = this.host
     const layer = menu.layer
     if (!layer || key !== layer.focus || !menu.items.some(row => row.key === key)) return
+    if (key === 'pkgSource') return this.#beginMove(player)
     if (player && ['pkgInstall', 'pkgUpdate'].includes(key)) return this.#beginPlayer(player, key === 'pkgUpdate')
     if (!this.#desktop(layer)) return
     if (layer.key === 'packageReview') return this.#choose(key)
@@ -259,17 +312,32 @@ class PublicManager {
     const request = this.#request
     if (!this.#live(request) || this.busy) return
     const { layer, step } = request
+    if (request.kind === 'move' && step === 'review' && layer.model.links) {
+      const index = layer.model.links.findIndex(link => link.key === key)
+      if (index >= 0) {
+        if (!this.openLink) return
+        layer.checked = false
+        const address = request.review.links[index]
+        // Only the reviewed, host-constructed GitHub address may leave
+        // the app. Opening a browser can invalidate focus and the review.
+        try {
+          Promise.resolve(this.openLink(address)).catch(() => this.host.toast('Couldn’t open GitHub.'))
+        } catch { this.host.toast('Couldn’t open GitHub.') }
+        return
+      }
+    }
     if (step === 'review' && key === layer.toggle && layer.model.check) {
       layer.checked = !layer.checked
       return
     }
     if (key !== layer.action || !layer.model.button || (layer.model.check && !layer.checked)) return
+    request.acknowledged = layer.checked === true
     this.#start(request, step === 'source')
   }
 
   #start(request, checking) {
     const { item, kind, reader } = request
-    const installing = !checking && (kind === 'install' || kind === 'update')
+    const installing = !checking && (kind === 'install' || kind === 'update' || request.replacing)
     if (!request.player) {
       this.#show(request, working(installing ? 'Verifying and installing…' : 'Checking the source…',
         item || { label: request.shop.name }), 'working')
@@ -282,16 +350,20 @@ class PublicManager {
       if (options.active() && error instanceof PackageRequirement) {
         this.#limits.set(item, error.hint)
         request.listing.previewMessage = ''
-        return this.#dismiss(request)
+        return this.#dismiss(request, kind === 'move' ? error.hint : undefined)
       }
       if (installing && this.host.storage.values.pendingExchange?.format === 2) {
         return this.#dismiss(request, 'Keep the installation files. Review the interrupted installation in Settings → Updates.')
       }
-      if (kind === 'update' && !signal.aborted) {
+      if ((kind === 'update' || request.replacing) && !signal.aborted) {
         if (this.host.storage.values.pendingExchange !== undefined) {
           return this.#dismiss(request, 'Keep both copies. Review the interrupted update in Settings → Updates.')
         }
         return this.#dismiss(request, 'Couldn’t update. Check the version, original files and recovery folder.')
+      }
+      if (kind === 'move') {
+        return this.#dismiss(request, signal.aborted ? 'Source review stopped.' :
+          'Couldn’t verify the old and new sources. Keep your game and refresh the shop to retry.')
       }
       this.#dismiss(request, signal.aborted ? 'The check stopped.' : installing ?
         'Couldn’t install. Check the source, permissions and library.' :
@@ -304,7 +376,34 @@ class PublicManager {
     this.finished = work
   }
 
+  async #move(request, options, checking) {
+    const { menu, library } = this.host
+    const { shop, item, player, store } = request
+    const services = { ...options, store, library, controller: !!player }
+    if (checking) {
+      const review = await prepareSource(shop, item, services)
+      check(options.active())
+      request.review = review
+      if (player) {
+        const model = controllerSource(review)
+        request.prompt.setPages(model.pages.length)
+        Object.assign(request.layer, model)
+      } else this.#show(request, desktopSource(review, this.#serial + 1), 'review')
+      return
+    }
+    const confirm = () => options.active() && (!player || request.prompt.consume())
+    const result = await acceptSource(request.review, { ...services, confirm, acknowledged: request.acknowledged })
+    if (request.replacing) return this.#complete(request, result)
+    menu.shops.replaceCatalog(shop, result)
+    this.checks.previews.clear()
+    const listing = result.items[item.id]
+    const update = sourceOffer(result, listing, library)?.replacing
+    this.#dismiss(request, update ? 'Source accepted. Choose Change Update Source to update your copy.' :
+      'Source accepted. Installed games are unchanged.')
+  }
+
   async #run(request, options, checking) {
+    if (request.kind === 'move') return this.#move(request, options, checking)
     const { host } = this
     const permissions = this.#access(request.store)
     const { menu, library, profiles } = host

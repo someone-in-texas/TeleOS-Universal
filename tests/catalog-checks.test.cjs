@@ -400,3 +400,20 @@ test('SHOP-16 exclude gated, unidentified, folder and unpinned entries from sour
   assert.equal(result.sources.length, 2)
   assert.ok(ineligible.every(entry => !result.permit(entry)))
 })
+
+test('SHOP-04 explain declared history failures and never display a remote error verbatim', async t => {
+  const { SourceMoveError } = require('../src/packages/source-moves.cjs')
+  const { checks, menu, store, send } = setup(t)
+  menu.show('catalogChecks')
+  for (const [error, hint] of [[new SourceMoveError('evidence'), /refresh the original shop/],
+    [new SourceMoveError('history'), /without a matching declaration/],
+    [new SourceMoveError(), /TeleOS-Source-Moves/], [new Error('Visit example.invalid'), /Couldn’t verify/]]) {
+    store.refresh = async () => { throw error }
+    send('click-catalogOnce')
+    send('click-' + menu.layer.action)
+    await checks.finished
+    assert.match(checks.message, hint)
+    assert.match(checks.message, /unchanged/)
+    assert.doesNotMatch(checks.message, /example.invalid/)
+  }
+})

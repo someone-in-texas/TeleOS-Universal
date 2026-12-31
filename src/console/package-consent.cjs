@@ -38,6 +38,7 @@ function pages(item, revision, shown) {
 }
 
 function controllerPanel(layer, row) {
+  if (layer.move) return require('./source-panels.cjs').movePanel(layer, row)
   const { name, player, shown, mapping, trusted, phase, token, pages, page, linkedChange } = layer
   const previous = layer.previous || linkedChange
   if (page !== null) return {

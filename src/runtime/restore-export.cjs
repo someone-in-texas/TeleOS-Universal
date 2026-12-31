@@ -5,6 +5,7 @@ const { isDeepStrictEqual: same } = require('node:util')
 const { directory, info, readDirect } = require('../packages/files.cjs')
 const { directoryKey, pendingExchange, finishExchange } = require('../updates/exchange-journal.cjs')
 const { releaseInfo, manifestFor, limitFor } = require('../updates/manifest.cjs')
+const { recoveryMatches } = require('../updates/source-channel.cjs')
 const { channelOf, receipts, receiptKey, localKey, follows } = require('../updates/receipts.cjs')
 const { matchesReceipt } = require('./game-copies.cjs')
 const { noOtherCopy } = require('./library.cjs')
@@ -20,14 +21,15 @@ function copies(library, pending, shelf) {
   const { id, kind, folder } = pending
   const bytes = readDirect(path.join(shelf, '.receipts.json'), 65536)
   check(createHash('sha256').update(bytes).digest('hex') === pending.metadata)
-  const { format, before, after } = JSON.parse(bytes)
+  const { format, before, after, move } = JSON.parse(bytes)
   const local = format === 2
   const original = local ? before.local : before.receipt
   const next = after.receipt
   const installed = receipts(library.storage).get(id)
   check(receiptKey(next) && next.kind === kind && next.id === id && next.folder === folder)
   if (local) check(!installed && !before.receipt && localKey(original, next))
-  else check(format === 1 && !before.local && same(installed, original) && follows(original, next))
+  else check(!before.local && same(installed, original) &&
+    (format === 3 ? recoveryMatches(original, next, move) : format === 1 && !move && follows(original, next)))
   const copy = library.copies.records().get(id)
   check(same(before.copy, copy))
   if (kind === 'game') {

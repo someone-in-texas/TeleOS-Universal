@@ -8,6 +8,8 @@ const { validBranch, validCommit } = require('./history.cjs')
 const { numericID, identity, packageInfo } = require('./check.cjs')
 const { verifiedTag } = require('./releases.cjs')
 const { shopKey } = require('./approvals.cjs')
+const { transition, evidence } = require('./source-history.cjs')
+const { SourceMoveError } = require('../packages/source-moves.cjs')
 
 const historyLimit = 2 * 1024 ** 2
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
@@ -49,8 +51,11 @@ function index(rows) {
 // Retain a source across shelf changes and withdrawals. Dropping a pin
 // makes the listing ineligible for approval, but cannot erase its last
 // history anchor. New sources can wait for an explicit preview request.
-function reconcileShop(shop, previous = [], restoring = false) {
-  const { prior, ids } = index(previous)
+function reconcileShop(shop, previous = [], restoring = false, retained) {
+  const records = index(previous)
+  const sources = transition(shop, records, retained, restoring, index)
+  const { prior, ids } = records
+  const accepted = new Map(sources?.accepted)
   const changed = []
   for (const item of shop.entries) {
     const key = sourceKey(item.sourceKey), old = prior.get(key)
@@ -61,14 +66,17 @@ function reconcileShop(shop, previous = [], restoring = false) {
     if (old) {
       check(old[1] === item.kind && (!old[2] || id === old[2]) &&
         (!old[5] || (owner === old[5] && repository === old[6])))
-      if (pin && pin !== old[3]) {
+      if (pin && pin !== old[3] && (!accepted.has(id) || accepted.get(id) === key)) {
         const retained = owner && { owner, repository }
         changed.push({ item: { ...item, expectedID: id ?? undefined, identity: retained ?? undefined },
           previous: old[4] ?? undefined })
       }
     }
     if (id) {
-      check(!ids.has(id) || ids.get(id) === key)
+      if (shop.moves?.paths.has(id)) check(item.expectedID === id && item.commit && item.identity)
+      if (ids.has(id) && ids.get(id) !== key) {
+        throw new SourceMoveError('history')
+      }
       ids.set(id, key)
     }
     const row = Object.freeze([key, item.kind, id, pin, last, owner, repository, ...(old?.slice(7) ?? [])])
@@ -76,7 +84,7 @@ function reconcileShop(shop, previous = [], restoring = false) {
     prior.set(key, row)
   }
   check(prior.size <= 4096)
-  return { history: Object.freeze([...prior.values()]), changed }
+  return { history: Object.freeze([...prior.values()]), changed, ...(sources && { sources }) }
 }
 
 function checkReview(previous, { branch, commit, digest, tag }) {
@@ -113,21 +121,36 @@ function rememberListing(history, item, release) {
   return Object.freeze([...prior.values()])
 }
 
-function encodeHistory(revision, history) {
-  index(history)
-  const format = history.some(row => row.length === 8) ? 2 : 1
-  const bytes = Buffer.from(JSON.stringify({ format, key: shopKey(revision), history }) + '\n')
+function checkedSources(revision, history, sources) {
+  return evidence(sources, revision.id, revision.moves, index(history), index).state
+}
+
+// Preserve legacy rows and encodings for shops without declarations. New
+// evidence is bound to both the immutable catalog and its companion digest.
+function encodeHistory(revision, history, sources) {
+  const state = checkedSources(revision, history, sources)
+  const format = state ? 3 : history.some(row => row.length === 8) ? 2 : 1
+  const bytes = Buffer.from(JSON.stringify({ format, key: shopKey(revision), history,
+    ...(state && { commit: revision.commit, contents: revision.contents, sources: state }) }) + '\n')
   check(bytes.length <= historyLimit)
   return { bytes, digest: digest(bytes) }
 }
 
-function readHistory(revision, bytes, expected) {
+function readRecords(revision, bytes, expected) {
   check(Buffer.isBuffer(bytes) && bytes.length <= historyLimit && digest(bytes) === expected)
   const value = JSON.parse(bytes)
-  check(Object.keys(value).length === 3 && value.key === shopKey(revision))
+  check(value.key === shopKey(revision))
   const history = Object.freeze([...index(value.history).prior.values()])
-  check(value.format === (history.some(row => row.length === 8) ? 2 : 1))
-  return history
+  const sources = checkedSources(revision, history, value.sources)
+  if (sources) {
+    check(value.format === 3 && Object.keys(value).length === 6 &&
+      value.commit === revision.commit && value.contents === revision.contents)
+    return { history, sources }
+  }
+  check(Object.keys(value).length === 3 && value.format === (history.some(row => row.length === 8) ? 2 : 1))
+  return { history }
 }
 
-module.exports = { reconcileShop, rememberListing, checkReview, encodeHistory, readHistory, historyLimit }
+function readHistory(revision, bytes, expected) { return readRecords(revision, bytes, expected).history }
+
+module.exports = { reconcileShop, rememberListing, checkReview, checkedSources, encodeHistory, readRecords, readHistory, historyLimit }

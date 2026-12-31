@@ -15,8 +15,11 @@ function setup(t) {
   const views = []
   function open(config = {}) {
     storage = openStorage(folder)
-    store = new GalleryStore({ ...storage, ...config }, { ...previous, shop: 'included' }, (from, next) => {
-      const shop = next.revision.version
+    const files = { get(name) {
+      return fs.readFileSync(path.join(__dirname, '../reference/mac/bundle/Shops/Game Gallery', name))
+    } }
+    store = new GalleryStore({ ...storage, ...config }, { ...previous, files, shop: 'included' }, (from, next) => {
+      const shop = next?.revision.version
       return { shop, publish() { views.push([from, shop]) } }
     })
   }
@@ -100,7 +103,7 @@ test('SHOP-04 conflicting content-addressed output and damaged active caches sta
   await assert.rejects(h.run(api))
   h.reopen()
   assert.equal(h.store.blocked, true)
-  assert.equal(h.store.shop, 'included')
+  assert.equal(h.store.shop, undefined)
   await assert.rejects(h.run(api))
   assert.equal(api.requests.length, 0)
   assert.equal(fs.readFileSync(file, 'utf8'), 'bad cache')
@@ -110,16 +113,19 @@ test('SHOP-04 conflicting content-addressed output and damaged active caches sta
 test('SHOP-04 recover only an exact prior release without discarding an unknown review', async t => {
   const h = setup(t)
   const legacy = { ...previous.revision, version: '1.1.0', commit: '68b0440d763733f66d3e31f004d6ea4168243fb9',
+    artwork: '6a9ab5ecf23afb8d58f54850e51cd5bf07cc24bfa81d5661c261d082fdce403b',
     manifest: '85b35475c021d7ad96bdcddb387c5af02f51aa1ac8dff93d5c31a6c077f58ef1' }
   h.storage.values.galleryCatalog = { format: 1, checked: 100, revision: legacy }
   h.storage.write()
   h.reopen()
   assert.equal(h.store.blocked, false)
   assert.equal(h.store.checked, 0)
-  const api = publicFiles({ commit: previous.revision.commit })
+  assert.equal(h.store.shop, '1.1.0')
+  const api = publicFiles({ commit: legacy.commit })
   assert.equal(await h.run(api), false)
-  assert.equal(api.requests[0].previous, previous.revision.commit)
-  assert.deepEqual(h.storage.values.galleryCatalog.revision, previous.revision)
+  assert.equal(api.requests[0].previous, legacy.commit)
+  assert.deepEqual(h.storage.values.galleryCatalog.revision, legacy)
+  assert.ok(h.storage.values.galleryCatalog.evidence.history.length)
   const unknown = { ...legacy, version: '1.0.0' }
   h.storage.values.galleryCatalog.revision = unknown
   h.storage.write()

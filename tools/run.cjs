@@ -172,7 +172,7 @@ function accepted(line, phase) {
     result.repositoryUpdate === !!channelBuild && result.externalUpdate === !!channelBuild &&
     result.ownedUpdates === !!channelBuild &&
     result.galleryMembership && result.publicShop && result.publicRemoval && result.freshTrust && result.publicRefresh && result.publicPreview &&
-    result.publicInstall === !!channelBuild && result.publicUpdate === !!channelBuild &&
+    result.sourceReview && result.publicInstall === !!channelBuild && result.publicUpdate === !!channelBuild &&
     result.identityPreview && result.linkedUpdate === !!channelBuild &&
     result.folderGame && result.folderMapping && result.folderPad === !!controllerBuild &&
     result.rankedStats && result.sortOrders === 8 &&
@@ -278,6 +278,8 @@ function preview() {
     'padGame.png', 'padConfirm.png', 'padSource.png', 'padUpdate.png',
     'mappingUpdate.png', 'gameUpdate.png', 'shopOffer.png', 'updateShelf.png', 'previousCopy.png', 'requiredVersion.png',
     ...(channelBuild ? ['repositoryEntry.png', 'repositoryReview.png', 'repositoryUpdate.png'] : []),
+    'sourcePending.png', 'sourceDesktop.png', ...(channelBuild ? ['sourceUpdate.png'] : []),
+    ...(controllerBuild ? ['sourcePad.png', 'sourceDetail.png'] : []),
     'shopSource.png', 'publicShop.png', 'shopAccess.png', 'galleryAccess.png', 'folderPackage.png', 'personalGames.png',
     'identityPreview.png', ...(channelBuild ? ['linkedReview.png', 'linkedUpdate.png', 'externalUpdate.png',
       'ownedGame.png', 'ownedMapping.png', 'restoreGame.png', 'restoreMapping.png'] : []),

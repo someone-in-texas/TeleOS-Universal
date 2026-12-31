@@ -1,14 +1,37 @@
 'use strict'
 const { isDeepStrictEqual } = require('node:util')
 const { createHash } = require('node:crypto')
-const { seed, edition } = require('../packages/gallery.cjs')
-const { reviewGallery, confirmGallery, refreshGallery, encodeGallery, decodeGallery, maximum } = require('../updates/gallery.cjs')
+const { seed, edition, verifyEvidence, reconcile, remember } = require('../packages/gallery.cjs')
+const { accepting } = require('../updates/source-history.cjs')
+const { readShop } = require('../packages/shop.cjs')
+const { reviewGallery, confirmGallery, refreshGallery, encodeGallery, decodeGallery, maximum,
+  previousGallery, recoverGallery } = require('../updates/gallery.cjs')
 const { membership, manual, changeMembership } = require('./gallery-membership.cjs')
 const { contentCache } = require('./catalog-cache.cjs')
 const { retireApprovals } = require('./shop-permissions.cjs')
 
 function check(ok) {
   if (!ok) throw new Error('Check the saved Game Gallery files and try again')
+}
+
+// Keep the player's evidence in the marked settings. A lost image cache
+// can then be rebuilt without resetting the listing or reviving a grant.
+function retained({ revision, history, sources }) {
+  verifyEvidence(revision, history, sources)
+  const bytes = Buffer.from(JSON.stringify([revision, history, sources]))
+  check(bytes.length <= 2 * 1024 ** 2)
+  return { history, ...(sources && { sources }), digest: createHash('sha256').update(bytes).digest('hex') }
+}
+
+function evidence(saved) {
+  if (saved.evidence === undefined) {
+    check(saved.revision.moves === undefined)
+    return
+  }
+  const { history, sources } = saved.evidence
+  const record = { revision: saved.revision, history, sources }
+  check(isDeepStrictEqual(saved.evidence, retained(record)))
+  return record
 }
 
 class GalleryStore {
@@ -20,6 +43,8 @@ class GalleryStore {
   #working = false
   #blocked = false
   #legacy = false
+  #missing = false
+  #repair
   #canAdd
   #member
   #pending
@@ -46,35 +71,48 @@ class GalleryStore {
       check(saved?.format === 1 && Number.isSafeInteger(saved.checked) && saved.checked >= 0)
       check(saved.instance === instance)
       const kind = edition(saved.revision)
-      if (instance || kind === 'newer') {
+      const data = evidence(saved)
+      const missing = this.#missing = saved.cache !== undefined && this.#cache.missing(saved.cache)
+      let next
+      if (saved.cache !== undefined && !missing) {
         const bytes = this.#cache.read(saved.cache)
-        const next = decodeGallery(bytes, saved.cache, saved.revision)
-        this.#adopt(next, display(included?.shop, next, instance))
+        next = decodeGallery(bytes, saved.cache, saved.revision, data)
+      } else if (kind === 'previous') {
+        next = previousGallery(saved.revision, included.files, data?.history)
+      } else if (kind === 'included') {
+        check(data && included?.files && isDeepStrictEqual(saved.revision, included.revision))
+        const state = reconcile(readShop(included.files), data.history, true, data.sources)
+        next = { ...data, ...state, files: included.files }
       } else {
-        check(saved.cache === undefined)
-        this.#legacy = kind === 'previous'
+        check(missing && data)
+        this.#repair = data
+        this.#blocked = this.#unavailable = true
+        this.#current = undefined
+        display(included?.shop, undefined, undefined, true).publish()
+        return
       }
+      this.#legacy = kind === 'previous'
+      this.#adopt(next, display(included?.shop, next, instance))
     } catch {
       this.#blocked = true
-      if (this.#member !== undefined || saved?.instance !== undefined) {
-        display(included?.shop, undefined, undefined, true).publish()
-        this.#unavailable = true
-        this.#current = undefined
-      }
+      display(included?.shop, undefined, undefined, true).publish()
+      this.#unavailable = true
+      this.#current = undefined
     }
   }
 
   get shop() { return this.#current?.shop }
-  get revision() { return this.#current?.revision }
+  get revision() { return this.#current?.revision ?? this.#repair?.revision }
+  get repairable() { return !!this.#repair }
   get instance() { return this.#member?.instance }
   get registered() { return !!this.shop || this.#unavailable }
   get checked() { return this.#blocked || this.#legacy ? 0 : this.#saved?.checked ?? 0 }
   get blocked() { return this.#blocked }
   get working() { return this.#working }
 
-  #adopt({ revision, history }, view) {
+  #adopt({ revision, history, files, sources, omitTheme }, view) {
     view.publish()
-    this.#current = { revision, history, shop: view.shop }
+    this.#current = { revision, history, shop: view.shop, files, sources, omitTheme }
   }
 
   #settings() {
@@ -85,9 +123,10 @@ class GalleryStore {
 
   #verify() {
     this.#settings()
-    check(this.shop)
+    check(this.shop || this.#repair)
     const key = this.#saved?.cache
-    if (key) check(createHash('sha256').update(this.#cache.read(key)).digest('hex') === key)
+    if (this.#missing) check(this.#cache.missing(key))
+    else if (key) check(createHash('sha256').update(this.#cache.read(key)).digest('hex') === key)
   }
 
   cancel() { this.#pending = undefined }
@@ -133,7 +172,8 @@ class GalleryStore {
       staged = this.#cache.stage(encodeGallery(next))
       this.#available(options)
       check(pending === this.#pending)
-      const record = { format: 1, revision: next.revision, checked, cache: staged.digest, instance: state.instance }
+      const record = { format: 1, revision: next.revision, checked, cache: staged.digest,
+        instance: state.instance, evidence: retained(next) }
       changeMembership(this.#storage, state, record)
       staged = undefined
       this.#saved = structuredClone(record)
@@ -157,9 +197,15 @@ class GalleryStore {
     const old = this.#saved?.cache
     this.#saved = this.#current = undefined
     this.#member = state
-    this.#unavailable = this.#legacy = this.#blocked = false
+    this.#unavailable = this.#legacy = this.#blocked = this.#missing = false
+    this.#repair = undefined
     view.publish()
     this.#cache.retire(old)
+  }
+
+  check(shop) {
+    check(shop && !this.#blocked && this.shop === shop)
+    this.#verify()
   }
 
   // Approval and activation recheck the active catalog without moving
@@ -175,25 +221,51 @@ class GalleryStore {
     } finally { this.#working = false }
   }
 
+  acceptSource(shop, item, decision, options) {
+    check(!this.#working && !options.signal.aborted && options.active())
+    this.check(shop)
+    const { change, spec, release } = require('./source-review.cjs').claimListing(shop, item, decision)
+    const current = this.#current
+    const sources = accepting(current.sources, change)
+    const history = remember(current.history, spec, release)
+    const next = { ...current, sources, history }
+    const record = { ...this.#saved, evidence: retained(next) }
+    const view = this.#display(shop, next, this.instance)
+    const storage = this.#storage
+    this.check(shop)
+    check(!options.signal.aborted && options.active())
+    storage.values.galleryCatalog = record
+    try { storage.write() } catch (error) {
+      storage.values.galleryCatalog = structuredClone(this.#saved)
+      throw error
+    }
+    this.#saved = structuredClone(record)
+    this.#adopt(next, view)
+    return this.shop
+  }
+
   async refresh({ reader, permit, signal, active, now = Date.now }) {
-    check(!this.#blocked && !this.#working && typeof reader === 'function' && active())
+    check((!this.#blocked || this.repairable) && !this.#working && typeof reader === 'function' && active())
     this.#working = true
     let pending
     try {
       this.#verify()
-      const next = await refreshGallery(this.#current, { reader, permit, signal })
+      const next = this.#repair ? await recoverGallery(this.#repair, { reader, signal })
+        : await refreshGallery(this.#current, { reader, permit, signal })
       check(active() && !signal.aborted)
       const storage = this.#storage
       const view = next && this.#display(this.shop, next, this.instance)
       const old = this.#saved?.cache
-      if (next) pending = this.#cache.stage(encodeGallery(next))
-      const cache = pending?.digest ?? old
       this.#verify()
+      if (next) pending = this.#cache.stage(encodeGallery(next))
+      const cache = pending?.digest ?? (this.#missing ? undefined : old)
+      if (this.#missing && pending?.digest === old) this.#settings()
+      else this.#verify()
       const checked = now()
       check(Number.isSafeInteger(checked) && checked >= 0 && active() && !signal.aborted)
       const record = { format: 1, revision: (next ?? this.#current).revision, checked, ...(cache && { cache }),
-        ...(this.instance && { instance: this.instance }) }
-      const undo = next && retireApprovals(storage, this.#current.revision, next.revision)
+        evidence: retained(next ?? this.#current), ...(this.instance && { instance: this.instance }) }
+      const undo = next && !this.#repair && retireApprovals(storage, this.#current.revision, next.revision)
       storage.values.galleryCatalog = record
       try { storage.write() } catch (error) {
         undo?.()
@@ -202,7 +274,8 @@ class GalleryStore {
         throw error
       }
       this.#saved = structuredClone(record)
-      this.#legacy = false
+      this.#repair = undefined
+      this.#missing = this.#blocked = this.#unavailable = this.#legacy = false
       pending = null
       if (next) this.#adopt(next, view)
       if (cache !== old) this.#cache.retire(old)

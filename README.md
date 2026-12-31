@@ -230,6 +230,8 @@ Save a title to your wishlist to find it later. Your wishlist stays on this comp
 
 After setting up the controller and channel helpers, open [an eligible listing](docs/console.md#installing-a-gallery-package) and choose **Install**. Review the source first. The prompt starts on **Cancel**. Release all controls, press Right, release it, then press **A** alone on the same controller. Back or Home cancels. Some listings need a preview or approval in a window first.
 
+When a listing changes repositories or folders, use [Review New Source](docs/console.md#review-a-source-change) to compare the old and new locations. You can keep playing while you decide. Updates to an installed copy need a separate confirmation.
+
 ### Make a shop catalog
 
 The [project guide](docs/authoring.md#create-one-project) can start an empty shop in its own folder. Add a named collection with your own games or controller mappings. [Check the shop offline](docs/authoring.md#check-one-project) before trying it in Discover.

@@ -38,17 +38,17 @@ function picture(width, height) {
   return encode({ width, height, rgba })
 }
 
-function transport(shop, changes = new Map()) {
+function transport(shop, changes = new Map(), catalog = games) {
   const requests = [], reads = [], downloads = []
   const cover = picture(160, 160), scene = picture(320, 180)
   let fail = false
   async function reader(spec, signal) {
     requests.push(spec)
     signal.throwIfAborted()
-    if (spec.kind === 'shop') return { revision: gallerySeed(shop), recheck: () => signal.throwIfAborted() }
+    if (spec.kind === 'shop') return { revision: gallerySeed(shop), recheck() { signal.throwIfAborted(); return this.revision } }
     const { source, owner, repository, pin: commit } = spec
     const controller = spec.kind === 'controller'
-    const game = controller ? pad : games.find(g => g.source === source)
+    const game = controller ? pad : catalog.find(g => g.source === source)
     const update = changes.get(game.id)
     assert.equal(update?.commit ?? game.commit, commit)
     assert.equal(game.source, source)
@@ -70,7 +70,7 @@ function transport(shop, changes = new Map()) {
       index: () => publicTree(files),
       file(name) { reads.push(name); assert.ok(files.has(name)); return files.get(name) },
       gameFile(name) { assert.ok(!controller); downloads.push(name); return files.get(name) },
-      recheck() { if (fail) throw new Error('Changed') }
+      recheck() { if (fail) throw new Error('Changed'); return revision }
     }
   }
   return { reader, requests, reads, downloads, fail() { fail = true } }

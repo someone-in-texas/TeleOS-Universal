@@ -1,6 +1,6 @@
 /* The sky stays at its Home scale. The shelf and its hit targets are absent. */
-#home:has(~ #layer[data-panel="settings"]:not([hidden])) { visibility: hidden }
-#layer[data-panel="settings"] {
+#home:has(~ #layer:is([data-panel="settings"], [data-panel="consoleLog"]):not([hidden])) { visibility: hidden }
+#layer:is([data-panel="settings"], [data-panel="consoleLog"]) {
   background: linear-gradient(110deg, #050926eb 4%, #0b1235c9 45%, #0a0d2c7a 100%);
 }
 .settingsScreen {
@@ -106,4 +106,47 @@
   .category[aria-pressed=true] span:first-of-type { text-decoration: underline }
   .settingsBody .choice[aria-pressed] .value::after, .levelMeter { display: none }
   .settingsBody .volumeRow .choice { border: 0 }
+}
+
+/* TeleOS Developer Log */
+.settingsScreen.developerLog {
+  grid-template-columns: 32rem minmax(0, 1fr);
+  grid-template-rows: 12rem minmax(0, 1fr) 11rem;
+}
+.developerLog .settingsTitle span { color: var(--mist); font-size: 2.2rem }
+.releases { gap: .7rem; padding-block: 0 }
+.releaseItem {
+  flex: none; min-height: calc((100% - 4.2rem) / 7); gap: 1.6rem; justify-content: start; text-align: left;
+  padding: 1rem 2rem; font-size: 2.35rem; font-weight: 690; line-height: 1.15;
+  background: #d4e7ff16; border-radius: 1.6rem; color: white;
+}
+.releaseItem small { display: block; font-size: 1.75rem; font-weight: 530; margin-top: .4rem }
+.releaseItem svg, .releaseDone svg { width: 2.4rem; height: 2.4rem; stroke-width: 2.6 }
+.releaseItem .arrow { margin-left: auto; font-size: 3.2rem; line-height: 1; visibility: hidden }
+.releaseItem:hover { background: #73faff2b }
+.releaseItem.current, .releaseDone { color: var(--night); background: var(--ice) }
+.releaseItem.current svg { color: inherit }
+.releaseItem.current .arrow { visibility: visible }
+.releasePage {
+  display: flex; flex-direction: column; padding: 3.6rem; gap: 2.2rem;
+  background: #050926d9; border-color: #d3e6ff2b;
+}
+.releasePage header, .releasePage footer { display: flex; align-items: center; justify-content: space-between }
+.releasePage header { border-bottom: .15rem solid #d3e6ff30; padding-bottom: 2.2rem }
+.releasePage h3 { font-size: 4.7rem; letter-spacing: -.1rem; line-height: 1.14 }
+.releasePage header span { border-radius: 3rem; padding: .7rem 1.6rem; background: #73faff18; color: var(--ice); font-weight: 660 }
+.releasePage ul { padding-left: 2.6rem; font-size: 2.5rem; font-weight: 600; line-height: 1.3 }
+.releasePage li::marker { color: var(--ice) }
+.releasePage li + li { margin-top: 1.8rem }
+.releasePage p {
+  border-radius: 1.75rem; background: #d3e6ff17; padding: 1.8rem 2rem;
+  color: var(--mist); font-weight: 535; font-size: 2.08rem; line-height: 1.4;
+}
+.releasePage footer { margin-top: auto; font-size: 1.88rem; color: var(--mist) }
+.releaseHints { white-space: pre-wrap; color: var(--mist); font-size: 2rem }
+.releaseDone { margin-left: auto; border-radius: 4rem; gap: 1.1rem; padding: 1.2rem 3.1rem; font-weight: bold; font-size: 2.3rem }
+.releaseDone:hover { background: white }
+@media (prefers-contrast: more), (forced-colors: active) {
+  .releaseItem, .releasePage, .releaseDone { border: 1px solid currentColor }
+  .releaseItem.current { outline: var(--ring) solid var(--selection); outline-offset: calc(-1 * var(--ring)) }
 }

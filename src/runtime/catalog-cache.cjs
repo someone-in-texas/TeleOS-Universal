@@ -64,6 +64,7 @@ function contentCache(folder, maximum) {
   return Object.freeze({
     stage: data => stage(folder(), data, maximum),
     retire: key => retire(folder, key, maximum),
+    missing(key) { return !info(location(folder(), key)) },
     read(key) { return readDirect(location(folder(), key), maximum) }
   })
 }

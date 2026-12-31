@@ -304,16 +304,35 @@ async function guide(desktop) {
     createHash('sha256').update(manifest).digest('hex').slice(0, 16))
   await desktop.dispatch('click-consoleLog')
   await until(contents, function history() {
-    return document.querySelectorAll('.releases tr').length === 20 && document.activeElement.dataset.id === 'back'
+    return document.querySelectorAll('.releaseItem').length === 24 && document.activeElement.dataset.id === 'release-0'
   })
-  assert.deepEqual(await read(contents, function table() {
-    const sheet = document.querySelector('.guide')
-    const table = sheet.querySelector('.releases').getBoundingClientRect()
-    const button = sheet.querySelector('.choice').getBoundingClientRect()
-    return [sheet.scrollHeight <= sheet.clientHeight + 1, table.bottom <= button.top,
-      button.bottom < innerHeight, sheet.scrollWidth <= sheet.clientWidth]
-  }), [true, true, true, true])
+  assert.deepEqual(await read(contents, function logPage() {
+    const page = document.querySelector('.releasePage')
+    const done = document.querySelector('.releaseDone').getBoundingClientRect()
+    const box = page.getBoundingClientRect()
+    const top = page.querySelector('header').getBoundingClientRect()
+    const bottom = page.querySelector('footer').getBoundingClientRect()
+    return [page.scrollHeight <= page.clientHeight + 1, box.bottom <= done.top,
+      top.top > box.top && bottom.bottom < box.bottom && top.left >= box.left && bottom.right <= box.right,
+      done.bottom < innerHeight, page.scrollWidth <= page.clientWidth, page.querySelectorAll('li').length,
+      !!page.querySelector('p'), page.querySelector('h3').textContent]
+  }), [true, true, true, true, true, 3, true, 'Version ' + require('../../package.json').version])
   await paint(contents, 'consoleLog')
+  await desktop.dispatch('down', true)
+  await until(contents, function historicalLog() {
+    return document.querySelector('.releasePage footer').textContent.includes('Dec 29, 2026')
+  })
+  await desktop.dispatch('next', true)
+  assert.equal(menu.layer.focus, 'release-6')
+  await desktop.dispatch('previous', true)
+  await desktop.dispatch('click-release-23')
+  await until(contents, function earliestLog() {
+    const page = document.querySelector('.releasePage')
+    const selected = document.activeElement
+    return selected.dataset.id === 'release-23' && page.textContent.includes('TeleOS for Mac') &&
+      !page.querySelector('p') && selected.getBoundingClientRect().bottom <=
+        document.querySelector('.releases').getBoundingClientRect().bottom + 1
+  })
   await desktop.dispatch('back', true)
   assert.equal(menu.layer.focus, 'consoleLog')
   await until(contents, function lastSettingVisible() {

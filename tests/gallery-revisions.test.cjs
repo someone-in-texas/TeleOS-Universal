@@ -15,7 +15,7 @@ function example(item = listing) {
     (item ? '<collection name="First">' + item + '</collection>' : '') + '</shop>'))
 }
 
-test('SHOP-04 restore only the five known prior seeds and exact included identity', () => {
+test('SHOP-04 restore only known prior seeds and exact included identity', () => {
   const current = { ...seed, policy: 'version' }
   assert.equal(edition(current), 'included')
   for (const [version, commit, manifest] of [
@@ -31,6 +31,7 @@ test('SHOP-04 restore only the five known prior seeds and exact included identit
       'b318853b366a370960ce736dd330f2c5038328df0bacd34b69f634efacecc857']
   ]) {
     const previous = { ...current, version, commit, manifest }
+    delete previous.moves
     assert.equal(edition(previous), 'previous')
     for (const record of [current, previous]) {
       for (const patch of [{ version: '1.2.4' }, { manifest: '1'.repeat(64) }, { commit: pin },

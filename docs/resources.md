@@ -53,7 +53,7 @@ npm run console:smoke
 npm run console
 ```
 
-The [helper](../tools/official.py) checks the 70 pinned inputs against [one public Mac commit](https://github.com/someone-in-texas/TeleOS-for-Mac/tree/fc3e814f16f52e65c06a2c87944fab8f150630aa). The builder verifies that historical input before selecting the independent [Comet Run starter](../reference/comet-starter.json) and the [1.2.3 catalog](../reference/gallery-v1.json) with its [credits](../reference/gallery-v1/NOTICE). It keeps the verified theme and fallback images. The other games, their save data and the Orbit test shop stay outside the build.
+The [helper](../tools/official.py) checks the 70 pinned inputs against [one public Mac commit](https://github.com/someone-in-texas/TeleOS-for-Mac/tree/fc3e814f16f52e65c06a2c87944fab8f150630aa). The builder verifies that historical input before selecting the independent [Comet Run starter](../reference/comet-starter.json) and the [1.2.8 catalog](../reference/gallery-v1.json), its [source history](../reference/gallery-v1/TeleOS-Source-Moves.xml) with its [credits](../reference/gallery-v1/NOTICE). It keeps the verified theme and fallback images. The other games, their save data and the Orbit test shop stay outside the build.
 
 For an independent comparison, `python3 -I tools/official.py --download` can fetch the original 70 files (about 17.7 MiB) over HTTPS from `raw.githubusercontent.com` into a separate verified stage. Only use this optional command after reviewing the source. `--check` verifies any existing `out/official` too. Preserve a different existing selection and use a clean checkout for comparison. Ordinary launches read the included files even if a separate stage exists.
 
@@ -138,15 +138,16 @@ The development reader limits a snapshot to 256 MiB, 128 MiB per asset, 4,096 di
 
 ## Offline shop validation
 
-Run the first command directly from a fresh checkout. Supply a folder or the exact `TeleOS-Shop.xml` file. The shortcuts in the last two commands require the Orbit export and staged official bundle respectively.
+Supply a folder or the exact `TeleOS-Shop.xml` file. The first two commands work from a fresh checkout. `--gallery` checks the current shipped manifest, declaration and media. `--example` requires the Orbit export. `--reference-gallery` checks only the historical Mac catalog in the separately staged official bundle.
 
 ```sh
 npm run shop:check -- vendor/contract/fixtures
-npm run shop:check -- --example
 npm run shop:check -- --gallery
+npm run shop:check -- --example
+npm run shop:check -- --reference-gallery
 ```
 
-The command lists local package metadata, counts distinct sources and marks every repository **Unchecked**. It opens no desktop app, runs no package code and makes no network requests. Exit 0 indicates a valid offline selection. Exit 64 indicates invalid arguments, format or resources. The two shortcuts also check the files read against the pinned hashes. Validation does not check every game asset, confer trust or approve installation.
+The command lists local package metadata, counts distinct sources and marks every repository **Unchecked**. It opens no desktop app, runs no package code and makes no network requests. Exit 0 indicates a valid offline selection. Exit 64 indicates invalid arguments, format or resources. The shortcuts also check the files read against the pinned hashes. Validation does not check every game asset, confer trust or approve installation.
 
 The [local reader](../src/packages/shop.cjs) checks declared local packages, player details, cover precedence, preview captions and shop art. It allows up to 16 MiB of local package manifests per catalog. For portability the CLI uses direct files with a single link and file names safe on all targets, capped at 240 UTF-8 bytes per component, 128 MiB per entry or log and 512 MiB of reads per run. It may reject a larger selection accepted on Mac. Shop names, collection names, listing text and captions count grapheme clusters and allow up to four UTF-8 bytes per permitted character across the field. The same rule applies to saved shop names and wishlist titles. The separate package and controller readers can still reject longer text.
 
@@ -155,6 +156,26 @@ On Apple Silicon, a comparison using the pinned Mac CartridgeKit agreed on all 1
 The [catalog reader](../src/packages/catalog.cjs) validates the format, stable source membership, access declarations and repeated listings before reading media. A repository declaration, website, numeric identity or pin never grants network access. As in the pinned Mac reader, an entirely empty shop is valid, but each declared collection must have members. See [the shop tests](../tests/shop-catalog.test.cjs).
 
 The [shop music reader](../src/packages/music.cjs) accepts 12 MiB or less of mono or stereo audio at 8–96 kHz, up to 180 seconds. It checks [PCM WAV structure](https://www.mmsp.ece.mcgill.ca/Documents/AudioFormats/WAVE/WAVE.html), walks [MPEG Layer III frame headers](https://teslabs.com/openplayer/docs/docs/specs/mp3_structure2.pdf) and skips a bounded [ID3 header](https://id3.org/id3v2.4.0-structure). The supported subset excludes free bitrate frames, changing channel counts, extensible WAV and unusual trailing metadata. Duration includes complete compressed frames before any decoder trimming. Playback of reviewed tracks requires a separate decoder check.
+
+### Move a listed game
+
+When a game moves to another GitHub repository or folder, keep its ID and change **every** placement to the same destination. Give the catalog a new version. Include the new numeric identity and the reviewed destination commit in `TeleOS-Shop.xml`. Leave the manifest at format 1. Put this separate `TeleOS-Source-Moves.xml` beside it in the **same commit**.
+
+```xml
+<sourceMoves format="1" shop="studio.shop">
+  <move id="studio.stars" kind="cartridge">
+    <from url="https://github.com/studio/old" owner="11" repository="31" subdirectory="Games/Stars"/>
+    <to url="https://github.com/studio/stars" owner="11" repository="32"/>
+    <reason>Stars moved to a separate repository.</reason>
+  </move>
+</sourceMoves>
+```
+
+Here the new game is at the repository root. Omit `subdirectory` for a root. Use the actual numeric GitHub owner and repository IDs at each end. Write a single declaration per move, even when several shelves include the game. Keep the chain in order and append later moves so a player can skip releases. A short plain-text explanation is optional.
+
+Validate the entire shop, then test a refresh from the old release in an isolated library. A declaration asks players to review a change. It grants no trust or installation rights. Older consoles can still parse the catalog, though they may need an upgrade to leave the previous source. Preserve subscriptions and caches. A local folder has no verified GitHub revision and cannot authorize a move.
+
+See [TeleOS Source Moves 1](https://github.com/someone-in-texas/TeleOS-Platform/blob/main/docs/SOURCE-MOVES.md) for identity checks, limits, forward history, controller eligibility and recovery.
 
 ### Compare the Mac validators
 

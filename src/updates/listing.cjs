@@ -15,7 +15,7 @@ function check(ok) {
 
 // Read one pinned declaration after the source review. Keep the selected
 // repository separate from any upstream suggested by the package itself.
-async function pinnedListing(item, { signal, previous, installed, reader = publicSnapshot } = {}) {
+async function pinnedListing(item, { signal, previous, installed, requireRelease, reader = publicSnapshot } = {}) {
   const { kind, commit, repository: source, subdirectory, expectedID, access } = item
   const { owner, repository } = item.identity ?? {}
   const name = manifestFor(kind)
@@ -41,7 +41,7 @@ async function pinnedListing(item, { signal, previous, installed, reader = publi
   check(info.id === expectedID)
   packageVersion(info.version)
   if (installed) check(compareVersions(info.version, installed.version) > 0)
-  const requireTag = info.policy === 'release' || installed?.policy === 'release'
+  const requireTag = requireRelease === true || info.policy === 'release' || installed?.policy === 'release'
   const tag = requireTag ? await snapshot.published(info.version) : undefined
   if (requireTag) verifiedTag(tag, commit, info.version)
   const release = Object.freeze({ ...revision, ...info, subdirectory, tag })

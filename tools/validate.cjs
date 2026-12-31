@@ -25,10 +25,20 @@ function shopSource(value) {
       .map(([k, v]) => [k.slice(prefix.length), v]))
     return selection(path.join(root, '.local/inputs/orbit', prefix), name, expected)
   }
-  if (value === '--gallery') {
+  if (value === '--gallery' || value === '--reference-gallery') {
     const { resources } = require('../vendor/contract/profiles/official.json')
     const gallery = resources.find(item => item.kind === 'shop' && item.id === 'org.teleos.game-gallery')
-    return selection(path.join(root, 'out/official', gallery.destination), name, gallery.files)
+    if (value === '--reference-gallery') {
+      return selection(path.join(root, 'out/official', gallery.destination), name, gallery.files)
+    }
+    const { seed } = require('../src/packages/gallery.cjs')
+    const { filename } = require('../src/packages/source-moves.cjs')
+    const base = selection(path.join(root, 'reference/mac/bundle', gallery.destination), name, gallery.files)
+    const current = selection(path.join(root, 'reference/gallery-v1'), name,
+      { [name]: seed.manifest, [filename]: seed.moves })
+    check(current.has(filename))
+    const file = key => key === name || key === filename ? current : base
+    return { has: key => file(key).has(key), get: (key, max) => file(key).get(key, max) }
   }
   return selection(value, name)
 }
@@ -36,11 +46,13 @@ function shopSource(value) {
 function shopSummary(args) {
   check(args.length === 1)
   const shop = readShop(shopSource(args[0]))
+  if (args[0] === '--gallery') require('../src/packages/gallery.cjs').included(shop)
   const lines = [
     [shop.name, shop.id, 'v' + shop.version, shop.policy + ' policy'].join(' · '),
     count(shop.shelves.length, 'collection') + ' · ' + count(shop.entries.length, 'distinct source')
   ]
   for (const shelf of shop.shelves) lines.push('  ' + shelf.name + ' · ' + count(shelf.members.length, 'listing'))
+  if (shop.moves) lines.push('Source Moves 1 · declarations checked')
   let pending = 0
   for (const item of shop.entries) {
     const pkg = item.package

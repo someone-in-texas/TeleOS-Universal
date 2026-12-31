@@ -5,7 +5,8 @@ const { limit } = require('../packages/subscription.cjs')
 const { shopKey } = require('../updates/approvals.cjs')
 const { independent, checkedRevision, reviewStorefront } = require('../updates/storefront.cjs')
 const { maximum } = require('../updates/shop-media.cjs')
-const { encodeHistory, readHistory, historyLimit, rememberListing } = require('../updates/shop-history.cjs')
+const { encodeHistory, readRecords, historyLimit, rememberListing } = require('../updates/shop-history.cjs')
+const { accepting } = require('../updates/source-history.cjs')
 const { resolvePreview } = require('../updates/preview.cjs')
 const { contentCache } = require('./catalog-cache.cjs')
 const { publicView, lookupEntry } = require('./shops.cjs')
@@ -73,12 +74,14 @@ class PublicShops {
       for (const record of records(this.#saved)) {
         const { revision, history: digest } = record
         const key = shopKey(revision)
-        let history, view
+        let history, sources, view
         try {
-          history = readHistory(revision, this.#histories.read(digest), digest)
-          view = publicView({ revision, history }, this.#cache.read(revision.contents))
+          const saved = readRecords(revision, this.#histories.read(digest), digest)
+          history = saved.history
+          sources = saved.sources
+          view = publicView({ revision, history, sources }, this.#cache.read(revision.contents))
         } catch { /* Keep the saved identity available for repair or removal. */ }
-        this.#rows.set(key, { record, history, view, store: this.#handle(key) })
+        this.#rows.set(key, { record, history, sources, view, store: this.#handle(key) })
       }
     } catch {
       this.#blocked = true
@@ -117,10 +120,26 @@ class PublicShops {
       get blocked() { return !this.shop },
       get repairable() { return !!current()?.history },
       get working() { return library.working },
+      get reader() { return library.reader },
       check(shop) { check(shop); library.#files(current(), shop) },
       async verify(shop, options) {
         check(shop)
         return library.#run(options, () => library.#refresh(current(), options, shop))
+      },
+      acceptSource(shop, item, decision, options) {
+        return library.#run(options, () => {
+          const row = current()
+          library.#files(row, shop)
+          const { change, spec, release } = require('./source-review.cjs').claimListing(shop, item, decision)
+          const { revision, checked } = row.record
+          const sources = accepting(row.sources, change)
+          // Metadata alone may be reviewed in a window for a gated game.
+          // The catalog retains the gate. No install spec is ever created.
+          const history = rememberListing(row.history, { ...spec, access: undefined }, release)
+          const cache = { digest: revision.contents, bytes: library.#cache.read(revision.contents) }
+          library.#accept(row, { revision, history, sources, cache }, { ...options, now: () => checked })
+          return handle.shop
+        })
       },
       identify(shop, item, options) {
         return library.#run(options, () => library.#identify(current(), shop, item, options))
@@ -228,7 +247,7 @@ class PublicShops {
       }
       const { revision, checked } = row.record
       const cache = { digest: revision.contents, bytes: this.#cache.read(revision.contents) }
-      this.#accept(row, { revision, history, cache }, { ...options, now: () => checked })
+      this.#accept(row, { revision, history, sources: row.sources, cache }, { ...options, now: () => checked })
     }
     if (options.previews) options.previews.save(result.spec, result.preview, options, publish)
     else publish(this.#storage)
@@ -245,7 +264,7 @@ class PublicShops {
     const reader = this.reader
     if (verifyShop) check(view?.shop === verifyShop)
     this.#files(row, view?.shop)
-    const next = await reviewStorefront(revision.source, { previous: { revision, history }, reader,
+    const next = await reviewStorefront(revision.source, { previous: { revision, history, sources: row.sources }, reader,
       packages: options.reader, permit: typeof options.reader === 'function' ? options.permit : undefined,
       signal: options.signal,
       verify: !!verifyShop, recover: !view })
@@ -268,7 +287,7 @@ class PublicShops {
     try {
       let digest = before?.record.history
       if (next) {
-        const file = encodeHistory(revision, next.history)
+        const file = encodeHistory(revision, next.history, next.sources)
         digest = file.digest
         staged.push(this.#histories.stage(file))
         staged.push(this.#cache.stage(next.cache))
@@ -276,7 +295,7 @@ class PublicShops {
       this.#live(options)
       const instance = before?.record.instance ?? randomBytes(32).toString('hex')
       const record = Object.freeze({ revision, history: digest, checked, instance })
-      const row = { record, view, store, history: next?.history ?? before.history }
+      const row = { record, view, store, history: next?.history ?? before.history, sources: next?.sources ?? before?.sources }
       this.#save(key, before, row)
       staged.length = 0
     } finally {

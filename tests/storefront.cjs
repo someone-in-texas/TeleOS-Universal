@@ -24,7 +24,7 @@ function remote(options = {}) {
     const access = await api.reader({ ...first, source, kind: 'shop' }, signal)
     const accepted = current && {
       revision: Object.fromEntries(Object.keys(first).map(key => [key, current[key]])),
-      file: options.accepted ?? access.file
+      index: options.acceptedIndex ?? access.index, file: options.accepted ?? access.file
     }
     return { ...access, accepted, tag: options.tag, discovered: options.discovered ?? { id, policy } }
   }

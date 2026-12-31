@@ -230,7 +230,9 @@ async function publicSnapshot(spec, cancellation, send = https.request) {
   if (approved) await approved.recheck(receiptTag)
   const access = treeAccess(api, send, kind, head, commit, pin && bound, !!pin)
   let releases, tag
-  return Object.freeze({ ...access,
+  const accepted = shop && spec.recover && previous && previous !== commit
+    ? treeAccess(api, send, kind, head, previous, false) : undefined
+  return Object.freeze({ ...access, ...(accepted && { accepted }),
     async published(version) {
       check(!shop && !releases && pin === commit)
       releases = new Releases(releasesFor(api, source, kind, head), api.signal)

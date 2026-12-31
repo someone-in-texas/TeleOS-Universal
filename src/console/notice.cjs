@@ -95,6 +95,12 @@ class Notice {
     const { BrowserWindow, WebContentsView } = require('electron')
     const webPreferences = { ...preferences(this.host.contents.session),
       autoplayPolicy: 'no-user-gesture-required' }
+    // The hidden macOS check has no visible popup compositor surface.
+    // Give diagnostic capture its own offscreen pixels on that host.
+    if (this.host.smoke && process.platform === 'darwin') {
+      webPreferences.offscreen = true
+      webPreferences.backgroundThrottling = false
+    }
     if (this.inline) {
       // Loading an attached document can give it focus, even when hidden.
       // Attach only after the first load has completed.

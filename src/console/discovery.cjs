@@ -1,4 +1,5 @@
 'use strict'
+const { previousEntries } = require('../runtime/shops.cjs')
 const { Wishlist, shopKey, sourceID, digest, hash } = require('./wishlist.cjs')
 
 function checked(value) {
@@ -120,7 +121,8 @@ class Discovery {
     if (previous && previous.visited === visited) return previous.entries
     const seen = new Set(visited)
     const all = Object.values(items)
-    const entries = all.filter(item => !seen.has(hash(sourceID(item))))
+    const entries = all.filter(item => !seen.has(hash(sourceID(item))) &&
+      !previousEntries(shop, item).some(point => seen.has(hash(point.entryID))))
     if (Object.isFrozen(visited) && Object.isFrozen(items) && all.every(Object.isFrozen)) {
       this.#arrivals.set(items, { visited, entries: Object.freeze(entries) })
     }
@@ -182,6 +184,8 @@ class Discovery {
     const items = Object.values(shop.items).map(display)
     const ids = entries => entries.map(item => item.id)
     for (const shelf of shop.shelves) add('shelf/' + shelf.name.normalize(), shelf.name, shelf.ids)
+    const pending = ids(items.filter(item => item.sourcePending))
+    if (pending.length) result.push({ key: 'filter/sources', name: 'Source changes', ids: pending })
     add('filter/new', 'New arrivals', ids(this.arrivals(shop)))
     add('filter/updates', 'Updates', ids(items.filter(item => updates.has(item.id))))
     add('filter/installed', 'Installed', ids(items.filter(item => installed(this.home, item))))

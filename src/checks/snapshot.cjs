@@ -18,7 +18,8 @@ async function snapshot(contents, name, rectangle) {
     'compatibility', 'starTrail', 'compatibilityResults', 'compatibilityReport',
     'consoleLog', 'settingsEnd', 'settingsSmall', 'settingsTV', 'settingsScroll', 'help', 'localShop', 'manageShop', 'copy', 'power', 'shutdown', 'catalogReview', 'catalogChecks',
     'updates', 'updateItem', 'updateReview', 'updateBadge', 'rankings', 'record', 'usb', 'wireless', 'developer',
-    'checkedListing', 'shopLog', 'packageSource', 'padAccess', 'packageReview', 'packageChecked', 'trustedGame',
+    'checkedListing', 'shopLog', 'sourcePending', 'sourceDesktop', 'sourcePad', 'sourceDetail', 'sourceUpdate',
+    'packageSource', 'padAccess', 'packageReview', 'packageChecked', 'trustedGame',
     'padGame', 'padConfirm', 'padSource', 'padUpdate', 'mappingUpdate', 'gameUpdate', 'shopOffer', 'updateShelf',
     'previousCopy', 'requiredVersion', 'starter', 'beacon', 'search', 'paired', 'player',
     'repositoryEntry', 'repositoryReview', 'repositoryUpdate', 'shopSource', 'publicShop', 'shopAccess', 'galleryAccess',
@@ -32,7 +33,21 @@ async function snapshot(contents, name, rectangle) {
   if (app.getPath('temp') !== home || !allowed.includes(name)) {
     throw new Error('Invalid diagnostic preview location')
   }
-  const image = await contents.capturePage(rectangle)
+  // A macOS offscreen surface can briefly have no compositor frame when
+  // created or resized. Request another paint before failing the capture.
+  let image
+  for (let attempt = 0; !image; attempt++) {
+    try {
+      image = await contents.capturePage(rectangle)
+    } catch (error) {
+      if (process.platform !== 'darwin' || error.message !== 'UnknownVizError' || attempt >= 5 ||
+          contents.isDestroyed() || !contents.isOffscreen()) {
+        throw new Error('Could not capture ' + name + ' (' + error.message + ')')
+      }
+      contents.invalidate()
+      await require('node:timers/promises').setTimeout(80)
+    }
+  }
   if (image.isEmpty()) throw new Error('No image to preview')
   fs.writeFileSync(path.join(home, name + '.png'), image.toPNG(), { flag: 'wx' })
 }

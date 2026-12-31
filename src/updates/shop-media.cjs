@@ -1,5 +1,6 @@
 'use strict'
 const { createHash } = require('node:crypto')
+const { fetchMoves } = require('../packages/source-moves.cjs')
 const { catalog } = require('../packages/catalog.cjs')
 const { readShop } = require('../packages/shop.cjs')
 const { imagePath, mediaPath } = require('../packages/listing.cjs')
@@ -23,6 +24,7 @@ function check(ok) {
 function present(files, pages) {
   const used = new Set(), checked = new Set()
   const shop = readShop({
+    has: name => files.has(name),
     get(name) { used.add(name); return files.get(name) }
   }, {
     page(name) { checked.add(name); return pages.has(name) }
@@ -36,6 +38,7 @@ function present(files, pages) {
 async function fetchMedia(access, xml, signal) {
   const parsed = catalog(xml)
   const files = new Map([[manifest, Buffer.from(xml)]])
+  await fetchMoves(access, files, signal)
   const pages = new Set()
   const media = shopPaths(parsed)
   let manifests = 16 * MiB, budget = 32 * MiB

@@ -8,7 +8,7 @@ const commit = 'a'.repeat(40)
 const revised = 'b'.repeat(40)
 const source = 'https://github.com/example/one'
 const manifest = 'TeleOS-Shop.xml'
-const previous = { revision: { ...seed, policy: 'version' }, history: [] }
+const previous = { revision: { ...require('../reference/mac/gallery.json'), policy: 'version' }, history: [] }
 function xml(version = '1.3.0', target = pin, fields = '') {
   return Buffer.from('<shop format="1"><id>' + seed.id + '</id><name>Test Gallery</name><publisher>TeleOS</publisher>' +
     '<version>' + version + '</version><description>Test</description><theme><logo>art.png</logo></theme>' +
@@ -38,7 +38,8 @@ function publicFiles(options = {}) {
     return {
       revision, head: revision,
       index() {
-        return { file(name) {
+        return { entries: () => [...files.keys()].map(path => ({ path })), file(name) {
+          if (kind === 'shop' && files.has(name)) return
           if (name !== 'Test Game/index.html' || options.missingPage) throw new Error('Unavailable')
         } }
       },

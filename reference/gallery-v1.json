@@ -1,14 +1,15 @@
 {
   "id": "org.teleos.game-gallery",
-  "version": "1.2.3",
+  "version": "1.2.8",
   "source": "https://github.com/someone-in-texas/TeleOS-Game-Gallery",
   "owner": "225304264",
   "repository": "1504715970",
   "branch": "main",
-  "commit": "d4f60d1031bfd92b2383f74b055f55595f4de880",
-  "manifest": "5bd557d70aa7d1b3fd20d6fa81d7f3e4b35ec460704f4835ad76161120dc08af",
+  "commit": "e0b9a106dd8688456284dc60a3fadd1787666fd4",
+  "manifest": "9bf8d6e204a53cc65a162a78a1e76261a4ce8c80bde2e4aa84e3e0df67dd3677",
   "artwork": "97ffd491434736637d8252b3c843313fa12e13a7212365b6b76edd459ccec800",
   "background": "e30872f9070e03ce8d026ecdc11527fb50e6e41143ea67d19c3451432498433c",
   "logo": "d2c0677fd6867a87bf7128c8b41b92875c9a6c649b0b4f62bf869419729fa6c5",
-  "music": "cc1c4df18745b9854dedf000b1c0d5fa68e4f4ad36813eba0bd1deb1941ea94d"
+  "music": "cc1c4df18745b9854dedf000b1c0d5fa68e4f4ad36813eba0bd1deb1941ea94d",
+  "moves": "0878a11037a2d3399693a127687902bf0db49a28842c8de54316bba232d83bca"
 }

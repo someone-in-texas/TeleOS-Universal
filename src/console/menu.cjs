@@ -537,6 +537,7 @@ class ConsoleMenu {
       this.save()
       return 'settings'
     }
+    if (layer?.key === 'consoleLog' && key.startsWith('release-')) return
     if (key.startsWith('profile-')) return this.show('profile', { index: Number(key.slice(8)) })
     if (key.startsWith('player-')) {
       const index = Number(key.slice(7))
@@ -678,6 +679,7 @@ class ConsoleMenu {
       case 'shops': return this.show('shops')
       case 'enterShop': return this.shops.browse(this.shops.index)
       case 'openManager': return this.show('shops')
+      case 'sourceChanges': return this.shops.changes()
       case 'checkShop': return this.shops.refresh()
       case 'notifications':
         this.shops.save(() => this.shops.data.notifications(this.shop))
@@ -808,6 +810,16 @@ class ConsoleMenu {
     if (pad && !layer && this.focus === 'full' && command !== 'home') {
       this.point('settings')
       if (['select', 'left', 'right', 'previous', 'next'].includes(command)) return
+    }
+    if (layer?.key === 'consoleLog' && command !== 'home') {
+      if (command === 'select' || command === 'back') return this.back()
+      const steps = new Map([['left', -1], ['up', -1], ['right', 1], ['down', 1], ['previous', -5], ['next', 5]])
+      if (steps.has(command)) {
+        const rows = this.items
+        const index = rows.findIndex(row => row.key === layer.focus)
+        layer.focus = rows[clamp(index + steps.get(command), rows.length - 1)].key
+      }
+      return
     }
     if (layer?.key === 'settings' && ['up', 'down', 'left', 'right', 'previous', 'next', 'select'].includes(command)
         && this.settingsNav.move(this, command)) return

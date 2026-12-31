@@ -192,12 +192,7 @@ h2 { flex: 1; font-size: 3.4rem; font-weight: 700; line-height: 1.16; letter-spa
 
 .guide { width: 103.2rem; gap: 1.25rem }
 .guide dl { display: grid; grid-template-columns: 19rem 1fr; gap: 2.3rem 2.7rem; line-height: 1.36 }
-.guide dt, .releases th { color: var(--ice); font-weight: 630 }
-.releases { text-align: left; border-collapse: collapse; font-size: 1.75rem; line-height: 1.31 }
-.releases caption { margin: .4rem 0 1.2rem; text-align: left; font-size: 2.1rem; font-weight: 680 }
-.releases th, .releases td:first-of-type { width: 15.6rem; font-variant-numeric: tabular-nums; white-space: nowrap }
-.releases td:first-of-type { width: 9.6rem; color: var(--mist) }
-.releases tr:nth-child(odd) { background: #ffffff05 }
+.guide dt { color: var(--ice); font-weight: 630 }
 
 .shortcuts { --chord-width: 11rem; padding: 3.1rem }
 .shortcuts.wideKeys { --chord-width: 20rem }
@@ -335,3 +330,36 @@ button.date:focus-visible { outline: none; border-radius: 1.2rem }
 .statLegend span { gap: 1rem; font-size: 1.9rem; font-weight: 620 }
 .statLegend kbd { padding-inline: 1.1rem; border-radius: 3rem }
 .stats button:hover:enabled:not([aria-pressed="true"]) { background: #3f60ad }
+
+/* Keep source locations in distinct, explicitly labelled columns. */
+:is([data-panel="packageReview"], [data-panel="packagePad"]) .moveSummary { width: 97rem }
+.moveSummary .description > div, .moveDetails .description > div { min-width: 0; width: 100% }
+.sourceSummary { margin: .55rem 0 1.25rem; font-size: 1.92rem }
+.sourceOwner { color: var(--mist); font-weight: 560 }
+.sourcePair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; margin: 1.25rem 0 }
+.sourceEndpoint {
+  display: flex; flex-direction: column; gap: .34rem; min-width: 0; padding: 1.45rem 1.7rem;
+  background: #070d2680; border: .12rem solid #adbeff33; border-radius: 1.5rem; overflow-wrap: anywhere;
+}
+.sourceEndpoint:last-child { background: #418fa41e; border-color: #85eae054 }
+.sourceEndpoint h3 { font-size: 1.7rem; color: var(--mist) }
+.sourceEndpoint:last-child h3 { color: var(--ice) }
+.sourceEndpoint small { font-size: 1.73rem; color: var(--mist); margin-top: auto; padding-top: .5rem }
+.sourceQuote { color: #e2eeff; overflow-wrap: anywhere }
+.sourceQuote strong { color: var(--ice); font-size: 1.75rem; margin-right: .6rem }
+[data-panel="packageReview"] .moveSummary .choices { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+.moveSummary .choices .choice:not(.githubLink) { grid-column: 1 / -1 }
+.moveSummary .githubLink { font-size: 1.78rem; gap: .6rem; padding-inline: 1.2rem; color: var(--ice) }
+.moveSummary .githubLink svg { flex-shrink: 0; width: 2rem; color: inherit }
+[data-panel="packagePad"] .moveSummary .description { max-height: 62vh; font-size: 2rem; line-height: 1.32 }
+[data-panel="packagePad"] .moveSummary .choices { flex-shrink: 0 }
+[data-panel="packagePad"] .compactMove .description { font-size: 1.9rem; line-height: 1.23 }
+.compactMove .sourceSummary { margin: .4rem 0 1rem; font-size: 1.77rem }
+.compactMove .sourcePair { margin: .7rem 0 }
+.compactMove .sourceEndpoint { padding: 1rem 1.4rem; gap: .24rem }
+.compactMove .sourceEndpoint small { font-size: 1.65rem }
+.compactMove .sourceQuote { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden }
+[data-panel="packagePad"] .moveDetails { width: 93rem }
+.moveDetails .description p:not(.byline,.instructions) {
+  white-space: pre-wrap; font: 500 2.1rem/1.44 ui-monospace, monospace; direction: ltr; unicode-bidi: plaintext;
+}

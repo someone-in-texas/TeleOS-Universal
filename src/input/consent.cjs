@@ -51,6 +51,16 @@ class ControllerConsent {
     try { return this.#check() === true } catch { return false }
   }
 
+  // A source review fetches its verified details after the isolated
+  // initiating press. A loading frame must never arm confirmation.
+  setPages(count) {
+    if (this.#phase !== 'waiting' || this.#armedAt !== Infinity || this.#count ||
+        !Number.isInteger(count) || count < 1 || count > 128 || !this.valid()) {
+      throw new Error('Review the source again')
+    }
+    this.#count = count
+  }
+
   presented() {
     if (this.#phase !== 'waiting' || this.#armedAt !== Infinity) return
     this.#armedAt = this.#hub.now() + 220

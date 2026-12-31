@@ -68,7 +68,7 @@ function race(game, phases) {
 
 function shopChecks(home, add, official) {
   const required = ['localShop', 'shopReopen', 'shopRemoval', 'independentCopy', 'localMapping',
-    'publicShop', 'publicRemoval', 'freshTrust', 'publicRefresh', 'publicPreview', 'identityPreview']
+    'publicShop', 'publicRemoval', 'freshTrust', 'publicRefresh', 'publicPreview', 'sourceReview', 'identityPreview']
   check(required.every(key => home[key] === true) && home.developerLinks === 3)
   check(home.orbit === false && home.catalog === official && home.shopPreviews === official &&
     home.catalogRefresh === official && home.shopTracks === Number(official))

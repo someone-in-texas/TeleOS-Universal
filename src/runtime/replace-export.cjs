@@ -21,10 +21,12 @@ function copies(library, record, installed, runtime, local) {
 
 // Save only the prior state, receipt and corresponding registrations.
 // Keep all other preferences, browser storage and secrets out of recovery.
-function saveRecovery(recovery, prior, record, oldCopy, newCopies, local) {
+function saveRecovery(recovery, prior, record, oldCopy, newCopies, local, decision) {
   const copy = newCopies?.entries.find(row => row.id === record.id)
   const before = local ? { local, copy: oldCopy } : { receipt: prior, copy: oldCopy }
-  const text = JSON.stringify({ format: local ? 2 : 1, before, after: { receipt: record, copy } }, null, 2) + '\n'
+  const move = decision && require('./source-review.cjs').migrationProof(decision, prior, record)
+  const text = JSON.stringify({ format: move ? 3 : local ? 2 : 1, before, after: { receipt: record, copy },
+    ...(move && { move }) }, null, 2) + '\n'
   const file = path.join(recovery, '.receipts.json')
   fs.writeFileSync(file, text, { flag: 'wx', mode: 0o600, flush: true })
   check(readDirect(file, 65536).toString() === text)
@@ -95,7 +97,7 @@ async function replaceExport(download, event, installed, target, services) {
     }
     const record = exportReceipt(event, content, installed, local)
     check(live() && await verify() === true && live())
-    if (channel === 'repository') await recheck()
+    if (channel === 'repository' || event.decision) await recheck()
     check(live())
     const oldCopy = library.copies.records().get(id)
     const newCopies = copies(library, record, installed, runtime, local)
@@ -111,7 +113,7 @@ async function replaceExport(download, event, installed, target, services) {
     // visible change and keep enough information for offline diagnosis.
     readLocked(backup, hashes)
     directory(recovery, hidden)
-    const saved = saveRecovery(recovery, installed, record, oldCopy, newCopies, local)
+    const saved = saveRecovery(recovery, installed, record, oldCopy, newCopies, local, event.decision)
     target.current()
     check(live())
     const pending = beginExchange(library.storage, target, record, saved, hidden, next)
@@ -128,7 +130,7 @@ async function replaceExport(download, event, installed, target, services) {
       if (mapping) profile(readDirect(path.join(folder, manifest), 65536))
       check(live())
       finishExchange(library.storage, pending,
-        () => reserveReceipt(library.storage, record, newCopies, { previous: installed, backup: saved, local }))
+        () => reserveReceipt(library.storage, record, newCopies, { previous: installed, backup: saved, local, decision: event.decision }))
     } catch (error) {
       try {
         restore(target, backup, next)

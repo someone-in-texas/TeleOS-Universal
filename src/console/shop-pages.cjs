@@ -307,6 +307,17 @@ class ShopPages {
     this.save(() => this.data.enter(this.current))
   }
 
+  changes() {
+    const shop = this.managed
+    if (!shop || !Object.values(shop.items).some(item => item.sourcePending)) return
+    this.browse(this.stores.indexOf(shop))
+    const shelves = this.shelves
+    const index = shelves.findIndex(shelf => shelf.key === 'filter/sources')
+    if (index < 0) return
+    this.shelf(index, shelves)
+    if (shelves[index].ids.length === 1) this.open(0)
+  }
+
   wishes() {
     if (this.menu.layer.key === 'browseShop') this.menu.back()
     this.wishCursor = 0

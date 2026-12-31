@@ -206,4 +206,4 @@ async function linkedUpdate(desktop, changed, paint) {
   await confirm(prompt)
 }
 
-module.exports = { controllerExport, trustedExport, trustedUpdate, trustedFolder, linkedUpdate }
+module.exports = { player, controllerExport, trustedExport, trustedUpdate, trustedFolder, linkedUpdate }

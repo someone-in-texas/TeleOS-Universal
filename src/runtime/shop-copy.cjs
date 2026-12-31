@@ -45,8 +45,17 @@ function inspectExport({ stage, files, hashes, id, manifest }, canceled) {
 
 // Never execute or return source code from the worker. The review covers
 // all visible files, even when importing only a controller manifest.
-function inspect({ folder, id, kind, manifest, review, root, origin, pinned, reference }, canceled) {
+function inspect({ folder, id, kind, manifest, review, root, origin, pinned, reference, observe }, canceled) {
   check(kind === 'game' || kind === 'controller')
+  if (observe) {
+    // Bind a listing-only decision to the assets already exposed by the
+    // library. Neither registration nor an installation grant is needed.
+    check(kind === 'game' && !review && !reference && !pinned)
+    const records = []
+    const snapshot = project(folder, { canceled, records })
+    check(snapshot.game.id === id && snapshot.game.manifest === manifest)
+    return { records }
+  }
   if (reference) {
     // An external game grants access only to its reviewed assets. Keep
     // unrelated author files outside the scan and the worker response.

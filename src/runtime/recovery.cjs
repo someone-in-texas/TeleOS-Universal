@@ -4,6 +4,7 @@ const { createHash } = require('node:crypto')
 const { directory, info, readDirect, readLocked } = require('../packages/files.cjs')
 const { tree } = require('../packages/tree.cjs')
 const { manifestFor, limitFor } = require('../updates/manifest.cjs')
+const { recoveryMatches } = require('../updates/source-channel.cjs')
 const { channelOf, receiptBook, receiptKey, localKey, follows } = require('../updates/receipts.cjs')
 
 function check(ok) {
@@ -45,11 +46,12 @@ function previousCopy(library, item) {
   const shelf = path.join(root, saved.name)
   const parent = directory(shelf)
   const note = read(path.join(shelf, '.receipts.json'), 65536, saved.metadata)
-  const { format, before, after } = JSON.parse(note)
+  const { format, before, after, move } = JSON.parse(note)
   const old = format === 2 ? before.local : before.receipt
   check(receiptKey(after.receipt) === saved.after && old.version === saved.version)
   if (format === 2) check(!before.receipt && localKey(old, current) === saved.before)
-  else check(format === 1 && !before.local && receiptKey(old) === saved.before && follows(old, current))
+  else check(!before.local && receiptKey(old) === saved.before &&
+    (format === 3 ? recoveryMatches(old, current, move) : format === 1 && !move && follows(old, current)))
   const folder = path.join(shelf, current.folder)
   const original = directory(folder)
   check(base.dev === parent.dev && original.dev === parent.dev && !info(path.join(shelf, '.previous')))

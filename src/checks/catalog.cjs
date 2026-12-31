@@ -34,11 +34,9 @@ async function verifyCatalog(desktop, paint, keys, changed) {
       })
     }
     if (mode === 'fail') throw new Error('Unavailable')
-    return {
-      revision: { ...seed, commit: mode === 'same' ? seed.commit : next },
-      file(name) { assert.equal(name, 'TeleOS-Shop.xml'); return xml },
-      recheck() { signal.throwIfAborted() }
-    }
+    const revision = { ...seed, commit: mode === 'same' ? seed.commit : next }
+    return { ...require('./public-source.cjs').catalogFiles(desktop, revision, xml),
+      recheck() { signal.throwIfAborted(); return revision } }
   }
   const send = key => desktop.dispatch(key)
   await send('shop')

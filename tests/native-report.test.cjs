@@ -34,7 +34,7 @@ function sample(target = 'linux-x64', official = false) {
     shutdown: true, manualControllers: 0, displayRecovery: 'repositioned', tvScaling: true, syntheticPower: true,
     localReview: true, localResume: true, localSearch: true, localRemoval: true, personalGames: true,
     localShop: true, shopReopen: true, shopRemoval: true, independentCopy: true, localMapping: true,
-    publicShop: true, publicRemoval: true, freshTrust: true, publicRefresh: true, publicPreview: true,
+    publicShop: true, publicRemoval: true, freshTrust: true, publicRefresh: true, publicPreview: true, sourceReview: true,
     identityPreview: true, developerLinks: 3, orbit: false, catalog: official, catalogRefresh: official,
     shopPreviews: official, shopTracks: Number(official),
     resume: true, accessibilityTree: true, longShelf: true, virtualControllers: false, nativePower: 'off', name: 'Private user' }
@@ -256,7 +256,7 @@ test('desktop observations distinguish the empty selector from the included Gall
     assert.equal(!!text('SHOP-08'), official)
     if (official) assert.match(text('SHOP-08'), /released the audio source/)
     assert.match(text('SHOP-16'), official ? /four featured/ : /single listing/)
-    for (const key of ['publicShop', 'publicRemoval', 'freshTrust', 'publicRefresh', 'publicPreview',
+    for (const key of ['publicShop', 'publicRemoval', 'freshTrust', 'publicRefresh', 'publicPreview', 'sourceReview',
       'identityPreview', 'developerLinks', 'orbit', 'catalog', 'catalogRefresh', 'shopPreviews', 'shopTracks',
       'galleryTrust', 'featuredPreviews', 'listingPreview', 'listingLogPages']) {
       const home = { ...data.home }

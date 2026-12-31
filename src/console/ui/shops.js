@@ -488,7 +488,7 @@ function shopManager({ manager, title, detail, text, rows }) {
   }
   const controls = element('div', 'sourceActions')
   const symbols = { githubShop: 'plus', addLocalShop: 'folder', refreshLocalShop: 'refresh', refresh: 'refresh',
-    catalogChecks: 'refresh', gameTrust: 'shield', pkgEnable: 'pad', pkgDisable: 'pad',
+    catalogChecks: 'refresh', sourceChanges: 'update', gameTrust: 'shield', pkgEnable: 'pad', pkgDisable: 'pad',
     removeGallery: 'minusCircle', removePublicShop: 'minusCircle', removeLocalShop: 'minusCircle' }
   for (const item of actions) {
     const control = button(item.key, '', 'listingAction')
@@ -708,7 +708,7 @@ function shopListing(panel) {
       element('span', '', listing.source))
   }
   const actions = element('div', 'listingActions')
-  const symbols = { play: 'startGame', pkgInstall: 'update', pkgUpdate: 'update', reviewShop: 'update', site: 'compass',
+  const symbols = { play: 'startGame', pkgSource: 'shield', pkgInstall: 'update', pkgUpdate: 'update', reviewShop: 'update', site: 'compass',
     shopAbout: 'information', shopPreview: 'photos', shopLog: 'book', log: 'book',
     catalogPreview: 'cycle', catalogStop: 'stop',
     pkgRevoke: 'minusCircle', pkgApprove: 'pad' }

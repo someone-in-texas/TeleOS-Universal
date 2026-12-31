@@ -10,7 +10,7 @@ const validTime = n => Number.isSafeInteger(n) && n >= 0 && n < 8640000000000000
 // This scope is only for checking public descriptions and artwork. It
 // cannot approve a package or permit contacts with newly added sources.
 function binding(item) {
-  if (!item?.identity || !item.repository || !item.commit || item.access || item.folder || item.rolling ||
+  if (!item?.identity || item.sourcePending || !item.repository || !item.commit || item.access || item.folder || item.rolling ||
       !(item.packageID ?? item.expectedID)) return
   return hash([item.kind, item.packageID ?? item.expectedID, item.repository.toLowerCase(),
     item.identity.owner, item.identity.repository, item.subdirectory])

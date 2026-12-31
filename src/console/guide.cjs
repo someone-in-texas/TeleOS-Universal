@@ -1,31 +1,58 @@
 'use strict'
-const { version } = require('../../package.json')
+const { version, teleosBuild } = require('../../package.json')
 
-// History of the Mac edition at the pinned PanelScreen.swift. This list
-// describes those releases only. A Universal payload identifies itself
-// separately by the digest checked when its catalog was opened.
+// Local text only. The host has its own build series, separate from the
+// historical Mac notes. Keep the exact payload digest in Help & About.
+function release(version, build, date, changes, detail, edition = 'TeleOS Universal') {
+  return Object.freeze({ version, build, date, edition, changes: Object.freeze(changes), detail })
+}
+
 const releases = Object.freeze([
-  ['2.1.0', 20, 'Trusted shop installs and updates by controller, plus menu haptics.'],
-  ['2.0.0', 19, 'Wishlist, shop music and approvals for controller installs.'],
-  ['1.11.0', 18, 'Free previews and play from the TeleOS Game Gallery.'],
-  ['1.10.0', 17, 'Shop browsing during suspension and windowed game review.'],
-  ['1.9.1', 16, 'Smoother course motion and leaning racers in Comet Run.'],
-  ['1.9.0', 15, 'Offline checks for shop catalogs, games and controller listings.'],
-  ['1.8.0', 14, 'Seven new landscapes in Comet Run 4 for existing pilots.'],
-  ['1.7.0', 13, 'Version-based reminders for game and controller updates.'],
-  ['1.6.0', 12, 'Mac power on Home and customizable keyboard shortcuts.'],
-  ['1.5.0', 11, 'GitHub imports and update review in Settings.'],
-  ['1.4.0', 10, 'Player 1 priority, capture sounds and night races in Comet Run.'],
-  ['1.3.0', 9, 'Screenshots, effects, library sorting and controller profiles.'],
-  ['1.2.1', 8, 'Player light order fixes and an A button shortcut to All Games.'],
-  ['1.2.0', 7, 'Switch Pro lights, sleep, game rumble and battery warnings.'],
-  ['1.1.1', 6, 'Gold highlights for unplayed games at the start of the shelf.'],
-  ['1.1.0', 5, 'Update dots on Home and a solo campaign in Comet Run.'],
-  ['1.0.3', 4, 'Release history in Settings and dimmed unavailable game logs.'],
-  ['1.0.2', 3, 'Controller sleep on Power for supported models.'],
-  ['1.0.1', 2, 'Player reordering while a game is suspended.'],
-  ['1.0.0', 1, 'Local games, resume from Home and daily play history.']
-].map(Object.freeze))
+  release(version, teleosBuild, null, [
+    'Review a new game source while the rest of the shop stays available.',
+    'Choose separately whether to move an installed game’s updates.',
+    'Browse the TeleOS Developer Log one release at a time.'
+  ], 'Open Discover and choose Review New Source. For a trusted shop with the same verified owner, ' +
+     'you can use your controller. Your installed copy stays playable while you decide.'),
+  release('3.0.2', 98, 'Dec 29, 2026', [
+    'Use Power and browse Play Stats with a controller in full screen.',
+    'Review older progress in Save Data when a game supports it.'
+  ], 'In a window, check which file the game will use and where the new save will go. ' +
+     'The original stays in place. You can keep earlier changes in History.'),
+  release('3.0.1', 96, 'Dec 28, 2026', [
+    'Comet Run lives in MyCartridges and updates independently.',
+    'A checkmark confirms a successful first import of older progress.'
+  ]),
+  release('3.0', 91, 'Dec 27, 2026', [
+    'Browse saves, storage and screenshots by game in Settings.',
+    'Move compatible progress between computers with Universal Saves.'
+  ]),
+  ...[
+    ['2.1.0', 20, 'Trusted shop installs and updates by controller, plus menu haptics.'],
+    ['2.0.0', 19, 'Wishlist, shop music and approvals for controller installs.'],
+    ['1.11.0', 18, 'Free previews and play from the TeleOS Game Gallery.'],
+    ['1.10.0', 17, 'Shop browsing during suspension and windowed game review.'],
+    ['1.9.1', 16, 'Smoother course motion and leaning racers in Comet Run.'],
+    ['1.9.0', 15, 'Offline checks for shop catalogs, games and controller listings.'],
+    ['1.8.0', 14, 'Seven new landscapes in Comet Run 4 for existing pilots.'],
+    ['1.7.0', 13, 'Version-based reminders for game and controller updates.'],
+    ['1.6.0', 12, 'Mac power on Home and customizable keyboard shortcuts.'],
+    ['1.5.0', 11, 'GitHub imports and update review in Settings.'],
+    ['1.4.0', 10, 'Player 1 priority, capture sounds and night races in Comet Run.'],
+    ['1.3.0', 9, 'Screenshots, effects, library sorting and controller profiles.'],
+    ['1.2.1', 8, 'Player light order fixes and an A button shortcut to All Games.'],
+    ['1.2.0', 7, 'Switch Pro lights, sleep, game rumble and battery warnings.'],
+    ['1.1.1', 6, 'Gold highlights for unplayed games at the start of the shelf.'],
+    ['1.1.0', 5, 'Update dots on Home and a solo campaign in Comet Run.'],
+    ['1.0.3', 4, 'Release history in Settings and dimmed unavailable game logs.'],
+    ['1.0.2', 3, 'Controller sleep on Power for supported models.'],
+    ['1.0.1', 2, 'Player reordering while a game is suspended.'],
+    ['1.0.0', 1, 'Local games, resume from Home and daily play history.']
+  ].map(([number, build, change]) => {
+    const day = build === 20 ? 22 : build >= 18 ? 21 : build >= 12 ? 20 : build === 11 ? 18 : null
+    return release(number, build, day && 'Dec ' + day + ', 2026', [change], undefined, 'TeleOS for Mac')
+  })
+])
 
 function buildLabel(menu) {
   return 'Version ' + version + '  ·  Build ' + (menu.home.buildID || 'Development')

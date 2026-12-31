@@ -56,7 +56,7 @@ function checkUpdateRoute(item, route) {
 // Transport evidence and XML come from separate checks. Reconstruct the
 // listing from the accepted bytes. A caller cannot substitute display data,
 // a similarly named listing, or the source and commit of another release.
-function reviewPin({ revision, bytes, listing, release, hostVersion }, installed) {
+function reviewPin({ revision, bytes, listing, release, hostVersion, decision }, installed) {
   check(release.channel === undefined && installed?.channel === undefined)
   const source = shopKey(revision)
   const shop = catalog(bytes)
@@ -75,7 +75,10 @@ function reviewPin({ revision, bytes, listing, release, hostVersion }, installed
     (!item.identity || (item.identity.owner === owner && item.identity.repository === repository)) &&
     digest(payload) && compatible(hostVersion, minimum))
   packageVersion(version)
-  if (installed) {
+  if (decision !== undefined) {
+    require('../runtime/source-review.cjs').checkReplacement(decision, installed, revision, listing, release)
+    check(kind === 'game' && compareVersions(version, installed.version) > 0)
+  } else if (installed) {
     // An omitted XML constraint can be supplied by the installed
     // receipt only when the live repository and ID agree with it.
     checkUpdateRoute({ ...item, expectedID: item.expectedID ?? id, identity: item.identity ?? { owner, repository } },
@@ -170,4 +173,4 @@ function canConfirm(approvals, original, fresh, installed) {
   } catch { return false }
 }
 
-module.exports = { reviewPin, checkRoute, checkUpdateRoute, IndividualApprovals, canConfirm, shopKey, catalogKey }
+module.exports = { itemKey, reviewPin, checkRoute, checkUpdateRoute, IndividualApprovals, canConfirm, shopKey, catalogKey }
