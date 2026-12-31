@@ -118,10 +118,28 @@ async function verifyPaired(desktop, { paint, changed }) {
       await send('click-bluetooth')
     })
     assert.equal(settings, 1)
-    await send('back')
-    assert.equal(menu.layer.focus, 'order')
-    await until(contents, function firstRow() { return document.activeElement.dataset.id === 'order' })
-    assert.equal(desktop.capture.permitted(), undefined)
+    // On an emulated CPU the first clean frame can take more than the
+    // entire capture grace period. Check both edges of that interval
+    // independently of rendering time, using the capture test clock.
+    const { capture } = desktop
+    const clock = capture.clock
+    const start = clock()
+    assert.equal(capture.blocked, true)
+    try {
+      capture.clock = () => start
+      await send('back')
+      assert.equal(menu.layer.focus, 'order')
+      assert.equal(capture.blocked, false)
+      assert.equal(capture.after, start + 300)
+      assert.equal(capture.permitted(), undefined)
+      await until(contents, function firstRow() { return document.activeElement.dataset.id === 'order' })
+      capture.clock = () => start + 299
+      assert.equal(capture.permitted(), undefined)
+      capture.clock = () => start + 300
+      assert.equal(capture.permitted()?.origin.screen, 'Controllers')
+    } finally {
+      capture.clock = clock
+    }
     await send('back')
     assert.equal(menu.layer, undefined)
     await send('settings')
