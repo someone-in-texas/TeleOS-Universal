@@ -1,7 +1,7 @@
 {
   "name": "teleos-universal-probe",
   "version": "3.0.3",
-  "teleosBuild": 100,
+  "teleosBuild": 101,
   "description": "TeleOS Universal development host",
   "private": true,
   "license": "MIT",

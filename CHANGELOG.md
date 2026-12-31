@@ -1,11 +1,20 @@
 # TeleOS Universal changes
 
+## TeleOS Universal 3.0.3 · Boot integration, build 101
+
+- The Boot preview includes the 3.0.3 Developer Log, shop recovery and controller review. Checking a trusted preview never accepts a move or replaces a game. This build requires the updated Boot image and its library readers.
+
 ## TeleOS Universal 3.0.3 · Development preview, build 100
 
 - **Game Gallery 1.2.8** can recover an earlier Comet Run listing. Keep the subscription, [refresh the shop](docs/console.md#gallery-checks) and choose **Review New Source**. Other verified listings remain available while you decide.
 - [Any eligible GitHub shop](docs/resources.md#move-a-listed-game) can declare a move. For a trusted shop and a verified same-owner move, use the controller in full screen. Use a window for an ownership change, an untrusted shop or separate access requirements.
 - Approving the listing leaves the installed game alone. [Change Update Source](docs/console.md#review-a-source-change) is a separate decision for eligible shop copies.
 - **Settings → Help & About → TeleOS Developer Log** has a dedicated page with short notes, dates where available and more detail for selected changes.
+
+## TeleOS Universal 3.0.2 · Boot integration, build 99
+
+- Boot sessions start in full screen unless you saved a different choice. Open the operator panel through **Settings → System → System settings**.
+- On Boot, use a gamepad to check a trusted shop or game preview before the separate installation or update confirmation. Desktop sessions retain their existing controls and defaults.
 
 ## TeleOS Universal 3.0.2 · Development preview, build 98
 

@@ -155,9 +155,8 @@ class Controllers {
     const panel = log ? 'reader' : menu.phase === 'home' ? menu.inputContext || null : menu.phase
     this.hub.context({ active: active && !transitioning && !ending && !sheetOpen,
       playing: menu.phase === 'playing', count: live?.game.playerCount ?? 4,
-      // The confirmation overlay retains the initiating listing and
-      // connection. All other panel transitions invalidate the prompt.
-      panel: panel === 'packagePad' ? 'listing' : panel, usingPad: menu.pad,
+      // Keep the initiating context only while its consent is visible.
+      panel: panel === 'packagePad' ? menu.layers.at(-2)?.key : panel, usingPad: menu.pad,
       allowHandoff: !log && controlsAvailable(this.desktop),
       haptics: menu.settings.haptics && !this.desktop.compatibility?.active, lights: menu.settings.lights })
     if (panel !== 'test' || !active || transitioning || sheetOpen) this.cancelHold()

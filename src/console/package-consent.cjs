@@ -27,6 +27,10 @@ function pages(item, revision, shown) {
     'Owner ID ' + item.identity.owner, 'Repository ID ' + item.identity.repository,
     'Version', item.commit, item.subdirectory, 'Shop', revision.source,
     'Branch  ·  ' + revision.branch, revision.commit]
+  return sourcePages(rows)
+}
+
+function sourcePages(rows) {
   const lines = []
   for (const row of rows.filter(Boolean)) {
     const chars = [...row]
@@ -43,11 +47,23 @@ function controllerPanel(layer, row) {
   const previous = layer.previous || linkedChange
   if (page !== null) return {
     token,
-    title: 'Approved source', detail: 'Player ' + player + '  ·  Page ' + (page + 1) + ' of ' + pages.length,
+    title: layer.check ? 'Public sources' : 'Approved source',
+    detail: 'Player ' + player + '  ·  Page ' + (page + 1) + ' of ' + pages.length,
     text: pages[page].join('\n'), controls: 'Use the arrows to read. Press Details to return.',
     rows: [row('back', 'Cancel')]
   }
   const busy = phase === 'checking', armed = phase === 'armed'
+  if (layer.check) {
+    const preview = layer.check === 'preview'
+    return { token, title: preview ? 'Check this preview?' : 'Check this shop now?', detail: name,
+      text: (preview ? 'GitHub receives the game repository name. Save the preview and check the version.' :
+        'GitHub receives public repository names. Check the catalog, artwork and listed versions.') +
+        '\nOne check only. No game will run or install.',
+      controls: 'Player ' + player + '  ·  ' + (armed ?
+        'Details for sources. Press Right, release, then confirm.' : 'Release all controls.'),
+      rows: [row('back', 'Cancel'), row('padChoose', preview ? 'Check Preview' : 'Check Now', '', !armed)],
+      padReady: phase === 'waiting' ? token : undefined }
+  }
   const title = busy ? 'Verifying and installing…' :
     previous ? 'Update this game?' : mapping ? 'Import this controller?' : 'Install this game?'
   const risk = mapping ? 'Only Controller.xml will be copied. It can change your controls.' :
@@ -66,4 +82,4 @@ function controllerPanel(layer, row) {
     controls: 'Player ' + player + '  ·  ' + hint, rows, padReady: phase === 'waiting' ? token : undefined }
 }
 
-module.exports = { summary, matches, pages, controllerPanel }
+module.exports = { summary, matches, pages, sourcePages, controllerPanel }

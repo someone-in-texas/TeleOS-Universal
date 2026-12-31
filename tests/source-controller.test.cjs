@@ -15,7 +15,7 @@ async function screen(t, config = {}) {
   const { h } = f
   h.home.publicShops = { descriptors: [...f.shops.displays()].map(row => row.descriptor), canAdd: true }
   h.home.localShops = { count: 1, limit: 24, canAdd: true }
-  const menu = new ConsoleMenu(h.home, h.storage, 'linux-x64')
+  const menu = new ConsoleMenu(h.home, h.storage, 'linux-x64', config.boot)
   const links = []
   const host = { menu, library: h.library, storage: h.storage, active: true, ready: true, photos: {},
     toast(text) { menu.toast = text },
@@ -125,6 +125,23 @@ test('SHOP-13 a new minimum version explains why a source review stopped and kee
   assert.equal(menu.view().panel.listing.limit, 'Requires TeleOS 9.0')
   assert.ok(f.item.sourcePending && menu.rows.some(row => row.key === 'pkgSource' && row.disabled))
   assert.deepEqual(receipts(f.h.storage).get(f.id), f.installed)
+})
+
+test('Boot preview permission cannot bypass source review in full screen', async t => {
+  const { menu, f, pad, open, tap, manager } = await screen(t, { trusted: true, boot: true })
+  pad()
+  assert.ok(menu.boot && menu.full && menu.catalogChecks.padCheck())
+  assert.ok(!menu.catalogChecks.padCheck(menu.shops.selected))
+  assert.ok(!menu.rows.some(row => ['catalogPreview', 'pkgInstall', 'pkgUpdate'].includes(row.key)))
+  await open()
+  tap(1)
+  assert.ok(f.item.sourcePending)
+  await open()
+  tap(15)
+  tap(0)
+  await manager.finished
+  assert.ok(!f.item.sourcePending, menu.toast)
+  assert.ok(!receipts(f.h.storage).has(f.id))
 })
 
 test('SHOP-13 stopping a controller review during initial verification never arms a late result', async t => {

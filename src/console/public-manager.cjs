@@ -144,6 +144,7 @@ class PublicManager {
       return !trust.blocked(shop) && trust.trusted(shop) === request.trusted &&
         (!request.player || request.trusted)
     }
+    if (kind === 'check') return request.check.current()
     const state = this.status(item)
     if (kind === 'enable') return menu.shops.managed === shop && !state.blocked && !state.enabled
     if (!item || menu.shops.current !== shop || menu.shops.selected !== item ||
@@ -197,7 +198,7 @@ class PublicManager {
   // Called synchronously from the hub's isolated confirm dispatch. A
   // logical click or a keyboard event can never supply the connection.
   #beginPlayer(player, updating) {
-    const { menu, controllers: { hub }, storage } = this.host
+    const { menu } = this.host
     const shop = this.shop, revision = shopRevision(shop)
     const item = menu.shops.selected
     if (this.busy || this.#request || !menu.pad || menu.layer?.key !== 'listing' ||
@@ -207,15 +208,32 @@ class PublicManager {
     const installed = updating ? this.update(item) : undefined
     if (updating && (!trusted || !installed || (!link && compareVersions(shown.version, installed.version) <= 0))) return
     const pages = trusted ? [] : pad.pages(item, revision, shown)
-    const request = this.#request = { shop, item, revision, kind: updating ? 'update' : 'install', installed,
+    const request = { shop, item, revision, kind: updating ? 'update' : 'install', installed,
       reader: this.checks.reader, store: this.checks.store,
       link, repositories: menu.repositories?.reader,
       listing: menu.shops.detail, trusted, player, full: menu.full, shown }
+    this.#prompt(request, pages, { shown, name: shop.name, mapping: item.kind === 'controller', trusted,
+      previous: installed?.version, linkedChange: link && installed && versionChange(installed, offer) })
+  }
+
+  // A reading decision uses the same live controller and arming rules, but
+  // its one-use grant is consumed before reading. It cannot stage a game.
+  reviewCheck(player, check) {
+    if (this.#request || this.busy || !check.current()) return
+    const { menu } = this.host
+    this.#prompt({ shop: this.shop, store: this.checks.store, kind: 'check', check,
+      player, full: menu.full, reader: this.checks.reader }, pad.sourcePages(check.sources),
+      { name: check.name, check: check.type })
+  }
+
+  #prompt(request, pages, fields) {
+    const { menu, controllers: { hub }, storage } = this.host
+    const { player } = request
+    this.#request = request
     try {
       storage.checkCurrent()
-      menu.show('packagePad', { token: String(++this.#serial), shown, player: player.index + 1, name: shop.name,
-        mapping: item.kind === 'controller', trusted, pages, page: null, phase: 'waiting', previous: installed?.version,
-        linkedChange: link && installed && versionChange(installed, offer) })
+      menu.show('packagePad', { ...fields, token: String(++this.#serial), player: player.index + 1,
+        pages, page: null, phase: 'waiting' })
       request.layer = menu.layer
       request.prompt = hub.beginConsent(player.index, player.token, () => this.#live(request), pages.length)
     } catch {
@@ -264,6 +282,12 @@ class PublicManager {
     const moved = layer.focus !== focus && prompt.phase === 'armed'
     if (!moved && layer.phase === prompt.phase && layer.page === prompt.detail) return
     Object.assign(layer, { focus, phase: prompt.phase, page: prompt.detail })
+    if (prompt.phase === 'checking' && request.kind === 'check') {
+      const accepted = prompt.consume()
+      this.#dismiss(request)
+      if (accepted) request.check.start()
+      return this.host.present()
+    }
     if (prompt.phase === 'checking') this.#start(request, false)
     if (moved) this.host.controllers.hub.pulse(player.index, player.token, 'tick')
     this.host.present(moved ? 'move' : undefined)

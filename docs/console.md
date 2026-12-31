@@ -193,6 +193,12 @@ Select **Install Game** or **Import Controller** after checking the package, fol
 
 ### Installing a Gallery package
 
+In a **TeleOS Boot** session with gamepads enabled, open Discover and select a free game from a trusted shop. Choose **Check Preview…** if the version is missing. Press Details for the public sources. Release all controls, press Right, release, then confirm on the same gamepad. This checks the listing only. Review **Install…** or **Update…** separately with the same gesture. Press Back or Home to cancel. On the shop shelf use Y for a one-time catalog check. Trust changes and individual approvals still need a windowed desktop review.
+
+A trusted shop can show **Review New Source…** on the same controller. **Check Preview…** only reads information. A move still needs explicit approval and switching an installed copy takes a second review. For a change of owner or a shop without trust, leave full screen and use a keyboard or mouse. Boot 3.0.3 uses an updated image. Keep a backup of your data before changing images.
+
+Boot offers **Settings → System → System settings** to open the operator panel. Back returns to the console. A fresh Boot library defaults to full screen. Saved choices take precedence. These controls require the Boot host service.
+
 Build and test the [channel helper](updates.md#shop-markers) on this machine, then run `npm run console -- --bundle official --channels BUILD_ID` with the digest it printed. For the sample build, omit `--bundle official` and [add a public shop](#add-a-public-shop). Select a free listing in Discover and choose **Review Installation…** in a normal window with no suspended game. Review the public sources before choosing **Check Source**. This shares the repository names with GitHub and checks the listing, declaration and file list. No account is used.
 
 A trusted game has a short confirmation with **Cancel** selected. For an individually reviewed package, read the URL, owner and repository IDs, branch, commit, file count, access and policy. Scroll or use Page Up and Page Down for all fields. Check the trust box yourself to enable installation. Switching to controller input, losing focus or leaving the review cancels it. Game trust and controller approval cover installation only. Games declaring HTTPS still ask for [Internet access at launch](#game-internet-access). Files go into this Universal library. The host checks the accepted catalog and package again before [activation](updates.md#new-shop-exports).

@@ -89,15 +89,56 @@ class CatalogChecks {
     return this.schedule.matches(this.review) ? 'On' : 'Sources changed'
   }
 
-  #available(layer) {
+  // Only a live, already trusted shop may offer a one-time controller
+  // check. This cannot grant trust, change the schedule or install code.
+  padCheck(item) {
+    const { menu } = this.host
+    if (!menu.boot || !menu.pad || menu.changing || menu.suspended || !menu.packages) return false
+    const shop = this.store?.shop
+    if (!shop || this.blocked || !menu.home.shops.includes(shop) || !menu.shops.trust.trusted(shop)) return false
+    if (!item) return true
+    const spec = shopEntry(shop, item)
+    return item.kind === 'game' && !item.access && menu.shops.current === shop &&
+      menu.shops.selected === item && !!((spec && this.review.permit(spec)) || lookupEntry(shop, item))
+  }
+
+  #padReview(player, layer, store, key) {
+    const { menu, controllers: { hub } } = this.host
+    if (this.busy || store.working || !this.padCheck() || this.previews.working) return
+    const { shop } = store
+    const { review } = this
+    const item = layer.key === 'listing' && key === 'catalogPreview' ? menu.shops.selected : undefined
+    if (!item && !(layer.key === 'catalogChecks' && key === 'catalogOnce')) return
+    if (item && (!this.padCheck(item) || this.previews.blocked)) return
+    const full = menu.full, reader = this.reader, repositories = menu.repositories?.reader
+    const session = () => menu.boot && menu.pad && !menu.changing && !menu.suspended &&
+      menu.full === full && hub.usingPad && hub.active && hub.players[player.index]?.token === player.token &&
+      reader === this.reader && (!item || repositories === menu.repositories?.reader) &&
+      this.store === store && !!store.shop && menu.shops.trust.trusted(store.shop)
+    const current = () => session() && menu.layers.includes(layer) && store.shop === shop &&
+      this.review === review && this.padCheck(item) && layer.focus === key && !store.working &&
+      !this.busy && (!item || (!this.previews.blocked && !this.previews.working))
+    const sources = item ? [item.repository, item.subdirectory, item.commit || 'Default branch or published release'] :
+      review.sources.map(entry => entry.source)
+    menu.packages.reviewCheck(player, { type: item ? 'preview' : 'shop', sources,
+      name: item ? shop.name + '  ·  ' + item.label : shop.name, current,
+      start: () => {
+        if (current() && this.#allowed(layer, store, session)) {
+          this.#start([{ store, review, item }], layer, session)
+        }
+      } })
+  }
+
+  #available(layer, session) {
     const { menu, profiles, updates, ending, sheetOpen } = this.host
     return !this.#closed && !ending && !sheetOpen && typeof this.reader === 'function' &&
       !menu.software.busy && !menu.packages?.busy && !menu.repositories?.busy && updates.allowed() &&
-      menu.layer === layer && !menu.home.localShops?.blocked && (!layer || profiles.available(layer))
+      menu.layer === layer && !menu.home.localShops?.blocked &&
+      (session ? session() : !layer || profiles.available(layer))
   }
 
-  #allowed(layer, store) {
-    if (!store || !this.#available(layer) || (layer && this.store !== store)) return false
+  #allowed(layer, store, session) {
+    if (!store || !this.#available(layer, session) || (layer && this.store !== store)) return false
     if (store !== this.included && (this.subscriptions?.store(store.key) !== store ||
         typeof this.subscriptions.reader !== 'function')) return false
     if (store.blocked && !(layer && store.repairable)) return false
@@ -115,7 +156,7 @@ class CatalogChecks {
         menu.back()
       }
     }
-    if (this.busy && !this.#allowed(this.#job.layer, this.#job.store)) this.stop()
+    if (this.busy && !this.#allowed(this.#job.layer, this.#job.store, this.#job.session)) this.stop()
     if (['catalogChecks', 'listing'].includes(layer?.key) && !menu.items.some(row => row.key === layer.focus)) {
       layer.focus = menu.items[0]?.key
     }
@@ -162,7 +203,7 @@ class CatalogChecks {
     this.#timer.unref?.()
   }
 
-  action(key) {
+  action(key, player) {
     const { menu } = this.host
     const layer = menu.layer
     if (!layer || layer.focus !== key || !menu.items.some(item => item.key === key)) return
@@ -170,6 +211,7 @@ class CatalogChecks {
     const store = this.store, state = this.#state(store)
     if (!state) return
     const { review, schedule } = state
+    if (player && menu.boot) return this.#padReview(player, layer, store, key)
     if (layer.key === 'catalogChecks' && key === 'catalogDaily' && schedule.enabled) {
       this.stop()
       try {
@@ -207,16 +249,21 @@ class CatalogChecks {
     this.#pending = { layer: menu.layer, store, review, daily }
   }
 
-  #start(requests, layer) {
+  #start(requests, layer, session) {
     const { store, item } = requests[0]
-    if (!this.#allowed(layer, store) || this.busy || store.working || this.previews.working) return
+    if (!this.#allowed(layer, store, session) || this.busy || store.working || this.previews.working) return
     const controller = new AbortController()
-    const job = this.#job = { controller, layer, item, store, reader: this.reader,
+    const job = this.#job = { controller, layer, item, store, session, reader: this.reader,
       repositories: this.host.menu.repositories?.reader }
     if (layer) layer.focus = 'catalogStop'
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(120000)])
     this.finished = this.#run(requests, job, signal).finally(() => {
       if (this.#job === job) this.#job = null
+      if (session && item && layer === this.host.menu.layer && session() && !signal.aborted && job.checked) {
+        const action = this.host.menu.items.find(row => ['pkgInstall', 'pkgUpdate'].includes(row.key))
+        if (action) layer.focus = action.key
+        this.host.controllers.hub.release()
+      }
       if (!this.#closed) this.host.present()
     })
     this.host.present()
@@ -224,15 +271,15 @@ class CatalogChecks {
 
   async #run(requests, job, signal) {
     const { shops } = this.host.menu
-    const { layer, reader } = job
+    const { layer, reader, session } = job
     const budget = { remaining: 4 }
     for (const { store, review, daily, item } of requests) {
-      if (this.#job !== job || reader !== this.reader || signal.aborted || !this.#allowed(layer, store)) break
+      if (this.#job !== job || reader !== this.reader || signal.aborted || !this.#allowed(layer, store, session)) break
       const state = this.#state(store), old = store.shop
       if (state.review !== review || store.working || this.previews.working) continue
       if (!layer && state.schedule.delay(review, store.checked, this.now()) !== 0) continue
       job.store = store
-      const open = () => this.#job === job && reader === this.reader && this.#allowed(layer, store) &&
+      const open = () => this.#job === job && reader === this.reader && this.#allowed(layer, store, session) &&
         (!item || job.repositories === this.host.menu.repositories?.reader)
       const active = () => open() &&
         (!item || (store.shop === old && shops.current === old && shops.selected === item))
@@ -244,7 +291,7 @@ class CatalogChecks {
         }
       }
       const options = { signal, active, reader, permit: review.permit, now: this.now }
-      if (item) await this.#detail(store, old, item, layer, { ...options, open, repositories: job.repositories })
+      if (item) job.checked = await this.#detail(store, old, item, layer, { ...options, open, repositories: job.repositories })
       else await this.#catalog(state, !layer, options, budget)
     }
   }
@@ -268,6 +315,7 @@ class CatalogChecks {
       layer.photo = 0
       layer.focus = card.screenshots.length ? 'shopPreview' : 'shopAbout'
       layer.previewMessage = 'Listing checked'
+      return true
     } catch {
       if (options.open()) layer.previewMessage = 'Couldn’t verify or save this preview.'
     }

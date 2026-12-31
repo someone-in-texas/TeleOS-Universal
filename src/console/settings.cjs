@@ -85,13 +85,17 @@ function settingsPanel(menu, row) {
     case 'updates':
       page.rows = [link('updates', 'Review updates', 'Check sources, manage reminders and review available versions.', badge)]
       page.note = menu.suspended ? 'Close your suspended game before installing updates.' :
-        'Use a keyboard or mouse in a window to check sources and install updates.'
+        menu.boot ? 'Use Discover for trusted games. For TeleOS updates, choose System → System settings.' :
+          'Use a keyboard or mouse in a window to check sources and install updates.'
       break
     case 'system': {
       const os = mac ? 'macOS' : target.startsWith('windows-') ? 'Windows' : 'Linux'
       page.info = [['Platform', os + '  ·  ' + (target.endsWith('arm64') ? 'ARM64' : 'x64')],
         ['Game runtime', 'Chromium'], ['Display mode', full ? 'Full screen' : 'Windowed']]
-      page.rows = [link('about', 'About TeleOS Universal', buildLabel(menu))]
+      page.rows = [
+        ...(menu.boot ? [link('bootSettings', 'System settings', 'Wi-Fi, Bluetooth, display, sound and TeleOS updates.')] : []),
+        link('about', 'About TeleOS Universal', buildLabel(menu))
+      ]
       break
     }
     case 'help':

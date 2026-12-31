@@ -36,7 +36,9 @@ SDL provides event pumping, consistent mappings and [ordinary rumble](https://wi
 
 ## Optional host services
 
-Keep a future Linux appliance behind the same unprivileged game interface. Session startup, network configuration, pairing, display selection, audio routing, power and recovery are separate operator-only services. Check availability in the trusted host and provide an unavailable state on the desktop. Never forward system command strings, paths, addresses or credentials into game APIs. A missing service must leave ordinary play intact. This scaffold includes no kiosk, network configurator or privileged process.
+An interactive Boot preview checks for a [fixed operator panel](../src/host/boot.cjs) installed by the Linux image. Home can open the unprivileged panel from System. The panel owns setup and closes without passing credentials or settings to the renderer. The host pauses console input while it is open. Only this session defaults to full screen and can ask the initiating controller to approve a single trusted catalog or listing check. Every installation or update needs a separate live controller decision. Smoke checks and desktop sessions have no Boot service.
+
+Keep Linux appliances behind the same unprivileged game interface. Session startup, network configuration, pairing, display selection, audio routing, power and recovery are separate operator-only services. Check availability in the trusted host. Never forward system command strings, paths, addresses or credentials into game APIs. A missing service must leave ordinary play intact. The desktop package includes no kiosk, network configurator or privileged process.
 
 ## Developer site handoff
 

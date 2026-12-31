@@ -127,9 +127,11 @@ def preview_command(program, args, folder, env, timeout, *, required):
         return result
 
 
-def console_output(program, folder, env):
+def console_output(program, folder, env, *, boot_guest=False):
     try:
-        result = preview_command(program, ["--smoke"], folder, env, 90, required=True)
+        # Keep the desktop limit intact. The offline x86-64 Boot guest
+        # may be running under full-system CPU emulation.
+        result = preview_command(program, ["--smoke"], folder, env, 420 if boot_guest else 90, required=True)
         output = result.stdout
         if GRAPHICS_WARNING in output.splitlines() or GRAPHICS_WARNING in (result.stderr or b"").splitlines():
             print(GRAPHICS_WARNING.decode("ascii"), file=sys.stderr)
@@ -160,7 +162,11 @@ def check_refusal(refused, folder, session):
           "unexpected temporary profile from the badge command")
 
 
-def smoke(root, target, *, mac_app=False):
+def smoke(root, target, *, mac_app=False, boot_guest=False):
+    if boot_guest:
+        check(target["id"] == "linux-x64" and sys.platform == "linux" and not mac_app,
+              "Boot guest checks require a Linux x64 preview inside a Linux guest")
+        print("Boot guest package check, 420 s limit, no desktop release credit", flush=True)
     arch = {"arm64": "arm64", "aarch64": "arm64", "amd64": "x64", "x86_64": "x64"}.get(platform.machine().lower())
     check(target["platform"] == sys.platform and target["arch"] == arch and sys.maxsize > 2 ** 32,
           "use a native desktop and matching CPU for the smoke test")
@@ -177,11 +183,14 @@ def smoke(root, target, *, mac_app=False):
     with tempfile.TemporaryDirectory(dir=temporary_root(), prefix="preview-") as folder:
         env = {key: os.environ[key] for key in keep if key in os.environ}
         env.update({key: folder for key in home}, TELEOS_PREVIEW_CHECK="1")
-        output = console_output(root / entry, folder, env)
+        output = console_output(root / entry, folder, env, boot_guest=boot_guest)
         tag = b"TELEOS_CONSOLE "
         reports = [json.loads(line[len(tag):]) for line in output.splitlines() if line.startswith(tag)]
         check(len(reports) == 1, "missing console result")
         report = reports[0]
+        if boot_guest:
+            check(report.get("sourceReview") is True and report.get("channelMarkers") is True,
+                  "missing managed shop source review in the Boot guest")
         check(report["target"] == target["id"] and report["id"] in ("example.bench", "teleos.comet-run") and
               all(report[name] is True for name in ("temporaryRoot", "isolated", "home", "layout", "resume",
                                                     "profiles", "localShop", "localReview", "compatibility", "shutdown")))
@@ -223,14 +232,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("folder", type=Path)
     parser.add_argument("inventory", help="SHA-256 printed as Inventory by tools/portable.py")
-    parser.add_argument("--smoke", action="store_true", help="launch this trusted build on the matching native desktop")
+    run = parser.add_mutually_exclusive_group()
+    run.add_argument("--smoke", action="store_true", help="launch this trusted build on the matching native desktop")
+    run.add_argument("--boot-guest-smoke", action="store_true",
+                     help="check the managed Linux x64 build in an isolated Boot test guest")
     options = parser.parse_args()
     check(re.fullmatch("[0-9a-f]{64}", options.inventory), "provide the full inventory SHA-256")
     root = options.folder.absolute()
     target = verify(root, options.inventory)
     print(target["id"], "verified extracted files against the supplied inventory digest", flush=True)
-    if options.smoke:
-        smoke(root, target)
+    if options.smoke or options.boot_guest_smoke:
+        smoke(root, target, boot_guest=options.boot_guest_smoke)
         check(verify(root, options.inventory) == target)
         print(target["id"], "console check passed, package unchanged and temporary home removed")
 
