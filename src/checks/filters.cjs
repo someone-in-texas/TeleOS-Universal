@@ -1,12 +1,12 @@
 'use strict'
-const { until } = require('./renderer.cjs')
+const { driverWait, until } = require('./renderer.cjs')
 
 // The photo worker queues the selected preview before the remaining thumbnails.
 // Let each finish independently. Polling Chromium for all nine images during
 // rendering adds IPC traffic and loses which stage failed on a busy desktop.
 async function waitForPreviews({ gallery, menu }, id, effect, pad) {
   for (const stage of ['preview', 'strip']) {
-    const end = Date.now() + 10000
+    const end = Date.now() + driverWait(10000)
     for (;;) {
       if (!gallery.active || gallery.mode !== 'filters' || gallery.selected?.id !== id ||
           gallery.applied !== effect || gallery.clean) throw new Error('Filter check failed (selection)')

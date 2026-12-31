@@ -1,15 +1,19 @@
 'use strict'
-const { until } = require('./renderer.cjs')
+const { driverWait, until } = require('./renderer.cjs')
 
 const pause = () => new Promise(resolve => setTimeout(resolve, 25))
 const failure = stage => new Error('Gallery check failed (' + stage + ')')
+
+// Limit the extra wait to the offline x86-64 package harness. All six
+// distinct images and the actual selected rendering are still required.
+const workerWindow = driverWait(10000)
 
 // An index scan and six separate worker requests precede the first paint.
 // Renew the stall timer only for a completed scan or an additional thumbnail.
 // The cap still applies to a worker that makes slow but continuous progress.
 async function waitForAlbum(gallery, count) {
-  const end = Date.now() + 20000
-  let stall = Date.now() + 10000
+  const end = Date.now() + 2 * workerWindow
+  let stall = Date.now() + workerWindow
   let loaded = -1
   for (;;) {
     if (!gallery.active || gallery.mode !== 'grid' || gallery.page !== 0) throw failure('selection')
@@ -24,7 +28,7 @@ async function waitForAlbum(gallery, count) {
       if (!gallery.running) throw failure('thumbnails')
       if (images.length > loaded) {
         loaded = images.length
-        stall = now + 10000
+        stall = now + workerWindow
       }
     }
     await pause()
@@ -48,7 +52,7 @@ async function albumReady(desktop, copy) {
 // A previous image can remain visible as a placeholder during a comparison.
 // Wait for the worker before comparing the actual image in the renderer.
 async function waitForPhoto(gallery, id) {
-  const end = Date.now() + 10000
+  const end = Date.now() + workerWindow
   for (;;) {
     if (!gallery.active || gallery.selected?.id !== id || gallery.mode === 'grid') throw failure('selection')
     if (Date.now() >= end) throw failure('photo')

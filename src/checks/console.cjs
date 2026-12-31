@@ -5,7 +5,7 @@ const { createHash } = require('node:crypto')
 const { readFileSync } = require('node:fs')
 const { setTimeout: wait } = require('node:timers/promises')
 const { app } = require('electron')
-const { read, until, wheel } = require('./renderer.cjs')
+const { driverWait, read, until, wheel } = require('./renderer.cjs')
 const { snapshot } = require('./snapshot.cjs')
 const { filterReady } = require('./filters.cjs')
 const { albumReady, waitForPhoto } = require('./album.cjs')
@@ -44,7 +44,7 @@ async function pointer(contents, selector, ...args) {
 }
 
 async function changed(check) {
-  const end = Date.now() + 5000
+  const end = Date.now() + driverWait(5000)
   let delay = 4
   do {
     if (check()) return
@@ -73,7 +73,7 @@ async function paint(contents, name, bounds) {
 // resolves. Wait for the current navigation and hit test the target
 // before sending exactly one mouse press and release.
 async function homeClick({ contents, navigation }, selector, index, button) {
-  const point = await read(contents, async function homePoint(selector, index, navigation) {
+  const point = await read(contents, async function homePoint(selector, index, navigation, limit) {
     const start = performance.now()
     do {
       await new Promise(requestAnimationFrame)
@@ -83,8 +83,8 @@ async function homeClick({ contents, navigation }, selector, index, button) {
       const { left, top, width, height } = target.getBoundingClientRect()
       const x = Math.round(left + width / 2), y = Math.round(top + height / 2)
       if (document.elementFromPoint(x, y)?.closest('button') === target) return { x, y }
-    } while (performance.now() - start < 4000)
-  }, selector, index, navigation)
+    } while (performance.now() - start < limit)
+  }, selector, index, navigation, driverWait(4000))
   assert.ok(point, 'Expected the Home control to accept a click on ' + selector)
   for (const type of ['mouseDown', 'mouseUp']) contents.sendInputEvent({ ...point, type, button, clickCount: 1 })
 }
@@ -766,7 +766,13 @@ async function verifyHomeButton(desktop) {
   assert.equal(window.getTitle(), menu.home.game.title)
   assert.deepEqual(view.getBounds(), desktop.bounds().game)
   assert.deepEqual(toolbar.view.getBounds(), desktop.bounds().edge)
-  assert.ok(toolbar.visible && toolbar.guest === game)
+  // Display recovery waits for multiple real frames. In an emulated guest
+  // the toolbar may already have reached its ordinary auto-hide deadline.
+  assert.equal(toolbar.guest, game)
+  if (!toolbar.visible) {
+    game.contents.sendInputEvent({ type: 'mouseMove', x: 210, y: 6 })
+    await changed(function restoredEdge() { return toolbar.visible })
+  }
   const bar = toolbar.contents
   await until(bar, function edge() {
     return !!document.querySelector('nav.game:not([hidden])') && !document.querySelector('#home').hidden &&
@@ -977,6 +983,12 @@ async function verifyConsole(desktop, stage) {
   assert.equal(await interrupted, undefined)
   assert.equal((await desktop.photos.request('index')).photos.length, 0)
   assert.equal(contents.ipc.listenerCount('console:painted'), 0)
+  // The interrupted capture returns before Home has necessarily rendered.
+  // Wait for that navigation before testing a fresh keyboard capture.
+  await until(contents, function homeAfterCancel(navigation) {
+    return state?.foreground && state.navigation === navigation &&
+      document.activeElement.dataset.id === 'gallery' && !document.querySelector('#home').inert
+  }, 4500, desktop.navigation)
   const powerAPI = await read(contents, function powerSupport() {
     return typeof navigator.getBattery === 'function'
   })
@@ -1215,6 +1227,8 @@ async function verifyConsole(desktop, stage) {
   })
   assert.ok(!desktop.sheetOpen && !menu.history.playing.interrupted)
   assert.equal(desktop.menus.main.getMenuItemById('home').enabled, true)
+  // Verify the automatic reveal synchronously when the sheet closes.
+  assert.ok(desktop.toolbar.visible && desktop.toolbar.guest === game)
   stage('displays')
   const displayRecovery = await require('./displays.cjs').verifyDisplays(desktop)
   await verifyHomeButton(desktop)

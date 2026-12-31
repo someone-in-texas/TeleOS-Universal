@@ -3,6 +3,15 @@ const assert = require('node:assert/strict')
 const { setTimeout: wait } = require('node:timers/promises')
 const { deadline } = require('../runtime/session.cjs')
 
+// Only slow, offscreen Boot package tests opt in. Give the test driver
+// longer to observe real events without changing product timeouts or the
+// timing assertions for game, controller, teardown and consent behavior.
+function driverWait(milliseconds) {
+  const guest = process.platform === 'linux' && process.arch === 'x64' &&
+    process.env.TELEOS_PREVIEW_CHECK === '1' && process.env.TELEOS_BOOT_GUEST_TEST === '1'
+  return guest ? milliseconds * 5 : milliseconds
+}
+
 // close() starts Chromium teardown. Wait for the renderer to retire before
 // switching profiles or reporting a failed smoke check to the launcher.
 async function retire(contents, close) {
@@ -20,12 +29,12 @@ async function retire(contents, close) {
 // Only the fixed tests below supply these functions. Run in the real game
 // world, observing the API and DOM just as cartridge code does.
 function read(contents, fn, ...args) {
-  return deadline(contents.executeJavaScript('(' + fn.toString() + ')(...' + JSON.stringify(args) + ')'), 6000,
+  return deadline(contents.executeJavaScript('(' + fn.toString() + ')(...' + JSON.stringify(args) + ')'), driverWait(6000),
     'Renderer check timed out in ' + fn.name)
 }
 
 async function until(contents, check, timeout = 4500, ...args) {
-  const end = Date.now() + timeout
+  const end = Date.now() + driverWait(timeout)
   let delay = 5
   do {
     if (await read(contents, check, ...args)) return
@@ -161,4 +170,4 @@ async function wheel(contents, x, y) {
   }, x, y), false)
 }
 
-module.exports = { read, until, retire, boundaries, display, lifecycle, wheel }
+module.exports = { driverWait, read, until, retire, boundaries, display, lifecycle, wheel }

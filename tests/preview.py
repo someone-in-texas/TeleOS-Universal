@@ -70,7 +70,7 @@ class Tests(unittest.TestCase):
     def test_emulated_boot_deadline_only_for_the_guest(self):
         with patch("check_preview.sys.platform", "linux"), patch("check_preview.subprocess.run") as run:
             run.return_value.stdout = b"complete report"
-            for guest, limit in [(True, 420), (False, 90)]:
+            for guest, limit in [(True, 1080), (False, 90)]:
                 self.assertEqual(console_output("preview", "scratch", {}, boot_guest=guest), b"complete report")
                 self.assertEqual(run.call_args.kwargs["timeout"], limit)
                 self.assertTrue(run.call_args.kwargs["check"])

@@ -131,7 +131,7 @@ def console_output(program, folder, env, *, boot_guest=False):
     try:
         # Keep the desktop limit intact. The offline x86-64 Boot guest
         # may be running under full-system CPU emulation.
-        result = preview_command(program, ["--smoke"], folder, env, 420 if boot_guest else 90, required=True)
+        result = preview_command(program, ["--smoke"], folder, env, 1080 if boot_guest else 90, required=True)
         output = result.stdout
         if GRAPHICS_WARNING in output.splitlines() or GRAPHICS_WARNING in (result.stderr or b"").splitlines():
             print(GRAPHICS_WARNING.decode("ascii"), file=sys.stderr)
@@ -166,7 +166,7 @@ def smoke(root, target, *, mac_app=False, boot_guest=False):
     if boot_guest:
         check(target["id"] == "linux-x64" and sys.platform == "linux" and not mac_app,
               "Boot guest checks require a Linux x64 preview inside a Linux guest")
-        print("Boot guest package check, 420 s limit, no desktop release credit", flush=True)
+        print("Boot guest package check, 1080 s limit, no desktop release credit", flush=True)
     arch = {"arm64": "arm64", "aarch64": "arm64", "amd64": "x64", "x86_64": "x64"}.get(platform.machine().lower())
     check(target["platform"] == sys.platform and target["arch"] == arch and sys.maxsize > 2 ** 32,
           "use a native desktop and matching CPU for the smoke test")
@@ -183,6 +183,8 @@ def smoke(root, target, *, mac_app=False, boot_guest=False):
     with tempfile.TemporaryDirectory(dir=temporary_root(), prefix="preview-") as folder:
         env = {key: os.environ[key] for key in keep if key in os.environ}
         env.update({key: folder for key in home}, TELEOS_PREVIEW_CHECK="1")
+        if boot_guest:
+            env["TELEOS_BOOT_GUEST_TEST"] = "1"
         output = console_output(root / entry, folder, env, boot_guest=boot_guest)
         tag = b"TELEOS_CONSOLE "
         reports = [json.loads(line[len(tag):]) for line in output.splitlines() if line.startswith(tag)]
