@@ -87,8 +87,9 @@ async function campaign() {
   const target = require('../tools/targets.cjs').host()
   const app = require('../tools/build.cjs').build(target, 'official')
   const { access, metadata } = require('../src/runtime/cartridge.cjs').openCartridge(app, target.id)
-  const profile = require('../vendor/contract/profiles/official.json')
-  const { files, id, version } = profile.resources.find(item => item.kind === 'cartridge')
+  // The historical Mac profile remains available for comparison. The
+  // packaged starter now has its own release and per-file inventory.
+  const { files, id, release: { version } } = require('../reference/comet-starter.json')
   assert.equal(metadata.id, id)
   assert.equal(metadata.version, version)
   // Send verified bytes through stdin. WebKit gets no path to the project.
@@ -102,7 +103,7 @@ async function campaign() {
     assert.equal(createHash('sha256').update(bytes).digest('hex'), hash)
     assets[url] = { headers: Object.fromEntries(response.headers), data: bytes.toString('base64') }
   }
-  const observe = 'function simulate() { return [document.body.dataset.page, TeleOS.playerCount, (' + flyTour + ')()] }'
+  const observe = 'async function simulate() { return [document.body.dataset.page, TeleOS.playerCount, await (' + flyTour + ')()] }'
   const { trace, messages } = execute(metadata, { assets, observe })
   assert.deepEqual(messages, ['players:1'])
   assert.deepEqual(trace.slice(0, 2), ['title', 1])

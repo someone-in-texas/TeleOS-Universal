@@ -31,6 +31,11 @@ function decision(candidate, record, key) {
 
 test('SHOP-04 shared contract, numeric precision, exact root and refusal vectors', () => {
   const one = read(moves)
+  const message = moves.replace('Stars moved', 'The label xmlns=Stars moved')
+  assert.ok(preserves(one, read('\ufeff' + message.replace('<move ', '\n\t<move '))))
+  for (const mark of '\u00a0\u0085\u200b\ufeff') {
+    assert.throws(() => read(moves.replace('<from ', mark + '<from ')))
+  }
   assert.equal(one.paths.get(id)[0].from.subdirectory, 'Games/Stars')
   assert.equal(one.paths.get(id)[0].to.subdirectory, undefined)
   assert.ok(preserves(one, read(both)))
