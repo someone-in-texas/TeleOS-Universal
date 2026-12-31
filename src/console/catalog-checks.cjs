@@ -180,10 +180,11 @@ class CatalogChecks {
     for (const store of stores) {
       if (!this.#allowed(undefined, store)) continue
       const { review, schedule } = this.#state(store)
+      if (schedule.afterUpgrade && this.host.menu.suspended) continue
       const delay = schedule.delay(review, store.checked, now)
-      if (delay !== undefined) queue.push({ store, review, delay, daily: true })
+      if (delay !== undefined) queue.push({ store, review, delay, daily: true, early: schedule.afterUpgrade })
     }
-    return queue.sort((a, b) => a.delay - b.delay || a.store.checked - b.store.checked)
+    return queue.sort((a, b) => a.delay - b.delay || Number(b.early) - Number(a.early) || a.store.checked - b.store.checked)
   }
 
   #schedule() {
@@ -277,14 +278,17 @@ class CatalogChecks {
       if (this.#job !== job || reader !== this.reader || signal.aborted || !this.#allowed(layer, store, session)) break
       const state = this.#state(store), old = store.shop
       if (state.review !== review || store.working || this.previews.working) continue
-      if (!layer && state.schedule.delay(review, store.checked, this.now()) !== 0) continue
+      if (!layer && ((state.schedule.afterUpgrade && this.host.menu.suspended) ||
+          state.schedule.delay(review, store.checked, this.now()) !== 0)) continue
       job.store = store
       const open = () => this.#job === job && reader === this.reader && this.#allowed(layer, store, session) &&
         (!item || job.repositories === this.host.menu.repositories?.reader)
       const active = () => open() &&
         (!item || (store.shop === old && shops.current === old && shops.selected === item))
       if (!active()) break
-      if (daily) {
+      // A one-time catalog check can satisfy the pending early check only
+      // for a still-enabled, identical scope. A preview cannot change it.
+      if (daily || (!item && state.schedule.matches(review) && state.schedule.afterUpgrade)) {
         try { state.schedule.save(review, this.now()) } catch {
           state.message = 'Couldn’t save the catalog schedule.'
           continue

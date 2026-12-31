@@ -751,6 +751,13 @@ function panelRenderer(layer) {
       const count = layer.querySelector('.wishTitle .byline')
       if (count) setText(count, (panel.shop.selected + 1) + ' / ' + panel.shop.total)
     } else if (panel.shop) showFeatured(layer, panel.shop)
+    const tool = panel.shop?.tool || panel.store?.tool
+    if (tool) return focusShopTool(layer, tool)
+    if (panel.listing) {
+      const index = panel.rows.findIndex(row => row.key === focus)
+      const hint = layer.querySelector('.shopHints [data-action=up]')
+      if (hint) hint.hidden = index < 0 || panel.rows.slice(0, index - index % 2).some(row => !row.disabled)
+    }
     return markSelection(layer, focus)
   }
 }

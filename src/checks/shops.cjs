@@ -82,6 +82,17 @@ async function verifyDetail(desktop, { click, changed, paint }, index, expected,
   if (!index) {
     await paint(contents, 'shopDetails')
     await contrast(contents, 'Shop')
+    await desktop.dispatch('up', true)
+    await until(contents, function listingTools() {
+      return document.activeElement?.matches('.titleBar .wish.current[aria-current=true]') &&
+        !document.querySelector('.listingAction.current') &&
+        document.querySelector('.shopHints [data-action=select]')?.textContent.includes('wishlist')
+    })
+    await desktop.dispatch('back', true)
+    await until(contents, function actionRestored() {
+      return document.activeElement?.matches('.listingAction.current:enabled')
+    })
+    assert.equal(menu.layer.focus, focus)
   }
   await click('.thumbnail[aria-pressed=false]')
   await changed(function selectThumbnail() { return menu.layer.photo === 1 && menu.layer.focus === focus })
@@ -328,6 +339,35 @@ async function verifyShops(desktop, { keys, paint, changed, pointer, checkTrack 
       return [!!document.querySelector('[data-action="click-checkShop"]'), !!document.querySelector('.galleryLights')]
     }), [!example, !!gallerySeed(shop)])
     if (!example) {
+      // Move without changing games. The header owns the only active
+      // focus and Down returns to the same cover, including in full screen.
+      await desktop.dispatch('right', true)
+      await desktop.dispatch('left', true)
+      await until(contents, function padHints() {
+        const footer = document.querySelector('.shopHints.pad')
+        return footer?.querySelector('[data-action=up]')?.textContent.includes('Shop options') &&
+          footer.querySelector('[data-action=details]')?.textContent === 'XWishlist' &&
+          footer.querySelector('[data-action=close]')?.textContent === 'YRefresh'
+      })
+      assert.deepEqual(await read(contents, function shelfHints() {
+        const footer = document.querySelector('.shopHints')
+        return [footer.querySelector('.shopVersion').textContent, footer.scrollWidth <= footer.clientWidth + 1]
+      }), ['v' + shop.version, true])
+      await paint(contents, 'shopShortcuts')
+      await desktop.dispatch('up', true)
+      await until(contents, function heart() {
+        return document.activeElement?.matches('.titleBar .wish.current') && !document.querySelector('.shopCard.current')
+      })
+      await desktop.dispatch('right', true)
+      await until(contents, function refresh() {
+        return document.activeElement?.matches('[data-action=click-checkShop].current[aria-current=true]') &&
+          document.querySelector('.shopHints [data-action=select]')?.textContent === 'ARefresh'
+      })
+      await paint(contents, 'shopTools')
+      await desktop.dispatch('down', true)
+      await until(contents, function firstAgain() {
+        return document.activeElement?.dataset.id === 'item-0' && !document.querySelector('.titleBar .current')
+      })
       await click('[data-action="click-checkShop"]')
       await until(contents, function galleryChecks() {
         return document.querySelector('#panelTitle')?.textContent === 'Gallery Checks'

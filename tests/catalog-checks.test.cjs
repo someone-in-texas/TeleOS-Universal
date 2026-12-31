@@ -54,6 +54,39 @@ test('SHOP-16 schedule defaults off, persists no URLs and honors the later check
   }
 })
 
+test('SHOP-16 a version stamp speeds up only an existing consent and keeps its high water mark', () => {
+  const slot = 'galleryChecks'
+  const storage = { values: {}, write() {} }
+  const open = version => new CatalogSchedule(storage, slot, version)
+  const original = open('3.0.2')
+  assert.equal(original.afterUpgrade, false)
+  original.save(review, day)
+  assert.deepEqual(Object.keys(storage.values[slot]).sort(), ['attempt', 'format', 'scope'])
+  assert.equal(open('3.0.2').delay(review, day, day), day)
+  const next = open('3.0.3')
+  assert.equal(next.delay(review, day, day), 0)
+  assert.equal(next.delay({ scope: 'other' }, day, day), undefined)
+  assert.equal(next.delay(review, NaN, day), undefined)
+  const before = structuredClone(storage.values)
+  storage.write = () => { throw new Error('Full') }
+  assert.throws(() => next.save(review, day + 1), /Full/)
+  assert.deepEqual(storage.values, before)
+  storage.write = () => {}
+  next.save(review, day + 1)
+  assert.equal(open('3.0.3').delay(review, day, day + 1), day)
+  assert.throws(() => original.save(review, day), /settings/)
+  open('3.0.2').save(review, day + 2)
+  assert.equal(open('3.0.3').afterUpgrade, false)
+  assert.equal(open('3.0.10').afterUpgrade, true)
+  storage.values.galleryChecksVersion = 'damaged'
+  assert.equal(open('3.0.3').delay(review, day, day + 2), day)
+  delete storage.values.galleryChecksVersion
+  assert.equal(open('3.0.3').delay(review, day, day + 2), 0)
+  open('3.0.3').save(null, day + 2)
+  assert.deepEqual(storage.values, {})
+  assert.equal(open('3.0.4').delay(review, day, day * 5), undefined)
+})
+
 function setup(t) {
   const storage = { values: {}, write() {} }
   const menu = new ConsoleMenu({ game: { id: 'example.test' }, media: new Map() }, storage, 'linux-x64')
@@ -89,6 +122,17 @@ test('SHOP-04 opening checks from a shelf cannot grant consent and publication r
   send('select')
   send('right')
   assert.equal(menu.layer.focus, 'item-1')
+  send('up', true)
+  assert.equal(menu.view().panel.shop.tool, 'wish')
+  send('right', true)
+  assert.equal(menu.view().panel.shop.tool, 'refresh')
+  send('select', true)
+  assert.equal(menu.layer.key, 'catalogChecks')
+  assert.equal(menu.layer.focus, 'back')
+  assert.equal(calls.length, 0)
+  send('back', true)
+  assert.equal(menu.layer.focus, 'item-1')
+  assert.equal(menu.layer.tool, undefined)
   send('close', true)
   assert.equal(menu.layer.key, 'catalogChecks')
   assert.equal(menu.layer.focus, 'back')
@@ -206,6 +250,38 @@ test('SHOP-04 a stale review, pad, new source or lost focus cannot authorize a t
   assert.equal(checks.status, 'Off')
 })
 
+test('SHOP-16 after upgrading an opted-in catalog gets one early check on idle Home, even offline', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { storage, checks, menu, store, tick, host } = setup(t)
+  store.checked = day * 2
+  storage.values.galleryChecks = { format: 1, scope: review.scope, attempt: store.checked }
+  let attempts = 0
+  store.refresh = async () => { attempts++; throw new Error('Offline') }
+  menu.suspended = true
+  checks.sync()
+  tick(5000)
+  menu.suspended = false
+  host.blurred = true
+  checks.sync()
+  tick(5000)
+  assert.equal(attempts, 0)
+  host.blurred = false
+  checks.sync()
+  tick(1499)
+  assert.equal(attempts, 0)
+  tick(1)
+  await checks.finished
+  assert.equal(attempts, 1)
+  assert.equal(menu.layer, undefined)
+  assert.equal(new CatalogSchedule(storage).afterUpgrade, false)
+  checks.sync()
+  tick(day - 1)
+  assert.equal(attempts, 1)
+  tick(1)
+  await checks.finished
+  assert.equal(attempts, 2)
+})
+
 test('SHOP-16 a daily check waits for Home, pauses in menus and throttles failed attempts', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const h = setup(t)
@@ -311,6 +387,43 @@ function multiple(t) {
   return { ...h, stores, calls }
 }
 
+test('SHOP-16 a recent upgraded shop takes one of two places without acquiring new scope', async t => {
+  const { checks, stores, storage, tick, calls } = multiple(t)
+  const [fresh, changed, stale, off] = stores
+  fresh.checked = 2 * day
+  for (const store of [fresh, changed, off]) storage.values[store.slot + 'Version'] = '3.0.2'
+  changed.shop = { ...changed.shop, items: {} }
+  checks.sync()
+  tick(1500)
+  await checks.finished
+  assert.deepEqual(calls, [0, 2])
+  assert.equal(storage.values[fresh.slot + 'Version'], require('../package.json').version)
+  assert.equal(storage.values[changed.slot + 'Version'], '3.0.2')
+  assert.equal(storage.values[off.slot], undefined)
+  assert.ok(storage.values[stale.slot].attempt > 2)
+  tick(6000)
+  assert.deepEqual(calls, [0, 2])
+})
+
+test('SHOP-16 a single approved check satisfies an upgrade without enabling any other shop', async t => {
+  const { checks, menu, storage, send, calls, tick, store } = setup(t)
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  storage.values.galleryChecks = { format: 1, scope: review.scope, attempt: day }
+  store.checked = 2 * day
+  menu.show('catalogChecks')
+  send('click-catalogOnce')
+  send('back')
+  assert.equal(checks.schedule.afterUpgrade, true)
+  send('click-catalogOnce')
+  send('click-' + menu.layer.action)
+  await checks.finished
+  assert.equal(calls.length, 1)
+  assert.equal(checks.schedule.afterUpgrade, false)
+  send('back')
+  tick(6000)
+  assert.equal(calls.length, 1)
+})
+
 test('SHOP-16 a failed scheduled check marks only its exact subscription', async t => {
   const { checks, stores, tick } = multiple(t)
   const failing = stores[2]
@@ -389,6 +502,7 @@ test('SHOP-16 daily review and offline revocation are scoped to the selected sub
   checks.reader = null
   send('click-catalogDaily')
   assert.equal(storage.values[store.slot], undefined)
+  assert.equal(storage.values[store.slot + 'Version'], undefined)
   assert.equal(checks.status, 'Off')
   assert.deepEqual(calls, [3])
 })

@@ -8,7 +8,8 @@ const valid = text => typeof text === 'string' && /^[a-f0-9]{64}$/.test(text)
 
 function publicSlots(revision) {
   const key = shopKey(revision)
-  return { access: 'shopPermissions-' + key, trust: 'shopGames-' + key, checks: 'shopChecks-' + key }
+  return { access: 'shopPermissions-' + key, trust: 'shopGames-' + key, checks: 'shopChecks-' + key,
+    checksVersion: 'shopChecks-' + key + 'Version' }
 }
 
 // Removal and fresh subscription both clear every opt-in in the same

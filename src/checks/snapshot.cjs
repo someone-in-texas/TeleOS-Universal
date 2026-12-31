@@ -8,7 +8,7 @@ async function snapshot(contents, name, rectangle) {
   // Electron there can install the runtime before the verified launch.
   const { app } = require('electron')
   const home = process.env.TELEOS_PROBE_HOME
-  const allowed = ['game', 'race', 'home', 'log', 'details', 'stats', 'shop', 'collections', 'paused', 'settings', 'album', 'filter',
+  const allowed = ['game', 'race', 'home', 'log', 'details', 'stats', 'shop', 'shopTools', 'shopShortcuts', 'collections', 'paused', 'settings', 'album', 'filter',
     'captureNotice', 'emptyGallery', 'photo', 'filterPad', 'albumPad', 'selector', 'shopPreview', 'shopAbout', 'trust', 'orbit',
     'install', 'shelf', 'library', 'libraryActions', 'switchGame', 'relay', 'shopDetails', 'wishlist', 'emptyWishlist',
     'controllers', 'order', 'tester', 'battery', 'keysDefault', 'keys', 'reader', 'edge', 'types', 'import', 'localReview', 'longShelf',

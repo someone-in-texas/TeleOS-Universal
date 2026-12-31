@@ -754,6 +754,8 @@ class ConsoleMenu {
       this.point(cards[clamp(index, cards.length - 1)])
       return
     }
+    const tool = layer && this.shops.toolbar(command)
+    if (tool) return tool === true ? undefined : tool
     if (layer && this.recoverFocus(command)) return command === 'select' ? 'refocus' : undefined
     if (layer?.key === 'stats') {
       if (!pad) {

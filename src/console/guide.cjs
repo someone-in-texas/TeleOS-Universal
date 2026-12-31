@@ -9,10 +9,10 @@ function release(version, build, date, changes, detail, edition = 'TeleOS Univer
 
 const releases = Object.freeze([
   release(version, teleosBuild, null, [
-    'Review a new game source while the rest of the shop stays available.',
-    'Choose separately whether to move an installed game’s updates.',
-    'Browse the TeleOS Developer Log one release at a time.'
-  ], 'Open Discover and choose Review New Source. For a trusted shop with the same verified owner, ' +
+    'Press Up from the first shelf to reach Wishlist and Refresh.',
+    'Automatic shop checks run sooner after a TeleOS upgrade.',
+    'Changing an installed game’s update source is a separate choice.'
+  ], 'If a publisher moves a game, choose Review New Source in Discover. For a trusted shop with the same verified owner, ' +
      'you can use your controller. Your installed copy stays playable while you decide.'),
   release('3.0.2', 98, 'Dec 29, 2026', [
     'Use Power and browse Play Stats with a controller in full screen.',
@@ -73,7 +73,7 @@ function guide(menu) {
     ['Display', 'Choose Full Screen on Home' + (full ? ' or press ' + full : '') +
       '. Use a window for manual imports. ' + (mac ? 'For AirPlay, use Screen Mirroring in Control Center.' :
         'Use system display settings to mirror your screen.')],
-    ['Discover', 'Press I or X to save a listing. Use the shoulder buttons for previews. Press M or Y to mute a shop.']
+    ['Discover', 'Press Up on the first shelf for shop options. X or I saves a game. Y opens Refresh. Use the shoulders for previews.']
   ]
 }
 

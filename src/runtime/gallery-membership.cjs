@@ -64,7 +64,7 @@ function changeMembership(storage, state, record) {
   const entries = choices(storage)
   check(entries && (membership(state).removed ? !record : state.instance && state.instance === record?.instance))
   entries.delete(trust)
-  const slots = ['galleryMembership', 'galleryCatalog', 'galleryChecks', 'galleryPermissions', 'shopTrust']
+  const slots = ['galleryMembership', 'galleryCatalog', 'galleryChecks', 'galleryChecksVersion', 'galleryPermissions', 'shopTrust']
   for (const key of slots) delete values[key]
   if (entries.size) values.shopTrust = { version: 1, entries: [...entries] }
   values.galleryMembership = state
