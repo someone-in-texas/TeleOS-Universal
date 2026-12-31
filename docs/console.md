@@ -148,6 +148,7 @@ After [preparing the optional Orbit Arcade export](resources.md#optional-offline
 
 - Move left and right to choose a shop. Press Return or A to enter. With no shops, this opens **Manage Shops**. Up moves through notification, reminder, music, Wishlist and management controls. Brackets or shoulder buttons switch shops even while a control is selected.
 - Move left and right through listings. Up, Down and the shoulder buttons change collections. Click the **Collection** count to open a list. The checkmark shows the current collection. Press Return to switch or Escape to keep your place. Each collection remembers its selection.
+- Press **Up** from the first shelf or the first available row on a listing to reach **Shop options**. Move Left or Right between buttons and press A or Return to choose. Down or B returns to the same game or action. On the shelf, X toggles the wishlist heart and Y opens Refresh where available.
 - On the shelf, click the refresh icon or press Backspace or Y to see the checks for that shop. A public shop shows its source review options. A local project offers **Review Local Files…**. Opening these controls leaves the saved catalog alone. Use a normal desktop window for approval. The offline example has no refresh control.
 - Categories follow the curated collections. New arrivals are listings from newly added sources. Changing the order or a pin leaves arrival status alone.
 - **Updates** shows checked offers from this shop, including versions you hid or muted on Home. Opening the shelf uses saved results. After the last update, selection follows the game or controller to **Installed**. Saved previews can also supply the player counts and genres used in filters.
@@ -227,9 +228,9 @@ Open **Discover → Manage Shops** in a normal window. Select the Game Gallery o
 
 GitHub receives the public repository names and revision requests. Universal uses anonymous requests to check the catalog, shop media and changed pins. A verified newer catalog becomes the offline copy. **Stop Checking**, leaving the panel or losing focus cancels an unfinished manual check. The last accepted catalog remains available if the next check fails.
 
-The shelf shows when the last check succeeded. If a refresh fails, look for **Showing saved catalog**. During that session Discover hides the Gallery’s **Official** badge until a check succeeds, even if the catalog hasn’t changed. Canceling a check keeps the previous status. Your trust and install choices stay in place.
+The shelf shows the catalog version and when the last check succeeded. If a refresh fails, look for **Showing saved catalog**. During that session Discover hides the Gallery’s **Official** badge until a check succeeds, even if the catalog hasn’t changed. Canceling a check keeps the previous status. Your trust and install choices stay in place.
 
-Daily checks start off for each shop. Enabling them starts a check now. A subsequent attempt waits at least 24 hours and runs only on Home, after a short delay. Turn them off here even when offline. Changed source lists pause the schedule until you turn it off and approve the new list. [The schedule](updates.md#game-gallery) is independent of game trust and Settings → Updates.
+Daily checks start off for each shop. Enabling them starts a check now. Later attempts run on Home after a short delay, normally at least 24 hours apart. After a TeleOS version upgrade, an enabled shop can get one early check with the same approved sources. A new build of the same version won’t trigger it again. Turn them off here even when offline. Changed source lists pause the schedule until you turn it off and approve the new list. [The schedule](updates.md#game-gallery) is independent of game trust and Settings → Updates.
 
 ### Public previews
 
@@ -239,7 +240,7 @@ On an eligible public listing, use **Check Preview…** to review one public rep
 
 If a shop links to a repository without specifying a commit, an explicit preview checks its default branch or published release. **About** shows the last checked commit. The shop remembers the verified package ID, owner and repository even if the publisher later removes the card. Returning to the shelf keeps the same listing selected. Existing bookmarks still work.
 
-One daily pass can check up to two shops, oldest first, and refresh covers and descriptions for up to four featured listings in total. Unpinned listings, unresolved identities, screenshots and log excerpts wait for an explicit check on the listing. Only the cover may use a more recent revision than the listed game. See [preview storage and verification](updates.md#listing-previews).
+One pass can check up to two shops, prioritizing checks due after an upgrade and then the oldest check, and refresh covers and descriptions for up to four featured listings in total. Unpinned listings, unresolved identities, screenshots and log excerpts wait for an explicit check on the listing. Only the cover may use a more recent revision than the listed game. See [preview storage and verification](updates.md#listing-previews).
 
 ### Developer sites
 

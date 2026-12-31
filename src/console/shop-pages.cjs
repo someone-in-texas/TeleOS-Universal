@@ -122,6 +122,7 @@ class ShopPages {
     const { menu } = this
     if (menu.layer?.key !== 'browseShop') return
     const page = this.refreshPage
+    if (page) delete menu.layer.tool
     if (page === 'catalogChecks') menu.show(page)
     if (page === 'localShop') {
       const source = this.current.key
@@ -197,6 +198,7 @@ class ShopPages {
   }
 
   point(layer, key) {
+    delete layer.tool
     if (layer.key === 'shop' && key.startsWith('store-')) this.choose(cursor(key))
     if (key.startsWith('item-')) {
       const index = cursor(key)
@@ -256,6 +258,7 @@ class ShopPages {
 
   shelf(index, shelves = this.shelves) {
     const layer = this.menu.layer
+    delete layer.tool
     layer.shelf = clamp(index, shelves.length)
     const next = shelves[layer.shelf]
     if (!next) return
@@ -277,6 +280,7 @@ class ShopPages {
     if (index < 0) index = shelves.findIndex(s => s.ids.includes(id))
     const shelf = shelves[Math.max(0, index)]
     if (!shelf) {
+      delete layer.tool
       layer.shelf = layer.selection = 0
       if (layer.focus !== 'back') layer.focus = this.refreshPage ? 'checkShop' : 'back'
       return
@@ -415,6 +419,8 @@ class ShopPages {
     if (key === 'discover') {
       while (['shopAbout', 'shopPreview', 'listing', 'browseShop', 'shopWishes', 'shops'].includes(menu.layer?.key)) menu.back()
       if (menu.layer?.key !== 'shop') menu.show('shop')
+    } else if ((page === 'browseShop' || page === 'listing') && key === 'shopBack') {
+      menu.back()
     } else if (page === 'browseShop' && key === 'checkShop') {
       this.refresh()
     } else if (page === 'browseShop' && key === 'collections') {
@@ -435,6 +441,57 @@ class ShopPages {
       const index = cursor(key)
       if (this.card.screenshots?.[index]) this.detail.photo = index
     } else return false
+    return true
+  }
+
+  // The toolbar sits above a shelf or the first enabled row of actions.
+  // Keep the underlying cursor for Down and B, even after a wishlist edit.
+  get tools() {
+    const { menu } = this
+    const browse = menu.layer?.key === 'browseShop'
+    if (!browse && menu.layer?.key !== 'listing') return []
+    const items = []
+    if (menu.shopTrack) items.push('music')
+    if (!this.data.readOnly) items.push('wish')
+    if (browse && this.refreshPage) items.push('refresh')
+    items.push('back')
+    return items
+  }
+
+  toolbar(command) {
+    const { menu } = this
+    const { layer } = menu
+    const browse = layer.key === 'browseShop'
+    if (!browse && layer.key !== 'listing') return false
+    if (!layer.tool && command === 'up') {
+      if (browse) {
+        if (layer.shelf || !layer.focus?.startsWith('item-')) return false
+      } else {
+        const rows = menu.rows
+        const index = rows.findIndex(row => row.key === layer.focus)
+        if (index < 0 || rows.slice(0, index - index % 2).some(row => !row.disabled)) return false
+      }
+      const tools = this.tools
+      layer.tool = tools.includes('wish') ? 'wish' : tools[0]
+      return true
+    }
+    if (!layer.tool) return false
+    if (command === 'next' || command === 'previous') {
+      delete layer.tool
+      return false
+    }
+    if (!['select', 'back', 'up', 'down', 'left', 'right'].includes(command)) return false
+    const tools = this.tools
+    const index = tools.indexOf(layer.tool)
+    if (index < 0 || command === 'back' || command === 'down') delete layer.tool
+    else if (command === 'left' || command === 'right') {
+      layer.tool = tools[clamp(index + (command === 'right' ? 1 : -1), tools.length)]
+    } else if (command === 'select') {
+      if (layer.tool === 'music') return menu.toggleShopMusic() || true
+      else if (layer.tool === 'wish') this.toggle()
+      else if (layer.tool === 'refresh') this.refresh()
+      else menu.back()
+    }
     return true
   }
 

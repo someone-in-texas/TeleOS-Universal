@@ -132,7 +132,10 @@ svg.tileLogo { padding: 1.1rem }
   position: absolute; inset: auto 0 2.9rem; border-top: .15rem solid #ffffff38;
   padding-top: 1.4rem; display: flex; gap: 2.8rem; align-items: center; font-size: 1.9rem; font-weight: 600; color: var(--soft);
 }
-.shopToast:empty, .shopToast:not(:empty) + .shopMessage { display: none }
+.browsePage .shopHints { gap: 2rem }
+.shopVersion { flex: none; color: var(--shopText); font-variant-numeric: tabular-nums }
+.shopToast:empty, .shopToast:not(:empty) ~ :is(.shopMessage, .shopVersion) { display: none }
+.shopStory .titleBar .pill.current { outline: .35rem solid var(--ice); outline-offset: .4rem }
 .shopToast, .shopMessage { margin-right: auto; max-height: 4.8rem; overflow: hidden; overflow-wrap: anywhere }
 .shopMessage.stale { color: var(--amber) }
 .shopHints button { gap: .9rem; height: 4.2rem; flex: none; color: var(--soft) }

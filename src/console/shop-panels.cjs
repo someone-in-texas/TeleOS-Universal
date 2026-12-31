@@ -16,8 +16,9 @@ function catalogInfo(menu, shop) {
   if (!shop) return {}
   const { checked, stale = false } = menu.catalogChecks?.freshness(shop) ?? {}
   const official = shop === menu.shops.gallery && !stale
+  const included = official && gallerySeed(shop)?.commit === seed.commit
   return { checked, stale: stale || (shop.channel === 'local' && !!shop.saved), official,
-    lights: official && gallerySeed(shop)?.commit === seed.commit }
+    savedCatalog: official && !included, lights: included }
 }
 
 function selector(menu) {
@@ -144,7 +145,7 @@ function shopHeader(menu) {
   const { current } = menu.shops
   const { name, art } = current
   return { name, art, channel: current.channel, ...catalogInfo(menu, current), pad: menu.pad,
-    music: menu.shopTrack ? !menu.shopMuted : null }
+    tool: menu.layer?.tool, music: menu.shopTrack ? !menu.shopMuted : null }
 }
 
 function listing(menu, layer) {
@@ -426,7 +427,7 @@ function shopPanel(menu, layer) {
     case 'catalogReview': return { title: layer.preview ? 'Check this preview?' :
       layer.remote ? layer.daily ? 'Check this shop daily?' : 'Check this shop now?' :
       layer.daily ? 'Check the Gallery daily?' : 'Check the Gallery now?',
-      detail: layer.daily ? 'Now and daily on Home' : 'One check only',
+      detail: layer.daily ? 'Now, daily on Home and after a TeleOS upgrade' : 'One check only',
       text: layer.rolling ? 'GitHub receives this repository name. Check its default branch or published release and save the ' +
         'package identity, details, stills and a log excerpt. No game will run or install.' :
         layer.preview ? 'GitHub receives this public repository name. Save details, stills and a log excerpt from ' +

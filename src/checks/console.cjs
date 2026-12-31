@@ -355,7 +355,8 @@ async function guide(desktop) {
   await desktop.dispatch('help', false, true)
   await until(contents, function instructions() {
     return document.querySelectorAll('.guide dt').length === 6 && document.activeElement.dataset.id === 'back' &&
-      document.querySelector('.guide dl').textContent.includes('F6')
+      document.querySelector('.guide dl').textContent.includes('F6') &&
+      document.querySelector('.guide dl').textContent.includes('Up on the first shelf')
   })
   await paint(contents, 'help')
   await desktop.dispatch('select')

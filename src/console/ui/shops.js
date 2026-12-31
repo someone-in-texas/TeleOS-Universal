@@ -260,7 +260,8 @@ function catalogMessage(node, shop, hint) {
     setText(node, refreshLabel(shop.checked))
   } else {
     delete node.dataset.checked
-    setText(node, hint || (stale ? 'Showing saved catalog' : shop.official ? 'Included catalog' : shopOrigin(shop)))
+    const origin = shop.savedCatalog ? 'Saved catalog' : shop.official ? 'Included catalog' : shopOrigin(shop)
+    setText(node, hint || (stale ? 'Showing saved catalog' : origin))
   }
 }
 
@@ -282,6 +283,7 @@ function shopPanel(panel) {
   message.title = [shopOrigin(shop), shop.version && 'v' + shop.version,
     shop.checked && new Date(shop.checked).toLocaleString()].filter(Boolean).join('  ·  ')
   catalogMessage(message, shop, readOnly && 'Saved shop preferences unavailable')
+  if (shop.version) hints.append(element('span', 'shopVersion', 'v' + shop.version))
   hints.append(message)
   if (total) {
     const wish = button('details', '', 'wish pill', true)
@@ -314,11 +316,15 @@ function shopPanel(panel) {
     const body = element('div', 'browseShelf')
     body.append(copy, navigation, cards)
     view.append(body)
-    const save = shopHint('details', pad ? 'X' : 'I', 'Save')
-    save.disabled = readOnly
-    hints.append(save)
-    if (shelves.length > 1) hints.append(shopHint('down', '↑↓', 'Collection'))
-    if (total > 1) hints.append(shopHint('right', '←→', 'Listing'))
+    if (!shop.tool) {
+      if (!shelf) hints.append(shopHint('up', '↑', 'Shop options'))
+      const save = shopHint('details', pad ? 'X' : 'I', 'Wishlist')
+      save.disabled = readOnly
+      hints.append(save)
+      if (shop.refresh) hints.append(shopHint('close', pad ? 'Y' : '⌫', 'Refresh'))
+      if (shelves.length > 1) hints.append(shopHint('down', shelf ? '↑↓' : '↓', 'Collection'))
+      if (total > 1) hints.append(shopHint('right', '←→', 'Listing'))
+    }
   } else {
     const empty = element('div', 'emptyShelves')
     const actions = element('div')
@@ -336,11 +342,14 @@ function shopPanel(panel) {
     refresh.setAttribute('aria-label', label)
     bar.append(refresh)
   }
-  const back = shopBack(true)
+  const back = shopBack(true, shop.tool)
   back.lastChild.textContent = 'Switch shop'
   bar.append(back)
-  hints.append(shopHint('back', pad ? 'B' : 'Esc', 'Back'))
-  if (total) hints.append(shopHint('select', pad ? 'A' : '↵', 'Details'))
+  if (shop.tool) toolbarHints(hints, shop, shop.cards[shop.selected - shop.start]?.saved, true)
+  else {
+    hints.append(shopHint('back', pad ? 'B' : 'Esc', 'Back'))
+    if (total) hints.append(shopHint('select', pad ? 'A' : '↵', 'Details'))
+  }
   view.append(hints)
   if (shop.choosing) {
     view.inert = true
@@ -374,7 +383,8 @@ function showFeatured(layer, shop) {
   const wish = layer.querySelector('.titleBar .wish')
   wish.setAttribute('aria-label', item.saved ? 'Remove from Wishlist' : 'Add to Wishlist')
   wish.setAttribute('aria-pressed', item.saved)
-  setText(layer.querySelector('.shopHints [data-action=details] span'), item.saved ? 'Remove from Wishlist' : 'Save')
+  const save = layer.querySelector('.shopHints [data-action=details]')
+  if (save) save.setAttribute('aria-label', wish.getAttribute('aria-label'))
   if (shop.total > 5) {
     layer.querySelector('.shelfNavigation [data-action=left]').disabled = !shop.selected
     layer.querySelector('.shelfNavigation [data-action=right]').disabled = shop.selected + 1 === shop.total
@@ -416,8 +426,26 @@ function shopHint(action, key, title) {
   return hint
 }
 
-function shopBack(direct) {
-  const back = button('back', '', 'pill', direct)
+function toolbarHints(hints, { pad, tool, music }, saved, shelf) {
+  const label = { music: music ? 'Mute music' : 'Play music', wish: saved ? 'Remove from wishlist' : 'Add to wishlist',
+    refresh: 'Refresh', back: shelf ? 'Switch shop' : 'Back' }
+  hints.append(shopHint('right', '←→', 'Shop options'), shopHint('down', '↓', shelf ? 'Shelves' : 'Listing'),
+    shopHint('back', pad ? 'B' : 'Esc', 'Back'), shopHint('select', pad ? 'A' : '↵', label[tool]))
+}
+
+function focusShopTool(layer, tool) {
+  const controls = { music: '[data-action=click-shopMute]', wish: '.wish',
+    refresh: '[data-action=click-checkShop]', back: '[data-action=click-shopBack]' }
+  const button = layer.querySelector('.titleBar ' + controls[tool])
+  if (!button || button.disabled) return
+  markSelection(layer)
+  button.classList.add('current')
+  button.setAttribute('aria-current', 'true')
+  return button
+}
+
+function shopBack(direct, tool) {
+  const back = button(tool ? 'click-shopBack' : 'back', '', 'pill', direct)
   back.append(icon('chevronLeft'), element('span', '', 'Back'))
   return back
 }
@@ -608,7 +636,7 @@ function shopStory(panel) {
       wish.disabled = listing.readOnly
       bar.append(wish)
     }
-    bar.append(shopBack(!text))
+    bar.append(shopBack(!text, store.tool))
   }
   const footer = element('div', 'shopHints')
   const status = element('span', 'shopMessage')
@@ -622,7 +650,14 @@ function shopStory(panel) {
     status.textContent = listing.limit ? 'Installed TeleOS Universal ' + listing.hostVersion :
       panel.controls || issue?.value || approval?.value ||
       (listing.version ? 'Version ' + listing.version : '')
-    const save = shopHint('details', pad ? 'X' : 'I', listing.saved ? 'Remove from wishlist' : 'Save')
+    if (store.tool) {
+      toolbarHints(footer, store, listing.saved, false)
+      view.append(footer)
+      return { page, view }
+    }
+    footer.append(shopHint('up', '↑', 'Shop options'))
+    const save = shopHint('details', pad ? 'X' : 'I', 'Wishlist')
+    save.setAttribute('aria-label', listing.saved ? 'Remove from Wishlist' : 'Add to Wishlist')
     save.disabled = listing.readOnly
     footer.append(save)
   }

@@ -537,6 +537,11 @@ async function verifyControllers(desktop, stage) {
       tap(2, 9)
       await changed(() => menu.layer.shelf === 0, 'previous shelf')
     }
+    const shelfCard = menu.layer.focus
+    tap(2, 11)
+    await changed(() => menu.layer.tool === 'wish', 'Up reaches the shelf heart')
+    tap(2, 12)
+    await changed(() => !menu.layer.tool && menu.layer.focus === shelfCard, 'Down restores the shelf card')
     tap(2, 1)
     await panel('listing')
     assert.ok(menu.shops.selected.screenshots.length > 1)

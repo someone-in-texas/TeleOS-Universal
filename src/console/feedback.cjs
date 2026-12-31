@@ -13,7 +13,7 @@ function position({ menu, gallery }) {
   const { layer, shops } = menu
   if (!layer) return [menu.card, menu.focus]
   if (menu.browsing) return [layer.key, layer.focus, shops.index, shops.wishCursor, layer.shelf,
-    layer.selection, shops.detail?.photo, layer.page, layer.source]
+    layer.selection, shops.detail?.photo, layer.page, layer.source, layer.tool]
   if (layer.key === 'gallery') return ['gallery', gallery.cursor, gallery.effect]
   if (layer.key === 'stats') return ['stats', layer.cursor, layer.period, layer.totals, layer.rank]
   return [layer.key, layer.focus, menu.order, menu.settings.music]
@@ -35,6 +35,7 @@ function feedback(desktop, key) {
     if (key === 'back') return menu.layer || moved ? 'back' : undefined
     if (!moved || !['left', 'right', 'up', 'down', 'previous', 'next'].includes(key)) return
     if (!menu.layer && menu.cards.includes(menu.focus)) return 'cover'
+    if (menu.layer?.tool) return 'tick'
     return ['gallery', 'browseShop'].includes(menu.layer?.key) ? 'cover' : 'tick'
   }
 }
