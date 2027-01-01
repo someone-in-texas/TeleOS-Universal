@@ -222,6 +222,8 @@ Acceptance changes the shop listing only. To replace an unedited, older game ins
 
 The game determines which saves it can read. Check its release notes and [back up progress](save-data.md) before changing versions. If a source can’t be verified, keep the files in place. Reconnect and refresh the original shop. If the declaration or history is still missing, ask the publisher to check it. A canceled review stays available next time.
 
+If GitHub reports a request limit, keep the subscription and try the same step later. A large refresh can use much of the [anonymous request allowance](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api) shared by people on the same network. A pending listing stays available for review. You can play the existing game while you wait.
+
 ### Gallery checks
 
 Open **Discover → Manage Shops** in a normal window. Select the Game Gallery or another public shop and choose **Refresh**. Select **Check Now…** for one check or **Daily checks on Home** for recurring checks. Both begin with a list of public sources and **Cancel** selected. Scroll or use Page Up and Page Down to review the addresses. Only a keyboard or mouse can approve. The **Check Included Catalogs** command in the desktop menu stays offline.

@@ -192,6 +192,7 @@ test('SHOP-04 the last accepted shelf stays available until a fresh check, even 
     send('click-catalogOnce')
     store.refresh = async options => {
       if (mode === 'cancel') await new Promise(resolve => options.signal.addEventListener('abort', resolve))
+      if (mode === 'quota') throw new (require('../src/updates/github.cjs').GitHubRateLimit)()
       if (mode !== 'same') throw new Error('Offline')
       store.checked = options.now()
       return false
@@ -200,6 +201,7 @@ test('SHOP-04 the last accepted shelf stays available until a fresh check, even 
     assert.equal(menu.layer.focus, 'catalogStop')
     if (mode === 'cancel') send('select')
     await checks.finished
+    if (mode === 'quota') assert.match(checks.message, /request limit.*later.*unchanged/)
     send('back')
     assert.equal(shelf().cards[0].label, 'One')
   }
@@ -208,6 +210,8 @@ test('SHOP-04 the last accepted shelf stays available until a fresh check, even 
   await check('cancel')
   assert.equal(shelf().checked, day)
   await check('fail')
+  assert.equal(shelf().stale, true)
+  await check('quota')
   assert.equal(shelf().stale, true)
   assert.equal(shelf().checked, undefined)
   await check('cancel')

@@ -64,11 +64,14 @@ async function declarations(live, shop, bytes, signal) {
   return files
 }
 
-async function media(live, shop, files, signal) {
+async function media(live, shop, files, signal, previous) {
   let budget = 32 * MiB
   for (const [name, limit] of paths(shop)) {
     signal?.throwIfAborted()
-    const data = await live.file(name, Math.min(budget, limit))
+    // Reuse artwork only when the live Git tree confirms the exact file.
+    // The bundled reader is bounded and throws on missing paths.
+    const cached = previous?.has?.(name) ? previous.get(name, limit) : undefined
+    const data = await live.file(name, Math.min(budget, limit), cached)
     budget -= data.length
     check(budget >= 0 && !files.has(name))
     files.set(name, data)
@@ -165,7 +168,7 @@ async function refreshGallery(previous, { signal, reader = publicSnapshot, permi
   const files = await declarations(live, shop, bytes, signal)
   const next = reconcile(shop, history, false, sources)
   check(next.changed.every(({ item }) => permit(item) === true))
-  const candidate = await media(live, shop, files, signal)
+  const candidate = await media(live, shop, files, signal, previous.files)
   let revision = stamp(live.revision, candidate)
   if (order === 0) check(sameContent(prior, revision))
   if (order < 0 && shop.version === seed.version && revision.commit !== seed.commit) {

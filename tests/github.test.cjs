@@ -6,7 +6,7 @@ const { Readable } = require('node:stream')
 const { readFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { checkUpdate } = require('../src/updates/check.cjs')
-const { updateRepository, publicSnapshot, repositorySnapshot, shopSnapshot } = require('../src/updates/github.cjs')
+const { GitHubRateLimit, updateRepository, publicSnapshot, repositorySnapshot, shopSnapshot } = require('../src/updates/github.cjs')
 const { releaseInfo } = require('../src/updates/manifest.cjs')
 
 const tip = 'a'.repeat(40), published = 'b'.repeat(40), annotated = 'c'.repeat(40)
@@ -211,6 +211,63 @@ test('SHOP-04 selected public identity, shared tree, exact raw blobs and final d
   assert.equal(requests[4].headers.Accept, 'application/vnd.github.raw+json')
   stop.abort()
   await assert.rejects(read(), { name: 'AbortError' })
+})
+
+test('SHOP-04 a Gallery refresh reuses only media that matches the new tree and always fetches XML', async () => {
+  const { refreshGallery } = require('../src/updates/gallery.cjs')
+  const { previous, xml, image, manifest } = require('./public-gallery.cjs')
+  const { publicTree } = require('../src/checks/public-source.cjs')
+  const { source, branch, owner, repository: id, commit } = previous.revision
+  const repo = json({ ...repository, full_name: source.split('/').slice(-2).join('/'), default_branch: branch,
+    id: Number(id), owner: { id: Number(owner) } })
+  const head = json({ ...ref, ref: 'refs/heads/' + branch })
+  const files = new Map([[manifest, xml()], ['art.png', image(1)], ['shot.png', image(2)]])
+  const index = publicTree(files)
+  const initial = [repo, head, json(compare(tip, commit)), json({ sha: tip, tree: { sha: index.root } }),
+    json({ sha: index.root, truncated: false, tree: index.entries() }), { value: files.get(manifest) }]
+  for (const change of ['same', 'missing', 'changed', 'unverified']) {
+    const prior = new Map(files)
+    if (change === 'missing') prior.delete('shot.png')
+    if (change === 'changed' || change === 'unverified') {
+      const wrong = Buffer.from(files.get('shot.png'))
+      wrong[0] ^= 1
+      prior.set('shot.png', wrong)
+    }
+    const cached = { has: name => prior.has(name), get(name, limit) {
+      assert.ok(name.endsWith('.png') && prior.has(name) && limit === 4 * 1024 ** 2)
+      return prior.get(name)
+    } }
+    const fetch = change !== 'same'
+    const value = (change === 'unverified' ? prior : files).get('shot.png')
+    const { send, requests } = transport([...initial, ...(fetch ? [{ value }] : []), repo, head])
+    const reader = (spec, signal) => publicSnapshot(spec, signal, send)
+    const result = refreshGallery({ ...previous, files: cached }, { reader })
+    if (change === 'unverified') {
+      await assert.rejects(result)
+      continue
+    }
+    const next = await result
+    assert.deepEqual(next.files, files)
+    assert.notEqual(next.files.get('art.png'), prior.get('art.png'))
+    const reads = requests.filter(q => q.path.includes('/git/blobs/')).map(q => q.path.split('/').at(-1))
+    assert.deepEqual(reads, [manifest, ...(fetch ? ['shot.png'] : [])].map(name => index.file(name).sha))
+    assert.ok(requests.at(-1).path.endsWith('/git/ref/heads/' + branch))
+  }
+})
+
+test('SHOP-04 only rate limit responses report a retry without server details', async () => {
+  for (const [statusCode, headers, limited] of [[429, {}, true], [403, { 'retry-after': '30' }, true],
+    [403, { 'x-ratelimit-remaining': '0' }, true], [403, {}, false], [404, {}, false],
+    [500, { 'retry-after': '30' }, false]]) {
+    const { requests, send } = transport([{ statusCode, headers, value: Buffer.from('private failure details') }])
+    await assert.rejects(publicSnapshot(shop, undefined, send), error => {
+      assert.equal(error instanceof GitHubRateLimit, limited)
+      assert.equal(error.message, limited ? 'GitHub’s request limit was reached. Try again later.' :
+        'Could not read public GitHub metadata')
+      return true
+    })
+    assert.equal(requests.length, 1)
+  }
 })
 
 test('SHOP-04 previously accepted commits must lead to the pin on the current public default branch', async () => {
