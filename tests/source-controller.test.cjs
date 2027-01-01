@@ -115,6 +115,32 @@ test('SHOP-13 source changes open in a normal window with three deliberate links
   assert.ok(!f.item.sourcePending, menu.toast)
 })
 
+test('SHOP-13 a GitHub limit during confirmation preserves the pending review and installed copy', async t => {
+  const { GitHubRateLimit } = require('../src/updates/github.cjs')
+  const { f, menu, click } = await screen(t, { install: true })
+  const reader = menu.catalogChecks.reader
+  let limited = false
+  menu.catalogChecks.reader = (...args) => {
+    if (limited) throw new GitHubRateLimit()
+    return reader(...args)
+  }
+  await click('pkgSource')
+  await click(menu.layer.action)
+  await click(menu.layer.toggle)
+  limited = true
+  await click(menu.layer.action)
+  assert.equal(menu.layer.key, 'listing')
+  assert.match(menu.toast, /request limit.*later/)
+  assert.ok(f.item.sourcePending)
+  assert.deepEqual(receipts(f.h.storage).get(f.id), f.installed)
+  assert.equal(f.transfers.length, 0)
+  limited = false
+  await click('pkgSource')
+  await click(menu.layer.action)
+  assert.equal(menu.layer.focus, 'back')
+  assert.ok(f.item.sourcePending)
+})
+
 test('SHOP-13 a new minimum version explains why a source review stopped and keeps the original channel', async t => {
   const { game } = require('./public-gallery.cjs')
   const { menu, f, click } = await screen(t, { install: true,

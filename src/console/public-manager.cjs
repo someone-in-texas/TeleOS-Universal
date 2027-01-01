@@ -1,4 +1,5 @@
 'use strict'
+const { GitHubRateLimit } = require('../updates/github.cjs')
 const { shopRevision, shopEntry, folderEntry, rollingEntry, reviewedShop } = require('../runtime/shops.cjs')
 const { GalleryPermissions, publicSlots } = require('../runtime/shop-permissions.cjs')
 const { activateExport, activateFolder, destination, copyDestination } = require('../runtime/public-install.cjs')
@@ -378,6 +379,9 @@ class PublicManager {
       }
       if (installing && this.host.storage.values.pendingExchange?.format === 2) {
         return this.#dismiss(request, 'Keep the installation files. Review the interrupted installation in Settings → Updates.')
+      }
+      if (options.active() && error instanceof GitHubRateLimit && this.host.storage.values.pendingExchange === undefined) {
+        return this.#dismiss(request, error.message)
       }
       if ((kind === 'update' || request.replacing) && !signal.aborted) {
         if (this.host.storage.values.pendingExchange !== undefined) {

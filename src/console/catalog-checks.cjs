@@ -1,4 +1,5 @@
 'use strict'
+const { GitHubRateLimit } = require('../updates/github.cjs')
 const { CatalogSchedule, sourceReview } = require('../updates/catalog-schedule.cjs')
 const { shopEntry, lookupEntry } = require('../runtime/shops.cjs')
 const { publicSlots } = require('../runtime/shop-permissions.cjs')
@@ -320,8 +321,9 @@ class CatalogChecks {
       layer.focus = card.screenshots.length ? 'shopPreview' : 'shopAbout'
       layer.previewMessage = 'Listing checked'
       return true
-    } catch {
-      if (options.open()) layer.previewMessage = 'Couldn’t verify or save this preview.'
+    } catch (error) {
+      if (options.open()) layer.previewMessage = error instanceof GitHubRateLimit ? error.message :
+        'Couldn’t verify or save this preview.'
     }
   }
 
@@ -333,8 +335,9 @@ class CatalogChecks {
     try { changed = await store.refresh(options) } catch (error) {
       if (options.active()) {
         state.failed = true
-        state.message = error instanceof SourceMoveError ? error.message + ' Your catalog is unchanged.' :
-          'Couldn’t verify the ' + title + '. Your catalog is unchanged.'
+        const reason = error instanceof SourceMoveError || error instanceof GitHubRateLimit ?
+          error.message : 'Couldn’t verify the ' + title + '.'
+        state.message = reason + ' Your catalog is unchanged.'
       }
       return
     }

@@ -10,6 +10,10 @@ const { identity, numericID } = require('./check.cjs')
 const { Releases, verifiedTag } = require('./releases.cjs')
 const { gitTree } = require('./git-tree.cjs')
 
+class GitHubRateLimit extends Error {
+  constructor() { super('GitHub’s request limit was reached. Try again later.') }
+}
+
 function check(ok) {
   if (!ok) throw new Error('Could not verify GitHub update metadata')
 }
@@ -45,6 +49,10 @@ async function receive(send, path, raw, limit, signal, asset = false) {
   try {
     // Do not follow Location, Link, download_url or repository-supplied URLs.
     const headers = response.headers
+    if (response.statusCode === 429 || (response.statusCode === 403 &&
+        (headers['x-ratelimit-remaining'] === '0' || headers['retry-after'] !== undefined))) {
+      throw new GitHubRateLimit()
+    }
     const size = headers['content-length']
     check(response.statusCode === 200 && headers['content-range'] === undefined &&
       (headers['content-encoding'] ?? 'identity') === 'identity')
@@ -87,8 +95,9 @@ function connection(source, cancellation, send, files = false, visibility = 'pub
       remaining += limit - bytes.length
       signal.throwIfAborted()
       return raw ? bytes : decode(bytes)
-    } catch {
+    } catch (error) {
       cancellation?.throwIfAborted()
+      if (files && visibility === 'public' && error instanceof GitHubRateLimit) throw error
       throw new Error(visibility === 'public' ? 'Could not read public GitHub metadata' : 'Could not read GitHub metadata')
     }
   }
@@ -451,4 +460,4 @@ async function cometStarter(version, send = https.request) {
   return unpack(await download('github.com', name), release)
 }
 
-module.exports = { updateRepository, publicSnapshot, repositorySnapshot, shopSnapshot, cometStarter }
+module.exports = { GitHubRateLimit, updateRepository, publicSnapshot, repositorySnapshot, shopSnapshot, cometStarter }
