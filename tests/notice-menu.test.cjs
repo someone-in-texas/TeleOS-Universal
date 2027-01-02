@@ -8,6 +8,26 @@ const { controlsAvailable } = require('../src/console/commands.cjs')
 const { safeVisit, noticeInput, noticeURL, noticeDisplay } = require('../src/console/teleos-updates.cjs')
 const { data, origin, fixture, release } = require('./console-notices.cjs')
 
+test('starting or closing a game clears the notice description when the panel is hidden', () => {
+  const source = require('node:fs').readFileSync(require.resolve('../src/console/ui/panels.js'), 'utf8')
+  const render = require('node:vm').runInNewContext(source + '\npanelRenderer', {
+    settingsRenderer: () => ({ remember() {} }),
+    ResizeObserver: class { observe() {} }
+  })
+  const attributes = new Map()
+  const show = render({
+    toggleAttribute(name, on) { if (on) attributes.set(name, ''); else attributes.delete(name) },
+    removeAttribute(name) { attributes.delete(name) }
+  })
+  // Home passes false outside its Home phase, even if a panel had been open.
+  for (const panel of [false, undefined, null]) {
+    attributes.set('aria-describedby', 'noticeInstructions')
+    assert.equal(show(panel), undefined)
+    assert.ok(attributes.has('hidden'))
+    assert.ok(!attributes.has('aria-describedby'))
+  }
+})
+
 async function session({ offer = true, eligible = true } = {}) {
   const f = fixture({ online:offer })
   const home = { game: { id: 'example.test', title: 'Test', version: '1' }, media: new Map(), profiles: [], shops: [] }

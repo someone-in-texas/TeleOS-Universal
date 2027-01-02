@@ -699,7 +699,7 @@ function panelRenderer(layer) {
   return panel => {
     layer.toggleAttribute('hidden', !panel)
     if (panel?.key === 'compatibility') setAttributeIfChanged(layer, 'aria-describedby', 'checkInstructions')
-    else if (panel?.key.startsWith('teleos') || panel?.key === 'packageChecks') {
+    else if (panel?.key?.startsWith('teleos') || panel?.key === 'packageChecks') {
       setAttributeIfChanged(layer, 'aria-describedby', 'noticeInstructions')
     }
     else if (panel?.calendar) setAttributeIfChanged(layer, 'aria-describedby', 'statHelp')

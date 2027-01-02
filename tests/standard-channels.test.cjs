@@ -73,6 +73,14 @@ test('without a compiler, bind one read-only interpreter and script to this sess
       assert.throws(() => prepareReader(root, scratch, { ...plan, ...edit }, target))
     }
     assert.deepEqual(fs.readdirSync(scratch), [])
+    if (process.platform !== 'win32') {
+      for (const mode of [0o720, 0o702]) {
+        fs.chmodSync(interpreter, mode)
+        assert.throws(() => prepareReader(root, scratch, plan, target), /verify the local update source reader/)
+        assert.deepEqual(fs.readdirSync(scratch), [])
+      }
+      fs.chmodSync(interpreter, 0o700)
+    }
     const flag = standardChannels(root, target, scratch,
       { build: () => plan, verify: assert.fail, warn: text => warnings.push(text) })
     assert.match(flag, /^--channel-reader=[a-f0-9]{64}$/)
@@ -173,7 +181,18 @@ if (host().support === 'primary') {
     const base = location(t)
     const folder = path.join(base, 'Game 🎮')
     fs.mkdirSync(folder)
-    const id = prepareReader(root, base, { target: host().id, interpreter: interpreter(), source: hash(script) })
+    const plan = { target: host().id, interpreter: interpreter(), source: hash(script) }
+    if (process.platform === 'linux') {
+      // A shared runner can install its Python tool cache with group write access.
+      // Prove that it is refused, then exercise a real, independently checked system Python.
+      const file = fs.statSync(plan.interpreter)
+      if ((file.mode & 0o022) || (file.uid !== 0 && file.uid !== process.getuid())) {
+        assert.throws(() => prepareReader(root, base, plan), /verify the local update source reader/)
+        assert.ok(!fs.existsSync(path.join(base, 'channel-reader.json')))
+        plan.interpreter = fs.realpathSync('/usr/bin/python3')
+      }
+    }
+    const id = prepareReader(root, base, plan)
     const service = sourceReader(root, base, id)
     try {
       assert.equal(service.read(folder), 'direct')
