@@ -34,6 +34,16 @@ Run `npm run console:smoke`, then repeat with `-- --bundle bench` for [Signal Be
 
 Repeat on the desktop with a screen reader. Listen for one announcement of the selected game and its status. Check the focused action after opening each panel and returning with Back. Preview a Compatibility Check report, return to results and reopen it with Enter. Check the same content appears and cancel without exporting. Record the actual assistive software and display settings privately. Automated tree checks cannot establish what the reader spoke.
 
+### Capture and resume
+
+Run `node --test --test-concurrency=1 tests/save-checkpoints.test.cjs tests/session.test.cjs tests/capture.test.cjs tests/sound.test.cjs`. These focused tests use temporary storage, synthetic pilots and simulated renderer replies. They exercise both sides of the 1,200 ms checkpoint deadline, rejected input, rollback and a late reply after resume.
+
+In the console check, Controllers may appear before the final save finishes. Wait for the same pending save and compare the committed file with the suspended flight. A successful transition or an older valid slot cannot prove that the latest progress was saved. Keep every warning and the original failed observation when repeating a check.
+
+If a check stops during suspension, record the last reported step and the exact package. **Checkpoint callback timeout** means the original timer won. **Checkpoint callback rejection** means the renderer rejected its request. **Missing checkpoint payload** means it supplied no usable response. **Unconfirmed checkpoint save** means the host could not confirm the write. **Suspended flight comparison** checks the live flight against the stored slot. A stage label identifies where to investigate. It cannot establish data loss or the underlying cause. Keep raw game output private.
+
+On each target, use an empty file in a disposable library. Capture during a flight, open Controllers, resume and save. Repeat with a pause before Home. Close the game, inspect Save Data, then reopen the file and compare the course and time flown. For music, mute and unmute Home, enter a shop and return just as Home loops. Listen for overlapping players, restarts or dropouts. Keep on-device observations separate from renderer checks.
+
 ### Cold starts and progress
 
 Run `npm run storage:smoke` and `npm run storage:smoke -- --bundle bench`. Each run starts three separate processes. The first writes existing-format settings, a remapped shortcut and a cleared shortcut. The second reads and edits the settings through the console menu. The third checks the persisted values and untouched keys.
@@ -86,7 +96,7 @@ npm run shop:check -- --gallery
 node --test tests/gallery-source.test.cjs tests/source-moves.test.cjs tests/source-approval.test.cjs tests/source-controller.test.cjs tests/source-install.test.cjs tests/menu.test.cjs
 ```
 
-The fixtures restore the old Gallery’s actual IDs, subdirectory, pin and reviewed manifest. Check that 1.2.7 is rejected and 1.2.8 leaves one pending game across both shelves. Repeat with missing cache files and a different shop. Check lost focus, disconnect, held input, changed trust, older receipts, edited copies, interrupted writes and offline recovery.
+The fixtures restore the old Gallery’s actual IDs, subdirectory, pin and reviewed manifest. Check that 1.2.7 is rejected and 1.2.12 leaves one pending game across both shelves. Start separately from 1.2.8 with the move pending or accepted. A refresh must preserve that decision, retain any earlier proposed pin and leave the destination untouched until review. Repeat with missing cache files and a different shop. Check lost focus, disconnect, held input, changed trust, older receipts, edited copies, interrupted writes and offline recovery.
 
 With the channel and virtual controller helpers, the native shop check verifies a pending game, windowed links and acknowledgement, full-screen controller navigation and separate update consent. It runs offline with injected sources and a synthetic library. It also checks the dedicated Developer Log and the return to Settings. Repeat on each primary target and review the prompts on a physical display and controller before claiming hardware coverage.
 

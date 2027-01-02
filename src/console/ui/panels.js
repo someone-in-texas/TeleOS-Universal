@@ -78,13 +78,15 @@ function panelRows(panel) {
     settings: 'gear', add: 'plus', music: 'music', chimes: 'volume', full: 'expand', tvScale: 'television',
     fullAtLaunch: 'expand', reduced: 'motion', haptics: 'haptic', shops: 'shield', updates: 'update',
     help: 'question', website: 'link', consoleLog: 'book', log: 'book', updCheck: 'refresh', updHelp: 'information',
+    teleosUpdates: 'update', noticeCheck: 'refresh', noticeAutomatic: 'calendar', noticeEnable: 'checkmark',
+    noticeNews: 'book', noticeHelp: 'question', noticeGuide: 'link', noticeSource: 'link',
     updIssues: 'folder', updRecover: 'caution', about: 'information',
     play: 'startGame', go: 'goHome', mark: 'envelope', revealGame: 'folder', close: 'closeGame',
     confirmClose: 'closeGame', confirmSwitch: 'closeGame', getMac: 'link', continue: 'checkmark',
     manual: 'addFolder', chooseGame: 'folder', chooseGames: 'folder', reviewGames: 'layers', reviewAgain: 'refresh',
     chooseProfile: 'folder', installProfile: 'importFile', githubGame: 'link', githubProfile: 'link', githubShop: 'link',
     forgetGame: 'minusCircle', back: 'returnArrow', profileIssues: 'caution',
-    updDaily: 'calendar', updLogin: 'accessKey', updCopy: 'copy', updStop: 'stop', updInstall: 'update',
+    updDecline: 'minusCircle', updSources: 'link', updDaily: 'calendar', updLogin: 'accessKey', updCopy: 'copy', updStop: 'stop', updInstall: 'update',
     updPrevious: 'folder', updOriginal: 'folder', updHide: 'visibility', updMute: 'bell',
     paired: 'pair', bluetooth: 'adjust', search: 'antenna', refreshPairs: 'refresh', order: 'swap',
     refreshTypes: 'refresh', openProfiles: 'folder', importProfile: 'importFile', lights: 'light',
@@ -94,6 +96,7 @@ function panelRows(panel) {
   for (const row of panel.rows) {
     const choice = button(row.key, '', 'choice')
     choice.disabled = row.disabled
+    if (row.busy) choice.setAttribute('aria-busy', 'true')
     if (row.github) {
       choice.classList.add('githubLink')
       choice.append(icon('link'))
@@ -131,6 +134,8 @@ function panelRows(panel) {
     else if (row.key.startsWith('startOffline-')) choice.append(icon('startGame'))
     else if (row.key.startsWith('connectOnce-')) choice.append(icon('link'))
     else if (row.key.startsWith('confirmPower-')) choice.append(icon('power'))
+    else if (row.key.startsWith('updEnable-')) choice.append(icon('checkmark'))
+    else if (row.key.startsWith('noticeLater-')) choice.append(icon('moon'))
     else if (icons.has(row.key)) choice.append(icon(icons.get(row.key)))
     else choice.append(element('i', 'bullet'))
     if (row.danger || row.key.startsWith('confirm') || ['removeLocalShop', 'removePublicShop', 'removeGallery'].includes(row.key)) {
@@ -462,6 +467,7 @@ function basicPanel(panel) {
     if (panel.issue) view.append(element('p', 'libraryIssue', panel.issue))
   } else if (panel.detail || panel.text || panel.controls || panel.cover) {
     const head = element('div', 'description')
+    if (panel.key.startsWith('teleos') || panel.key === 'packageChecks') head.id = 'noticeInstructions'
     if (panel.key === 'compatibility') {
       head.id = 'checkInstructions'
       head.setAttribute('role', 'status')
@@ -471,7 +477,7 @@ function basicPanel(panel) {
     const body = element('div')
     if (panel.detail) {
       const detail = element('p', 'byline', panel.detail)
-      if (['paired', 'controllers', 'order', 'types', 'updates'].includes(panel.key)) detail.setAttribute('role', 'status')
+      if (['paired', 'controllers', 'order', 'types', 'updates', 'teleosUpdates', 'teleosOffer'].includes(panel.key)) detail.setAttribute('role', 'status')
       body.append(detail)
     }
     if (panel.address) {
@@ -488,6 +494,21 @@ function basicPanel(panel) {
       if (panel.fields) body.append(element('p', 'instructions', 'Scroll or use Page Up and Page Down to review'))
       else body.append(element('p', 'instructions', panel.sources.length + (panel.sources.length === 1
         ? ' source' : ' sources  ·  Scroll or use Page Up and Page Down to review')))
+      if (panel.key === 'packageChecks') {
+        // Announce the question once, with the list available for separate
+        // keyboard review even when hundreds of sources are installed.
+        const instructions = element('div')
+        instructions.id = head.id
+        head.removeAttribute('id')
+        instructions.append(...body.childNodes)
+        body.append(instructions)
+        head.dataset.id = 'checkSources'
+        head.setAttribute('role', 'region')
+        head.setAttribute('aria-label', 'Update sources')
+        head.addEventListener('focus', () => {
+          if (!head.classList.contains('current')) press('hover-checkSources')
+        })
+      }
       const sources = element('ul', 'updateSources')
       for (const item of panel.fields || panel.sources) {
         const source = element('li')
@@ -678,6 +699,9 @@ function panelRenderer(layer) {
   return panel => {
     layer.toggleAttribute('hidden', !panel)
     if (panel?.key === 'compatibility') setAttributeIfChanged(layer, 'aria-describedby', 'checkInstructions')
+    else if (panel?.key.startsWith('teleos') || panel?.key === 'packageChecks') {
+      setAttributeIfChanged(layer, 'aria-describedby', 'noticeInstructions')
+    }
     else if (panel?.calendar) setAttributeIfChanged(layer, 'aria-describedby', 'statHelp')
     else layer.removeAttribute('aria-describedby')
     // The same kind of sheet can appear both under and inside Settings.

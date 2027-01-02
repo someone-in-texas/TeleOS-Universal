@@ -21,6 +21,7 @@ if (selection && (!args.includes('--console') ||
 }
 const github = require('../src/host/github-cli.cjs').cliOptions(args)
 const smoke = args.includes('--smoke')
+const minimal = args.includes('--no-channels')
 const snapshot = args.includes('--snapshot')
 const play = args.includes('--play')
 const storage = args.includes('--storage')
@@ -81,7 +82,8 @@ const targets = args.filter(s => !s.startsWith('--'))
 const [requested] = targets
 if (targets.length > 1 || new Set(args).size !== args.length ||
     args.some(a => a !== requested && !['--smoke', '--snapshot', '--built', '--play', '--storage', '--console',
-      '--screen-reader', '--theme', '--plain', '--orbit', '--switch-input', '--parallel-console', '--split-console'].includes(a)) ||
+      '--screen-reader', '--theme', '--plain', '--orbit', '--no-channels', '--switch-input', '--parallel-console', '--split-console'].includes(a)) ||
+    (minimal && (!consoleMode || smoke || channelBuild)) ||
     (split && parallel) || ((parallel || split) && !(smoke && consoleMode && !snapshot && linked && theme && orbit && bundle === 'official' &&
       powerBuild && channelBuild && controllerBuild)) ||
     (switchInput && (!controllerBuild || smoke)) ||
@@ -89,7 +91,8 @@ if (targets.length > 1 || new Set(args).size !== args.length ||
     (snapshot && !smoke) || ((requestedTheme !== undefined || orbit) && !consoleMode) || (storage && (!smoke || snapshot)) ||
     [storage, play, consoleMode].filter(Boolean).length > 1) {
   throw new Error('Usage: node tools/run.cjs [--smoke] [--snapshot] [--built] [--play | --storage | --console' +
-    (process.platform === 'linux' && !smoke ? ' [--screen-reader]' : '') + ' [--theme | --plain] [--orbit] [--channels BUILD_ID' +
+    (process.platform === 'linux' && !smoke ? ' [--screen-reader]' : '') + ' [--theme | --plain] [--orbit]' +
+    (smoke ? '' : ' [--no-channels]') + ' [--channels BUILD_ID' +
     (smoke ? '' : ' [--github-cli EXECUTABLE CONFIG_DIRECTORY]') + '] [--power BUILD_ID] [' +
     padFlag + ' BUILD_ID' + (smoke ? '' : ' [--bluetooth BUILD_ID] [--usb-profile SHA256] [--switch-input]') +
     ']] [--bundle label] [target]. For --split-console or --parallel-console use --smoke --console --linked --bundle official' +
@@ -125,6 +128,12 @@ if (play) options.push('--play')
 if (consoleMode) options.push('--console')
 if (screenReader) options.push('--screen-reader')
 if (channelBuild) options.push('--channels=' + channelBuild)
+const { standardLaunch, standardChannels } = require('./standard-channels.cjs')
+if (standardLaunch(target, { consoleMode, smoke, nativeArch, selection, channelBuild, minimal, bundle, orbit,
+  boot: process.env.TELEOS_BOOT_SESSION === '1' })) {
+  const option = standardChannels(root, target, profile)
+  if (option) options.push(option)
+}
 if (powerBuild) options.push('--power=' + powerBuild)
 if (controllerBuild) options.push(padFlag + '=' + controllerBuild)
 if (bluetoothBuild) options.push('--bluetooth=' + bluetoothBuild)

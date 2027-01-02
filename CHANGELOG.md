@@ -1,5 +1,12 @@
 # TeleOS Universal changes
 
+## TeleOS Universal 3.0.4 · Development preview, build 102
+
+- **TeleOS checks** look for an official GitHub release on eligible Windows and Linux installations. Review a notice on Home or open [System → TeleOS updates](docs/console-updates.md). A check never installs anything.
+- **Game and controller checks** start off. Choose **Yes** to check the listed sources, **Not now** to wait until the next upgrade or **No** to stop the invitations. Change either setting in **Settings → Updates → Review updates**. Existing choices are preserved.
+- The normal console launch prepares the [channel helper](docs/updates.md#normal-desktop-setup). Without a suitable compiler, the read-only checker can still check approved sources.
+- New offline installations include **Game Gallery 1.2.12** and **Comet Run 5.1.0**. Your installed games and saves stay in place. See [update and recovery instructions](https://github.com/someone-in-texas/TeleOS-Platform/blob/main/UPDATE.md) before changing a copy.
+
 ## TeleOS Universal 3.0.3 · Development preview, build 100
 
 - **Game Gallery 1.2.8** can recover an earlier Comet Run listing. Keep the subscription, [refresh the shop](docs/console.md#gallery-checks) and choose **Review New Source**. Other verified listings remain available while you decide.

@@ -20,9 +20,9 @@ def with_starter(project, plan):
     pin = read_json(root / "comet-starter.json")
     release = pin["release"]
     check(pin["format"] == 1 and pin["id"] == games[0]["id"] and release == {
-        "version": "5.0.0", "minimumTeleOSVersion": "0.0.0",
-        "commit": "91a4250f5a5adeff37ee7ddf550b48f5dfb5940d",
-        "bytes": 25999360, "sha256": "3a5c589e907bd6571dc2eed96c9e13233eabdf8c0a318698aef5883fb013e710"
+        "version": "5.1.0", "minimumTeleOSVersion": "0.0.0",
+        "commit": "bdea7440bc73122929ba80ed659dadbc21ddc281",
+        "bytes": 49070080, "sha256": "2a3cb5a32b0f649ab6ea103af65831ffea3e2a48224c92763e8e73e44850bedb"
     }, "unexpected Comet Run release")
     data = regular_file(source, release["bytes"])
     check(len(data) == release["bytes"] and sha(data) == release["sha256"], "unreviewed starter package")

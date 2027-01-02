@@ -24,7 +24,7 @@ const { inspectPackage, receivePackage, inspectRepository, receiveRepository } =
 const { cometStarter } = require('../src/updates/github.cjs')
 const { receipts } = require('../src/updates/receipts.cjs')
 const { inventory } = require('../src/updates/inventory.cjs')
-const { id, origin, pin, newest, unpack } = require('../src/packages/comet.cjs')
+const { id, origin, pin, newest, unpack, reviewed } = require('../src/packages/comet.cjs')
 
 const archive = fs.readFileSync(path.resolve(__dirname, '../reference/CometRun.tar'))
 const pack = unpack(archive)
@@ -33,6 +33,20 @@ const index = releases => Buffer.from(JSON.stringify({ format: 1, id, releases }
 const bytes = fs.readFileSync(path.resolve(__dirname, '../reference/gallery-v1/TeleOS-Shop.xml'))
 const item = catalog(bytes).entries.find(row => row.expectedID === id)
 const commit = pack.release.commit
+
+test('only the exact bundled runtime inherits the starter save origin', () => {
+  const runtime = new Map(pack.files)
+  runtime.delete('LICENSE')
+  runtime.delete('NOTICE')
+  assert.equal(reviewed(runtime), true)
+  assert.equal(reviewed(pack.files), false)
+  const prior = fs.readFileSync(path.resolve(__dirname, 'fixtures/source-moves/destination.xml'))
+  assert.equal(reviewed(new Map(runtime).set('cartridge.xml', prior)), false)
+  assert.equal(reviewed(new Map(runtime).set('site/game.js', Buffer.from('changed'))), false)
+  assert.equal(reviewed(new Map(runtime).set('site/extra.js', Buffer.alloc(0))), false)
+  runtime.delete('site/game.js')
+  assert.equal(reviewed(runtime), false)
+})
 
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(scratch().temp, 'comet-'))
@@ -62,10 +76,10 @@ function fixture(t) {
 
 function updated() {
   const body = Buffer.from(archive)
-  const offset = body.indexOf('<version>5.0.0</version>')
+  const offset = body.indexOf('<version>5.1.0</version>')
   assert.ok(offset > 0)
-  body.write('<version>5.1.0</version>', offset)
-  return { body, release: { ...pin.release, version: '5.1.0', sha256: sha(body) } }
+  body.write('<version>5.2.0</version>', offset)
+  return { body, release: { ...pin.release, version: '5.2.0', sha256: sha(body) } }
 }
 
 // Stand in only for the transport. Exercise the real anonymous GitHub
@@ -106,21 +120,21 @@ test('starter selects stable numeric versions and a verified, compatible public 
     'raw.githubusercontent.com', 'github.com', 'release-assets.githubusercontent.com'])
   const slug = '/someone-in-texas/Comet-Run-for-TeleOS'
   assert.equal(requests[2].path, slug + '/' + commit + '/installer.json')
-  assert.equal(requests[3].path, slug + '/releases/download/v5.1.0/CometRun.tar')
+  assert.equal(requests[3].path, slug + '/releases/download/v5.2.0/CometRun.tar')
   for (const request of requests) {
     assert.equal(request.protocol, 'https:')
     assert.equal(request.agent, false)
     assert.doesNotMatch(JSON.stringify(request.headers), /authorization|cookie/i)
   }
   const library = h.library()
-  assert.equal(library.open(id).metadata.version, '5.1.0')
+  assert.equal(library.open(id).metadata.version, '5.2.0')
   assert.equal(library.open(id).reviewedStarter, undefined)
   assert.equal(await h.setup({ online: true, send }), false)
   assert.equal(requests.length, 5)
   assert.deepEqual(inventory(library).items.map(item => item.source), [origin.source])
   const choose = (...versions) => newest(index(versions.map(version => ({ ...pin.release, version }))), '3.0.1')
   assert.equal(choose('5.9.9', '5.10.0', '4.0.1').version, '5.10.0')
-  assert.equal(choose('5.0.0', '4.1.0'), undefined)
+  assert.equal(choose('5.1.0', '5.0.0', '4.1.0'), undefined)
   assert.throws(() => choose('5.0.1', '5.0.1'))
   assert.throws(() => choose('5.0.1-rc.1'))
 })
@@ -148,7 +162,7 @@ test('move an installed starter to a new verified version with an independent up
   assert.ok(original && software.scan.owned(original))
   assert.ok(await software.approve(software.review(false, original)))
   const shared = software.shared(original)
-  assert.equal(shared.expected.version, '5.1.0')
+  assert.equal(shared.expected.version, '5.2.0')
   const signal = new AbortController().signal
   const options = { shared, signal, active: () => true, reader: async () => ({
     revision, head: revision, index: () => index, recheck() {},
@@ -164,14 +178,14 @@ test('move an installed starter to a new verified version with an independent up
     library, signal, active: () => true, verify: async () => true, confirm: () => ++approvals === 1
   })
   assert.equal(approvals, 1)
-  assert.equal(result.version, '5.1.0')
+  assert.equal(result.version, '5.2.0')
   const again = h.library()
   const view = again.open(id)
-  assert.equal(view.metadata.version, '5.1.0')
+  assert.equal(view.metadata.version, '5.2.0')
   assert.equal(view.reviewedStarter, undefined)
   await verifiedCopy(again, result, signal)
   const upgraded = inventory(again).items.find(item => item.id === id)
-  assert.equal(upgraded.previous, '5.0.0')
+  assert.equal(upgraded.previous, '5.1.0')
   const backup = previousCopy(again, upgraded)
   assert.deepEqual(fs.readFileSync(path.join(backup, 'cartridge.xml')), pack.files.get('cartridge.xml'))
   assert.equal(await h.setup(), false)
@@ -193,7 +207,7 @@ test('unavailable, transferred, redirected or damaged public packages never disp
   assert.equal(await h.setup({ online: true, send }), true)
   assert.equal(requests.length, 5)
   const library = h.library()
-  assert.equal(library.open(id).metadata.version, '5.0.0')
+  assert.equal(library.open(id).metadata.version, '5.1.0')
   assert.equal(library.open(id).reviewedStarter, true)
   assert.equal(library.includesGame(id), false)
   assert.equal(library.manifest(id), path.join(h.games, id, 'cartridge.xml'))
@@ -206,7 +220,7 @@ test('unavailable, transferred, redirected or damaged public packages never disp
 })
 
 test('reject tar links, prefix fields, path aliases, duplicate records and broken checksums', () => {
-  assert.equal(pack.files.size, 105)
+  assert.equal(pack.files.size, 115)
   assert.deepEqual(Object.fromEntries(Array.from(pack.files, ([name, data]) => [name, sha(data)])), pin.files)
   for (const [offset, change] of [[0, '../bad'], [0, 'NOTICE'], [156, '2'], [156, '1'],
     [345, 'Elsewhere'], [124, '77777777777'], [257, 'other'], [100, '0000777']]) {

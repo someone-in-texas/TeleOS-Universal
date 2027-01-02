@@ -7,10 +7,10 @@ const error = () => new Error('Could not read the update channel on this volume'
 
 // File identity is checked on both sides of each synchronous operation by
 // channels.cjs. Only the pipe is reused. No marker or path is cached.
-function reader(binary, scratch) {
+function reader(binary, scratch, prefix = []) {
   const state = new Int32Array(new SharedArrayBuffer(7 * Int32Array.BYTES_PER_ELEMENT))
   const worker = new Worker(__filename, {
-    workerData: { channelReader: true, binary, scratch, state }, execArgv: [],
+    workerData: { channelReader: true, binary, scratch, prefix, state }, execArgv: [],
     env: process.platform === 'win32' ? { SystemRoot: process.env.SystemRoot } : {}
   })
   worker.unref()
@@ -44,8 +44,8 @@ function reader(binary, scratch) {
 
 // A separate event loop drains the verified helper's anonymous pipes while
 // the caller keeps the same deadline and rechecks its open transaction.
-function serve({ binary, scratch, state }) {
-  const child = spawn(binary, ['read-stream'], {
+function serve({ binary, scratch, prefix, state }) {
+  const child = spawn(binary, [...prefix, 'read-stream'], {
     env: process.env, cwd: scratch, stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true
   })
   let expected = 0, received = 0, ending = false, broken = false

@@ -15,15 +15,17 @@ function channels(root, id, scratch, options) {
   return channelService(prepare(root, id, scratch), scratch, options)
 }
 
-function channelService(executable, scratch, { desktop = false } = {}) {
+function channelService(executable, scratch, { desktop = false, readScript } = {}) {
+  const prefix = readScript ? ['-I', '-B', '-S', '-c', readScript] : []
   let stream, closed = false
   function invoke(args, folders) {
     check(!closed)
+    if (readScript) check(args[0] === 'read' || args[0] === 'scan')
     const binary = executable()
     // Check the staged binary on every request. Never send a mutation
     // over the read-only stream or reuse a previous marker decision.
     if (windows && desktop && (args[0] === 'read' || args[0] === 'scan')) {
-      stream ||= require('./channel-reader.cjs').reader(binary, scratch)
+      stream ||= require('./channel-reader.cjs').reader(binary, scratch, prefix)
       const codes = stream.read(folders.map(([folder]) => folder))
       if (args[0] === 'scan') return codes
       check(['D', 'P', 'R'].includes(codes))
@@ -44,7 +46,7 @@ function channelService(executable, scratch, { desktop = false } = {}) {
           check(opened.dev === stat.dev && opened.ino === stat.ino && opened.isDirectory())
         }
       }
-      const result = spawnSync(binary, args, {
+      const result = spawnSync(binary, [...prefix, ...args], {
         env, cwd: scratch, stdio, windowsHide: true, timeout: 2500, maxBuffer: 64, encoding: 'utf8'
       })
       check(!result.error && result.status === 0 && !result.signal)
@@ -128,18 +130,22 @@ function channelService(executable, scratch, { desktop = false } = {}) {
     check(!info(held))
   }
 
-  return Object.freeze({
+  const reader = {
     close() {
       if (closed) return
       closed = true
       stream?.close()
     },
     scan,
+    read(folder) { return inspect(folder, false) }
+  }
+  if (readScript) return Object.freeze({ ...reader, readOnly: true })
+  return Object.freeze({
+    ...reader,
     mark(folder, channel = 'pinned') {
       check(channel === 'pinned' || channel === 'repository')
       inspect(folder, channel)
     },
-    read(folder) { return inspect(folder, false) },
     checkout(folder) {
       const marker = path.join(folder, '.git', 'teleos-shop-pin')
       const value = inspect(folder, false, true)

@@ -2,6 +2,63 @@
 const assert = require('node:assert/strict')
 const { read, until } = require('./renderer.cjs')
 const { snapshot } = require('./snapshot.cjs')
+const { sha } = require('../saves/store.cjs')
+const { fingerprint } = require('../../vendor/contract/saves/v1/SaveCodec.js')(sha)
+
+// Controllers can already be visible while the flight's final save is pending.
+// Observe the original drain. Never start a second write or extend its deadline.
+async function verifyCheckpoint(desktop, game, suspend, stage) {
+  assert.ok(desktop.smoke)
+  stage('checkpoint')
+  const { saves, contents, metadata } = game
+  const { deadline } = saves
+  let callback = 'not requested'
+  // The smoke check observes the original promises. A renderer can reject
+  // with any message, including the timer's own text. Compare identity only.
+  saves.deadline = function (reply, ...args) {
+    const result = deadline.call(this, reply, ...args)
+    let rejection
+    reply.catch(error => { rejection = error })
+    result.then(
+      text => { callback = typeof text === 'string' ? 'returned' : 'empty' },
+      error => { callback = Object.is(error, rejection) ? 'rejected' : 'timed out' })
+    return result
+  }
+  try {
+    await suspend()
+    assert.ok(saves.frozen && saves.draining)
+    await saves.draining
+  } finally {
+    saves.deadline = deadline
+  }
+  if (saves.lastFailure !== undefined || callback !== 'returned') {
+    if (callback === 'timed out') stage('saveTimeout')
+    else if (callback === 'rejected') stage('saveRejected')
+    else if (callback === 'empty') stage('saveEmpty')
+    else stage('saveUnconfirmed')
+    assert.equal(saves.lastFailure, undefined, 'The final save was not confirmed (callback ' + callback + ')')
+    assert.fail('Flight provided no checkpoint payload')
+  }
+
+  stage('saveCompare')
+  const payload = await read(contents, function suspendedFlight() {
+    if (TeleOS.saves?.version !== 1 || !TeleOS.suspended ||
+        localStorage.getItem(Circuit.slotKey(0)) !== null) return null
+    const request = JSON.parse(window.__teleos.saveCheckpoint())?.request
+    if (request?.method !== 'write' || request.slot !== 1) return null
+    return request.payload
+  })
+  const live = payload?.live
+  assert.ok(live?.t >= 1 && live.trace.lanes.length >= 6 && live.trace.lanes.length === live.trace.scores.length,
+    'Missing suspended flight')
+  const saved = desktop.progress.open().run({ op: 'snapshot', id: metadata.id })
+  assert.ok(saved && !saved.warning && saved.activeBytes > 0, 'Check Save Data before continuing')
+  const slot = saved.slots[0]
+  assert.ok(slot.status === 'ready' && slot.record?.slot === 1 && slot.record.schema === saves.c.schema)
+  // A pre-flight record can be valid but older than the picture on screen.
+  assert.equal(slot.record.state, fingerprint(metadata.id, { schema: saves.c.schema, payload }),
+    'The committed slot differs from the suspended flight')
+}
 
 async function verifyImportNotice(desktop) {
   const { notice, menu, live, window } = desktop
@@ -152,4 +209,4 @@ async function verifySaves(desktop, paint, comet, session) {
   }
 }
 
-module.exports = { verifySaves, verifyImportNotice }
+module.exports = { verifySaves, verifyImportNotice, verifyCheckpoint }

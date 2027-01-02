@@ -1,0 +1,82 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const { openStorage } = require('../src/console/storage.cjs')
+const { scratch } = require('../tools/scratch.cjs')
+const { fixture, data } = require('./console-notices.cjs')
+
+function library(t) {
+  const base = fs.mkdtempSync(path.join(scratch().temp, 'example-'))
+  const store = openStorage(base)
+  t.after(() => {
+    store.close()
+    fs.rmSync(base, { recursive: true, force: true })
+  })
+  store.values.settings = { music: 2 }
+  store.write()
+  const root = path.join(base, 'console-v1')
+  const file = path.join(root, 'teleos-notices.json')
+  const snapshot = () => Object.fromEntries(fs.readdirSync(root).filter(name => path.join(root, name) !== file)
+    .map(name => [name, fs.readFileSync(path.join(root, name))]))
+  return { root, file, store, snapshot }
+}
+
+test('only the bounded notice document changes, even when dismissing, opting out and reopening', async t => {
+  const { root, file, store, snapshot } = library(t)
+  for (const item of ['saves', 'games', 'shop', 'receipt', 'code']) fs.writeFileSync(path.join(root, item + '.example'), item)
+  const before = snapshot()
+  const f = fixture()
+  const service = await f.open({ storage: store.notices })
+  assert.equal(service.state.automatic, true)
+  assert.equal(f.calls, 1)
+  service.dismiss(data.build)
+  service.automatic(false)
+  assert.deepEqual(snapshot(), before)
+  assert.ok(fs.statSync(file).size <= 8192)
+  const saved = JSON.parse(fs.readFileSync(file))
+  assert.deepEqual(Object.keys(saved).sort(),
+    ['attempted','automatic','dismissed','failures','format','release','retry','succeeded'])
+  assert.equal(saved.succeeded, f.time)
+  assert.equal(saved.automatic, false)
+  assert.equal(saved.dismissed, data.build)
+  assert.deepEqual(saved.release, f.response)
+  const reopened = await f.open({ storage: store.notices })
+  assert.equal(reopened.state.badge, null)
+  assert.equal(reopened.state.offer.build, data.build)
+  assert.equal(reopened.state.automatic, false)
+  assert.equal(f.calls, 1)
+  assert.deepEqual(snapshot(), before)
+})
+
+test('an externally edited, linked or corrupt notice is preserved and cannot stop an existing library', async t => {
+  const { root, file, store } = library(t)
+  const f = fixture({ online:false })
+  const service = await f.open({ storage: store.notices })
+  fs.writeFileSync(file, 'external edit')
+  f.online = true
+  await service.checkNow()
+  assert.equal(f.calls, 0)
+  assert.equal(service.state.writable, false)
+  assert.equal(fs.readFileSync(file, 'utf8'), 'external edit')
+  for (const damaged of ['', '{', '{}', 'x'.repeat(8193), Buffer.from([0xfe])]) {
+    fs.writeFileSync(file, damaged)
+    const failed = await f.open({ storage: store.notices })
+    assert.equal(failed.state.ready, false)
+    assert.equal(failed.state.succeeded, null)
+    assert.equal(failed.state.writable, false)
+    assert.deepEqual(fs.readFileSync(file), Buffer.from(damaged))
+  }
+  fs.unlinkSync(file)
+  const settings = path.join(root, 'state.json')
+  const original = fs.readFileSync(settings)
+  fs.linkSync(settings, file)
+  const linked = await f.open({ storage: store.notices })
+  assert.equal(linked.state.writable, false)
+  assert.deepEqual(fs.readFileSync(settings), original)
+  fs.unlinkSync(file)
+  store.checkCurrent()
+  assert.equal(store.values.settings.music, 2)
+  assert.equal(f.calls, 0)
+})

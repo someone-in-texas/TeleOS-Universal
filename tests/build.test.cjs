@@ -34,9 +34,9 @@ test('BUILD-02 default offline selection launches Comet Run with portable pilots
   const updates = {
     'teleos.comet-run': { version, files: delta },
     [gallery.id]: { version: gallery.version, files: {
-      'TeleOS-Shop.xml': '9bf8d6e204a53cc65a162a78a1e76261a4ce8c80bde2e4aa84e3e0df67dd3677',
+      'TeleOS-Shop.xml': '27cda31fcfff2cb0d57e8e57a52cb112d409c89100276a1f5af72a27356917f4',
       'TeleOS-Source-Moves.xml': '0878a11037a2d3399693a127687902bf0db49a28842c8de54316bba232d83bca',
-      NOTICE: 'b2384bdae9e3b44d53575d725b5eb6e15cd55ed127a6da0900b211d1c85f91a4'
+      NOTICE: '754c168a2ac236c8af3ff4f780aba11e2df84d4cc36e04571ff683a6b8a4791a'
     } }
   }
   const selection = require('../vendor/contract/profiles/official.json')
@@ -240,7 +240,7 @@ test('build all six Signal Bench payloads offline, check every selected byte and
     assert.equal(check(), copy)
     assert.throws(() => verifyPreview(portableApp, target, process.execPath, []))
     assert.throws(() => verifyPreview(portableApp, { ...target, arch: 'wrong' }, binary, []))
-    for (const flag of ['--battery', '--managed-installs', '--channels', '--channels=0', '--gamepads',
+    for (const flag of ['--battery', '--managed-installs', '--channels', '--channels=0', '--channel-reader', '--channel-reader=0', '--gamepads',
       '--gamepads=bad', '--storage', '--power=0', '--power', '--bluetooth', '--bluetooth=0',
       '--controllers=0', '--usb-profile', '--switch-input', '--switch-input=1',
       '--no-sandbox', '--remote-debugging-port=9222']) {

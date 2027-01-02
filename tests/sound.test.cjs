@@ -115,6 +115,35 @@ test('MENU-08 retain Home position, compare shop content and release the old tra
   assert.deepEqual(plays, [home.file, 'a', 'c', 'a', home.file])
 })
 
+test('MENU-08 mute, unmute and the Gallery preserve the same Home player across a loop', () => {
+  const { play, advance, players, plays } = fixture()
+  play()
+  advance(760)
+  const home = players.get(plays[0])
+  home.currentTime = 131.24
+  play({ settings: { chimes: true, music: 0 } })
+  assert.ok(home.paused && home.loop)
+  advance(40)
+  play()
+  assert.equal(players.get(home.file), home)
+  assert.equal(home.currentTime, 131.24)
+  assert.ok(!home.paused)
+  // Simulate the decoder wrapping during the fade to the shop.
+  play({ browsing: true, shopMusic: 'gallery' })
+  advance(180)
+  home.currentTime = .16
+  advance(20)
+  const gallery = players.get('gallery')
+  assert.ok(home.paused && !gallery.paused)
+  play()
+  advance(200)
+  assert.ok(gallery.paused && gallery.released)
+  assert.equal(players.get(home.file), home)
+  assert.equal(home.currentTime, .16)
+  assert.ok(!home.paused && !home.released)
+  assert.deepEqual(plays, [home.file, home.file, 'gallery', home.file])
+})
+
 test('MENU-08 a suspended shop releases its player immediately without loading the next track', () => {
   const { play, advance, players, plays, timers } = fixture()
   play({ browsing: true, shopMusic: 'shop' })

@@ -2,13 +2,14 @@
 const { actions } = require('./shortcuts.cjs')
 const { orders } = require('./history.cjs')
 const { helpTitle } = require('./guide.cjs')
+const { panels: noticePanels } = require('./teleos-updates.cjs')
 
 function controlsAvailable(host) {
   const { menu } = host
   return host.ready && !host.ending && !host.transitioning && !host.sheetOpen && !menu.recording &&
-    ['home', 'playing'].includes(menu.phase) &&
+    ['home', 'playing'].includes(menu.phase) && !noticePanels.has(menu.layer?.key) &&
     !['welcome', 'quit', 'power', 'confirmClose', 'confirmSwitch', 'problem', 'logError', 'importReview', 'shopReview', 'trustReview',
-      'foundGames', 'localReview', 'forgetGame', 'updateReview', 'catalogReview', 'packageReview', 'packagePad',
+      'foundGames', 'localReview', 'forgetGame', 'packageChecks', 'updateReview', 'catalogReview', 'packageReview', 'packagePad',
       'repository', 'repositoryReview', 'gameAccess']
       .includes(menu.layer?.key)
 }

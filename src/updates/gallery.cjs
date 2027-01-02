@@ -6,7 +6,7 @@ const { fetchMoves, readMoves, filename } = require('../packages/source-moves.cj
 const { readShop } = require('../packages/shop.cjs')
 const { compareVersions } = require('../packages/identity.cjs')
 const { seed, origin, edition, freeCatalog, artwork, included, reconcile,
-  previousXML, verifyEvidence, remember } = require('../packages/gallery.cjs')
+  previousXML, previousMoves, verifyEvidence, remember } = require('../packages/gallery.cjs')
 const { publicSnapshot } = require('./github.cjs')
 const { loadPreview } = require('./preview.cjs')
 
@@ -82,7 +82,7 @@ async function media(live, shop, files, signal, previous) {
 // Select historical XML only after checking the exact public subscription.
 // Current reviewed artwork also appears in the historical catalogs. Version
 // 1.0 used a retired theme, so render the original listings without a theme.
-function previousGallery(revision, bundled, retained) {
+function previousGallery(revision, bundled, retained, sources) {
   check(edition(revision) === 'previous')
   const xml = previousXML(revision)
   const parsed = catalog(xml)
@@ -90,13 +90,14 @@ function previousGallery(revision, bundled, retained) {
   check(parsed.version === revision.version)
   const omitTheme = revision.version === '1.0.0'
   const files = new Map([[manifest, xml]])
+  if (revision.moves) files.set(filename, previousMoves(revision))
   for (const [name, max] of paths(omitTheme ? { ...parsed, theme: {} } : parsed)) {
     files.set(name, bundled.get(name, max))
   }
   const shop = readShop(files, { omitTheme })
   if (!omitTheme) check(sameContent(stamp(revision, shop), revision))
-  const { history } = reconcile(shop, retained, !!retained)
-  return { revision, history, files, omitTheme }
+  const restored = reconcile(shop, retained, !!retained, sources)
+  return { revision, history: restored.history, files, omitTheme, ...(restored.sources && { sources: restored.sources }) }
 }
 
 // Even a manually added Gallery must descend from the shipped revision.
@@ -207,19 +208,32 @@ function encodeGallery(snapshot) {
 // companion from the identical, verified bundle. Never infer a move.
 function earlierReader(revision) {
   const { moves, ...prior } = seed
-  return !!moves && isDeepStrictEqual(revision, { ...prior, policy: 'version' })
+  if (!moves || !revision || revision.moves !== undefined) return false
+  if (revision.commit !== seed.commit) {
+    // Older readers could already have cached an intermediate public
+    // revision. All move-aware snapshots in this archive share the same
+    // companion and included media. Require the exact identity and bytes.
+    if (!previousMoves({ ...revision, moves })) return false
+    const { version, commit, manifest } = revision
+    Object.assign(prior, { version, commit, manifest })
+  }
+  return isDeepStrictEqual(revision, { ...prior, policy: 'version' })
 }
 
 function restoreEarlierReader(old, bytes, bundled) {
   check(earlierReader(old.revision) && old.cache && old.evidence === undefined)
-  const candidate = readShop(bundled)
-  const revision = stamp(included(candidate), candidate)
+  const prior = { ...old.revision, moves: seed.moves }
+  const files = prior.commit === seed.commit ? bundled : previousGallery(prior, bundled).files
+  const candidate = readShop(files)
+  if (prior.commit === seed.commit) included(candidate)
+  const revision = stamp(prior, candidate)
+  check(isDeepStrictEqual(prior, revision))
   const saved = bytes && decode(bytes, old.cache, old.revision, undefined, true)
   const { history, sources, changed } = reconcile(candidate, saved?.history)
   check(!changed.length && !sources.retired.length && !sources.skipped.length &&
     (!saved || isDeepStrictEqual(saved.history, history)))
   verifyEvidence(revision, history, sources)
-  return { revision, history, files: bundled, sources }
+  return { revision, history, files, sources }
 }
 
 function decodeGallery(bytes, digest, expected, retained) {

@@ -11,6 +11,7 @@ class UpdateManager {
   #serial = 0
   #github
   #loginJob
+  #launch = false
 
   constructor(host, repository, copy, reveal, github) {
     this.host = host
@@ -41,7 +42,7 @@ class UpdateManager {
       }
     }
     this.software = menu.software = new SoftwareUpdates(library, {
-      version, repository, catalog, login: github?.access, allowed: () => this.allowed(), changed: () => host.present()
+      version, repository, catalog, login: github?.access, offline: host.offlineChecks, allowed: () => this.allowed(), changed: () => host.present()
     })
   }
 
@@ -123,8 +124,9 @@ class UpdateManager {
   #recoveryReason() {
     const { library, menu, live, capture, photos, gallery, profiles, gamesManager } = this.host
     const pending = menu.storage.values.pendingExchange
-    if (pending?.format === 2 ? pending.channel !== 'direct' && !library.channels?.read :
-      !library.channels?.exchange) return 'Needs channel helper'
+    const { channels } = library
+    if (pending?.format === 2 ? pending.channel !== 'direct' && (!channels?.read || channels.readOnly) :
+      !channels?.exchange) return 'Needs channel helper'
     if (menu.desktopBlocked) return 'Windowed desktop only'
     if (live || menu.suspended) return 'Close the game first'
     if (capture.pending.size || photos.writes?.size || gallery.saving) return 'Saving photo'
@@ -159,6 +161,61 @@ class UpdateManager {
     }
   }
 
+  launch() {
+    const { menu, smoke } = this.host
+    // Boot has no desktop notice service. Leave hardware sessions, the
+    // development welcome screen and disposable previews alone.
+    this.#launch = !!menu.notices && !smoke && !menu.mac && !menu.home.profilePreview
+    this.sync()
+  }
+
+  #invite() {
+    if (!this.#launch) return
+    const { menu, live } = this.host
+    const software = this.software
+    if (menu.layer || live || menu.suspended || menu.phase !== 'home' ||
+        menu.storage.values.pendingExchange !== undefined || !software.shouldAsk()) {
+      this.#launch = false
+      return
+    }
+    if (!this.allowed() || menu.changing || !this.host.window.isFocused()) return
+    this.#launch = false
+    if (!software.deferChecks()) return
+    const request = menu.desktopBlocked ? undefined : software.review(true)
+    menu.show('packageChecks', { request, action: 'updEnable-' + ++this.#serial })
+    menu.point('back')
+  }
+
+  #answer(layer, key) {
+    const { menu, window } = this.host
+    const software = this.software
+    if (key !== layer.action && key !== 'updDecline') return
+    if (!window.isFocused() || menu.changing || menu.storage.values.pendingExchange !== undefined) return
+    const enable = key === layer.action
+    if (enable && layer.request && (menu.desktopBlocked || window.isFullScreen())) return
+    menu.back()
+    if (enable && layer.request) {
+      // Only the exact sources listed on this screen, with the same
+      // identity, login and desktop focus as a manual source review.
+      const result = software.approve(layer.request)
+      if (software.automatic) this.host.toast('Game and controller checks are on')
+      else this.unavailable()
+      result.catch(this.host.fail)
+      return
+    }
+    software.cancel()
+    if (!software.chooseChecks(enable)) return this.unavailable()
+    menu.problem('Game and controller checks', enable ?
+      this.#pendingReview() :
+      'These checks are off. We won’t ask again. To turn them on, go to Settings → Updates → Review updates → Game and controller checks.')
+  }
+
+  #pendingReview() {
+    const helper = this.host.library.channels ? '' : 'Restart normally with the channel helper to verify where updates come from. '
+    return 'Daily checks are on. No sources are approved yet. ' + helper +
+      'In a window, go to Settings → Updates → Review updates → Review sources.'
+  }
+
   sync() {
     const { menu, library, profiles: manager } = this.host
     const pending = menu.storage.values.pendingExchange
@@ -182,7 +239,19 @@ class UpdateManager {
       this.catalogs = catalogs
       software.refresh()
     }
-    if (menu.layer?.key === 'updateReview') {
+    this.#invite()
+    if (menu.layer?.key === 'packageChecks') {
+      // Invalidate a pre-reviewed Yes on any change. A controller can
+      // save a preference, but never authorize a repository or start I/O.
+      const layer = menu.layer
+      if (layer.request && (changed || menu.desktopBlocked || !this.allowed() ||
+          !this.host.window.isFocused() || this.host.window.isFullScreen() || pending !== undefined)) {
+        software.cancel()
+        delete layer.request
+        layer.action = 'updEnable-' + ++this.#serial
+        menu.point('back')
+      }
+    } else if (menu.layer?.key === 'updateReview') {
       if (changed || menu.desktopBlocked || !this.allowed() || (menu.layer.recovery && menu.recoveryReason !== '')) {
         software.cancel()
         menu.back()
@@ -211,6 +280,7 @@ class UpdateManager {
     const { layer } = menu
     if (!this.allowed() || layer?.focus !== key || !menu.items.some(row => row.key === key)) return
     const software = this.software
+    if (layer.key === 'packageChecks') return this.#answer(layer, key)
     if (layer.key === 'updateReview') {
       if (menu.desktopBlocked || key !== layer.action) return
       if (layer.recovery) return this.#recover(layer)
@@ -219,7 +289,8 @@ class UpdateManager {
       // Keep the desktop event loop available for Stop while reading.
       const result = software.approve(request)
       if (software.busy) menu.point('updStop')
-      else this.unavailable()
+      // A transport can fail synchronously after consent is already saved.
+      else if (!request.automatic || !software.automatic) this.unavailable()
       result.catch(this.host.fail)
       return
     }
@@ -236,7 +307,8 @@ class UpdateManager {
     if (listing && key === 'updIssues') return menu.problem('Managed Locally', software.issues.join('\n'))
     if (listing && key === 'updHelp') {
       return menu.problem('Local installations', 'A shared game or controller can declare a public GitHub repository. ' +
-        'Manage local checkouts separately. Bundled packages update with Universal. This development build has no console update channel.')
+        'Manage local checkouts separately. Built-in controllers update with TeleOS.' +
+        (menu.notices ? ' See System → TeleOS updates for console availability.' : ''))
     }
     const item = layer.item
     if (!listing && (key === 'updHide' || key === 'updMute')) {
@@ -283,12 +355,17 @@ class UpdateManager {
       } catch { this.host.toast('Couldn’t copy the URL') }
       return
     }
-    if (this.#loginJob || (key !== 'updCheck' && !(key === 'updDaily' && listing))) return
-    if (key === 'updDaily' && software.automatic) {
+    const daily = listing && (key === 'updDaily' || (key === 'updSources' && software.needsReview))
+    if (this.#loginJob || (key !== 'updCheck' && !daily)) return
+    if (key === 'updDaily' && (software.automatic || software.needsReview)) {
       if (!software.disable()) this.unavailable()
       return
     }
-    const request = software.review(key === 'updDaily', item)
+    if (daily && !software.canCheck(software.items)) {
+      if (!software.chooseChecks(true)) return this.unavailable()
+      return menu.problem('Game and controller checks', this.#pendingReview())
+    }
+    const request = software.review(daily, item)
     if (!request) return this.unavailable()
     menu.show('updateReview', { request, action: 'updAllow-' + ++this.#serial })
   }

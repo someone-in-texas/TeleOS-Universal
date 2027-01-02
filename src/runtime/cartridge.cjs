@@ -217,6 +217,7 @@ function openHome(appDir, target) {
   return {
     media, profiles, inputProfiles: new Profiles(profiles), shops, buildID, profilePreview: build.profilePreview,
     bundledGames, games: [...bundledGames], game: bundledGames[0],
+    officialBundle: bundle.profile === 'official' && !build.profilePreview && !extra && media.has('Mark.png'),
     starter: !!starterGame, starterID: starterGame?.id
   }
 }

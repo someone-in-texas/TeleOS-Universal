@@ -304,7 +304,7 @@ async function guide(desktop) {
     createHash('sha256').update(manifest).digest('hex').slice(0, 16))
   await desktop.dispatch('click-consoleLog')
   await until(contents, function history() {
-    return document.querySelectorAll('.releaseItem').length === 24 && document.activeElement.dataset.id === 'release-0'
+    return document.querySelectorAll('.releaseItem').length === 25 && document.activeElement.dataset.id === 'release-0'
   })
   assert.deepEqual(await read(contents, function logPage() {
     const page = document.querySelector('.releasePage')
@@ -320,16 +320,16 @@ async function guide(desktop) {
   await paint(contents, 'consoleLog')
   await desktop.dispatch('down', true)
   await until(contents, function historicalLog() {
-    return document.querySelector('.releasePage footer').textContent.includes('Dec 29, 2026')
+    return document.querySelector('.releasePage footer').textContent.includes('Jan 1, 2027')
   })
   await desktop.dispatch('next', true)
   assert.equal(menu.layer.focus, 'release-6')
   await desktop.dispatch('previous', true)
-  await desktop.dispatch('click-release-23')
+  await desktop.dispatch('click-release-24')
   await until(contents, function earliestLog() {
     const page = document.querySelector('.releasePage')
     const selected = document.activeElement
-    return selected.dataset.id === 'release-23' && page.textContent.includes('TeleOS for Mac') &&
+    return selected.dataset.id === 'release-24' && page.textContent.includes('TeleOS for Mac') &&
       !page.querySelector('p') && selected.getBoundingClientRect().bottom <=
         document.querySelector('.releases').getBoundingClientRect().bottom + 1
   })
@@ -1226,26 +1226,21 @@ async function verifyConsole(desktop, stage) {
   const gameShot = await desktop.dispatch('capture')
   assert.equal(gameShot?.origin.gameID, menu.home.game.id, 'Missing live capture')
   assert.equal(gameShot.origin.version ?? null, menu.home.game.version ?? null)
-  assert.equal(await read(game.contents, function controllers() {
-    window.consoleCheck = performance.timeOrigin
-    TeleOS.showControllers()
-    return true
-  }), true)
-  await changed(function controllers() { return menu.layer?.key === 'controllers' })
-  assert.ok(game.suspended)
-  assert.equal(game.contents.isAudioMuted(), true)
-  assert.equal(menus.main.getMenuItemById('close').enabled, true)
-  assert.equal(menus.launcher.getMenuItemById('resume').enabled, true)
-  if (comet) {
-    await until(game.contents, function checkpointed() {
-      if (TeleOS.saves?.version !== 1 || !TeleOS.suspended ||
-          localStorage.getItem(Circuit.slotKey(0)) !== null) return false
-      const { live } = JSON.parse(window.__teleos.saveCheckpoint()).request.payload
-      return live.t >= 1 && live.trace.lanes.length >= 6 && live.trace.lanes.length === live.trace.scores.length
-    })
-    const snapshot = desktop.progress.open().run({op:'snapshot', id:game.metadata.id})
-    assert.ok(snapshot.slots[0].record && !snapshot.warning && snapshot.activeBytes > 0)
+  async function showControllers() {
+    assert.equal(await read(game.contents, function controllers() {
+      window.consoleCheck = performance.timeOrigin
+      TeleOS.showControllers()
+      return true
+    }), true)
+    await changed(function controllers() { return menu.layer?.key === 'controllers' })
+    assert.ok(game.suspended)
+    assert.equal(game.contents.isAudioMuted(), true)
+    assert.equal(menus.main.getMenuItemById('close').enabled, true)
+    assert.equal(menus.launcher.getMenuItemById('resume').enabled, true)
   }
+  if (comet) await require('./saves.cjs').verifyCheckpoint(desktop, game, showControllers, stage)
+  else await showControllers()
+  stage('suspended')
   const time = () => summary(menu.history.entry(menu.home.game)).total
   const elapsed = time()
   assert.ok(elapsed > 0)

@@ -16,6 +16,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from archives import ROOT, MATRIX, MAX_ZIP
 from payload import build, home_options
+from standard_channels import standard_build
 from preview_layout import Layout, check, permissions
 import preview_helpers
 import preview_pads
@@ -107,9 +108,25 @@ def publish(layout, folder):
     return dest, fingerprint
 
 
+def desktop_services(target, options):
+    services = preview_helpers.requested(target, options)
+    if options.no_channel_helper:
+        check("channel" not in services, "choose one channel helper option")
+    elif target["support"] == "primary" and "channel" not in services:
+        key = standard_build(target)
+        if key:
+            services["channel"] = key, preview_helpers.selected(target, "channel", key)
+        else:
+            # Resource-only and cross builds remain possible without a
+            # compiler. A portable runtime must never look up Python.
+            print(target["id"], "preview omits package checks and managed installs.",
+                  "Build natively with a compiler or supply --channel-helper ID.", file=sys.stderr)
+    return services
+
+
 def package(target, options):
     controller = preview_pads.requested(target, options)
-    services = preview_helpers.requested(target, options)
+    services = desktop_services(target, options)
     layout = Layout(target)
     version = MATRIX["electron"]
     name = f'electron-v{version}-{target["platform"]}-{target["arch"]}.zip'
@@ -135,6 +152,8 @@ def main():
     home_options(parser)
     preview_pads.options(parser)
     preview_helpers.options(parser)
+    parser.add_argument("--no-channel-helper", action="store_true",
+                        help="omit managed installs and package checks for a minimal diagnostic build")
     args = parser.parse_args()
     for item in targets.values() if args.target == "all" else [targets[args.target]]:
         package(item, args)

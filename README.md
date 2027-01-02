@@ -17,7 +17,7 @@ Turn a Windows or Linux PC into a living-room game console. Take off in **Comet 
 
 **[Follow the compass](https://teleos.games/overview/release/)** · 1:21 · See Universal Saves and Gallery backups in the TeleOS 3.0 trailer.
 
-*The overview combines Mac 2.0–2.1 footage with preview scenes. The screenshots below show the Mac edition. Universal uses the same Home artwork and music. Desktop shortcuts and newer Settings screens differ.*
+*The overview combines Mac 2.0–2.1 footage with preview scenes. The Gallery examples show Universal with keyboard controls. Other console screenshots show the Mac edition, which shares the Home artwork and music. Desktop shortcuts and newer Settings screens differ.*
 
 ## How to install
 
@@ -93,21 +93,23 @@ In a window, choose **Add Game → Add Manually → Choose Local**. Select the p
 
 ## Updates
 
-Keep this checkout and its [local data](#play-stats-and-saves) safe when changing preview builds. Universal doesn't update the console for you.
+Keep this checkout and its [local data](#play-stats-and-saves) safe when changing preview builds. **Settings → System → TeleOS updates** shows your version, build and [update help](docs/console-updates.md). Eligible official desktop copies check GitHub for published TeleOS releases by default. You can turn **TeleOS checks** off. Nothing installs automatically.
 
-For game and controller updates, the preview needs the optional [channel helper](docs/updates.md#shop-markers). Go to **Settings → Updates** to [check sources](docs/console.md#update-checks) and review each installation. Daily checks start off. [GitHub CLI access](docs/updates.md#optional-account-access) is optional and lasts for one session. It lets you review private game and controller repositories. GitHub shop subscriptions use public repositories only.
+On Windows and Linux, `npm run console` prepares the [source checker](docs/updates.md#shop-markers) automatically. You can check for updates even without a C compiler. Go to **Settings → Updates → Review updates** for both switches and [source review](docs/console.md#update-checks). **Game and controller checks** start off. When asked, choose **Yes**, **Not now** to wait for the next upgrade or **No** to stop future prompts. Only reviewed sources can be checked. [GitHub CLI access](docs/updates.md#optional-account-access) is optional and lasts for one session. It lets you review private game and controller repositories. GitHub shop subscriptions use public repositories only.
 
 ![Settings shows an available update for an example game](https://raw.githubusercontent.com/someone-in-texas/TeleOS-for-Mac/fc3e814f16f52e65c06a2c87944fab8f150630aa/docs/images/updates.jpg)
 
 ## Build options
 
-**Comet Run** comes with Universal. You can play offline, start six independent pilot files and [make your own games](#make-your-first-game). On first launch Universal checks [Comet Run’s releases](https://github.com/someone-in-texas/Comet-Run-for-TeleOS) for the latest compatible version and installs it in `MyCartridges/teleos.comet-run`. Offline, it installs the included copy. Close the game and choose **Game Details → Remove from Library…** to take it off Home. Your pilots stay safe. [Reinstall from the Game Gallery](docs/console.md#installing-a-gallery-package) any time.
+**Comet Run** comes with Universal. You can play offline, start six independent pilot files and [make your own games](#make-your-first-game). On first launch Universal checks [Comet Run’s releases](https://github.com/someone-in-texas/Comet-Run-for-TeleOS) for the latest compatible version and installs it in `MyCartridges/teleos.comet-run`. When offline or unable to verify a newer release, it installs [5.1.0](https://github.com/someone-in-texas/Comet-Run-for-TeleOS/tree/bdea7440bc73122929ba80ed659dadbc21ddc281). Updating Universal leaves an existing game in place. Close the game and choose **Game Details → Remove from Library…** to take it off Home. Your pilots stay safe. [Reinstall from the Game Gallery](docs/console.md#installing-a-gallery-package) any time.
+
+![Four pilots approach the checkered finish in Sunset Canyon in Comet Run 5.1.0](https://raw.githubusercontent.com/someone-in-texas/Comet-Run-for-TeleOS/bdea7440bc73122929ba80ed659dadbc21ddc281/docs/images/comet-finish.jpg)
 
 The Twilight sky, controller mark and menu sounds are included. Adjust the Home music in **Settings → Sound**.
 
 [Physical controllers](docs/controllers.md#device-build-and-limits) and [managed GitHub installs](docs/updates.md#shop-markers) have separate setup steps.
 
-The [included resources](docs/resources.md#try-comet-run-and-the-home-theme) also cover the Nintendo Switch Pro Controller and Wireless HORIPAD profiles and the Game Gallery catalog. Install other games individually. To help develop the console, start with the [contributor guide](docs/agent-console-development.md).
+The [included resources](docs/resources.md#try-comet-run-and-the-home-theme) also cover the Nintendo Switch Pro Controller and Wireless HORIPAD profiles and [Game Gallery 1.2.12](https://github.com/someone-in-texas/TeleOS-Game-Gallery/tree/1b7994e8e41a737829f1e857ecdd30cd6f380696). Install other games individually. To help develop the console, start with the [contributor guide](docs/agent-console-development.md).
 
 ## Play
 
@@ -154,11 +156,11 @@ Home puts unplayed titles first, followed by recent games. In [All Games](docs/c
 
 Press **Ctrl+Shift+S** to capture a moment. On Home, press **V** to open [Gallery](docs/console.md#gallery). Select a picture and press Enter to see it full size.
 
-![Gallery with a Comet Run flight and TeleOS menu screenshots](https://raw.githubusercontent.com/someone-in-texas/TeleOS-for-Mac/7c8f60a50999cb7c432cdd9317f614e4a294ed3d/docs/images/gallery.jpg)
+![Universal’s Gallery with five Comet Run captures and one Home screen](https://teleos.games/assets/screens/gallery.webp)
 
 Press Enter again to try a filter. **Save a Copy** keeps the original. In a window, use the folder button to find your pictures. Visit **Settings → Save Data → Gallery** to compare storage by game or export a group.
 
-![Filter previews and the Save a Copy action](https://raw.githubusercontent.com/someone-in-texas/TeleOS-for-Mac/7c8f60a50999cb7c432cdd9317f614e4a294ed3d/docs/images/photo-filters.jpg)
+![Neon Glow on a four-player Comet Run race with Save a Copy at the lower right](https://teleos.games/assets/screens/photo-filters.webp)
 
 ## Controllers
 
@@ -196,7 +198,7 @@ Choose **Full Screen** on Home. In **Settings**, try **TV scaling** and **Start 
 
 ### Games from GitHub
 
-With the [channel helper](docs/updates.md#shop-markers) enabled, choose **Add Game → Add Manually → From GitHub**. Paste the repository address and [review the source](docs/console.md#add-from-github), revision and requested access. Installing creates a separate copy in your library.
+On Windows and Linux, the launcher builds the [native channel helper](docs/updates.md#shop-markers) when a suitable compiler is available. **Checks only** means you can look for updates but need the native helper to install from GitHub. With that helper, choose **Add Game → Add Manually → From GitHub**. Paste the repository address and [review the source](docs/console.md#add-from-github), revision and requested access. Installing creates a separate copy in your library.
 
 ### New games and blue update dots
 
@@ -228,7 +230,7 @@ Save a title to your wishlist to find it later. Your wishlist stays on this comp
 
 ### Install with a controller
 
-After setting up the controller and channel helpers, open [an eligible listing](docs/console.md#installing-a-gallery-package) and choose **Install**. Review the source first. The prompt starts on **Cancel**. Release all controls, press Right, release it, then press **A** alone on the same controller. Back or Home cancels. Some listings need a preview or approval in a window first.
+With [controller support](docs/controllers.md) and the native channel helper, open [an eligible listing](docs/console.md#installing-a-gallery-package) and choose **Install**. Review the source first. The prompt starts on **Cancel**. Release all controls, press Right, release it, then press **A** alone on the same controller. Back or Home cancels. Some listings need a preview or approval in a window first.
 
 When a listing changes repositories or folders, use [Review New Source](docs/console.md#review-a-source-change) to compare the old and new locations. You can keep playing while you decide. Updates to an installed copy need a separate confirmation.
 

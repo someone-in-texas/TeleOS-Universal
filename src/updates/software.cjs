@@ -1,4 +1,5 @@
 'use strict'
+const { compareVersions } = require('../packages/identity.cjs')
 const { inventory } = require('./inventory.cjs')
 const { checkUpdate, compatible } = require('./check.cjs')
 const { read, save, record, history, resultFor } = require('./preferences.cjs')
@@ -20,13 +21,14 @@ class SoftwareUpdates {
   #nextDaily = 0
   #checked = new Map()
 
-  constructor(library, { version, repository, catalog, allowed, changed, login, now = Date.now }) {
+  constructor(library, { version, repository, catalog, allowed, changed, login, offline = false, now = Date.now }) {
     this.library = library
     this.#login = login
     this.version = version
     this.repository = repository
     this.catalog = catalog
     this.allowed = allowed
+    this.offline = offline
     this.changed = changed
     this.now = now
     this.refresh()
@@ -64,6 +66,29 @@ class SoftwareUpdates {
   get busy() { return !!this.#job }
   get loginEnabled() { return this.#login && !!this.#login.approval }
   get automatic() { return !!this.data?.automatic.length }
+  get needsReview() {
+    return !!this.data && !this.automatic && this.library.storage.values.packageChecks === true
+  }
+
+  shouldAsk() {
+    if (!this.data || this.automatic || this.busy) return false
+    const choice = this.library.storage.values.packageChecks
+    if (choice === undefined) return true
+    if (typeof choice !== 'string') return false
+    try { return compareVersions(this.version, choice) > 0 } catch { return false }
+  }
+
+  // Record a deferral on entry, including Back, closing the window and
+  // quitting. A new build of the same version must not ask again.
+  deferChecks() {
+    return this.shouldAsk() && this.#store({ packageChecks: this.version })
+  }
+
+  chooseChecks(enabled) {
+    return this.data && !this.automatic && !this.busy && typeof enabled === 'boolean' &&
+      this.#store({ packageChecks: enabled })
+  }
+
   get changedSources() {
     return this.automatic && this.data.automatic.some(key => !this.items.some(item => item.binding === key))
   }
@@ -156,7 +181,7 @@ class SoftwareUpdates {
 
   review(automatic = false, only) {
     this.cancel()
-    if (this.busy || !this.allowed() || (automatic && only)) return
+    if (this.busy || !this.allowed() || (automatic && only) || (this.offline && !automatic)) return
     const items = only ? [only] : this.items.filter(item => this.#accessible(item))
     if (!this.#valid(items, { display: true })) return
     const approval = this.#approval(items)
@@ -183,12 +208,15 @@ class SoftwareUpdates {
     if (!request || pending?.request !== request || this.busy || !this.allowed() ||
         pending.approval !== this.#approval(request.items) || !this.#valid(request.items)) return false
     if (request.automatic && !this.#store({ automatic: request.items.map(item => item.binding) })) return false
+    // Offline sessions may remember a deliberate source review, but
+    // cannot turn that decision into a network request.
+    if (this.offline) return request.automatic
     return this.#run(request.items, pending.approval)
   }
 
   async daily() {
     const now = this.now()
-    if (!this.automatic || this.busy || this.#review || now < this.#nextDaily ||
+    if (this.offline || !this.automatic || this.busy || this.#review || now < this.#nextDaily ||
         (this.last !== null && now - this.last < day) || !this.allowed()) return false
     const selected = this.items.filter(item => this.#accessible(item) && this.data.automatic.includes(item.binding))
     if (!this.canCheck(selected)) return false

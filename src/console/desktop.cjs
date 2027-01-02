@@ -48,6 +48,8 @@ const { Toolbar } = require('./toolbar.cjs')
 const { Menus } = require('./menus.cjs')
 const { enabled } = require('./commands.cjs')
 const { version } = require('../../package.json')
+const { desktopNotices } = require('../host/notice-source.cjs')
+const { safeVisit, noticeInput, noticeURL, noticeDisplay, panels: noticePanels } = require('./teleos-updates.cjs')
 
 const macEdition = 'https://github.com/someone-in-texas/TeleOS-for-Mac'
 
@@ -98,11 +100,16 @@ class Desktop {
     this.progress = new SaveProfile(progress, storage)
     const temp = app.getPath('temp')
     const helper = process.argv.find(value => value.startsWith('--channels='))
+    const reader = process.argv.find(value => value.startsWith('--channel-reader='))
+    const boot = process.env.TELEOS_BOOT_SESSION === '1'
     if (services?.channel) {
       this.library.channels = channelService(services.channel(temp), temp, { desktop: true })
     } else if (helper) {
       this.library.channels = channels(path.resolve(this.root, '../../..'),
         helper.slice('--channels='.length), temp, { desktop: true })
+    } else if (reader && !services && !smoke && !boot && !home.profilePreview) {
+      this.library.channels = require('../host/source-channels.cjs').sourceReader(
+        path.resolve(this.root, '../../..'), temp, reader.slice('--channel-reader='.length))
     } else if (smoke) {
       // Only disposable fixtures, with the network reader disabled.
       this.library.channels = Object.freeze({ read: () => 'direct' })
@@ -117,6 +124,9 @@ class Desktop {
       documents:smoke ? undefined : () => app.getPath('documents'),
       excluded:exclusions(this.root,temp,app.getPath('sessionData'))})
     this.checkOptions = { choose, excluded: this.saves.excluded, ozone: app.commandLine.getSwitchValue('ozone-platform') }
+    // Boot sets TELEOS_OFFLINE for starter setup even during a player-
+    // requested shop visit. Its own launcher controls network availability.
+    this.offlineChecks = !smoke && !boot && process.env.TELEOS_OFFLINE === '1'
     this.updates = new UpdateManager(this, smoke ? null : updateRepository,
       smoke ? null : url => require('electron').clipboard.writeText(url),
       smoke ? null : folder => shell.showItemInFolder(folder), login && { access: login, confirm })
@@ -288,6 +298,9 @@ class Desktop {
     })
     this.checkpoint = setInterval(() => this.run(() => {
       menu.history.checkpoint()
+      const safe = safeVisit(this)
+      menu.notices?.tick(safe && !menu.layer && performance.now() >= (this.noticeIdleAt ?? 0))
+      if (safe && this.shownNotice !== noticeDisplay(menu)) this.present()
       return this.updates.daily()
     }), 20000)
     this.marks = this.storage.onMark(id => {
@@ -304,6 +317,7 @@ class Desktop {
     if (!this.smoke) {
       showConsole(this)
       if (menu.settings.fullAtLaunch) await this.toggleFull()
+      this.updates.launch()
       this.run(() => this.updates.daily())
     }
     this.present()
@@ -336,6 +350,9 @@ class Desktop {
     const { menu, contents, live, active } = this
     if (!this.ready || this.ending) return
     this.serial++
+    noticeInput(this)
+    if (noticePanels.has(menu.layer?.key)) menu.restoreFocus()
+    this.shownNotice = noticeDisplay(menu)
     this.profiles.sync()
     this.gamesManager.sync()
     this.saves.sync()
@@ -351,7 +368,8 @@ class Desktop {
     menu.wireless?.syncDesktop()
     const currentCheck = this.compatibility
     if (currentCheck && !currentCheck.active) this.run(() => currentCheck.close())
-    const protectedScreen = !!this.compatibility || !!menu.browsing || ['updateReview', 'updateItem', 'importReview', 'localReview',
+    const protectedScreen = !!this.compatibility || !!menu.browsing || ['packageChecks', 'updateReview', 'updateItem',
+      'importReview', 'localReview',
       'foundGames', 'forgetGame', 'gameAccess', 'paired', 'repository', 'repositoryReview', 'saves'].includes(menu.layer?.key)
     const leavingProtectedScreen = this.capture.blocked && !protectedScreen
     this.capture.protect(protectedScreen)
@@ -780,6 +798,8 @@ class Desktop {
     const { menu } = this
     if (!this.active || this.ending || this.transitioning || this.sheetOpen || menu.phase === 'shutdown') return
     if (command && !enabled(this, key)) return
+    if (!noticeInput(this, pad && player)) return this.present()
+    this.noticeIdleAt = performance.now() + 5000
     if (key === 'openPhotos') {
       if (!pad && !command && !menu.recording) return this.showPhotos()
       return
@@ -857,6 +877,7 @@ class Desktop {
     }
     const previousToast = menu.toast
     const effect = command && key === 'refresh' ? 'refresh' : menu.action(key, pad, command)
+    if (pad && player) noticeInput(this, player)
     if (effect === 'compatibility') {
       this.compatibility = new Compatibility(this, this.checkOptions)
       return this.present('select')
@@ -949,6 +970,15 @@ class Desktop {
       case 'shopMusicOn': this.toast('Music on for this shop'); break
       case 'shopMusicOff': this.toast('Music off for this shop'); break
       case 'marked': this.toast('Marked as unread'); break
+      case 'noticeGuide':
+      case 'noticeSource': {
+        const url = noticeURL(menu, effect)
+        if (url && !pad && !this.smoke && !this.window.isDestroyed() && !this.window.isFullScreen() &&
+            this.active && !this.log && !this.transitioning && !this.sheetOpen && !this.ending) {
+          await shell.openExternal(url).catch(() => this.toast('Couldn’t open the page. Visit teleos.games/update-help.'))
+        }
+        break
+      }
       case 'website':
         if (!pad && !this.smoke && !menu.desktopBlocked && !this.transitioning && !this.sheetOpen &&
             menu.phase === 'home' && this.active && !this.window.isDestroyed() && !this.window.isFullScreen()) {
@@ -1024,6 +1054,7 @@ class Desktop {
     this.menus.closeCover()
     this.displays?.save()
     this.displays?.close()
+    this.menu.notices?.close()
     this.updates.close()
     this.menu.catalogChecks?.close()
     const packages = this.menu.packages?.close()
@@ -1050,6 +1081,12 @@ class Desktop {
 async function runConsole(target, storage, smoke, fail, login, scope, distribution, progress) {
   const home = openHome(app.getAppPath(), target.id)
   if (scope !== home.profilePreview) throw new Error('The profile changed before launch')
+  const notices = desktopNotices({ appDir: app.getAppPath(), target: target.id, home, storage, distribution,
+    smoke, online: () => require('electron').net.isOnline() })
+  if (notices) {
+    app.once('will-quit', () => notices.close())
+    void notices.start().catch(fail)
+  }
   if (home.starter) {
     try {
       await require('../runtime/starter.cjs').setupStarter(app.getAppPath(), storage, home, {
@@ -1062,6 +1099,12 @@ async function runConsole(target, storage, smoke, fail, login, scope, distributi
   const subscriptions = new LocalShops(home, storage)
   await subscriptions.open()
   const desktop = new Desktop(target, storage, smoke, fail, home, subscriptions, login, distribution?.services, progress)
+  if (notices) {
+    desktop.menu.notices = notices
+    notices.changed = () => {
+      if (safeVisit(desktop)) desktop.present()
+    }
+  }
   if (!smoke) return desktop.open(distribution?.prepareControllers)
   const { checkAndClose } = require('../checks/progress.cjs')
   return checkAndClose(async () => {

@@ -61,7 +61,7 @@ function markSelection(container, key) {
   for (const node of container.querySelectorAll('[data-id]')) {
     const current = node.dataset.id === key
     node.classList.toggle('current', current)
-    setAttributeIfChanged(node, 'tabindex', current ? '0' : '-1')
+    setAttributeIfChanged(node, 'tabindex', current || node.dataset.id === 'checkSources' ? '0' : '-1')
     if (current) {
       setAttributeIfChanged(node, 'aria-current', 'true')
       selected = node
@@ -233,18 +233,24 @@ function renderShelf(view) {
   shop.classList.toggle('hasNotice', !!view.shopNotice)
   setAttributeIfChanged(shop, 'aria-label', view.shopNotice ? 'Discover, ' + view.shopNotice : 'Discover')
   const gear = home.querySelector('[data-id=settings]')
+  const system = $('#consoleBadge')
+  const consoleNotice = view.foreground && view.consoleNotice ? 'TeleOS ' + view.consoleNotice : ''
+  system.toggleAttribute('hidden', !consoleNotice)
+  setText(system.querySelector('span'), consoleNotice)
+  setAttributeIfChanged(system, 'aria-label', consoleNotice + ' available. Open TeleOS updates.')
+  const notices = [consoleNotice, view.updateNotice].filter(Boolean).join(', ')
   const badge = $('#updateBadge')
   badge.toggleAttribute('hidden', !view.updateNotice)
   setText(badge.querySelector('span'), view.updateNotice || '')
   if (view.updateNotice) setAttributeIfChanged(badge, 'aria-label', view.updateNotice + ' available. Open Updates.')
   const message = !view.panel && view.phase === 'home' && view.toast
   if (setText(homeMessage, message || '') && message) fitLabel(homeMessage, 70)
-  setAttributeIfChanged(gear, 'aria-label', view.updateNotice ? 'Settings, ' + view.updateNotice : 'Settings')
+  setAttributeIfChanged(gear, 'aria-label', notices ? 'Settings, ' + notices : 'Settings')
   for (const [id, name] of [['full', 'fullScreen'], ['controllers', 'controllers'], ['shop', 'shops'],
     ['settings', 'settings']]) {
     const node = home.querySelector('[data-id=' + id + ']')
     const shortcut = view.shortcuts[name]
-    const notice = node === shop ? view.shopNotice : node === gear ? view.updateNotice : ''
+    const notice = node === shop ? view.shopNotice : node === gear ? notices : ''
     setAttributeIfChanged(node, 'title', [node.textContent, shortcut, notice].filter(Boolean).join('  ·  '))
   }
   setAttributeIfChanged($('.players'), 'title', $('[data-id=controllers]').title)

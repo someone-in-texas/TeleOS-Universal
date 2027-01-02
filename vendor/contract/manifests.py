@@ -24,8 +24,12 @@ GALLERY = {
     "1.2.2": "332a852eb11746e38283e3b41b862992fca617e25747386c969a12cda69862f6",
     "1.2.3": "5bd557d70aa7d1b3fd20d6fa81d7f3e4b35ec460704f4835ad76161120dc08af",
     "1.2.8": "9bf8d6e204a53cc65a162a78a1e76261a4ce8c80bde2e4aa84e3e0df67dd3677",
+    "1.2.12": "27cda31fcfff2cb0d57e8e57a52cb112d409c89100276a1f5af72a27356917f4",
 }
-GALLERY_MOVES = {"1.2.8": "0878a11037a2d3399693a127687902bf0db49a28842c8de54316bba232d83bca"}
+GALLERY_MOVES = {
+    "1.2.8": "0878a11037a2d3399693a127687902bf0db49a28842c8de54316bba232d83bca",
+    "1.2.12": "0878a11037a2d3399693a127687902bf0db49a28842c8de54316bba232d83bca",
+}
 BUTTONS = "south east west north leftShoulder rightShoulder leftTrigger rightTrigger view menu leftStick rightStick up down left right".split()
 AXES = ["leftX", "leftY", "rightX", "rightY"]
 DECLARATION = re.compile(

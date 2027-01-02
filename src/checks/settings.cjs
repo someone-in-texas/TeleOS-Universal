@@ -105,6 +105,7 @@ async function verifySettings(desktop, { paint, pointer, keys }) {
     await until(contents, function system() { return document.activeElement.dataset.id === 'about' })
     await layout(1920, 1080)
     await paint(contents, 'settingsTV')
+    if (menu.notices) await verifyConsoleHelp(desktop)
     await desktop.dispatch('hover-category-sound')
     await until(contents, function sound() { return document.activeElement.dataset.id === 'category-sound' })
     assert.equal(window.isFullScreen(), full)
@@ -114,6 +115,31 @@ async function verifySettings(desktop, { paint, pointer, keys }) {
     window.setContentSize(...original)
     desktop.resize()
   }
+}
+
+// A smoke run has no network authority. Exercise the manual path with
+// disposable settings in the same offscreen renderer as the System page.
+async function verifyConsoleHelp(desktop) {
+  const { contents, menu, smoke } = desktop
+  const dispatch = key => desktop.dispatch(key)
+  assert.ok(smoke && !menu.notices.state.ready)
+  await dispatch('click-teleosUpdates')
+  await until(contents, function manualNotice() {
+    return document.activeElement.dataset.id === 'noticeHelp' &&
+      document.querySelector('[data-id=noticeCheck]')?.disabled &&
+      document.querySelector('[data-id=noticeAutomatic]')?.disabled &&
+      document.querySelector('#noticeInstructions .developerAddress')?.textContent === 'teleos.games/update-help'
+  })
+  await dispatch('select')
+  await until(contents, function address() {
+    return document.querySelector('#layer')?.dataset.panel === 'teleosHelp' &&
+      document.querySelector('#noticeInstructions .developerAddress')?.textContent === 'teleos.games/update-help' &&
+      document.activeElement.dataset.id === 'back'
+  })
+  await dispatch('back')
+  await until(contents, function returnToHelp() { return document.activeElement.dataset.id === 'noticeHelp' })
+  await dispatch('back')
+  await until(contents, function returnToSystem() { return document.activeElement.dataset.id === 'teleosUpdates' })
 }
 
 // Supply enough rows to require a scroll even in the default bundle.
@@ -147,4 +173,4 @@ async function verifyControllerScroll(desktop, keys) {
   } finally { menu.home.profiles = original }
 }
 
-module.exports = { verifySettings }
+module.exports = { verifySettings, verifyConsoleHelp }

@@ -50,7 +50,7 @@ function verifyPreview(appDir, target, binary, argv) {
   if (mac) check(target.platform === 'darwin' &&
     path.join(root, 'Contents', 'MacOS', 'TeleOS Universal Preview') === binary)
   else check(path.join(root, executable[target.platform]) === binary)
-  check(!argv.some(arg => /^--(?:play|storage|read|snapshot|channels|power|bluetooth|controllers|virtual-controllers|usb-profile|switch-input|no-sandbox|disable-web-security|remote-debugging-port|remote-debugging-pipe)(?:=|$)/i.test(arg)))
+  check(!argv.some(arg => /^--(?:play|storage|read|snapshot|channels|channel-reader|power|bluetooth|controllers|virtual-controllers|usb-profile|switch-input|no-sandbox|disable-web-security|remote-debugging-port|remote-debugging-pipe)(?:=|$)/i.test(arg)))
   const manifest = readDirect(path.join(folder, 'build.json'), 2 * 1024 ** 2)
   const digest = hash(manifest)
   check(matchesBuild(folder, target.id, digest))

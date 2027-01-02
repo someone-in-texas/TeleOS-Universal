@@ -11,6 +11,7 @@ h2 { flex: 1; font-size: 3.4rem; font-weight: 700; line-height: 1.16; letter-spa
 .dismiss { font-size: 2.7rem; border-radius: 50%; width: 3.7rem; height: 3.7rem; background-color: #ffffff22; flex: none }
 .dismiss:hover { color: var(--ice); background: #3972a8 }
 .description { display: flex; align-items: start; gap: 2rem; max-height: 32vh; overflow: auto; line-height: 1.38 }
+[data-panel="teleosNews"] .description { max-height: 48vh }
 .description img { width: 14rem; height: 14rem; object-fit: cover; border-radius: 1.5rem }
 .description p { overflow-wrap: anywhere; white-space: pre-line }
 .description p + p { margin-top: 1rem }
@@ -115,6 +116,17 @@ h2 { flex: 1; font-size: 3.4rem; font-weight: 700; line-height: 1.16; letter-spa
 [data-panel="updateReview"] .description, [data-panel="catalogReview"] .description {
   max-height: 48vh; scrollbar-width: thin;
 }
+[data-panel="packageChecks"] .sheet:has(.updateSources) { width: 81rem; gap: 1.4rem }
+[data-panel="packageChecks"] .description { max-height: 38vh; scrollbar-width: thin }
+[data-panel="packageChecks"] .description:focus-visible {
+  outline: .25rem solid var(--ice); outline-offset: .4rem; border-radius: .5rem;
+}
+[data-panel="packageChecks"] .description > div { width: 100%; min-width: 0 }
+[data-panel="packageChecks"] .updateSources { margin-top: .8rem }
+[data-panel="packageChecks"] .updateSources li {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.6fr); gap: 1rem; padding: .8rem 0;
+}
+[data-panel="packageChecks"] .updateSources b { font-size: 1.8rem }
 .updateSources { padding: 0; list-style: none; margin: 1.4rem 0 0; overflow-wrap: anywhere }
 .updateSources li { display: grid; gap: .3rem; padding: 1rem 0; border-top: .1rem solid #ffffff26 }
 .updateSources b { font-size: 2rem }

@@ -20,7 +20,8 @@ function settingsPanel(menu, row) {
   const { settings, settingsNav, pad, full, changing, mac, target, software } = menu
   const { id, label } = settingsNav.category
   const badge = software?.badge || ''
-  const page = { title: 'Settings', category: id, heading: label, categories: sections, badge, pad }
+  const page = { title: 'Settings', category: id, heading: label, categories: sections, badge, pad,
+    consoleBadge: menu.notices?.state.badge ? 'New' : '' }
   const toggle = (key, label, detail) => ({ ...row(key, label, settings[key] ? 'On' : 'Off'), detail })
   const link = (key, label, detail, value) => ({ ...row(key, label, value), detail })
   const shortcut = name => menu.shortcuts.values[name] ? menu.shortcuts.hint(name) : ''
@@ -83,7 +84,7 @@ function settingsPanel(menu, row) {
       page.note = 'Use a keyboard or mouse in a window to add a shop or change permissions.'
       break
     case 'updates':
-      page.rows = [link('updates', 'Review updates', 'Check sources, manage reminders and review available versions.', badge)]
+      page.rows = [link('updates', 'Review updates', 'Manage automatic checks and review available versions.', badge)]
       page.note = menu.suspended ? 'Close your suspended game before installing updates.' :
         'Use a keyboard or mouse in a window to check sources and install updates.'
       break
@@ -92,6 +93,11 @@ function settingsPanel(menu, row) {
       page.info = [['Platform', os + '  ·  ' + (target.endsWith('arm64') ? 'ARM64' : 'x64')],
         ['Game runtime', 'Chromium'], ['Display mode', full ? 'Full screen' : 'Windowed']]
       page.rows = [link('about', 'About TeleOS Universal', buildLabel(menu))]
+      if (menu.notices) {
+        const { available, version, build } = menu.notices.state
+        page.rows.push(link('teleosUpdates', 'TeleOS updates', 'Version ' + version + '  ·  Build ' + build,
+          available ? available + ' available' : ''))
+      }
       break
     }
     case 'help':

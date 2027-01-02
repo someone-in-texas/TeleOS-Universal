@@ -17,7 +17,7 @@
   .selectorButton { border: max(1px, .16rem) solid currentColor }
   .managedSource { border-color: currentColor }
   .managedSource[aria-pressed=true] { outline: var(--ring) solid var(--selection); outline-offset: -.6rem }
-  #updateBadge, .homeMessage span { border: max(1px, .16rem) solid currentColor }
+  #updateBadge, #consoleBadge, .homeMessage span { border: max(1px, .16rem) solid currentColor }
   .shopCard.current .shopCover, .listingAction.current, .visitWish.current, .selectorButton.current, .thumbnail[aria-pressed=true] {
     outline: var(--ring) solid var(--selection); outline-offset: .4rem;
   }

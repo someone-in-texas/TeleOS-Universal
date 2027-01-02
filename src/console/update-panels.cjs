@@ -1,8 +1,10 @@
 'use strict'
+const { consoleSwitch } = require('./teleos-updates.cjs')
 const { validNetwork } = require('../packages/identity.cjs')
 
 function summary(menu, software) {
   if (software.message) return software.message
+  if (software.offline) return 'This session is offline. Restart online to check for updates.'
   const checked = software.last == null ? 'Check GitHub for new versions.' : 'Last checked ' +
     new Date(software.last).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
       .replace(/\s/g, '\u00a0') + '.'
@@ -27,10 +29,10 @@ function updatePanel(menu, layer, row) {
   const software = menu.software
   const done = row('back', 'Done')
   if (!software) return { title: 'Updates', text: 'The update service is unavailable.', rows: [done] }
-  const { items, issues, busy, automatic } = software
+  const { items, issues, busy, automatic, needsReview } = software
   const blocked = menu.desktopBlocked
   const check = busy ? row('updStop', 'Stop Checking') :
-    row('updCheck', 'Check Now', '', blocked || !!menu.checkingLogin || !software.canCheck(layer.item ? [layer.item] : items))
+    row('updCheck', 'Check Now', '', blocked || software.offline || !!menu.checkingLogin || !software.canCheck(layer.item ? [layer.item] : items))
   if (layer.key === 'updates') {
     const recovery = menu.storage.values.pendingExchange?.format === 2 ?
       'Review Interrupted Installation' : 'Review Interrupted Update'
@@ -40,9 +42,14 @@ function updatePanel(menu, layer, row) {
         [row('updRecover', recovery, menu.recoveryReason, blocked || !!menu.recoveryReason)]),
       { ...check, detail: busy ? 'Stop this check and keep your previous reminders.' :
         'Checks games and controllers that have a GitHub source.' },
-      { ...row('updDaily', 'Automatic checks', automatic ? 'On' : 'Off',
-        blocked || busy || !!menu.checkingLogin || (!automatic && !software.canCheck(items))),
-        detail: 'Check approved game and controller sources daily on Home.' },
+      ...(menu.notices ? [consoleSwitch(menu, row)] : []),
+      { ...row('updDaily', 'Game and controller checks', automatic || needsReview ? 'On' : 'Off',
+        blocked || busy || !!menu.checkingLogin || !software.data),
+        detail: needsReview ? 'Review sources before daily checks can start.' :
+          'Check approved game and controller sources daily on Home.' },
+      ...(needsReview ? [{ ...row('updSources', 'Review sources', '', blocked || busy ||
+        !!menu.checkingLogin || !software.canCheck(items)), detail: software.canCheck(items) ?
+        'Choose which GitHub sources to check.' : 'No eligible sources yet. Check your installed packages.' }] : []),
       { ...row('updLogin', menu.checkingLogin ? 'Cancel login check' : 'GitHub CLI access',
         login === undefined ? 'Unavailable' : menu.checkingLogin ? 'Checking…' : login ? 'On' : 'Off',
         blocked || login === undefined || (busy && !login)),
@@ -57,7 +64,9 @@ function updatePanel(menu, layer, row) {
     const detail = menu.recoveryReason !== undefined ? 'Finish recovery before installing another game or controller.' :
       summary(menu, software)
     const text = software.changedSources && !busy ?
-      'Sources changed. Turn automatic checks off and on to review them again.' : ''
+      'Sources changed. Turn game and controller checks off and on to review them again.' :
+      software.library?.channels?.readOnly ? 'Checks only. Installing from GitHub requires the native channel helper.' :
+      software.library && !software.library.channels ? 'Can’t verify game and controller sources. Check your setup.' : ''
     return { title: 'Updates', detail, text, rows }
   }
 
@@ -87,20 +96,38 @@ function updatePanel(menu, layer, row) {
         blocked || menu.recoveryReason !== '')] }
   }
 
-  if (layer.key === 'updateReview') {
+  if (layer.key === 'updateReview' || layer.key === 'packageChecks') {
     const { request } = layer
     const sources = []
     const catalogs = new Set()
-    for (const item of request.items) {
+    for (const item of request?.items ?? []) {
       if (item.pin && !catalogs.has(item.pin.source)) {
         catalogs.add(item.pin.source)
         sources.push({ title: 'Shop catalog', source: item.pin.source })
       }
       sources.push({ title: (item.privateSource ? 'Private  ·  ' : '') + item.title, source: item.source })
     }
+    if (layer.key === 'packageChecks') {
+      const detail = 'Would you like TeleOS to check for game and controller updates daily on Home?'
+      const privacy = request?.authenticated ? 'Your enabled GitHub CLI login applies to direct checks.' :
+        request?.omitted ? 'Private sources are skipped.' : 'No sign-in is required.'
+      const text = request ? 'GitHub receives the repository names below. ' + privacy :
+        software.library && !software.library.channels ? 'The channel helper is unavailable. Checks will wait until Universal can verify your sources.' :
+        !items.length ? 'No eligible sources yet. Review sources in Settings when you have games or controllers to check.' :
+        'Review eligible sources in a window before checks can start.'
+      return { title: 'Game and controller updates', detail, text: text + ' Nothing installs automatically.',
+        ...(request && { sources }),
+        rows: [
+          { ...row(layer.action, 'Yes', '', !!request && blocked),
+            detail: request ? (software.offline ? 'Check these sources daily when online.' : 'Check these sources now and daily.') :
+              'Turn on daily checks. Review sources later.' },
+          { ...row('back', 'Not now'), detail: 'Ask again after the next TeleOS upgrade.' },
+          { ...row('updDecline', 'No'), detail: 'Keep checks off and don’t ask again.' }
+        ] }
+    }
     const count = sources.length
     const title = request.automatic ? 'Check daily on Home?' : 'Check GitHub now?'
-    const timing = request.automatic ? 'Now and daily on Home' : 'One check only'
+    const timing = request.automatic ? (software.offline ? 'Daily when online' : 'Now and daily on Home') : 'One check only'
     const visibility = request.items.some(item => item.privateSource) ? '' : ' public'
     return { title, detail: timing + '  ·  ' + count + visibility + (count === 1 ? ' source' : ' sources'),
       text: request.authenticated ?

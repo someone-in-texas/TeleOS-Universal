@@ -26,7 +26,7 @@ function settingsRenderer(layer) {
       const choice = button(key, '', 'category')
       choice.setAttribute('aria-controls', 'settingsPage')
       choice.append(icon(glyph), element('span', '', label))
-      if (id === 'updates') choice.append(element('b', 'categoryBadge'))
+      if (id === 'updates' || id === 'system') choice.append(element('b', 'categoryBadge'))
       const chevron = element('span', 'arrow', '›')
       chevron.setAttribute('aria-hidden', 'true')
       choice.append(chevron)
@@ -116,9 +116,11 @@ function settingsRenderer(layer) {
       for (const choice of rail.children) {
         setAttributeIfChanged(choice, 'aria-pressed', String(choice.dataset.id === active))
       }
-      const badge = rail.querySelector('.categoryBadge')
-      setText(badge, panel.badge)
-      badge.hidden = !panel.badge
+      for (const [id, value] of [['updates', panel.badge], ['system', panel.consoleBadge]]) {
+        const badge = rail.querySelector('[data-id=category-' + id + '] .categoryBadge')
+        setText(badge, value || '')
+        badge.hidden = !value
+      }
       const onRail = focus === active
       showHints(panel, onRail)
       if (returning || changed) page.scrollTop = top.get(panel.category) || 0

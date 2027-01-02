@@ -1,7 +1,17 @@
 {
   "name": "teleos-universal-probe",
-  "version": "3.0.3",
-  "teleosBuild": 100,
+  "version": "3.0.4",
+  "teleosBuild": 102,
+  "teleosUpdate": {
+    "library": "console-v1",
+    "minimumBuild": 100,
+    "targets": [
+      "linux-arm64",
+      "linux-x64",
+      "windows-arm64",
+      "windows-x64"
+    ]
+  },
   "description": "TeleOS Universal development host",
   "private": true,
   "license": "MIT",

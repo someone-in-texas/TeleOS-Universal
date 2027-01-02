@@ -308,9 +308,11 @@ function openStorage(base) {
       })
       return Object.freeze({ ...book, library: root })
     }
+    // A damaged optional notice must not prevent opening the library.
+    function notices() { return document(path.join(root, 'teleos-notices.json'), 8192, active) }
     function checkCurrent() { settings.current() }
     return Object.freeze({ values, write, checkCurrent, gameFolder, sessionRoot, photoFolder, controllerFolder, cartridgeFolder,
-      shops, galleryFolder, previewFolder, publicShopFolder, approvalScope, onMark, close })
+      notices, shops, galleryFolder, previewFolder, publicShopFolder, approvalScope, onMark, close })
   } catch (error) {
     close()
     throw error

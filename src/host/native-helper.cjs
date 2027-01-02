@@ -14,7 +14,7 @@ function check(ok) {
   if (!ok) throw new Error('Check the selected desktop helper, source and target')
 }
 
-// Require the explicit local build of a known helper. Never look for
+// Require the exact local build of a known helper. Never look for
 // executable code on PATH, in a user library or in downloaded packages.
 function nativeHelper(kind) {
   check(Object.hasOwn(sources, kind))
@@ -31,6 +31,7 @@ function nativeHelper(kind) {
     check(isDeepStrictEqual(JSON.parse(manifest), {
       format: 1, target: host().id, source, binary: hash(bytes)
     }))
+    if (kind === 'channel') check(matchesCPU(bytes, host()))
     return bytes
   }
 
@@ -57,7 +58,7 @@ const digest = value => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value
 
 // Only consider bytes in the verified package. These services have no
 // path or digest switches in a standalone preview. Check even idle copies.
-function previewServices(build, files, target, argv) {
+function previewServices(build, files, target, argv, env = process.env) {
   const services = Object.hasOwn(build, 'services') ? build.services : undefined
   if (services !== undefined) {
     check(services && Object.getPrototypeOf(services) === Object.prototype &&
@@ -83,7 +84,10 @@ function previewServices(build, files, target, argv) {
     const { source } = JSON.parse(manifest)
     const info = { binary: hash(bytes), format: 1, source, target: target.id }
     check(digest(source) && manifest.equals(Buffer.from(JSON.stringify(info, null, 2) + '\n')))
-    if (requested || (smoke && !badge && kind === 'channel')) {
+    // Boot selects its pinned service explicitly. A desktop archive can
+    // use only its own checked channel helper, including on ordinary launch.
+    const standard = target.support === 'primary' && env.TELEOS_BOOT_SESSION !== '1'
+    if (requested || ((smoke || standard) && !badge && kind === 'channel')) {
       active[kind] = scratch => {
         check(target.id === host().id)
         return stage(scratch, name, bytes)

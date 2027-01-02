@@ -5,6 +5,7 @@ const { createHash } = require('node:crypto')
 const { isDeepStrictEqual } = require('node:util')
 const { check } = require('./xml.cjs')
 const { readGame } = require('./cartridge.cjs')
+const { fingerprint } = require('./project.cjs')
 const { compareVersions, packageVersion } = require('./identity.cjs')
 const pin = require('../../reference/comet-starter.json')
 
@@ -45,8 +46,13 @@ function verified(files, release) {
 // Only the exact reviewed runtime can keep the previous built-in save origin.
 // Project snapshots omit the two legal files, which are never executable.
 function reviewed(files) {
-  if (!files || files.size !== Object.keys(pin.files).length - 2) return false
-  return [...files].every(([name, data]) => name !== 'LICENSE' && name !== 'NOTICE' && pin.files[name] === sha(data))
+  if (!files) return false
+  if (files.size === Object.keys(pin.files).length - 2 &&
+    [...files].every(([name, data]) => name !== 'LICENSE' && name !== 'NOTICE' && pin.files[name] === sha(data))) return true
+  // Existing 5.0.0 starters stay installed across a console update. Bind
+  // every path and byte to that reviewed runtime, including its manifest.
+  return files.size === 103 &&
+    fingerprint(files) === '7e7b8dcec08beb290e00fd84f536f2a82521827265fa270822c0c564350f1405'
 }
 
 function newest(bytes, version) {

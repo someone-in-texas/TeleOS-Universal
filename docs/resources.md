@@ -53,7 +53,7 @@ npm run console:smoke
 npm run console
 ```
 
-The [helper](../tools/official.py) checks the 70 pinned inputs against [one public Mac commit](https://github.com/someone-in-texas/TeleOS-for-Mac/tree/fc3e814f16f52e65c06a2c87944fab8f150630aa). The builder verifies that historical input before selecting the independent [Comet Run starter](../reference/comet-starter.json) and the [1.2.8 catalog](../reference/gallery-v1.json), its [source history](../reference/gallery-v1/TeleOS-Source-Moves.xml) with its [credits](../reference/gallery-v1/NOTICE). It keeps the verified theme and fallback images. The other games, their save data and the Orbit test shop stay outside the build.
+The [helper](../tools/official.py) checks the 70 pinned inputs against [one public Mac commit](https://github.com/someone-in-texas/TeleOS-for-Mac/tree/fc3e814f16f52e65c06a2c87944fab8f150630aa). The builder verifies that historical input before selecting the independent [Comet Run starter](../reference/comet-starter.json) and the [1.2.12 catalog](../reference/gallery-v1.json), its [source history](../reference/gallery-v1/TeleOS-Source-Moves.xml) with its [credits](../reference/gallery-v1/NOTICE). It keeps the verified theme and fallback images. The other games, their save data and the Orbit test shop stay outside the build.
 
 For an independent comparison, `python3 -I tools/official.py --download` can fetch the original 70 files (about 17.7 MiB) over HTTPS from `raw.githubusercontent.com` into a separate verified stage. Only use this optional command after reviewing the source. `--check` verifies any existing `out/official` too. Preserve a different existing selection and use a clean checkout for comparison. Ordinary launches read the included files even if a separate stage exists.
 
@@ -95,9 +95,9 @@ python3 -I tools/resources.py stage --profile official --root mac=.local/inputs/
 npm run build -- all --bundle official
 ```
 
-The staged baseline retains the original Comet Run 4.0.1 input for comparison. In the official build [the packager](../tools/comet.py) verifies the archive and each file of Comet Run 5.0.0 and puts it under `Starter/CometRun`. Keep the two notices with the game. The [game repository](https://github.com/someone-in-texas/Comet-Run-for-TeleOS) owns the release index and assets. Use its deterministic packaging instructions to reproduce the offline resource. The build runs no game scripts.
+The staged baseline retains the original Comet Run 4.0.1 input for comparison. In the official build [the packager](../tools/comet.py) verifies the archive and each file of [Comet Run 5.1.0](https://github.com/someone-in-texas/Comet-Run-for-TeleOS/tree/bdea7440bc73122929ba80ed659dadbc21ddc281) and puts it under `Starter/CometRun`. Keep the two notices with the game. The [game repository](https://github.com/someone-in-texas/Comet-Run-for-TeleOS) owns the release index and assets. Use its deterministic packaging instructions to reproduce the offline resource. The build runs no game scripts.
 
-First setup installs one copy into MyCartridges. A newer compatible release can replace the fallback for that install. Subsequent updates use the game’s version policy. A README edit leaves the version unchanged. Set `TELEOS_OFFLINE=1` to skip the setup check. Smoke tests use only the included version. Fork profiles and Signal Bench skip starter setup entirely.
+First setup installs one copy into MyCartridges. A newer compatible release can replace the fallback for that install. Subsequent updates use the game’s version policy. A console update preserves an existing 5.0.0 starter. Only the exact reviewed runtime keeps its built-in save identity. A README edit leaves the version unchanged. Set `TELEOS_OFFLINE=1` to skip the setup check. Smoke tests use only the included version. Fork profiles and Signal Bench skip starter setup entirely.
 
 ## Home artwork and audio
 

@@ -155,7 +155,7 @@ During smoke tests only, the app listens for [unexpected GPU process exits](http
 
 ### Comet Run
 
-The offline starter is Comet Run 5.0.0. Keep results for earlier cartridges and builds separate. Record the installed game version and build digest for each run.
+The offline starter is Comet Run 5.1.0. Also try upgrading a console with 5.0.0 already installed. Check that the older game keeps its pilots and that updating the game still needs a separate review. Keep results for earlier cartridges and builds separate. Record the installed game version and build digest for each run.
 
 The official smoke check resizes the hidden window and samples the game's Canvas. One keyboard player and three synthetic pads start Quick Race. The test waits for the clock to move and exercises Player 4's boost. A pointer event on the canvas triggers Player 1's boost. Two sets of 120 animation intervals measure the four-player race with ordinary and reduced motion emulated. The report gives median, nearest-rank p95, maximum and the count over 34 ms. These are frame callback intervals in a hidden view.
 

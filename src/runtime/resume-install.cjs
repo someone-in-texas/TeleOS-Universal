@@ -45,7 +45,7 @@ function registration(library, pending) {
     !library.local.records().some(item => item.id === id) && !library.includesGame(id) &&
     !home.profiles.some(item => item.id === id) && !home.games.some(item => item.id === id))
   if (channel === 'direct') check(!receipt && !copy?.pin && !copy?.direct)
-  else check(channels?.read && receipt?.kind === kind && receipt.folder === folder &&
+  else check(channels?.read && !channels.readOnly && receipt?.kind === kind && receipt.folder === folder &&
     receipt.digest === pending.entry && channelOf(receipt) === channel)
   if (kind === 'controller') check(!copy)
   else check(copy?.manifest === pending.entry && (!receipt || matchesReceipt(copy, receipt)))

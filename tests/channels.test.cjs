@@ -8,6 +8,7 @@ const { verifyChannels } = require('../src/host/channels.cjs')
 const { nativeHelper } = require('../src/host/native-helper.cjs')
 const { reader } = require('../src/host/channel-reader.cjs')
 const { host } = require('../tools/targets.cjs')
+const { header } = require('./system-fixture.cjs')
 const { scratch } = require('../tools/scratch.cjs')
 
 const hash = data => createHash('sha256').update(data).digest('hex')
@@ -68,11 +69,10 @@ test('UPD-08 a bad, excessive or incomplete marker reply never becomes a direct 
   }
 })
 
-function fixture(t, patch = {}) {
+function fixture(t, patch = {}, bytes = header(host())) {
   const root = fs.mkdtempSync(path.join(scratch().temp, 'channel-build-'))
   t.after(() => fs.rmSync(root, { recursive: true, force: true }))
   const declaration = 'example source'
-  const bytes = Buffer.from('test only')
   const config = { format: 1, target: host().id, source: hash(declaration), binary: hash(bytes), ...patch }
   const data = JSON.stringify(config)
   const id = hash(data)
@@ -88,9 +88,11 @@ function fixture(t, patch = {}) {
   return { root, id, folder, manifest, source, binary, bytes }
 }
 
-test('UPD-08 the marker helper needs an explicit exact build with matching host and source', t => {
+test('UPD-08 the marker helper needs an exact build with matching host, CPU and source', t => {
   const { root, id, bytes } = fixture(t)
   assert.deepEqual(verifyChannels(root, id), bytes)
+  const other = fixture(t, {}, header({ ...host(), arch: host().arch === 'x64' ? 'arm64' : 'x64' }))
+  assert.throws(() => verifyChannels(other.root, other.id))
   for (const label of ['', 'wrong', id.toUpperCase(), '../' + id, null, [id], id.slice(0, 32)]) {
     assert.throws(() => verifyChannels(root, label))
   }

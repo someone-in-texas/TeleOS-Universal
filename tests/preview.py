@@ -93,6 +93,22 @@ class Tests(unittest.TestCase):
                     console_output("preview", "scratch", {})
                 self.assertEqual(str(raised.exception), message)
 
+    def test_checkpoint_diagnostics_exclude_child_text(self):
+        labels = ("Save checkpoint", "Checkpoint callback timeout", "Checkpoint callback rejection",
+                  "Missing checkpoint payload", "Unconfirmed checkpoint save",
+                  "Suspended flight comparison", "Suspended Home")
+        with patch("check_preview.preview_command") as run:
+            for label in labels:
+                lines = (f"Console check +1.2s  {label}\r\n"
+                         "Console check +1.3s  Save checkpoint private name\n"
+                         "Console check +1.4s  Checkpoint callback timeout\x1b[0m\n"
+                         "Error /private/file")
+                run.side_effect = subprocess.CalledProcessError(1, [], output=lines.encode())
+                with self.assertRaises(ValueError) as raised:
+                    console_output("preview", "scratch", {})
+                self.assertEqual(str(raised.exception),
+                                 f"Console smoke test exited with status 1. {label} started at +1.2s.")
+
     def test_refusal_preserves_the_original_session_and_creates_nothing(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

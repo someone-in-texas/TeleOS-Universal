@@ -10,8 +10,8 @@ def with_gallery(project, plan):
     root = project / "reference"
     previous = read_json(root / "mac/gallery.json")
     seed = read_json(root / "gallery-v1.json")
-    check(seed == {**previous, "version": "1.2.8", "manifest": GALLERY["1.2.8"],
-                   "moves": GALLERY_MOVES["1.2.8"], "commit": "2407e531487d76bbfc8cee7fada546aef78aec62"},
+    check(seed == {**previous, "version": "1.2.12", "manifest": GALLERY["1.2.12"],
+                   "moves": GALLERY_MOVES["1.2.12"], "commit": "1b7994e8e41a737829f1e857ecdd30cd6f380696"},
           "unreviewed Game Gallery selection")
     prefix = "Shops/Game Gallery/"
     resources = plan.manifest["resources"]
@@ -22,12 +22,12 @@ def with_gallery(project, plan):
           "unexpected Game Gallery baseline")
     # Recovery only accepts byte-for-byte historical public catalogs.
     check(sha((root / "gallery-history-v1.json").read_bytes()) ==
-          "d923d9c3316486c58bf93dea604dda7204f109d72fddff19ec946124b64f80fa", "unreviewed historical catalog bytes")
+          "a422fcd249068a11b179cb31594f6a0f45e1639a25aa819155aa0e44db144ddc", "unreviewed historical catalog bytes")
     source = root / "gallery-v1"
     changed = checked_files(source, {
         "TeleOS-Shop.xml": seed["manifest"],
         "TeleOS-Source-Moves.xml": seed["moves"],
-        "NOTICE": "b2384bdae9e3b44d53575d725b5eb6e15cd55ed127a6da0900b211d1c85f91a4",
+        "NOTICE": "754c168a2ac236c8af3ff4f780aba11e2df84d4cc36e04571ff683a6b8a4791a",
     })
     files = {**plan.files, **{prefix + path: data for path, data in changed.items()}}
     updated = [{**item, "version": seed["version"]} if item is shops[0] else item for item in resources]

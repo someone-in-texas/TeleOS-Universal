@@ -30,13 +30,20 @@ function fixture(target, kinds = ['channel', 'power'], change) {
   return { files, build, verify: (...args) => previewServices(build, files, target, args) }
 }
 
-test('UPD-08 HOST-07 desktop services require a packaged build and explicit interactive switches', () => {
+test('UPD-08 HOST-07 primary desktops use the verified channel service by default and keep other helpers optional', () => {
   for (const target of validate()) {
     const { verify } = fixture(target)
-    assert.deepEqual(verify(), {})
+    const automatic = target.support === 'primary' ? ['channel'] : []
+    assert.deepEqual(Object.keys(verify()), automatic)
+    assert.deepEqual(Object.keys(verify('--gamepads')), automatic)
+    assert.deepEqual(fixture(target, []).verify(), {})
+    const boot = fixture(target)
+    const guest = argv => previewServices(boot.build, boot.files, target, argv, { TELEOS_BOOT_SESSION: '1' })
+    assert.deepEqual(guest([]), {})
+    assert.deepEqual(Object.keys(guest(['--managed-installs'])), ['channel'])
     assert.deepEqual(verify('--mark-unread', 'example.bench'), {})
     assert.deepEqual(Object.keys(verify('--smoke')), ['channel'])
-    assert.deepEqual(Object.keys(verify('--battery')), ['power'])
+    assert.deepEqual(Object.keys(verify('--battery')), [...automatic, 'power'])
     assert.deepEqual(Object.keys(verify('--managed-installs')), ['channel'])
     assert.deepEqual(Object.keys(verify('--managed-installs', '--battery', '--gamepads')), ['channel', 'power'])
     assert.deepEqual(fixture(target, ['power']).verify('--smoke'), {})

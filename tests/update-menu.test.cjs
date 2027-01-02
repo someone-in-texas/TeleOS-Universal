@@ -119,7 +119,8 @@ test('UPD-02 show no-source help and manage a checkout locally without disclosin
   assert.ok(panel.rows.find(row => row.key === 'updCheck').disabled)
   assert.ok(panel.rows.find(row => row.key === 'updLogin').disabled)
   press('click-updHelp')
-  assert.match(menu.view().panel.text, /Bundled packages/)
+  assert.match(menu.view().panel.text, /Built-in controllers update with TeleOS/)
+  assert.doesNotMatch(menu.view().panel.text, /System → TeleOS updates/)
   press('back')
   press('click-updIssues')
   assert.match(menu.view().panel.text, /Manage this checkout locally/)
@@ -143,6 +144,13 @@ test('UPD-01 recovery requires an idle desktop, the channel helper and a verifie
     assert.equal(menu.layer.key, 'updates')
   }
   assert.equal(row(), undefined)
+  const channels = library.channels
+  library.channels = { readOnly: true, read: assert.fail }
+  for (const channel of ['pinned', 'repository']) {
+    storage.values.pendingExchange = { format: 2, channel }
+    unavailable('Needs channel helper')
+  }
+  library.channels = channels
   storage.values.pendingExchange = { name: 'unknown' }
   unavailable('Needs channel helper')
   library.channels.exchange = assert.fail

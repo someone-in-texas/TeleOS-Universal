@@ -104,13 +104,14 @@ body:is(.paused,.reduced) :is(#stars,.halo) { display: none }
   inset-inline: var(--margin); text-shadow: 0 .2rem .5rem #02031790;
 }
 :where(#home) header { top: 9.3%; gap: 1.3rem }
-.brand, .status, #updateBadge { flex: none }
-#updateBadge {
+.brand, .status, #updateBadge, #consoleBadge { flex: none }
+#updateBadge, #consoleBadge {
   color: var(--night); background: #ffd478; font-size: 1.8rem; font-weight: 700; padding: .8rem 1.5rem;
   border-radius: 5rem; gap: .65rem; white-space: nowrap;
 }
-#updateBadge:is(:hover,:focus-visible) { outline: .3rem solid var(--ice); outline-offset: .35rem }
-#updateBadge svg { width: 2rem; height: 2rem }
+:is(#updateBadge,#consoleBadge):is(:hover,:focus-visible,.current) { outline: .3rem solid var(--ice); outline-offset: .35rem }
+#consoleBadge { background: var(--ice) }
+#updateBadge svg, #consoleBadge svg { width: 2rem; height: 2rem }
 .homeMessage { flex: 1; min-width: 0; display: flex; justify-content: center; pointer-events: none }
 .homeMessage span {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(1.8rem * var(--fit, 1));

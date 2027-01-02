@@ -384,7 +384,7 @@ test('BUILD-02 preview choices require explicit source profiles and no device or
     assert.throws(() => takeProfile(args))
   }
   for (const args of [['--play'], ['--storage', '--smoke'], ['--console', '--snapshot'],
-    ['--console', '--channels', 'id'], ['--console', '--controllers', 'id'],
+    ['--console', '--channels', 'id'], ['--console', '--no-channels'], ['--console', '--channel-reader=0'], ['--console', '--controllers', 'id'],
     ['--console', '--github-cli', 'file', 'folder']]) {
     const result = command(process.execPath, ['tools/run.cjs', '--profile', 'minimal', ...args])
     assert.equal(result.status, 1)

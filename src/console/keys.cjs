@@ -29,7 +29,8 @@ function plain(input, area, mac, menu) {
     if (panel === 'stats') return // The calendar owns a local tab order.
     // Orca can use arrows for reading. Let Tab move within the open
     // panel regardless of which Home button opened it.
-    if (panel === 'settings' || panel === 'logError' || (panel && menu.screenReader)) return input.shift ? 'up' : 'down'
+    if (panel === 'settings' || panel === 'logError' || panel === 'packageChecks' ||
+        (panel && menu.screenReader)) return input.shift ? 'up' : 'down'
     return menu?.onTool || menu?.focus === 'library' ? 'up' : 'down'
   }
   if (panel === 'gallery') {

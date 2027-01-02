@@ -97,6 +97,9 @@ for (const controller of [false, true]) {
     }
     assert.throws(() => readDirect(h.file, 8 * 1024 ** 2))
     if (!controller) assert.throws(() => tree(h.target))
+    const channels = h.library.channels
+    fail(() => { h.library.channels = { readOnly: true, read: folder => channels.read(folder) } },
+      () => { h.library.channels = channels })
     const extra = path.join(h.base, 'third')
     fail(() => fs.linkSync(stage, extra), () => fs.unlinkSync(extra))
     const draft = path.join(h.target, '.draft')

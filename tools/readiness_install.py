@@ -12,7 +12,7 @@ MEDIA = "8a7777c6767bc64562d3c2959d8df17fbc436cb0bf22aed6f77ff7bff612242c"
 NOTICES = {
     "LICENSE": MIT,
     "NOTICE": "d0431c7d2a2ff3ac546b84a3e64eb474b8737becdf74fd1058e21efa6ef75b98",
-    "reference/gallery-v1/NOTICE": "b2384bdae9e3b44d53575d725b5eb6e15cd55ed127a6da0900b211d1c85f91a4",
+    "reference/gallery-v1/NOTICE": "754c168a2ac236c8af3ff4f780aba11e2df84d4cc36e04571ff683a6b8a4791a",
     "reference/mac/home/LICENSE": MIT,
     "reference/mac/home/NOTICE": MEDIA,
     "reference/mac/bundle/LICENSE": MIT,

@@ -11,7 +11,7 @@ python3 -I tools/portable.py linux-arm64 --download
 python3 -I tools/portable.py linux-arm64 --directory PATH_TO_ELECTRON_ZIPS
 ```
 
-The first explicitly downloads the pinned Electron release into memory. The second is offline and takes the original ZIP names from `npm run targets`. Substitute any of the six target IDs or `all`. The [builder](../tools/portable.py) needs no system installation, npm modules or cross-compiler. The output volume must support hard links.
+The first explicitly downloads the pinned Electron release into memory. The second is offline and takes the original ZIP names from `npm run targets`. Substitute any of the six target IDs or `all`. The [builder](../tools/portable.py) needs no system installation, npm modules or cross-compiler. On a matching Windows or Linux computer it tries to include the native [channel helper](#include-managed-installs-or-a-battery-reader). A cross build needs a matching helper ID for package checks. The output volume must support hard links.
 
 For the [optional Signal Bench test](agent-console-development.md), append `--bundle bench` to either command. Verify the media notices and obtain any needed rights before distribution. Both selections include the [standard Home media](resources.md#home-artwork-and-audio). Use `--plain` for a diagnostic package. The default package omits the controller service. All packages omit Orbit Arcade, personal projects, settings, captures and links to a local repository or library. The archive carries the [agent agreement](../player/AGENTS.md.in) and an exact zero followed by a newline in `Settings/Contributor.conf`. The builder and external checker reject additional settings and local overrides. Older unsigned archives without this default need a fresh build. No contributor access is enabled. Use the [checkout launcher](controllers.md) or [include a controller build](#include-a-controller-build) to test gamepads.
 
@@ -44,7 +44,7 @@ The interactive preview uses a separate [per-user store](console.md#data-and-lim
 
 ## Include a controller build
 
-This option is for core developers. The ordinary build and keyboard controls need no helper. To test a standalone package, first build one [virtual controller helper](controllers.md#native-development-test) on the target computer. Keep the full 64-character ID from the build. Use a trusted checkout and your own output. A digest identifies a file and cannot tell you who built it.
+This option is for core developers. Keyboard controls need no controller helper. To test a standalone package, first build one [virtual controller helper](controllers.md#native-development-test) on the target computer. Keep the full 64-character ID from the build. Use a trusted checkout and your own output. A digest identifies a file and cannot tell you who built it.
 
 For example, on Linux ARM64 with the reviewed runtime archive available locally, replace the two placeholders and run the following command.
 
@@ -70,17 +70,19 @@ The [packager](../tools/preview_pads.py) checks the mode, target, executable hea
 
 ## Include managed installs or a battery reader
 
-These options are for testing a trusted, locally built preview. Both are optional. Build the [channel helper](updates.md#shop-markers) or the [battery reader](console.md#optional-native-reader) on the target computer. Run the checks for each helper you plan to include. Use the matching OS and CPU and the full ID printed by each build.
+For Windows and Linux, the builder tries to build and include the [native channel helper](updates.md#shop-markers) for a matching host and target. When no compiler is available or the target differs, the builder warns that the archive omits package checks and managed installs. Use `--no-channel-helper` for an intentionally minimal diagnostic build. Existing previews without a helper need a fresh package for those functions.
+
+To select a specific build, use `--channel-helper CHANNEL_ID` with a single matching target. The [battery reader](console.md#optional-native-reader) is optional. Run the checks for each helper on the target computer. Use the full ID printed by each build.
 
 ```sh
 python3 -I tools/portable.py linux-arm64 --directory PATH_TO_ELECTRON_ZIPS --channel-helper CHANNEL_ID --power-helper POWER_ID
 ```
 
-Omit either option to leave that helper out. You can include a controller build in the same package. The [packager](../tools/preview_helpers.py) checks each selected build against its source file, executable, digest and target. It stores those bytes and a build record under `resources/host/`, or `Contents/Resources/host/` in a [local Mac app](#local-mac-app). For the latter, use the same options with `tools/mac_preview.py`.
+You can include a controller build in the same package. The [packager](../tools/preview_helpers.py) checks each selected build against its source file, executable, digest and target. It stores those bytes and a build record under `resources/host/`, or `Contents/Resources/host/` in a [local Mac app](#local-mac-app). For the latter, use the same options with `tools/mac_preview.py`.
 
-[Check the package](#inspect-and-run) before use. A smoke check exercises the channel helper on disposable copies with simulated responses. The native battery reader stays off. Ordinary launches leave both helpers off. For an interactive session, add only the switches you need to the executable shown in the [controller table](#include-a-controller-build). For example, on Linux run `./TeleOS-Universal --managed-installs --battery`.
+[Check the package](#inspect-and-run) before use. A smoke check exercises the channel helper on disposable copies with simulated responses. Ordinary Windows and Linux launches use the included channel helper automatically. Battery and gamepad support stay off until requested. For example, on Linux run `./TeleOS-Universal --battery` to include battery readings.
 
-- `--managed-installs` enables reading channel markers and managing game and controller packages in the preview library. This requires a [compatible volume](updates.md#shop-markers). You still review installs and updates. An existing install keeps its channel when you quit. Launch again with the same option to manage it.
+- `--managed-installs` still requires a packaged channel helper. It remains explicit for the Mac development preview and for Boot. Use a [compatible volume](updates.md#shop-markers). You still review each install and update. An existing install keeps its channel when you quit.
 - `--battery` uses the native power supply and internal battery reader for this session. Quit and launch normally to restore the default indicator.
 
 The preview accepts no helper paths, checkout build IDs or GitHub CLI login. Keep personal libraries and other editions separate.

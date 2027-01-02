@@ -24,11 +24,23 @@ If the check fails, stop before opening persistent storage. Check the desktop, t
 
 Comet Run, two controller profiles, the Game Gallery catalog and the Home artwork and sounds are included. Use the default commands. Leave existing preferences, game projects and earlier exports intact. Explain that first launch checks the public Comet Run repository on GitHub anonymously for a compatible release. Use the environment variable `TELEOS_OFFLINE=1` for an offline starter installation. Universal keeps the included copy available and moves eligible games in its own legacy Cartridges folder to MyCartridges for review. It leaves conflicts and linked projects in place. Other games and optional hardware helpers need their own setup. Skip test cartridges during player setup. If someone specifically wants to help develop the console, follow the [contributor guide](agent-console-development.md).
 
+Use `npm run console` for normal Windows and Linux play. It prepares the [update channel helper](updates.md#shop-markers) from the trusted checkout on this computer. No extra flag or download is needed for game and controller checks. With a supported C compiler it can also manage installs after review. Without a compiler, look for **Checks only** in Review updates. Ask before installing any compiler, changing the system or adding optional device access.
+
+Before first launch, explain that eligible official Windows and Linux copies [check public GitHub releases](console-updates.md) for TeleOS by default. These checks never install software. **Settings → Updates → Review updates** has separate controls for **TeleOS checks** and **Game and controller checks**. The latter starts off. Let the player respond to the invitation and review sources themselves. Preserve existing choices, shop permissions and GitHub CLI settings. Never enable checks, credentials or installs during verification.
+
 ## Play together
 
 With the player ready, run `npm run console`. Use the launcher each time. If a Linux screen reader announces only the window, quit and try `npm run console -- --screen-reader`. Leave desktop settings alone. On a Mac let the player choose whether to continue testing Universal. Open **Comet Run** and start a flight. Press **Ctrl+Enter** (Mac **⌘Return**), select the suspended game and verify that the same flight resumes. Avoid creating a pilot or changing progress without the player’s agreement.
 
 Return Home and use **Power Off TeleOS** to quit. If a game is open, let the player decide whether to close it. Explain how to relaunch and where [local data](console.md#data-and-limits) lives. Keep `.local/console-v1/` and its contents private. Leave existing saves, installed games and unrelated software alone. Report which edition ran, the check result and any remaining problem in plain language.
+
+## Update an existing copy
+
+1. Identify the edition and the exact checkout that holds the player’s library. Ask if several copies exist. Check the desktop, CPU, installed version and build. Inspect the root, branch, both origin URLs, status and staged paths without changing them. Leave forks, local edits, diverged histories, contributor settings and security settings alone.
+2. Follow the [console update guidance](console-updates.md). Verify the intended public release, immutable revision and library compatibility independently. A new branch tip alone is insufficient. Explain the specific plan, private backup, verification and recovery steps. Let the player save and close their game. Wait for approval before making changes.
+3. Complete the [backup checks](#before-changing-or-removing-a-copy), then quit TeleOS. Preserve the entire closed checkout, including `.local/console-v1/`, its matching account data and any external game projects. Verify the backup in a safe location. Stop on uncertainty or failure.
+4. Test the exact revision with locked dependencies and `npm run console:smoke` in a separate checkout with disposable data. For a clean, approved official checkout, review the fast-forward to that exact revision. Preserve the usual checkout and library location. Recheck dependencies and smoke-test before opening the player’s data. Never reset or silently replace a copy.
+5. Confirm the running version and usual library with the player. Report what changed and where the recovery copy is. On failure, stop, preserve both copies and review recovery with the player. Use matching pre-update software and data together. Never open newer data with an older reader.
 
 ## Before changing or removing a copy
 

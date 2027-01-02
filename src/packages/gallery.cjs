@@ -15,12 +15,26 @@ const digest = value => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value
 
 // These are actual published XML files, including all same-version snapshots.
 // The package builder independently pins the complete archive.
-function previousXML(record) {
-  check(archive.format === 1 && record.moves === undefined)
-  const item = archive.catalogs.find(row => row.version === record.version &&
+function snapshot(record) {
+  check(archive.format === 1)
+  return archive.catalogs.find(row => row.version === record.version &&
     row.commit === record.commit && row.digest === record.manifest)
-  check(item && hash(item.xml) === record.manifest, 'The original Gallery revision needs verification')
+}
+
+function previousXML(record) {
+  const item = snapshot(record)
+  check(item && hash(item.xml) === record.manifest &&
+    (item.sourceMoves === undefined ? undefined : hash(item.sourceMoves)) === record.moves,
+    'The original Gallery revision needs verification')
   return Buffer.from(item.xml)
+}
+
+function previousMoves(record) {
+  const text = snapshot(record)?.sourceMoves
+  if (text !== undefined) {
+    check(hash(text) === record.moves)
+    return Buffer.from(text)
+  }
 }
 
 function origin(value) {
@@ -104,4 +118,4 @@ function remember(history, item, release) {
 }
 
 module.exports = { seed, origin, edition, freeCatalog, artwork, included, reconcile,
-  previousXML, verifyEvidence, remember }
+  previousXML, previousMoves, verifyEvidence, remember }

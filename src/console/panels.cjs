@@ -4,6 +4,7 @@ const { duration, spokenDuration, summary, orders, calendar, dateKey, validDay, 
 const { controllerPanel } = require('./controller-panels.cjs')
 const { supportsUSB } = require('../input/usb.cjs')
 const { shopPanel } = require('./shop-panels.cjs')
+const { noticePanel, panels: noticePanels } = require('./teleos-updates.cjs')
 const { updatePanel } = require('./update-panels.cjs')
 const { releases, buildLabel, guide, helpTitle, copyright, websiteRow } = require('./guide.cjs')
 const row = (key, label, value = '', disabled = false) => ({ key, label, value, disabled })
@@ -133,6 +134,7 @@ function describe(menu, layer) {
   const forget = { ...row('forgetGame', 'Remove from Library…', '', menu.desktopBlocked),
     detail: 'Keep game files and saves.' }
   const confirm = paused ? [row('close', 'Close Game…')] : []
+  if (noticePanels.has(layer.key)) return noticePanel(menu, layer, row)
   switch (layer.key) {
     case 'welcome':
       return { title: 'Playing on a Mac?', detail: 'TeleOS for Mac is the official, recommended Mac edition.',
@@ -267,6 +269,7 @@ function describe(menu, layer) {
         rows: [row('compatibility', 'Compatibility Check', '5 min'), row('consoleLog', 'TeleOS Developer Log'), websiteRow(menu, row),
           ...(mac ? [row('getMac', 'Get TeleOS for Mac', '↗', menu.desktopBlocked)] : []), done] }
     case 'updates':
+    case 'packageChecks':
     case 'updateItem':
     case 'updateReview': return updatePanel(menu, layer, row)
     case 'repositoryReview':

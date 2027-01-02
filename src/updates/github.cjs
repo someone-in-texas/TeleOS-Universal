@@ -54,7 +54,7 @@ async function receive(send, path, raw, limit, signal, asset = false) {
       throw new GitHubRateLimit()
     }
     const size = headers['content-length']
-    check(response.statusCode === 200 && headers['content-range'] === undefined &&
+    check(response.statusCode === 200 && headers.location === undefined && headers['content-range'] === undefined &&
       (headers['content-encoding'] ?? 'identity') === 'identity')
     if (size !== undefined) check(/^[0-9]{1,10}$/.test(size) && Number(size) <= limit)
     const chunks = []
@@ -77,7 +77,7 @@ const MiB = 1024 ** 2
 
 // All callers select one exact slug. Keep arbitrary transport paths inside
 // this module. Reserve response capacity before awaiting concurrent reads.
-function connection(source, cancellation, send, files = false, visibility = 'public') {
+function connection(source, cancellation, send, files = false, visibility = 'public', notices = false) {
   const target = githubSource(source)
   check(target.url === source)
   if (visibility !== 'public') check(signedReader(send, source))
@@ -97,7 +97,7 @@ function connection(source, cancellation, send, files = false, visibility = 'pub
       return raw ? bytes : decode(bytes)
     } catch (error) {
       cancellation?.throwIfAborted()
-      if (files && visibility === 'public' && error instanceof GitHubRateLimit) throw error
+      if ((files || notices) && visibility === 'public' && error instanceof GitHubRateLimit) throw error
       throw new Error(visibility === 'public' ? 'Could not read public GitHub metadata' : 'Could not read GitHub metadata')
     }
   }
@@ -413,6 +413,26 @@ function treeAccess(api, send, kind, head, commit, exportable, allowArtwork = fa
   })
 }
 
+// Only the official desktop repository can trigger a console notice. Do not
+// send an installed SHA, target, game list, Git credentials or a local version.
+// Resolve GitHub's published tag, never target_commitish, release links or assets.
+async function readAnnouncement(signal, send = https.request) {
+  const { origin, publishedRelease, fromPackage } = require('./announcement.cjs')
+  const timeout = AbortSignal.any([signal, AbortSignal.timeout(15000)])
+  const api = connection(origin.source, timeout, send, false, 'public', true)
+  const entry = publishedRelease(await api.read('/releases/latest', false, 128 * 1024))
+  const main = await api.branch(undefined, origin)
+  const tags = new Releases({
+    reference: name => api.read('/git/ref/tags/' + encodeURIComponent(name)),
+    annotation: sha => api.read('/git/tags/' + sha),
+    compare: api.compare
+  }, timeout)
+  const { commit } = await tags.resolve(entry.tag)
+  check(await tags.contains(main.commit, commit))
+  const bytes = await api.read('/contents/package.json?ref=' + commit, true, 65536)
+  return fromPackage(entry, commit, bytes)
+}
+
 // The optional starter uses the same anonymous metadata reader as public
 // previews. Its index can select a version, never a repository or a URL.
 async function cometStarter(version, send = https.request) {
@@ -460,4 +480,4 @@ async function cometStarter(version, send = https.request) {
   return unpack(await download('github.com', name), release)
 }
 
-module.exports = { GitHubRateLimit, updateRepository, publicSnapshot, repositorySnapshot, shopSnapshot, cometStarter }
+module.exports = { GitHubRateLimit, readAnnouncement, updateRepository, publicSnapshot, repositorySnapshot, shopSnapshot, cometStarter }

@@ -92,7 +92,8 @@ function resultFor(data, item, result) {
   return row
 }
 
-function save(storage, prior, { last = prior.last, automatic = prior.automatic, rows = [] }) {
+function save(storage, prior, fields) {
+  const { last = prior.last, automatic = prior.automatic, rows = [] } = fields
   // Replace an older entry for this exact installation in the same write.
   const changed = new Set(rows.map(row => row.binding))
   const records = new Map(prior.records.filter(row => !changed.has(row.binding)).map(row => [row.key, row]))
@@ -102,12 +103,19 @@ function save(storage, prior, { last = prior.last, automatic = prior.automatic, 
   check(hash(prior) === hash(current))
   const { values } = storage
   const previous = values.updates
+  const choice = values.packageChecks
+  // Consent for a specific binding stays in the checked records. The
+  // separate preference can never authorize a request on its own.
+  if (fields.automatic !== undefined) values.packageChecks = automatic.length > 0
+  else if (fields.packageChecks !== undefined) values.packageChecks = fields.packageChecks
   values.updates = { version: 1, data, checksum: hash(data) }
   values.updatesInitialized = true
   try {
     storage.write()
     return structuredClone(data)
   } catch (error) {
+    if (choice === undefined) delete values.packageChecks
+    else values.packageChecks = choice
     if (previous) values.updates = previous
     else {
       delete values.updatesInitialized

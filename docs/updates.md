@@ -1,10 +1,12 @@
 # Checking package updates
 
+For the independent desktop console notice, see [TeleOS console updates](console-updates.md). That read-only check uses no package credentials, approvals or installation path.
+
 These checks compare rules with the [pinned Mac implementation](https://github.com/someone-in-texas/TeleOS-for-Mac/tree/fc3e814f16f52e65c06a2c87944fab8f150630aa/Sources/CartridgeKit/Updates). The tests substitute responses in memory. Checking metadata conveys no authority to update an installation.
 
 ```sh
 node --test tests/update-history.test.cjs tests/releases.test.cjs tests/resolver.test.cjs tests/update.test.cjs tests/approvals.test.cjs tests/update-manifest.test.cjs tests/github.test.cjs
-node --test tests/update-inventory.test.cjs tests/update-preferences.test.cjs tests/software.test.cjs tests/update-menu.test.cjs
+node --test tests/update-inventory.test.cjs tests/update-preferences.test.cjs tests/software.test.cjs tests/update-menu.test.cjs tests/check-invitation.test.cjs
 node --test tests/gallery-revisions.test.cjs tests/gallery-refresh.test.cjs tests/gallery-store.test.cjs tests/catalog-checks.test.cjs
 ```
 
@@ -72,11 +74,11 @@ The helper reads up to 16 directory handles at once on Linux and macOS or six pa
 
 The Windows console keeps one read-only helper open so that checking a game library does not start a process for every folder. Each request verifies the helper, reads current NTFS markers and rechecks the directory identity. A missing or malformed reply stops the operation. The helper closes with the console. Creating markers, adopting projects and exchanging folders still use separate commands.
 
-The [check coordinator](../src/updates/software.cjs) accepts a one-use review in a normal window. Automatic access starts off. Enabling it separately records the exact approved installation digests and checks now, then at most daily on Home. Check Now can also check an individual package. The coordinator reads sources sequentially with a two-minute limit for the group. An interrupted check discards results. A completed check clears stale notices for unavailable sources. The same source must still match its observed owner, repository and branch.
+The [check coordinator](../src/updates/software.cjs) accepts a one-use review in a normal window. Game and controller checks start off. A [startup invitation](console.md#update-checks) can show the same exact source review. Only approving the visible list in a normal window authorizes those installation digests for a check now and daily on Home. Choosing Yes without a list enables the preference and waits for source review. Check Now can also check an individual package. The coordinator reads sources sequentially with a two-minute limit for the group. An interrupted check discards results. A completed check clears stale notices for unavailable sources. The same source must still match its observed owner, repository and branch.
 
 [Shop inventory](../tests/shop-inventory.test.cjs) gives the installation receipt precedence over XML. A matching marker and the original accepted listing must still be present. Each daily approval is specific to that receipt, catalog and offered commit. The [reminder tests](../tests/shop-software.test.cjs) cover an unchanged pin, moves, cancellation, source changes and version locks. A batch verifies the accepted catalog once before checking changed pins. A changed catalog or missing reader cannot authorize a direct lookup. No check activates a new catalog or fetches game assets.
 
-[Library preferences](../src/updates/preferences.cjs) store a notice pointer, observations, reminder keys, daily approvals and last check time in Universal’s own settings. A missing initialized record or failed checksum disables checks. Keep backups of the original settings. The checksum detects damage and provides no proof of identity. Universal reads no Mac preferences or legacy receipts. A moved library requires fresh consent for automatic checks.
+[Library preferences](../src/updates/preferences.cjs) store a notice pointer, observations, reminder keys, daily approvals and last check time in Universal’s own settings. The `TELEOS_OFFLINE=1` launch setting suppresses these requests for the session. A separate `packageChecks` preference holds an explicit choice or the last version deferred. It cannot grant access to any repository. A missing initialized record or failed checksum disables checks. Keep backups of the original settings. The checksum detects damage and provides no proof of identity. Universal reads no Mac preferences or legacy receipts. A moved library requires fresh consent for automatic checks.
 
 Mute and single-version dismissal follow the package kind and ID within the library, including a shared copy’s first repository update. A change of source, files or receipt invalidates pending notices and source observations. The new installation needs separate permission for daily access. A preference saved by an earlier Universal build remains readable for the same source.
 
@@ -177,7 +179,18 @@ Receipt format 3 stores public direct and shop installations. Adding a private s
 
 ## Shop markers
 
-The [channel helper](../native/channels.c) uses only OS APIs and a C11 compiler. It runs as the current user. It reads a channel, creates a new empty marker in a fresh empty staging directory or exchanges two marked folders. It accepts no package bytes, scripts or network addresses. The [host](../src/host/channels.cjs) checks the helper against an explicitly selected local build, rejects links and verifies the directory identities again after use.
+### Normal desktop setup
+
+Run `npm run console` in a trusted Windows or Linux checkout. The [launcher](../tools/standard-channels.cjs) prepares a channel helper before opening the console. A channel tells Universal whether a package follows a shop, a direct import or its own declared repository. A missing, conflicting or unreadable **required** marker prevents checking that source. Neither the helper nor trust in a shop enables daily checks.
+
+- On the matching OS and CPU the [build step](../tools/standard_channels.py) tries the system C compiler on Linux or a configured MSVC Developer Prompt on Windows. It builds the current `native/channels.c`, checks the target, binary and source and uses only that build ID. Earlier helper directories are never searched. No toolchain is downloaded.
+- Without a suitable compiler, the launcher uses its existing Python interpreter to run the [read-only checker](../native/read_channels.py) in isolation. **Checks only** appears under **Settings → Updates → Review updates**. Game and controller checks work with the same source review. Installing from GitHub, exchanging a package or finishing an interrupted managed install or exchange requires the native build. A launch without either verified helper leaves package checks unavailable. TeleOS checks and local play stay independent.
+- Use `npm run console -- --no-channels` for a minimal session. An explicit `--channels BUILD_ID` still selects just that checked build and rejects an invalid ID. Profile previews, game-only runs, automated smoke checks and unofficial Mac development retain their existing helper choices. GitHub CLI access still requires the explicit developer options above.
+- [Standalone builds](previews.md#include-managed-installs-or-a-battery-reader) use only packaged helpers. Boot builds and starts its own verified helper. A guest never needs Python or a compiler for this step.
+
+### Native helper and storage
+
+The [channel helper](../native/channels.c) uses only OS APIs and a C11 compiler. It runs as the current user. It reads a channel, creates a new empty marker in a fresh empty staging directory or exchanges two marked folders. It accepts no package bytes, scripts or network addresses. The [host](../src/host/channels.cjs) checks the helper against the exact selected local build, rejects links and verifies the directory identities again after use.
 
 On macOS it uses the same `com.someoneintexas.TeleOS.shop-pin` [extended attribute](https://developer.apple.com/library/archive/documentation/System/Conceptual/ManPages_iPhoneOS/man2/setxattr.2.html) as TeleOS for Mac. On Linux it uses the [user namespace](https://man7.org/linux/man-pages/man2/setxattr.2.html) with the same suffix. The host passes an open directory descriptor. On Windows the proposed equivalent is an empty NTFS [named data stream](https://learn.microsoft.com/en-us/windows/win32/fileio/file-streams) on the directory. A nonempty marker, an unsupported volume or an unreadable channel is an error. A marker prevents changing channels. It cannot supply a missing receipt. A copy or archive that loses directory metadata can strip a marker. Preserve receipts and original folders.
 
@@ -194,7 +207,9 @@ node tests/replace-export.test.cjs --channels BUILD_ID
 npm run console:smoke -- --channels BUILD_ID
 ```
 
-For a standalone test, [include the channel helper and launch with `--managed-installs`](previews.md#include-managed-installs-or-a-battery-reader). It works with the preview library and leaves other installations alone.
+After these checks, `npm run console -- --channels BUILD_ID` selects the same build explicitly. For a standalone test, [check the packaged helper](previews.md#include-managed-installs-or-a-battery-reader). It works with the preview library and leaves other installations alone.
+
+Run `node --test tests/standard-channels.test.cjs tests/channels.test.cjs tests/portable-helpers.test.cjs` to exercise automatic selection, read-only markers, invalid builds, stream failures and packaged activation with offline fixtures. Recheck on native NTFS and Linux filesystems before release.
 
 The test covers exclusive creation, link rejection, keeping an unrelated file, moving the folder on the same volume and a fresh folder with the old name. It attempts all nine pairs of channels with each of the three operations, including a stale directory identity and a checkout. It verifies the results and reverses each successful swap. Repeat on both CPU architectures for each target OS. Windows and Linux stream or attribute behavior still requires native results.
 

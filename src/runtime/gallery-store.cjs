@@ -80,7 +80,7 @@ class GalleryStore {
         const bytes = this.#cache.read(saved.cache)
         next = decodeGallery(bytes, saved.cache, saved.revision, data)
       } else if (kind === 'previous') {
-        next = previousGallery(saved.revision, included.files, data?.history)
+        next = previousGallery(saved.revision, included.files, data?.history, data?.sources)
       } else if (kind === 'included') {
         check(data && included?.files && isDeepStrictEqual(saved.revision, included.revision))
         const state = reconcile(readShop(included.files), data.history, true, data.sources)

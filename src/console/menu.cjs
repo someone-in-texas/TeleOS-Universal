@@ -3,6 +3,7 @@ const { History, dateKey, summary, orders, validDay, shift } = require('./histor
 const { describe, periodNames, statControls } = require('./panels.cjs')
 const { Shortcuts, chordFor } = require('./shortcuts.cjs')
 const { SettingsNavigation, nearestEnabled } = require('./settings.cjs')
+const { noticeAction, panels: noticePanels } = require('./teleos-updates.cjs')
 const { ShopPages } = require('./shop-pages.cjs')
 const { shopReading } = require('./shop-panels.cjs')
 const { shopKey } = require('./wishlist.cjs')
@@ -122,12 +123,18 @@ class ConsoleMenu {
   get recording() { return this.layer?.key === 'keys' && this.layer.recording }
   get rows() {
     if (this.layer?.key === 'stats') return statControls(this.layer)
-    return this.layer ? describe(this, this.layer).rows : []
+    if (!this.layer) return []
+    const rows = describe(this, this.layer).rows
+    // The scrollable list can receive focus without becoming a fourth answer.
+    return this.layer.key === 'packageChecks' && this.layer.request ? [{ key: 'checkSources' }, ...rows] : rows
   }
 
   get items() { return this.rows.filter(row => !row.disabled) }
 
+  get noticeBadge() { return this.notices?.state.badge }
+
   view() {
+    if (this.focus === 'consoleBadge' && !this.noticeBadge) this.focus = this.card
     const { entryHash, ...selected } = this.home.game || {}
     const game = this.home.game ? selected : null
     const games = this.games
@@ -148,6 +155,7 @@ class ConsoleMenu {
     return { phase: this.phase, card: this.card, cards, gameCount: games.length,
       focus: this.focus, game, suspended: this.suspended, full: this.full,
       browsing: this.browsing, shopMusic: shopMusic || null, shopNotice: this.shops.data.notice, shortcuts,
+      consoleNotice: !layer && this.phase === 'home' && !this.changing ? this.noticeBadge : null,
       updateNotice: this.software?.badge || null, changing: this.changing,
       status: game && this.history.status(this.home.game), settings: this.settings, theme: this.home.media.has('Mark.png'),
       mac: this.mac, toast: this.toast, panel, pad: this.pad, players: this.players }
@@ -326,6 +334,8 @@ class ConsoleMenu {
         // Remember the row we left. A pointer can skip the shortcut
         // row entirely, even if it visited a tool earlier.
         if (this.focus !== key) this.lastTool = this.onTool ? this.focus : tools[0]
+      } else if (key === 'consoleBadge') {
+        if (!this.noticeBadge) return false
       } else if (!tools.includes(key) && key !== 'power') return false
       this.focus = key
     }
@@ -337,8 +347,18 @@ class ConsoleMenu {
     const available = this.pad ? tools.slice(0, -1) : tools
     const onCard = this.cards.includes(this.focus)
     const library = this.focus === 'library'
+    if (this.focus === 'consoleBadge') {
+      if (action === 'down' || !this.noticeBadge) this.point(this.card)
+      else if (action === 'right' && this.pad) this.point('power')
+      return
+    }
     if (this.focus === 'power') {
+      if (action === 'left' && this.noticeBadge) this.point('consoleBadge')
       if (action === 'down') this.point(this.card)
+      return
+    }
+    if (!this.pad && onCard && action === 'up' && this.noticeBadge) {
+      this.point('consoleBadge')
       return
     }
     if (this.pad && onCard && action === 'up') {
@@ -498,6 +518,13 @@ class ConsoleMenu {
       return
     }
     if (layer && !this.items.some(item => item.key === key)) return
+    if (!layer && key === 'consoleBadge') {
+      if (this.noticeBadge) this.show('teleosOffer')
+      return
+    }
+    if (layer?.key === 'packageChecks' && key === 'checkSources') return
+    if (layer?.key === 'updates' && this.notices && key === 'noticeAutomatic') return noticeAction(this, key)
+    if (noticePanels.has(layer?.key) && key.startsWith('notice')) return noticeAction(this, key)
     if (layer?.key === 'about' && key === 'compatibility') return 'compatibility'
     if (layer?.key === 'compatibility') return { type: 'compatibility', key }
     if (layer?.key === 'saves' && key !== 'back') return { type:'saves', key }
@@ -512,7 +539,7 @@ class ConsoleMenu {
     if (['shops', 'packageReview', 'listing'].includes(layer?.key) && key.startsWith('pkg')) {
       return { type: 'package', key }
     }
-    if (['updates', 'updateItem', 'updateReview'].includes(layer?.key) && key.startsWith('upd')) {
+    if (['updates', 'updateItem', 'updateReview', 'packageChecks'].includes(layer?.key) && key.startsWith('upd')) {
       return { type: 'update', key }
     }
     if (['catalogChecks', 'catalogReview', 'listing'].includes(layer?.key) && key.startsWith('catalog')) {
@@ -784,6 +811,8 @@ class ConsoleMenu {
       return
     }
     if (command.startsWith('hover-')) {
+      // Moving a pointer across an answer must not change what Enter approves.
+      if (layer?.key === 'packageChecks' && command !== 'hover-checkSources') return
       this.point(command.slice(6))
       return
     }
@@ -797,6 +826,7 @@ class ConsoleMenu {
         if (this.point('music')) this.movePanel(key === 'quieter' ? 'left' : 'right')
         return
       }
+      if (key === 'consoleBadge' && !layer && !pad && this.noticeBadge) return this.show('teleosOffer')
       if (key === 'updateBadge' && !layer && !pad && this.software?.badge) {
         return this.openSetting('updates', 'updates')
       }

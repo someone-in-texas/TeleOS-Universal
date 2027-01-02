@@ -9,6 +9,12 @@ function release(version, build, date, changes, detail, edition = 'TeleOS Univer
 
 const releases = Object.freeze([
   release(version, teleosBuild, null, [
+    'See TeleOS updates on Home and in System settings.',
+    'Choose when to check games and controllers separately.',
+    'New setups include Game Gallery 1.2.12 and Comet Run 5.1.0.'
+  ], 'Use Settings → Updates → Review updates to change your choices. ' +
+     'Checks never install software. Choose How to update for help.'),
+  release('3.0.3', 100, 'Jan 1, 2027', [
     'Press Up on the first shelf for Wishlist and Refresh.',
     'Automatic shop checks run sooner after an upgrade.',
     'Choose Review New Source in Discover.'
